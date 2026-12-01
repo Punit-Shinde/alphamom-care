@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -21,6 +23,7 @@ import {
   getStoredLanguage,
   setStoredLanguage,
 } from './src/api/client';
+import { AlphaMomLogo, PillBadge, PrimaryButton } from './src/components/CommonUI';
 import { t, type Language } from './src/i18n/translations';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ChildCareScreen } from './src/screens/ChildCareScreen';
@@ -42,6 +45,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [medSubTab, setMedSubTab] = useState<'today' | 'list' | 'history' | 'family'>('today');
   const [liveAlert, setLiveAlert] = useState<any>(null);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -78,25 +83,35 @@ export default function App() {
     return removeListener;
   }, []);
 
-  // Poll backend notification tick every 30s when signed in for live Web/in-app alerts
-  useEffect(() => {
-    if (!user) return;
-    const checkLiveAlerts = async () => {
-      try {
-        await apiRequest('/notifications/tick', { method: 'POST', body: {} });
-        const res = await apiRequest<{ notifications: any[] }>('/notifications');
-        const unread = (res.notifications || []).find((n) => n.status !== 'read');
-        if (unread) {
-          setLiveAlert(unread);
-          triggerWebOrFallbackToast(unread.title, unread.body);
-        }
-      } catch {
-        // ignore transient network errors
+  const refreshNotifications = useCallback(async () => {
+    try {
+      await apiRequest('/notifications/tick', { method: 'POST', body: {} });
+      const res = await apiRequest<{ notifications: any[] }>('/notifications');
+      const list = res.notifications || [];
+      setNotifications(list);
+      const unread = list.find((n) => n.status !== 'read');
+      if (unread) {
+        setLiveAlert(unread);
+        triggerWebOrFallbackToast(unread.title, unread.body);
       }
-    };
-    const timer = setInterval(checkLiveAlerts, 30_000);
+    } catch {
+      // ignore transient network errors
+    }
+  }, []);
+
+  // Load notifications immediately and poll every 30s when signed in
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setLiveAlert(null);
+      return;
+    }
+    void refreshNotifications();
+    const timer = setInterval(() => {
+      void refreshNotifications();
+    }, 30_000);
     return () => clearInterval(timer);
-  }, [user]);
+  }, [user, refreshNotifications]);
 
   const handleChangeLang = async (next: Language) => {
     setLang(next);
@@ -141,6 +156,10 @@ export default function App() {
         activeTab={activeTab}
         medSubTab={medSubTab}
         liveAlert={liveAlert}
+        notifications={notifications}
+        drawerOpen={drawerOpen}
+        setDrawerOpen={setDrawerOpen}
+        refreshNotifications={refreshNotifications}
         setActiveTab={setActiveTab}
         setMedSubTab={setMedSubTab}
         setLiveAlert={setLiveAlert}
@@ -157,6 +176,10 @@ function MainAppShell({
   activeTab,
   medSubTab,
   liveAlert,
+  notifications,
+  drawerOpen,
+  setDrawerOpen,
+  refreshNotifications,
   setActiveTab,
   setMedSubTab,
   setLiveAlert,
@@ -168,6 +191,10 @@ function MainAppShell({
   activeTab: MainTab;
   medSubTab: 'today' | 'list' | 'history' | 'family';
   liveAlert: any;
+  notifications: any[];
+  drawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
+  refreshNotifications: () => Promise<void>;
   setActiveTab: (t: MainTab) => void;
   setMedSubTab: (s: 'today' | 'list' | 'history' | 'family') => void;
   setLiveAlert: (a: any) => void;
@@ -177,6 +204,29 @@ function MainAppShell({
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
+  const unreadCount = notifications.filter((n) => n.status !== 'read').length;
+
+  const markRead = async (id: string) => {
+    try {
+      await apiRequest(`/notifications/${id}/read`, { method: 'POST' });
+      await refreshNotifications();
+    } catch {
+      // ignore
+    }
+  };
+
+  const markAllRead = async () => {
+    const unread = notifications.filter((n) => n.status !== 'read');
+    for (const n of unread) {
+      try {
+        await apiRequest(`/notifications/${n.id}/read`, { method: 'POST' });
+      } catch {
+        // ignore
+      }
+    }
+    setLiveAlert(null);
+    await refreshNotifications();
+  };
 
   const navItems: Array<{
     key: MainTab;
@@ -195,8 +245,27 @@ function MainAppShell({
     <View style={[styles.container, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <StatusBar style="dark" />
       <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
-        <Text style={styles.topTitle}>{t(lang, 'appName')}</Text>
-        <Text style={styles.topSub} numberOfLines={1}>{t(lang, 'tagline')}</Text>
+        <View style={styles.headerBrand}>
+          <AlphaMomLogo size={38} />
+          <View style={styles.headerTitles}>
+            <Text style={styles.topTitle} numberOfLines={1}>{t(lang, 'appName')}</Text>
+            <Text style={styles.topSub} numberOfLines={1}>{t(lang, 'tagline')}</Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          onPress={() => {
+            void refreshNotifications();
+            setDrawerOpen(true);
+          }}
+          style={styles.bellBtn}
+        >
+          <Ionicons name="notifications-outline" size={23} color={COLORS.deepTeal} />
+          {unreadCount > 0 ? (
+            <View style={styles.badgeDot}>
+              <Text style={styles.badgeDotText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
       </View>
 
       {liveAlert ? (
@@ -260,13 +329,89 @@ function MainAppShell({
                 size={26}
                 color={active ? COLORS.deepTeal : COLORS.inkMuted}
               />
-              <Text style={[styles.navText, active && styles.navTextActive]} numberOfLines={1}>
+              <Text
+                style={[styles.navText, active && styles.navTextActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
+              >
                 {t(lang, item.labelKey)}
               </Text>
             </TouchableOpacity>
           );
         })}
       </View>
+
+      {/* NOTIFICATION DRAWER */}
+      <Modal
+        visible={drawerOpen}
+        animationType="slide"
+        transparent
+        statusBarTranslucent
+        onRequestClose={() => setDrawerOpen(false)}
+      >
+        <View style={styles.drawerOverlay}>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setDrawerOpen(false)} />
+          <View style={[styles.drawerSheet, { paddingTop: topInset + 14, paddingBottom: bottomInset + 14 }]}>
+            <View style={styles.drawerHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.drawerTitle}>Notifications ({notifications.length})</Text>
+                <Text style={styles.drawerSub}>
+                  {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+                </Text>
+              </View>
+              {unreadCount > 0 ? (
+                <TouchableOpacity onPress={markAllRead} style={styles.markAllBtn}>
+                  <Text style={styles.markAllText}>Mark all read</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity onPress={() => setDrawerOpen(false)} style={styles.drawerCloseBtn}>
+                <Ionicons name="close" size={22} color={COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+              {notifications.length === 0 ? (
+                <Text style={styles.drawerEmpty}>No notifications yet.</Text>
+              ) : (
+                notifications.map((n) => {
+                  const isUnread = n.status !== 'read';
+                  const cat = String(n.category || 'alert').toUpperCase();
+                  return (
+                    <TouchableOpacity
+                      key={n.id}
+                      onPress={() => {
+                        if (isUnread) void markRead(n.id);
+                      }}
+                      style={[styles.drawerItem, isUnread && styles.drawerItemUnread]}
+                    >
+                      <View style={styles.drawerItemTop}>
+                        <PillBadge
+                          label={cat}
+                          tone={cat === 'MEDICINE' ? 'teal' : cat === 'VACCINATION' ? 'peach' : 'pink'}
+                        />
+                        <Text style={styles.drawerTime}>
+                          {n.created_at ? String(n.created_at).slice(0, 16).replace('T', ' ') : ''}
+                        </Text>
+                      </View>
+                      <Text style={styles.drawerItemTitle}>{n.title}</Text>
+                      <Text style={styles.drawerItemBody}>{n.body}</Text>
+                      {isUnread ? <Text style={styles.unreadHint}>Tap to mark as read</Text> : null}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <PrimaryButton
+              label={t(lang, 'close')}
+              tone="outline"
+              onPress={() => setDrawerOpen(false)}
+              style={{ marginTop: 10 }}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -276,16 +421,46 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.cream },
   topHeader: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingBottom: 10,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
-  topTitle: { fontSize: 17, fontWeight: '800', color: COLORS.deepTeal },
-  topSub: { fontSize: 11.5, color: COLORS.inkMuted, fontWeight: '600', flexShrink: 1, marginLeft: 8, textAlign: 'right' },
+  headerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  headerTitles: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  topTitle: { fontSize: 17.5, fontWeight: '800', color: COLORS.deepTeal },
+  topSub: { fontSize: 11.5, color: COLORS.inkMuted, fontWeight: '600', marginTop: 1 },
+  bellBtn: {
+    padding: 8,
+    backgroundColor: COLORS.softAqua,
+    borderRadius: 999,
+    position: 'relative',
+  },
+  badgeDot: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    backgroundColor: COLORS.danger,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeDotText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
   bottomNav: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
@@ -300,14 +475,65 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 3,
     paddingVertical: 6,
+    paddingHorizontal: 2,
     borderRadius: 12,
     marginHorizontal: 2,
   },
   navBtnActive: {
     backgroundColor: COLORS.softAqua,
   },
-  navText: { fontSize: 11.5, fontWeight: '600', color: COLORS.inkMuted },
+  navText: { fontSize: 10.5, fontWeight: '600', color: COLORS.inkMuted, textAlign: 'center' },
   navTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
+  drawerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(30,52,59,0.45)',
+    flexDirection: 'row',
+  },
+  drawerSheet: {
+    width: '86%',
+    maxWidth: 380,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    borderTopLeftRadius: 20,
+    borderBottomLeftRadius: 20,
+  },
+  drawerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    marginBottom: 10,
+  },
+  drawerTitle: { fontSize: 18, fontWeight: '800', color: COLORS.ink },
+  drawerSub: { fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  markAllBtn: {
+    backgroundColor: COLORS.softAqua,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  markAllText: { fontSize: 11.5, fontWeight: '700', color: COLORS.deepTeal },
+  drawerCloseBtn: { padding: 6 },
+  drawerEmpty: { textAlign: 'center', color: COLORS.inkMuted, marginTop: 32, fontSize: 14 },
+  drawerItem: {
+    backgroundColor: COLORS.cream,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  drawerItemUnread: {
+    backgroundColor: '#F2FBF9',
+    borderColor: COLORS.aquaBorder,
+  },
+  drawerItemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  drawerTime: { fontSize: 11, color: COLORS.inkMuted },
+  drawerItemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
+  drawerItemBody: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3, lineHeight: 18 },
+  unreadHint: { fontSize: 11, color: COLORS.deepTeal, fontWeight: '700', marginTop: 5 },
   liveBanner: {
     backgroundColor: '#E1F5F2',
     borderBottomWidth: 1,
