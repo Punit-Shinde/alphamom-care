@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,7 +8,7 @@ import {
 import { apiRequest } from '../api/client';
 import { t, type Language } from '../i18n/translations';
 import { COLORS, RADII } from '../theme';
-import { Card, ConfirmDialog, LabeledInput, PillBadge, PrimaryButton, SectionTitle } from './CommonUI';
+import { Card, ConfirmDialog, FormModal, LabeledInput, PillBadge, PrimaryButton, SectionTitle } from './CommonUI';
 
 const APPOINTMENT_TYPES = [
   'Gynecologist',
@@ -205,63 +203,57 @@ export function AppointmentsManager({
         ))
       )}
 
-      <Modal visible={modalOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalTitle}>
-                {editingId ? t(lang, 'edit') : t(lang, 'addAppointment')}
+      <FormModal visible={modalOpen} onRequestClose={() => setModalOpen(false)}>
+        <Text style={styles.modalTitle}>
+          {editingId ? t(lang, 'edit') : t(lang, 'addAppointment')}
+        </Text>
+        {error ? <Text style={styles.errText}>{error}</Text> : null}
+
+        <Text style={styles.label}>Appointment Type</Text>
+        <View style={styles.chipWrap}>
+          {APPOINTMENT_TYPES.map((tp) => (
+            <TouchableOpacity
+              key={tp}
+              onPress={() => setAppointmentType(tp)}
+              style={[styles.chip, appointmentType === tp && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, appointmentType === tp && styles.chipTextActive]}>
+                {tp}
               </Text>
-              {error ? <Text style={styles.errText}>{error}</Text> : null}
-
-              <Text style={styles.label}>Appointment Type</Text>
-              <View style={styles.chipWrap}>
-                {APPOINTMENT_TYPES.map((tp) => (
-                  <TouchableOpacity
-                    key={tp}
-                    onPress={() => setAppointmentType(tp)}
-                    style={[styles.chip, appointmentType === tp && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, appointmentType === tp && styles.chipTextActive]}>
-                      {tp}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <LabeledInput label={t(lang, 'doctorName')} value={doctorName} onChangeText={setDoctorName} placeholder="e.g., Dr. Deshmukh" />
-              <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder="Clinic / Hospital" />
-              <LabeledInput label={`${t(lang, 'date')} (YYYY-MM-DD)`} value={appointmentDate} onChangeText={setAppointmentDate} placeholder="2026-12-15" />
-              <LabeledInput label={`${t(lang, 'time')} (HH:MM)`} value={appointmentTime} onChangeText={setAppointmentTime} placeholder="10:30" />
-              <LabeledInput label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="Scan / Consultation / Follow-up" />
-              <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
-
-              <Text style={styles.label}>{t(lang, 'reminderTiming')}</Text>
-              <View style={styles.chipWrap}>
-                {REMINDER_OPTIONS.map((opt) => {
-                  const selected = reminderOffsets.includes(opt.offset);
-                  return (
-                    <TouchableOpacity
-                      key={opt.offset}
-                      onPress={() => toggleOffset(opt.offset)}
-                      style={[styles.chip, selected && styles.chipActive]}
-                    >
-                      <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                        {selected ? '✓ ' : ''}{t(lang, opt.key)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
-                <PrimaryButton label={t(lang, 'save')} onPress={saveAppointment} style={{ flex: 1 }} />
-              </View>
-            </ScrollView>
-          </View>
+            </TouchableOpacity>
+          ))}
         </View>
-      </Modal>
+
+        <LabeledInput label={t(lang, 'doctorName')} value={doctorName} onChangeText={setDoctorName} placeholder="e.g., Dr. Deshmukh" />
+        <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder="Clinic / Hospital" />
+        <LabeledInput label={`${t(lang, 'date')} (YYYY-MM-DD)`} value={appointmentDate} onChangeText={setAppointmentDate} placeholder="2026-12-15" />
+        <LabeledInput label={`${t(lang, 'time')} (HH:MM)`} value={appointmentTime} onChangeText={setAppointmentTime} placeholder="10:30" />
+        <LabeledInput label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="Scan / Consultation / Follow-up" />
+        <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
+
+        <Text style={styles.label}>{t(lang, 'reminderTiming')}</Text>
+        <View style={styles.chipWrap}>
+          {REMINDER_OPTIONS.map((opt) => {
+            const selected = reminderOffsets.includes(opt.offset);
+            return (
+              <TouchableOpacity
+                key={opt.offset}
+                onPress={() => toggleOffset(opt.offset)}
+                style={[styles.chip, selected && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                  {selected ? '✓ ' : ''}{t(lang, opt.key)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'save')} onPress={saveAppointment} style={{ flex: 1 }} />
+        </View>
+      </FormModal>
       <ConfirmDialog
         visible={Boolean(deleteTargetId)}
         title={t(lang, 'confirmDelete')}

@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,7 +9,9 @@ import { apiRequest } from '../api/client';
 import {
   Card,
   ConfirmDialog,
+  FormModal,
   InfoNotice,
+  KeyboardAwareScrollView,
   LabeledInput,
   PillBadge,
   PrimaryButton,
@@ -359,7 +359,7 @@ export function MedicineScreen({
       : medicines.completedOrDiscontinued;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <InfoNotice text={t(lang, 'manualMedicineNotice')} tone="aqua" />
 
       <PrimaryButton
@@ -616,11 +616,8 @@ export function MedicineScreen({
       ) : null}
 
       {/* ADD / EDIT MEDICINE MANUAL MODAL */}
-      <Modal visible={formOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalTitle}>{editingId ? 'Edit Medicine' : t(lang, 'addMedicine')}</Text>
+      <FormModal visible={formOpen} onRequestClose={() => setFormOpen(false)}>
+        <Text style={styles.modalTitle}>{editingId ? 'Edit Medicine' : t(lang, 'addMedicine')}</Text>
               {formError ? <InfoNotice text={formError} tone="pink" /> : null}
 
               <LabeledInput label={`1. ${t(lang, 'medicineName')} *`} value={medicineName} onChangeText={setMedicineName} placeholder="e.g., Folic Acid" />
@@ -902,10 +899,7 @@ export function MedicineScreen({
                 <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
                 <PrimaryButton label={t(lang, 'save')} onPress={saveMedicine} style={{ flex: 1 }} />
               </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      </FormModal>
 
       <ConfirmDialog
         visible={Boolean(deleteMedTarget)}
@@ -916,7 +910,7 @@ export function MedicineScreen({
         onCancel={() => setDeleteMedTarget(null)}
         onConfirm={executeDeleteMedicine}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

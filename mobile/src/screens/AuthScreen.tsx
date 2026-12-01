@@ -17,6 +17,7 @@ import {
   InfoNotice,
   LabeledInput,
   PrimaryButton,
+  useKeyboardHeight,
 } from '../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../i18n/translations';
 import { COLORS, RADII } from '../theme';
@@ -58,6 +59,7 @@ export function AuthScreen({
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
+  const kbHeight = useKeyboardHeight();
 
   useEffect(() => {
     getAppMode().then(setModeState).catch(() => {});
@@ -138,12 +140,14 @@ export function AuthScreen({
     <View style={[styles.container, { paddingTop: topInset, paddingBottom: bottomInset }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        enabled={Platform.OS !== 'web'}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, kbHeight > 0 ? { paddingBottom: 140 } : null]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
         >
           <View style={styles.centerWrap}>
             <View style={styles.brandHeader}>

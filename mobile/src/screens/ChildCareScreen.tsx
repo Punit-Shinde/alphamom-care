@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,7 +12,9 @@ import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
   ConfirmDialog,
+  FormModal,
   InfoNotice,
+  KeyboardAwareScrollView,
   LabeledInput,
   PillBadge,
   PrimaryButton,
@@ -354,7 +355,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Multiple Child Profile Switcher */}
       <Card>
         <View style={styles.rowBetween}>
@@ -643,98 +644,78 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       ) : null}
 
       {/* CHILD PROFILE MODAL */}
-      <Modal visible={childModalOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalTitle}>{editingChildId ? 'Edit Child Profile' : t(lang, 'addChildProfile')}</Text>
-              <LabeledInput label={`${t(lang, 'childName')} *`} value={cName} onChangeText={setCName} />
-              <LabeledInput label={`${t(lang, 'dob')} *`} value={cDob} onChangeText={setCDob} />
-              <Text style={styles.fieldLabel}>{t(lang, 'gender')}</Text>
-              <View style={styles.chipRow}>
-                {(['female', 'male', 'other'] as const).map((g) => (
-                  <TouchableOpacity key={g} onPress={() => setCGender(g)} style={[styles.chip, cGender === g && styles.chipActive]}>
-                    <Text style={[styles.chipText, cGender === g && styles.chipTextActive]}>{g}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <LabeledInput label={t(lang, 'birthWeight')} value={cWeight} onChangeText={setCWeight} keyboardType="numeric" />
-              <LabeledInput label={t(lang, 'birthHeight')} value={cHeight} onChangeText={setCHeight} keyboardType="numeric" />
-              <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
-              <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
-              <LabeledInput label="Hospital Details" value={cHosp} onChangeText={setCHosp} />
-              <LabeledInput label="Medical History (Optional)" value={cHist} onChangeText={setCHist} multiline />
-              <TouchableOpacity onPress={() => setCJeEndemic(!cJeEndemic)} style={styles.checkRow}>
-                <View style={[styles.checkbox, cJeEndemic && styles.checkboxChecked]}>
-                  {cJeEndemic ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
-                </View>
-                <Text style={{ flex: 1, fontSize: 12.5, color: COLORS.ink }}>{t(lang, 'jeEndemicDistrict')} (includes JE-1 & JE-2)</Text>
-              </TouchableOpacity>
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setChildModalOpen(false)} style={{ flex: 1 }} />
-                <PrimaryButton label={t(lang, 'save')} onPress={saveChild} style={{ flex: 1 }} />
-              </View>
-            </ScrollView>
-          </View>
+      <FormModal visible={childModalOpen} onRequestClose={() => setChildModalOpen(false)}>
+        <Text style={styles.modalTitle}>{editingChildId ? 'Edit Child Profile' : t(lang, 'addChildProfile')}</Text>
+        <LabeledInput label={`${t(lang, 'childName')} *`} value={cName} onChangeText={setCName} />
+        <LabeledInput label={`${t(lang, 'dob')} *`} value={cDob} onChangeText={setCDob} />
+        <Text style={styles.fieldLabel}>{t(lang, 'gender')}</Text>
+        <View style={styles.chipRow}>
+          {(['female', 'male', 'other'] as const).map((g) => (
+            <TouchableOpacity key={g} onPress={() => setCGender(g)} style={[styles.chip, cGender === g && styles.chipActive]}>
+              <Text style={[styles.chipText, cGender === g && styles.chipTextActive]}>{g}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
-      </Modal>
+        <LabeledInput label={t(lang, 'birthWeight')} value={cWeight} onChangeText={setCWeight} keyboardType="numeric" />
+        <LabeledInput label={t(lang, 'birthHeight')} value={cHeight} onChangeText={setCHeight} keyboardType="numeric" />
+        <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
+        <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
+        <LabeledInput label="Hospital Details" value={cHosp} onChangeText={setCHosp} />
+        <LabeledInput label="Medical History (Optional)" value={cHist} onChangeText={setCHist} multiline />
+        <TouchableOpacity onPress={() => setCJeEndemic(!cJeEndemic)} style={styles.checkRow}>
+          <View style={[styles.checkbox, cJeEndemic && styles.checkboxChecked]}>
+            {cJeEndemic ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
+          </View>
+          <Text style={{ flex: 1, fontSize: 12.5, color: COLORS.ink }}>{t(lang, 'jeEndemicDistrict')} (includes JE-1 & JE-2)</Text>
+        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setChildModalOpen(false)} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'save')} onPress={saveChild} style={{ flex: 1 }} />
+        </View>
+      </FormModal>
 
       {/* CUSTOM VACCINE MODAL */}
-      <Modal visible={customVaxOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalTitle}>{editingVaxId ? 'Edit Custom Vaccine' : t(lang, 'addCustomVaccine')}</Text>
-              <LabeledInput label="Vaccine Name *" value={vName} onChangeText={setVName} placeholder="e.g., Influenza / Typhoid / Chickenpox" />
-              <LabeledInput label="Brand Name (Optional)" value={vBrand} onChangeText={setVBrand} />
-              <LabeledInput label="Recommended Dose Number *" value={vDose} onChangeText={setVDose} />
-              <LabeledInput label="Recommended Vaccination Date (YYYY-MM-DD) *" value={vDate} onChangeText={setVDate} />
-              <LabeledInput label="Child's Age at Vaccination *" value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
-              <LabeledInput label="Reminder Date (YYYY-MM-DD)" value={vRemDate} onChangeText={setVRemDate} />
-              <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />
-              <LabeledInput label="Doctor Name (Optional)" value={vDoc} onChangeText={setVDoc} />
-              <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCustomVaxOpen(false)} style={{ flex: 1 }} />
-                <PrimaryButton label={t(lang, 'save')} onPress={saveCustomVaccine} style={{ flex: 1 }} />
-              </View>
-            </ScrollView>
-          </View>
+      <FormModal visible={customVaxOpen} onRequestClose={() => setCustomVaxOpen(false)}>
+        <Text style={styles.modalTitle}>{editingVaxId ? 'Edit Custom Vaccine' : t(lang, 'addCustomVaccine')}</Text>
+        <LabeledInput label="Vaccine Name *" value={vName} onChangeText={setVName} placeholder="e.g., Influenza / Typhoid / Chickenpox" />
+        <LabeledInput label="Brand Name (Optional)" value={vBrand} onChangeText={setVBrand} />
+        <LabeledInput label="Recommended Dose Number *" value={vDose} onChangeText={setVDose} />
+        <LabeledInput label="Recommended Vaccination Date (YYYY-MM-DD) *" value={vDate} onChangeText={setVDate} />
+        <LabeledInput label="Child's Age at Vaccination *" value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
+        <LabeledInput label="Reminder Date (YYYY-MM-DD)" value={vRemDate} onChangeText={setVRemDate} />
+        <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />
+        <LabeledInput label="Doctor Name (Optional)" value={vDoc} onChangeText={setVDoc} />
+        <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCustomVaxOpen(false)} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'save')} onPress={saveCustomVaccine} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </FormModal>
 
       {/* MARK COMPLETED MODAL */}
-      <Modal visible={Boolean(completeModalVax)} animationType="fade" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t(lang, 'markCompleted')}: {completeModalVax?.vaccineName}</Text>
-            <LabeledInput label={t(lang, 'actualDate')} value={actualDate} onChangeText={setActualDate} />
-            <LabeledInput label="Vaccination Centre / Hospital" value={compClinic} onChangeText={setCompClinic} />
-            <LabeledInput label={t(lang, 'doctorName')} value={compDoc} onChangeText={setCompDoc} />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-              <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCompleteModalVax(null)} style={{ flex: 1 }} />
-              <PrimaryButton label={t(lang, 'save')} onPress={submitCompleteVaccine} style={{ flex: 1 }} />
-            </View>
-          </View>
+      <FormModal visible={Boolean(completeModalVax)} animationType="fade" onRequestClose={() => setCompleteModalVax(null)}>
+        <Text style={styles.modalTitle}>{t(lang, 'markCompleted')}: {completeModalVax?.vaccineName}</Text>
+        <LabeledInput label={t(lang, 'actualDate')} value={actualDate} onChangeText={setActualDate} />
+        <LabeledInput label="Vaccination Centre / Hospital" value={compClinic} onChangeText={setCompClinic} />
+        <LabeledInput label={t(lang, 'doctorName')} value={compDoc} onChangeText={setCompDoc} />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCompleteModalVax(null)} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'save')} onPress={submitCompleteVaccine} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </FormModal>
 
       {/* ADD GROWTH MEASUREMENT MODAL */}
-      <Modal visible={growthOpen} animationType="fade" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t(lang, 'addMeasurement')}</Text>
-            <LabeledInput label="Date (YYYY-MM-DD)" value={gDate} onChangeText={setGDate} />
-            <LabeledInput label="Weight (kg)" value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
-            <LabeledInput label="Height (cm)" value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
-            <LabeledInput label={t(lang, 'notes')} value={gNotes} onChangeText={setGNotes} />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-              <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setGrowthOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label={t(lang, 'save')} onPress={saveGrowth} style={{ flex: 1 }} />
-            </View>
-          </View>
+      <FormModal visible={growthOpen} animationType="fade" onRequestClose={() => setGrowthOpen(false)}>
+        <Text style={styles.modalTitle}>{t(lang, 'addMeasurement')}</Text>
+        <LabeledInput label="Date (YYYY-MM-DD)" value={gDate} onChangeText={setGDate} />
+        <LabeledInput label="Weight (kg)" value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
+        <LabeledInput label="Height (cm)" value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
+        <LabeledInput label={t(lang, 'notes')} value={gNotes} onChangeText={setGNotes} />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setGrowthOpen(false)} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'save')} onPress={saveGrowth} style={{ flex: 1 }} />
         </View>
-      </Modal>
+      </FormModal>
 
       <ConfirmDialog
         visible={Boolean(deleteVaxTargetId)}
@@ -745,7 +726,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         onCancel={() => setDeleteVaxTargetId(null)}
         onConfirm={confirmDeleteCustomVaccine}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

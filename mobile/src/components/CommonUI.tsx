@@ -1,11 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
+  type ScrollViewProps,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
@@ -178,6 +183,97 @@ export function InfoNotice({
   );
 }
 
+export function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const subShow = Keyboard.addListener(showEvent, (e) => {
+      setHeight(e.endCoordinates?.height || 0);
+    });
+    const subHide = Keyboard.addListener(hideEvent, () => {
+      setHeight(0);
+    });
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, []);
+  return height;
+}
+
+export function KeyboardAwareScrollView({
+  children,
+  style,
+  contentContainerStyle,
+  ...props
+}: ScrollViewProps) {
+  const kbHeight = useKeyboardHeight();
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      enabled={Platform.OS !== 'web'}
+    >
+      <ScrollView
+        style={style}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          contentContainerStyle,
+          kbHeight > 0 ? { paddingBottom: 140 } : null,
+        ]}
+        {...props}
+      >
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+export function FormModal({
+  visible,
+  onRequestClose,
+  animationType = 'slide',
+  children,
+}: {
+  visible: boolean;
+  onRequestClose?: () => void;
+  animationType?: 'slide' | 'fade' | 'none';
+  children: React.ReactNode;
+}) {
+  const kbHeight = useKeyboardHeight();
+  return (
+    <Modal
+      visible={visible}
+      animationType={animationType}
+      transparent
+      statusBarTranslucent
+      onRequestClose={onRequestClose}
+    >
+      <View
+        style={[
+          styles.formModalOverlay,
+          {
+            paddingBottom: Math.max(16, kbHeight + 10),
+            justifyContent: kbHeight > 0 ? 'flex-end' : 'center',
+          },
+        ]}
+      >
+        <View style={styles.formModalCard}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export function ConfirmDialog({
   visible,
   title,
@@ -315,5 +411,20 @@ const styles = StyleSheet.create({
   confirmActions: {
     flexDirection: 'row',
     gap: 10,
+  },
+  formModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(30,52,59,0.5)',
+    paddingHorizontal: 14,
+    paddingTop: 32,
+  },
+  formModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.lg,
+    padding: 16,
+    maxHeight: '90%',
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
 });

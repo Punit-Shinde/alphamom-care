@@ -12,7 +12,9 @@ import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, setApiBaseUrl, s
 import {
   Card,
   ConfirmDialog,
+  FormModal,
   InfoNotice,
+  KeyboardAwareScrollView,
   LabeledInput,
   PrimaryButton,
   SectionTitle,
@@ -125,7 +127,7 @@ export function SettingsScreen({
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {statusMsg ? <InfoNotice text={statusMsg} tone="aqua" /> : null}
 
       <Card>
@@ -251,42 +253,38 @@ export function SettingsScreen({
         </View>
       </Modal>
 
-      <Modal visible={restoreOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t(lang, 'restoreBackup')}</Text>
-            <LabeledInput
-              label="Paste Backup JSON"
-              value={restoreJson}
-              onChangeText={setRestoreJson}
-              multiline
-              style={{ minHeight: 140 }}
-              placeholder='{"schemaVersion":"1.0",...}'
-            />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setRestoreOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton
-                label="Restore"
-                onPress={async () => {
-                  try {
-                    const parsed = JSON.parse(restoreJson);
-                    const res = await apiRequest<{ restoredCounts: any }>('/account/restore', {
-                      method: 'POST',
-                      body: parsed,
-                    });
-                    setRestoreOpen(false);
-                    setRestoreJson('');
-                    setStatusMsg(`Backup restored: ${JSON.stringify(res.restoredCounts)}`);
-                  } catch (e) {
-                    setStatusMsg(e instanceof Error ? e.message : 'Invalid backup JSON');
-                  }
-                }}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </View>
+      <FormModal visible={restoreOpen} onRequestClose={() => setRestoreOpen(false)}>
+        <Text style={styles.modalTitle}>{t(lang, 'restoreBackup')}</Text>
+        <LabeledInput
+          label="Paste Backup JSON"
+          value={restoreJson}
+          onChangeText={setRestoreJson}
+          multiline
+          style={{ minHeight: 140 }}
+          placeholder='{"schemaVersion":"1.0",...}'
+        />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setRestoreOpen(false)} style={{ flex: 1 }} />
+          <PrimaryButton
+            label="Restore"
+            onPress={async () => {
+              try {
+                const parsed = JSON.parse(restoreJson);
+                const res = await apiRequest<{ restoredCounts: any }>('/account/restore', {
+                  method: 'POST',
+                  body: parsed,
+                });
+                setRestoreOpen(false);
+                setRestoreJson('');
+                setStatusMsg(`Backup restored: ${JSON.stringify(res.restoredCounts)}`);
+              } catch (e) {
+                setStatusMsg(e instanceof Error ? e.message : 'Invalid backup JSON');
+              }
+            }}
+            style={{ flex: 1 }}
+          />
         </View>
-      </Modal>
+      </FormModal>
 
       <ConfirmDialog
         visible={deleteAccOpen}
@@ -297,7 +295,7 @@ export function SettingsScreen({
         onCancel={() => setDeleteAccOpen(false)}
         onConfirm={executeDeleteAccount}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

@@ -11,6 +11,7 @@ import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
   InfoNotice,
+  KeyboardAwareScrollView,
   LabeledInput,
   PillBadge,
   PrimaryButton,
@@ -491,7 +492,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
   const latestTransferCycle = ivfCycles.find((c) => c.embryoTransferDate || c.transferType !== 'none') || ivfCycles[0];
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Sub-navigation pills */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -872,7 +873,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <AppointmentsManager lang={lang} defaultType="Pregnancy Checkups" onChanged={loadAll} />
         </>
       ) : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
