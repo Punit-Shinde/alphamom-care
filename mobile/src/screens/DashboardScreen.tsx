@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
-  AlphaMomLogo,
+  AlphaMomEmblem,
   Card,
   InfoNotice,
   PillBadge,
@@ -98,7 +98,7 @@ export function DashboardScreen({
       <View style={styles.heroCard}>
         <View style={styles.heroTop}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-            <AlphaMomLogo size={48} />
+            <AlphaMomEmblem size={48} />
             <View style={{ flex: 1 }}>
               <Text style={styles.greeting}>
                 {t(lang, 'goodMorning')}, {user?.fullName || 'Mom'}
