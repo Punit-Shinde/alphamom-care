@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { apiRequest, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, setAuthToken, type AppMode } from '../api/client';
 import {
   AlphaMomLogo,
@@ -138,6 +139,34 @@ export function AuthScreen({
 
   return (
     <View style={[styles.container, { paddingTop: topInset, paddingBottom: bottomInset }]}>
+      {/* Soft Pastel Gradient Background matching the AlphaMom Care App Icon */}
+      <Svg
+        style={StyleSheet.absoluteFillObject}
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        pointerEvents="none"
+      >
+        <Defs>
+          <LinearGradient id="authBgMain" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#B8E7E4" />
+            <Stop offset="0.45" stopColor="#E6F6F4" />
+            <Stop offset="0.75" stopColor="#FBE6EA" />
+            <Stop offset="1" stopColor="#FFE4CE" />
+          </LinearGradient>
+          <RadialGradient id="authPinkGlow" cx="85%" cy="18%" r="55%">
+            <Stop offset="0" stopColor="#FADADD" stopOpacity="0.85" />
+            <Stop offset="1" stopColor="#FADADD" stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="authCreamGlow" cx="18%" cy="82%" r="60%">
+            <Stop offset="0" stopColor="#FFF9F4" stopOpacity="0.9" />
+            <Stop offset="1" stopColor="#FFF9F4" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#authBgMain)" />
+        <Rect x="0" y="0" width="100" height="100" fill="url(#authPinkGlow)" />
+        <Rect x="0" y="0" width="100" height="100" fill="url(#authCreamGlow)" />
+      </Svg>
+
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -151,7 +180,9 @@ export function AuthScreen({
         >
           <View style={styles.centerWrap}>
             <View style={styles.brandHeader}>
-              <AlphaMomLogo size={74} />
+              <View style={styles.logoHalo}>
+                <AlphaMomLogo size={76} />
+              </View>
               <Text style={styles.brandTitle}>{t(lang, 'appName')}</Text>
               <Text style={styles.brandTagline}>{t(lang, 'tagline')}</Text>
             </View>
@@ -362,7 +393,17 @@ export function AuthScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: '#E6F6F4' },
+  logoHalo: {
+    padding: 3,
+    borderRadius: 23,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    shadowColor: '#2B6E70',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 14,
+    elevation: 4,
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
