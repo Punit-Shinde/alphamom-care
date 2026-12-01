@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+backend/data/*.sqlite*
+backend/dist/
+backend/.env
+mobile/dist/
+mobile/.expo/
+*.log
+.DS_Store

@@ -1,0 +1,144 @@
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { handleOfflineRequest } from '../offline/offlineApi';
+
+const TOKEN_KEY = 'alphamom_auth_token';
+const LANG_KEY = 'alphamom_language';
+const API_URL_KEY = 'alphamom_api_url';
+const APP_MODE_KEY = 'alphamom_app_mode';
+
+export type AppMode = 'offline' | 'server';
+
+export async function getAppMode(): Promise<AppMode> {
+  const custom = await getStoredValue(APP_MODE_KEY);
+  if (custom === 'server' || custom === 'offline') return custom;
+  return 'offline';
+}
+
+export async function setAppMode(mode: AppMode): Promise<void> {
+  return setStoredValue(APP_MODE_KEY, mode);
+}
+
+export function getDefaultApiUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (envUrl) return envUrl.replace(/\/+$/, '');
+  const port = process.env.EXPO_PUBLIC_API_PORT || '4500';
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    return `http://${window.location.hostname}:${port}/api`;
+  }
+  if (Platform.OS === 'android') {
+    return `http://10.0.2.2:${port}/api`;
+  }
+  return `http://localhost:${port}/api`;
+}
+
+export async function getStoredValue(key: string): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+  return SecureStore.getItemAsync(key);
+}
+
+export async function setStoredValue(key: string, value: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // ignore storage quota errors
+    }
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+}
+
+export async function removeStoredValue(key: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  await SecureStore.deleteItemAsync(key);
+}
+
+export async function getAuthToken(): Promise<string | null> {
+  return getStoredValue(TOKEN_KEY);
+}
+
+export async function setAuthToken(token: string): Promise<void> {
+  return setStoredValue(TOKEN_KEY, token);
+}
+
+export async function clearAuthToken(): Promise<void> {
+  return removeStoredValue(TOKEN_KEY);
+}
+
+export async function getApiBaseUrl(): Promise<string> {
+  const custom = await getStoredValue(API_URL_KEY);
+  return custom || getDefaultApiUrl();
+}
+
+export async function setApiBaseUrl(url: string): Promise<void> {
+  return setStoredValue(API_URL_KEY, url.replace(/\/+$/, ''));
+}
+
+export async function getStoredLanguage(): Promise<'en' | 'hi' | 'mr'> {
+  const val = await getStoredValue(LANG_KEY);
+  if (val === 'hi' || val === 'mr' || val === 'en') return val;
+  return 'en';
+}
+
+export async function setStoredLanguage(lang: 'en' | 'hi' | 'mr'): Promise<void> {
+  return setStoredValue(LANG_KEY, lang);
+}
+
+export async function apiRequest<T = any>(
+  path: string,
+  options: { method?: string; body?: unknown; skipAuth?: boolean } = {}
+): Promise<T> {
+  const mode = await getAppMode();
+  const token = options.skipAuth ? null : await getAuthToken();
+
+  if (mode === 'offline') {
+    return handleOfflineRequest<T>(path, {
+      method: options.method,
+      body: options.body,
+      token,
+    });
+  }
+
+  const baseUrl = await getApiBaseUrl();
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: options.method || 'GET',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  const text = await res.text();
+  let data: any = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { error: text || 'Unexpected server response' };
+  }
+
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+
+  return data as T;
+}

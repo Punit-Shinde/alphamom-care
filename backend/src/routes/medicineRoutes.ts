@@ -1,0 +1,621 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import {
+  decryptText,
+  encryptText,
+  hashMobile,
+  maskMobile,
+  normalizeIndianMobile,
+} from '../security.js';
+import { getTodayIstDate } from '../services/dateUtils.js';
+import {
+  ALLOWED_FOOD_INSTRUCTIONS,
+  ALLOWED_FREQUENCY_TYPES,
+  formatFoodInstructionLabel,
+  MISSED_DOSE_SAFETY_MESSAGE,
+  syncMedicineDoses,
+  validateFrequencyAndTimes,
+  type FoodInstruction,
+  type FrequencyType,
+} from '../services/medicineScheduler.js';
+import { dispatchFamilyAlertIfAuthorized } from '../services/notificationEngine.js';
+
+const medicineFormEnum = z.enum([
+  'Tablet',
+  'Capsule',
+  'Syrup',
+  'Injection',
+  'Drops',
+  'Powder',
+  'Sachet',
+  'Other',
+]);
+
+const createMedicineSchema = z.object({
+  medicineName: z.string().min(1, 'Medicine name is required').max(150),
+  brandName: z.string().max(150).optional().default(''),
+  category: z.string().max(100).optional().default(''),
+  strength: z.string().min(1, 'Medicine strength is required').max(80),
+  form: medicineFormEnum,
+  customForm: z.string().max(80).optional().default(''),
+  quantityValue: z.string().min(1, 'Quantity is required').max(30),
+  quantityUnit: z.string().min(1, 'Quantity unit is required').max(40),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  foodInstruction: z.enum(ALLOWED_FOOD_INSTRUCTIONS),
+  frequencyType: z.enum(ALLOWED_FREQUENCY_TYPES),
+  frequencyConfig: z
+    .object({
+      weekdays: z.array(z.number().int().min(0).max(6)).optional(),
+      intervalDays: z.number().int().min(1).max(365).optional(),
+      intervalHours: z.number().int().min(1).max(168).optional(),
+      monthDays: z.array(z.number().int().min(1).max(31)).optional(),
+      customDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
+      activeDays: z.number().int().min(1).max(180).optional(),
+      restDays: z.number().int().min(1).max(60).optional(),
+    })
+    .optional()
+    .default({}),
+  reminderTimes: z.array(z.string().regex(/^\d{2}:\d{2}$/)).min(1),
+  doctorName: z.string().max(150).optional().default(''),
+  notes: z.string().max(1000).optional().default(''),
+  journeyContext: z
+    .enum(['general', 'pre_pregnancy', 'ivf', 'post_transfer', 'iui', 'pregnancy', 'child_care'])
+    .optional()
+    .default('general'),
+});
+
+export function createMedicineRouter(db: DatabaseSync) {
+  const router = Router();
+  router.use(requireAuth(db));
+
+  router.get('/medicines', (req: AuthenticatedRequest, res) => {
+    const uid = req.userId!;
+    const rows = db
+      .prepare('SELECT * FROM medicines WHERE user_id = ? ORDER BY created_at DESC')
+      .all(uid) as Array<Record<string, unknown>>;
+
+    const today = getTodayIstDate();
+    const formatted = rows.map((r) => {
+      const m = formatMedicineRow(r);
+      if (m.status === 'active' && m.endDate < today) {
+        db.prepare(`UPDATE medicines SET status = 'completed', updated_at = ? WHERE id = ?`).run(new Date().toISOString(), m.id);
+        m.status = 'completed';
+      }
+      return m;
+    });
+
+    return res.json({
+      active: formatted.filter((m) => m.status === 'active'),
+      paused: formatted.filter((m) => m.status === 'paused'),
+      completedOrDiscontinued: formatted.filter((m) => m.status === 'completed' || m.status === 'discontinued'),
+      all: formatted,
+    });
+  });
+
+  router.post('/medicines', (req: AuthenticatedRequest, res) => {
+    try {
+      const p = createMedicineSchema.parse(req.body);
+      if (p.form === 'Other' && !p.customForm.trim()) {
+        return res.status(400).json({ error: 'Please specify the custom medicine form when selecting Other.' });
+      }
+      validateFrequencyAndTimes({
+        startDate: p.startDate,
+        endDate: p.endDate,
+        frequencyType: p.frequencyType,
+        frequencyConfig: p.frequencyConfig,
+        reminderTimes: p.reminderTimes,
+      });
+
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+
+      db.prepare(
+        `INSERT INTO medicines (
+          id, user_id, medicine_name, brand_name, category, strength, form, custom_form,
+          quantity_value, quantity_unit, start_date, end_date, food_instruction,
+          frequency_type, frequency_config_json, reminder_times_json, doctor_name,
+          notes_encrypted, status, journey_context, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+      ).run(
+        id,
+        req.userId!,
+        p.medicineName.trim(),
+        p.brandName.trim(),
+        p.category.trim(),
+        p.strength.trim(),
+        p.form,
+        p.customForm.trim(),
+        p.quantityValue.trim(),
+        p.quantityUnit.trim(),
+        p.startDate,
+        p.endDate,
+        p.foodInstruction,
+        p.frequencyType,
+        JSON.stringify(p.frequencyConfig),
+        JSON.stringify([...new Set(p.reminderTimes)].sort()),
+        p.doctorName.trim(),
+        encryptText(p.notes.trim()),
+        p.journeyContext,
+        now,
+        now
+      );
+
+      syncMedicineDoses(db, id, p.startDate);
+
+      const created = db.prepare('SELECT * FROM medicines WHERE id = ?').get(id) as Record<string, unknown>;
+      const upcomingDoses = db
+        .prepare('SELECT * FROM medicine_doses WHERE medicine_id = ? ORDER BY scheduled_date ASC, scheduled_time ASC LIMIT 20')
+        .all(id);
+
+      return res.status(201).json({
+        medicine: formatMedicineRow(created),
+        upcomingDoses,
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create medicine' });
+    }
+  });
+
+  router.put('/medicines/:id', (req: AuthenticatedRequest, res) => {
+    try {
+      const existing = db
+        .prepare('SELECT * FROM medicines WHERE id = ? AND user_id = ?')
+        .get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
+      if (!existing) return res.status(404).json({ error: 'Medicine not found' });
+
+      const p = createMedicineSchema.partial().parse(req.body);
+      const nextForm = p.form ?? String(existing.form);
+      const nextCustomForm = p.customForm !== undefined ? p.customForm : String(existing.custom_form);
+      if (nextForm === 'Other' && !nextCustomForm.trim()) {
+        return res.status(400).json({ error: 'Custom medicine form is required when Other is selected.' });
+      }
+
+      const startDate = p.startDate ?? String(existing.start_date);
+      const endDate = p.endDate ?? String(existing.end_date);
+      const frequencyType = (p.frequencyType ?? String(existing.frequency_type)) as FrequencyType;
+      const frequencyConfig = p.frequencyConfig ?? JSON.parse(String(existing.frequency_config_json || '{}'));
+      const reminderTimes = p.reminderTimes ?? JSON.parse(String(existing.reminder_times_json || '[]'));
+
+      validateFrequencyAndTimes({
+        startDate,
+        endDate,
+        frequencyType,
+        frequencyConfig,
+        reminderTimes,
+      });
+
+      const now = new Date().toISOString();
+      db.prepare(
+        `UPDATE medicines SET
+          medicine_name = ?, brand_name = ?, category = ?, strength = ?, form = ?, custom_form = ?,
+          quantity_value = ?, quantity_unit = ?, start_date = ?, end_date = ?, food_instruction = ?,
+          frequency_type = ?, frequency_config_json = ?, reminder_times_json = ?, doctor_name = ?,
+          notes_encrypted = ?, journey_context = ?, updated_at = ?
+         WHERE id = ? AND user_id = ?`
+      ).run(
+        p.medicineName ?? String(existing.medicine_name),
+        p.brandName ?? String(existing.brand_name),
+        p.category ?? String(existing.category),
+        p.strength ?? String(existing.strength),
+        nextForm,
+        nextCustomForm,
+        p.quantityValue ?? String(existing.quantity_value),
+        p.quantityUnit ?? String(existing.quantity_unit),
+        startDate,
+        endDate,
+        p.foodInstruction ?? String(existing.food_instruction),
+        frequencyType,
+        JSON.stringify(frequencyConfig),
+        JSON.stringify([...new Set(reminderTimes)].sort()),
+        p.doctorName ?? String(existing.doctor_name),
+        p.notes !== undefined ? encryptText(p.notes) : (existing.notes_encrypted as string | null),
+        p.journeyContext ?? String(existing.journey_context),
+        now,
+        String(req.params.id),
+        req.userId!
+      );
+
+      const syncFrom = startDate > getTodayIstDate() ? startDate : getTodayIstDate();
+      syncMedicineDoses(db, String(req.params.id), syncFrom);
+
+      const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+      return res.json({ medicine: formatMedicineRow(updated) });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update medicine' });
+    }
+  });
+
+  router.post('/medicines/:id/pause', (req: AuthenticatedRequest, res) => {
+    const med = db.prepare('SELECT * FROM medicines WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!);
+    if (!med) return res.status(404).json({ error: 'Medicine not found' });
+
+    const now = new Date().toISOString();
+    db.prepare(`UPDATE medicines SET status = 'paused', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
+    syncMedicineDoses(db, String(req.params.id), getTodayIstDate());
+
+    const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    return res.json({ medicine: formatMedicineRow(updated) });
+  });
+
+  router.post('/medicines/:id/resume', (req: AuthenticatedRequest, res) => {
+    const med = db.prepare('SELECT * FROM medicines WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
+    if (!med) return res.status(404).json({ error: 'Medicine not found' });
+
+    const now = new Date().toISOString();
+    db.prepare(`UPDATE medicines SET status = 'active', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
+    const fromDate = String(med.start_date) > getTodayIstDate() ? String(med.start_date) : getTodayIstDate();
+    syncMedicineDoses(db, String(req.params.id), fromDate);
+
+    const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    return res.json({ medicine: formatMedicineRow(updated) });
+  });
+
+  router.post('/medicines/:id/discontinue', (req: AuthenticatedRequest, res) => {
+    const med = db.prepare('SELECT * FROM medicines WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!);
+    if (!med) return res.status(404).json({ error: 'Medicine not found' });
+
+    const now = new Date().toISOString();
+    db.prepare(`UPDATE medicines SET status = 'discontinued', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
+    syncMedicineDoses(db, String(req.params.id), getTodayIstDate());
+
+    const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+    return res.json({ medicine: formatMedicineRow(updated) });
+  });
+
+  router.delete('/medicines/:id', (req: AuthenticatedRequest, res) => {
+    const med = db.prepare('SELECT id FROM medicines WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!);
+    if (!med) return res.status(404).json({ error: 'Medicine not found' });
+
+    // Cancel all queued/sent medicine notifications and delete medicine (cascades future doses)
+    db.prepare(`DELETE FROM notification_logs WHERE ref_id = ? AND category = 'medicine'`).run(String(req.params.id));
+    db.prepare('DELETE FROM medicines WHERE id = ? AND user_id = ?').run(String(req.params.id), req.userId!);
+    return res.json({ ok: true, cancelledNotifications: true });
+  });
+
+  router.get('/medicines/doses/today', (req: AuthenticatedRequest, res) => {
+    const targetDate = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+      ? req.query.date
+      : getTodayIstDate();
+
+    const rows = db
+      .prepare(
+        `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form,
+                m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context
+         FROM medicine_doses d
+         JOIN medicines m ON m.id = d.medicine_id
+         WHERE d.user_id = ? AND d.scheduled_date = ?
+         ORDER BY d.scheduled_time ASC`
+      )
+      .all(req.userId!, targetDate) as Array<Record<string, unknown>>;
+
+    return res.json({
+      date: targetDate,
+      doses: rows.map(formatDoseRow),
+    });
+  });
+
+  router.get('/medicines/history', (req: AuthenticatedRequest, res) => {
+    const limit = Math.min(200, Math.max(10, Number(req.query.limit || 100)));
+    const rows = db
+      .prepare(
+        `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form,
+                m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context
+         FROM medicine_doses d
+         JOIN medicines m ON m.id = d.medicine_id
+         WHERE d.user_id = ?
+         ORDER BY d.scheduled_date DESC, d.scheduled_time DESC
+         LIMIT ?`
+      )
+      .all(req.userId!, limit) as Array<Record<string, unknown>>;
+
+    return res.json({ history: rows.map(formatDoseRow) });
+  });
+
+  router.post('/medicines/doses/:doseId/action', (req: AuthenticatedRequest, res) => {
+    const schema = z.object({
+      action: z.enum(['taken', 'snooze', 'skip', 'missed']),
+      snoozeMinutes: z.number().int().min(5).max(120).optional().default(15),
+      notes: z.string().max(300).optional(),
+    });
+    try {
+      const parsed = schema.parse(req.body);
+      const dose = db
+        .prepare(
+          `SELECT d.*, m.medicine_name
+           FROM medicine_doses d
+           JOIN medicines m ON m.id = d.medicine_id
+           WHERE d.id = ? AND d.user_id = ?`
+        )
+        .get(String(req.params.doseId), req.userId!) as Record<string, unknown> | undefined;
+
+      if (!dose) return res.status(404).json({ error: 'Medicine dose not found' });
+      const now = new Date();
+      const nowIso = now.toISOString();
+
+      if (parsed.action === 'snooze') {
+        const snoozeUntil = new Date(now.getTime() + parsed.snoozeMinutes * 60_000).toISOString();
+        db.prepare(
+          `UPDATE medicine_doses SET status = 'snoozed', snooze_until = ?, action_at = ?, notes = ?, updated_at = ? WHERE id = ?`
+        ).run(snoozeUntil, nowIso, parsed.notes || '', nowIso, String(req.params.doseId));
+      } else {
+        const mapped = parsed.action === 'skip' ? 'skipped' : parsed.action;
+        db.prepare(
+          `UPDATE medicine_doses SET status = ?, snooze_until = NULL, action_at = ?, notes = ?, updated_at = ? WHERE id = ?`
+        ).run(mapped, nowIso, parsed.notes || '', nowIso, String(req.params.doseId));
+
+        if (mapped === 'missed') {
+          dispatchFamilyAlertIfAuthorized(
+            db,
+            req.userId!,
+            String(dose.medicine_id),
+            String(dose.id),
+            'missed_dose',
+            `Missed medicine dose (${String(dose.scheduled_date)} ${String(dose.scheduled_time)}): ${String(dose.medicine_name)}.`
+          );
+        }
+      }
+
+      const updated = db
+        .prepare(
+          `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form,
+                  m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context
+           FROM medicine_doses d
+           JOIN medicines m ON m.id = d.medicine_id
+           WHERE d.id = ?`
+        )
+        .get(String(req.params.doseId)) as Record<string, unknown>;
+
+      return res.json({
+        dose: formatDoseRow(updated),
+        ...(parsed.action === 'missed' || parsed.action === 'skip'
+          ? { safetyGuidance: MISSED_DOSE_SAFETY_MESSAGE }
+          : {}),
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update dose action' });
+    }
+  });
+
+  // ---------------- H. FAMILY MEDICINE REMINDER ----------------
+  router.get('/family', (req: AuthenticatedRequest, res) => {
+    const uid = req.userId!;
+    const outgoing = db
+      .prepare('SELECT * FROM family_links WHERE patient_user_id = ? AND status != ? ORDER BY created_at DESC')
+      .all(uid, 'revoked') as Array<Record<string, unknown>>;
+
+    const user = db.prepare('SELECT mobile_hash FROM users WHERE id = ?').get(uid) as { mobile_hash: string };
+    const incoming = db
+      .prepare(
+        `SELECT fl.*, u.full_name AS patient_name
+         FROM family_links fl
+         JOIN users u ON u.id = fl.patient_user_id
+         WHERE fl.family_mobile_hash = ? AND fl.status != 'revoked'
+         ORDER BY fl.created_at DESC`
+      )
+      .all(user.mobile_hash) as Array<Record<string, unknown>>;
+
+    const alerts = db
+      .prepare(
+        `SELECT fa.*
+         FROM family_alerts fa
+         JOIN family_links fl ON fl.id = fa.family_link_id
+         WHERE fl.family_mobile_hash = ? AND fl.status = 'accepted' AND fl.patient_permission_granted = 1
+         ORDER BY fa.created_at DESC
+         LIMIT 50`
+      )
+      .all(user.mobile_hash);
+
+    return res.json({
+      caregivers: outgoing.map((l) => ({
+        id: String(l.id),
+        familyName: String(l.family_name),
+        relationship: String(l.relationship),
+        familyMobileMasked: maskMobile(decryptText(l.family_mobile_encrypted as string | null) || ''),
+        status: String(l.status),
+        patientPermissionGranted: Boolean(l.patient_permission_granted),
+        permissions: JSON.parse(String(l.permissions_json || '{}')),
+        createdAt: l.created_at,
+      })),
+      monitoringPatients: incoming.map((l) => ({
+        id: String(l.id),
+        patientName: String(l.patient_name),
+        relationship: String(l.relationship),
+        status: String(l.status),
+        patientPermissionGranted: Boolean(l.patient_permission_granted),
+        permissions: JSON.parse(String(l.permissions_json || '{}')),
+      })),
+      alerts,
+    });
+  });
+
+  router.post('/family/invite', (req: AuthenticatedRequest, res) => {
+    const schema = z.object({
+      familyMobile: z.string().min(10).max(20),
+      familyName: z.string().min(1).max(100),
+      relationship: z.string().min(1).max(60),
+      patientPermissionGranted: z.boolean(),
+      permissions: z
+        .object({
+          missedMedicineAlerts: z.boolean().default(true),
+          unconfirmedDoseAlerts: z.boolean().default(true),
+          shareMedicineNames: z.boolean().default(false),
+        })
+        .default({ missedMedicineAlerts: true, unconfirmedDoseAlerts: true, shareMedicineNames: false }),
+    });
+    try {
+      const p = schema.parse(req.body);
+      if (!p.patientPermissionGranted) {
+        return res.status(400).json({
+          error: 'Explicit patient permission is required before sharing medicine alerts with a family member.',
+        });
+      }
+      const normalized = normalizeIndianMobile(p.familyMobile);
+      const mHash = hashMobile(normalized);
+      const inviteCode = String(crypto.randomInt(100000, 999999));
+      const inviteCodeHash = crypto.createHash('sha256').update(inviteCode).digest('hex');
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+
+      db.prepare(
+        `INSERT INTO family_links (
+          id, patient_user_id, family_mobile_hash, family_mobile_encrypted, family_name,
+          relationship, invite_code_hash, status, permissions_json, patient_permission_granted, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`
+      ).run(
+        id,
+        req.userId!,
+        mHash,
+        encryptText(normalized),
+        p.familyName.trim(),
+        p.relationship.trim(),
+        inviteCodeHash,
+        JSON.stringify(p.permissions),
+        1,
+        now,
+        now
+      );
+
+      return res.status(201).json({
+        id,
+        inviteCode,
+        familyMobileMasked: maskMobile(normalized),
+        status: 'pending',
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to invite family member' });
+    }
+  });
+
+  router.post('/family/:id/accept', (req: AuthenticatedRequest, res) => {
+    const schema = z.object({ inviteCode: z.string().regex(/^\d{6}$/).optional() });
+    try {
+      const p = schema.parse(req.body || {});
+      const link = db.prepare('SELECT * FROM family_links WHERE id = ?').get(String(req.params.id)) as Record<string, unknown> | undefined;
+      if (!link || link.status === 'revoked') return res.status(404).json({ error: 'Invitation not found' });
+
+      const user = db.prepare('SELECT mobile_hash FROM users WHERE id = ?').get(req.userId!) as { mobile_hash: string };
+      if (user.mobile_hash !== String(link.family_mobile_hash)) {
+        return res.status(403).json({ error: 'Only the invited mobile number can accept this invitation.' });
+      }
+      if (p.inviteCode) {
+        const providedHash = crypto.createHash('sha256').update(p.inviteCode).digest('hex');
+        if (providedHash !== String(link.invite_code_hash)) {
+          return res.status(401).json({ error: 'Invalid invitation code.' });
+        }
+      }
+
+      const now = new Date().toISOString();
+      db.prepare(`UPDATE family_links SET status = 'accepted', accepted_by_user_id = ?, updated_at = ? WHERE id = ?`).run(
+        req.userId!,
+        now,
+        String(req.params.id)
+      );
+      return res.json({ ok: true, status: 'accepted' });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to accept invitation' });
+    }
+  });
+
+  router.put('/family/:id/permissions', (req: AuthenticatedRequest, res) => {
+    const schema = z.object({
+      patientPermissionGranted: z.boolean().optional(),
+      permissions: z
+        .object({
+          missedMedicineAlerts: z.boolean().optional(),
+          unconfirmedDoseAlerts: z.boolean().optional(),
+          shareMedicineNames: z.boolean().optional(),
+        })
+        .optional(),
+    });
+    try {
+      const p = schema.parse(req.body);
+      const link = db
+        .prepare('SELECT * FROM family_links WHERE id = ? AND patient_user_id = ?')
+        .get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
+      if (!link) return res.status(404).json({ error: 'Family link not found' });
+
+      const currentPerms = JSON.parse(String(link.permissions_json || '{}'));
+      const nextPerms = p.permissions ? { ...currentPerms, ...p.permissions } : currentPerms;
+      const nextConsent =
+        p.patientPermissionGranted !== undefined ? (p.patientPermissionGranted ? 1 : 0) : Number(link.patient_permission_granted);
+
+      db.prepare(
+        `UPDATE family_links SET permissions_json = ?, patient_permission_granted = ?, updated_at = ? WHERE id = ?`
+      ).run(JSON.stringify(nextPerms), nextConsent, new Date().toISOString(), String(req.params.id));
+
+      return res.json({ ok: true, permissions: nextPerms, patientPermissionGranted: Boolean(nextConsent) });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update privacy settings' });
+    }
+  });
+
+  router.delete('/family/:id', (req: AuthenticatedRequest, res) => {
+    const info = db
+      .prepare(`UPDATE family_links SET status = 'revoked', patient_permission_granted = 0, updated_at = ? WHERE id = ? AND patient_user_id = ?`)
+      .run(new Date().toISOString(), String(req.params.id), req.userId!);
+    if (!info.changes) return res.status(404).json({ error: 'Family link not found' });
+    return res.json({ ok: true, status: 'revoked' });
+  });
+
+  return router;
+}
+
+function formatMedicineRow(row: Record<string, unknown>) {
+  const form = String(row.form);
+  const customForm = String(row.custom_form || '');
+  const foodInstruction = String(row.food_instruction) as FoodInstruction;
+  return {
+    id: String(row.id),
+    medicineName: String(row.medicine_name),
+    brandName: String(row.brand_name || ''),
+    category: String(row.category || ''),
+    strength: String(row.strength),
+    form,
+    customForm,
+    displayForm: form === 'Other' && customForm ? customForm : form,
+    quantityValue: String(row.quantity_value),
+    quantityUnit: String(row.quantity_unit),
+    startDate: String(row.start_date),
+    endDate: String(row.end_date),
+    foodInstruction,
+    foodInstructionLabel: formatFoodInstructionLabel(foodInstruction),
+    frequencyType: String(row.frequency_type),
+    frequencyConfig: JSON.parse(String(row.frequency_config_json || '{}')),
+    reminderTimes: JSON.parse(String(row.reminder_times_json || '[]')),
+    doctorName: String(row.doctor_name || ''),
+    notes: decryptText(row.notes_encrypted as string | null) || '',
+    status: String(row.status),
+    journeyContext: String(row.journey_context || 'general'),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function formatDoseRow(row: Record<string, unknown>) {
+  const form = String(row.form);
+  const customForm = String(row.custom_form || '');
+  const foodInstruction = String(row.food_instruction) as FoodInstruction;
+  return {
+    id: String(row.id),
+    medicineId: String(row.medicine_id),
+    medicineName: String(row.medicine_name),
+    brandName: String(row.brand_name || ''),
+    strength: String(row.strength || ''),
+    form: form === 'Other' && customForm ? customForm : form,
+    quantity: `${String(row.quantity_value)} ${String(row.quantity_unit)}`,
+    foodInstruction,
+    foodInstructionLabel: formatFoodInstructionLabel(foodInstruction),
+    scheduledDate: String(row.scheduled_date),
+    scheduledTime: String(row.scheduled_time),
+    scheduledAt: String(row.scheduled_at),
+    status: String(row.status),
+    actionAt: row.action_at,
+    snoozeUntil: row.snooze_until,
+    notes: String(row.notes || ''),
+    medicineStatus: String(row.medicine_status || 'active'),
+  };
+}

@@ -1,0 +1,281 @@
+import crypto from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { addDays, diffDays, getNowIstTime, getTodayIstDate } from './dateUtils.js';
+import { formatFoodInstructionLabel, type FoodInstruction } from './medicineScheduler.js';
+
+export interface NotificationTickResult {
+  queuedMedicines: number;
+  followUpAlerts: number;
+  missedMarked: number;
+  familyAlertsCreated: number;
+  appointmentAlerts: number;
+  vaccinationAlerts: number;
+}
+
+export function runNotificationTick(
+  db: DatabaseSync,
+  nowDate = getTodayIstDate(),
+  nowTime = getNowIstTime()
+): NotificationTickResult {
+  const nowIso = new Date().toISOString();
+  const result: NotificationTickResult = {
+    queuedMedicines: 0,
+    followUpAlerts: 0,
+    missedMarked: 0,
+    familyAlertsCreated: 0,
+    appointmentAlerts: 0,
+    vaccinationAlerts: 0,
+  };
+
+  // 1. Due medicine doses for today at or before nowTime
+  const dueDoses = db
+    .prepare(
+      `SELECT d.*, m.medicine_name, m.quantity_value, m.quantity_unit, m.form, m.custom_form, m.food_instruction, m.status AS med_status
+       FROM medicine_doses d
+       JOIN medicines m ON m.id = d.medicine_id
+       WHERE d.scheduled_date = ?
+         AND d.scheduled_time <= ?
+         AND d.status IN ('pending', 'snoozed')
+         AND m.status = 'active'`
+    )
+    .all(nowDate, nowTime) as Array<Record<string, unknown>>;
+
+  const insertNotif = db.prepare(`
+    INSERT OR IGNORE INTO notification_logs (
+      id, user_id, category, ref_id, dedupe_key, title, body, payload_json, scheduled_for, delivered_at, status, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?)
+  `);
+
+  for (const dose of dueDoses) {
+    if (dose.status === 'snoozed' && dose.snooze_until && String(dose.snooze_until) > nowIso) {
+      continue;
+    }
+    const formLabel = dose.form === 'Other' && dose.custom_form ? String(dose.custom_form) : String(dose.form);
+    const foodLabel = formatFoodInstructionLabel(String(dose.food_instruction) as FoodInstruction);
+    const title = `Medicine Reminder: ${String(dose.medicine_name)}`;
+    const body = `${String(dose.quantity_value)} ${String(dose.quantity_unit)} (${formLabel}) • ${String(dose.scheduled_time)} • ${foodLabel}`;
+    const dedupe = `med:${String(dose.id)}:due`;
+
+    const info = insertNotif.run(
+      crypto.randomUUID(),
+      String(dose.user_id),
+      'medicine',
+      String(dose.medicine_id),
+      dedupe,
+      title,
+      body,
+      JSON.stringify({
+        doseId: dose.id,
+        medicineId: dose.medicine_id,
+        medicineName: dose.medicine_name,
+        quantity: `${dose.quantity_value} ${dose.quantity_unit}`,
+        form: formLabel,
+        scheduledTime: dose.scheduled_time,
+        foodInstruction: foodLabel,
+        actions: ['taken', 'snooze', 'skip', 'missed'],
+      }),
+      String(dose.scheduled_at),
+      nowIso,
+      nowIso
+    );
+    if (info.changes > 0) result.queuedMedicines += 1;
+
+    // Follow-up alert if unconfirmed > 30 mins after scheduled_time
+    const [sh, sm] = String(dose.scheduled_time).split(':').map(Number);
+    const [nh, nm] = nowTime.split(':').map(Number);
+    const minutesLate = nh * 60 + nm - (sh * 60 + sm);
+    if (minutesLate >= 30 && Number(dose.follow_up_sent) === 0) {
+      const followDedupe = `med:${String(dose.id)}:followup`;
+      const fInfo = insertNotif.run(
+        crypto.randomUUID(),
+        String(dose.user_id),
+        'medicine',
+        String(dose.medicine_id),
+        followDedupe,
+        `Unconfirmed Dose: ${String(dose.medicine_name)}`,
+        `Scheduled at ${String(dose.scheduled_time)} (${foodLabel}). Tap Taken, Snooze, or Skip. Never double dose.`,
+        JSON.stringify({ doseId: dose.id, medicineId: dose.medicine_id, isFollowUp: true }),
+        nowIso,
+        nowIso,
+        nowIso
+      );
+      if (fInfo.changes > 0) {
+        result.followUpAlerts += 1;
+        db.prepare('UPDATE medicine_doses SET follow_up_sent = 1, updated_at = ? WHERE id = ?').run(nowIso, String(dose.id));
+        result.familyAlertsCreated += dispatchFamilyAlertIfAuthorized(
+          db,
+          String(dose.user_id),
+          String(dose.medicine_id),
+          String(dose.id),
+          'unconfirmed_dose',
+          `Unconfirmed medicine dose (${String(dose.scheduled_time)}): ${String(dose.medicine_name)}`
+        );
+      }
+    }
+  }
+
+  // 2. Mark past days' pending/snoozed doses as missed (for active medicines)
+  const pastPending = db
+    .prepare(
+      `SELECT d.id, d.user_id, d.medicine_id, d.scheduled_date, d.scheduled_time, m.medicine_name
+       FROM medicine_doses d
+       JOIN medicines m ON m.id = d.medicine_id
+       WHERE d.scheduled_date < ?
+         AND d.status IN ('pending', 'snoozed')
+         AND m.status = 'active'`
+    )
+    .all(nowDate) as Array<Record<string, unknown>>;
+
+  for (const pd of pastPending) {
+    db.prepare(`UPDATE medicine_doses SET status = 'missed', updated_at = ? WHERE id = ?`).run(nowIso, String(pd.id));
+    result.missedMarked += 1;
+    result.familyAlertsCreated += dispatchFamilyAlertIfAuthorized(
+      db,
+      String(pd.user_id),
+      String(pd.medicine_id),
+      String(pd.id),
+      'missed_dose',
+      `Missed medicine dose on ${String(pd.scheduled_date)} at ${String(pd.scheduled_time)}: ${String(pd.medicine_name)}. Do not double dose.`
+    );
+  }
+
+  // 3. Appointment reminders (5, 4, 3, 0 days before)
+  const appointments = db
+    .prepare(`SELECT * FROM appointments WHERE status = 'scheduled' AND appointment_date >= ?`)
+    .all(nowDate) as Array<Record<string, unknown>>;
+
+  for (const appt of appointments) {
+    const daysUntil = diffDays(nowDate, String(appt.appointment_date));
+    const offsets = JSON.parse(String(appt.reminder_offsets_json || '[5,4,3,0]')) as number[];
+    if (offsets.includes(daysUntil)) {
+      const label = daysUntil === 0 ? 'Today' : `In ${daysUntil} day${daysUntil > 1 ? 's' : ''}`;
+      const dedupe = `appt:${String(appt.id)}:d${daysUntil}`;
+      const info = insertNotif.run(
+        crypto.randomUUID(),
+        String(appt.user_id),
+        'appointment',
+        String(appt.id),
+        dedupe,
+        `Doctor Appointment (${label}): Dr. ${String(appt.doctor_name)}`,
+        `${String(appt.appointment_type)} on ${String(appt.appointment_date)} at ${String(appt.appointment_time)}${appt.clinic_or_hospital ? ` • ${String(appt.clinic_or_hospital)}` : ''}`,
+        JSON.stringify({ appointmentId: appt.id, daysUntil }),
+        nowIso,
+        nowIso,
+        nowIso
+      );
+      if (info.changes > 0) result.appointmentAlerts += 1;
+    }
+  }
+
+  // 4. Vaccination reminders (upcoming in 7 days, due today, or missed)
+  const vaccines = db
+    .prepare(
+      `SELECT v.*, c.name AS child_name
+       FROM vaccine_records v
+       JOIN children c ON c.id = v.child_id
+       WHERE v.actual_date IS NULL`
+    )
+    .all() as Array<Record<string, unknown>>;
+
+  for (const v of vaccines) {
+    const targetDate = String(v.reminder_date || v.recommended_date);
+    const daysUntil = diffDays(nowDate, targetDate);
+    let kind: string | null = null;
+    if (daysUntil === 7 || daysUntil === 3) kind = 'upcoming';
+    else if (daysUntil === 0) kind = 'due';
+    else if (daysUntil < -14 && daysUntil >= -30) kind = 'missed';
+
+    if (kind) {
+      const dedupe = `vax:${String(v.id)}:${kind}:${nowDate}`;
+      const title =
+        kind === 'missed'
+          ? `Missed Vaccination Alert: ${String(v.vaccine_name)}`
+          : kind === 'due'
+          ? `Vaccination Due Today: ${String(v.vaccine_name)}`
+          : `Upcoming Vaccination: ${String(v.vaccine_name)}`;
+      const body = `Child: ${String(v.child_name)} • Recommended date: ${String(v.recommended_date)} (${String(v.recommended_age_label || 'Custom')})`;
+      const info = insertNotif.run(
+        crypto.randomUUID(),
+        String(v.user_id),
+        'vaccination',
+        String(v.id),
+        dedupe,
+        title,
+        body,
+        JSON.stringify({ vaccineId: v.id, childId: v.child_id, sourceType: v.source_type, kind }),
+        nowIso,
+        nowIso,
+        nowIso
+      );
+      if (info.changes > 0) result.vaccinationAlerts += 1;
+    }
+  }
+
+  return result;
+}
+
+export function dispatchFamilyAlertIfAuthorized(
+  db: DatabaseSync,
+  patientUserId: string,
+  medicineId: string,
+  doseId: string,
+  alertType: 'missed_dose' | 'unconfirmed_dose',
+  message: string
+): number {
+  const links = db
+    .prepare(
+      `SELECT * FROM family_links
+       WHERE patient_user_id = ?
+         AND status = 'accepted'
+         AND patient_permission_granted = 1`
+    )
+    .all(patientUserId) as Array<Record<string, unknown>>;
+
+  let count = 0;
+  const now = new Date().toISOString();
+  const insertAlert = db.prepare(`
+    INSERT INTO family_alerts (id, family_link_id, patient_user_id, medicine_id, dose_id, alert_type, message, is_read, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+  `);
+
+  for (const link of links) {
+    const perms = JSON.parse(String(link.permissions_json || '{}')) as {
+      missedMedicineAlerts?: boolean;
+      unconfirmedDoseAlerts?: boolean;
+      shareMedicineNames?: boolean;
+    };
+    if (alertType === 'missed_dose' && !perms.missedMedicineAlerts) continue;
+    if (alertType === 'unconfirmed_dose' && !perms.unconfirmedDoseAlerts) continue;
+
+    const existing = db
+      .prepare('SELECT id FROM family_alerts WHERE family_link_id = ? AND dose_id = ? AND alert_type = ?')
+      .get(String(link.id), doseId, alertType);
+    if (existing) continue;
+
+    const safeMessage = perms.shareMedicineNames
+      ? message
+      : alertType === 'missed_dose'
+      ? 'A scheduled medicine dose was missed. Please check in gently (medicine name hidden per patient privacy).'
+      : 'A scheduled medicine dose is still unconfirmed. Please check in gently (medicine name hidden per patient privacy).';
+
+    insertAlert.run(
+      crypto.randomUUID(),
+      String(link.id),
+      patientUserId,
+      medicineId,
+      doseId,
+      alertType,
+      safeMessage,
+      now
+    );
+    count += 1;
+  }
+  return count;
+}
+
+export function getUpcomingDashboardDates(baseDate = getTodayIstDate()) {
+  return {
+    today: baseDate,
+    nextSevenDays: addDays(baseDate, 7),
+  };
+}

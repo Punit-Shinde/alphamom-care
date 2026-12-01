@@ -1,0 +1,247 @@
+import React from 'react';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { COLORS, RADII, SHADOW } from '../theme';
+
+/**
+ * Custom AlphaMom Care Brand Emblem (Warm botanical lotus cradle & mother-baby heart curve).
+ * Explicitly avoids any Greek Alpha symbol.
+ */
+export function AlphaMomLogo({ size = 54 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Defs>
+        <LinearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#7FD1CE" />
+          <Stop offset="1" stopColor="#FFD6BA" />
+        </LinearGradient>
+        <LinearGradient id="petalGrad" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="1" stopColor="#FBE2E6" />
+        </LinearGradient>
+      </Defs>
+      <Circle cx="50" cy="50" r="46" fill="url(#bgGrad)" />
+      {/* Protective cradling hands / lotus leaves */}
+      <Path
+        d="M22 60 C22 77, 42 84, 50 84 C58 84, 78 77, 78 60 C68 68, 57 70, 50 70 C43 70, 32 68, 22 60 Z"
+        fill="#FFFFFF"
+        opacity="0.92"
+      />
+      {/* Gentle blooming care heart / mother-child silhouette */}
+      <Path
+        d="M50 66 C34 55, 28 42, 36 33 C41 28, 48 31, 50 37 C52 31, 59 28, 64 33 C72 42, 66 55, 50 66 Z"
+        fill="url(#petalGrad)"
+      />
+      {/* Tiny new beginning bud */}
+      <Circle cx="50" cy="24" r="6" fill="#FFFFFF" />
+    </Svg>
+  );
+}
+
+export function Card({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: ViewStyle;
+}) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+export function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <View style={{ marginBottom: 10 }}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+export function PillBadge({
+  label,
+  tone = 'teal',
+}: {
+  label: string;
+  tone?: 'teal' | 'peach' | 'pink' | 'success' | 'warning' | 'danger';
+}) {
+  const map = {
+    teal: { bg: COLORS.softAqua, fg: COLORS.deepTeal },
+    peach: { bg: COLORS.peach, fg: COLORS.peachDeep },
+    pink: { bg: COLORS.lightPink, fg: COLORS.pinkDeep },
+    success: { bg: COLORS.successBg, fg: COLORS.success },
+    warning: { bg: COLORS.warningBg, fg: COLORS.warning },
+    danger: { bg: COLORS.dangerBg, fg: COLORS.danger },
+  }[tone];
+
+  return (
+    <View style={[styles.badge, { backgroundColor: map.bg }]}>
+      <Text style={[styles.badgeText, { color: map.fg }]}>{label}</Text>
+    </View>
+  );
+}
+
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled,
+  tone = 'teal',
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  tone?: 'teal' | 'peach' | 'danger' | 'outline';
+  style?: ViewStyle;
+}) {
+  const bg =
+    tone === 'teal'
+      ? COLORS.deepTeal
+      : tone === 'peach'
+      ? COLORS.peachDeep
+      : tone === 'danger'
+      ? COLORS.danger
+      : 'transparent';
+  const textColor = tone === 'outline' ? COLORS.deepTeal : '#FFFFFF';
+  const borderColor = tone === 'outline' ? COLORS.pastelTeal : bg;
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        styles.button,
+        { backgroundColor: bg, borderColor, borderWidth: tone === 'outline' ? 1.5 : 0 },
+        disabled && { opacity: 0.5 },
+        style,
+      ]}
+    >
+      <Text style={[styles.buttonText, { color: textColor }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+export function LabeledInput({
+  label,
+  style,
+  ...props
+}: TextInputProps & { label: string }) {
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <TextInput
+        placeholderTextColor={COLORS.inkMuted}
+        style={[styles.input, style]}
+        {...props}
+      />
+    </View>
+  );
+}
+
+export function InfoNotice({
+  text,
+  tone = 'aqua',
+}: {
+  text: string;
+  tone?: 'aqua' | 'peach' | 'pink' | 'warning';
+}) {
+  const bg =
+    tone === 'aqua'
+      ? COLORS.softAqua
+      : tone === 'peach'
+      ? '#FFF2E8'
+      : tone === 'pink'
+      ? COLORS.lightPink
+      : COLORS.warningBg;
+  const fg =
+    tone === 'aqua'
+      ? COLORS.deepTeal
+      : tone === 'peach'
+      ? COLORS.peachDeep
+      : tone === 'pink'
+      ? COLORS.pinkDeep
+      : COLORS.warning;
+
+  return (
+    <View style={[styles.notice, { backgroundColor: bg }]}>
+      <Text style={[styles.noticeText, { color: fg }]}>{text}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: COLORS.cardBg,
+    borderRadius: RADII.lg,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOW,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  sectionSubtitle: {
+    fontSize: 13,
+    color: COLORS.inkMuted,
+    marginTop: 2,
+  },
+  badge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    alignSelf: 'flex-start',
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  button: {
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.ink,
+    marginBottom: 5,
+  },
+  input: {
+    backgroundColor: '#FCFDFD',
+    borderWidth: 1.2,
+    borderColor: COLORS.aquaBorder,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: COLORS.ink,
+  },
+  notice: {
+    borderRadius: RADII.md,
+    padding: 12,
+    marginBottom: 12,
+  },
+  noticeText: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '500',
+  },
+});

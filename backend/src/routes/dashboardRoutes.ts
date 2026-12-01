@@ -1,0 +1,177 @@
+import { Router } from 'express';
+import type { DatabaseSync } from 'node:sqlite';
+import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import { addDays, getTodayIstDate } from '../services/dateUtils.js';
+import { formatFoodInstructionLabel, type FoodInstruction } from '../services/medicineScheduler.js';
+import { runNotificationTick } from '../services/notificationEngine.js';
+import { calculateFertilityEstimates, calculatePregnancyProgress } from '../services/pregnancyEngine.js';
+import { classifyVaccineStatus } from '../services/vaccinationData.js';
+import { formatAppointmentRow } from './appointmentRoutes.js';
+
+export function createDashboardRouter(db: DatabaseSync) {
+  const router = Router();
+  router.use(requireAuth(db));
+
+  router.get('/dashboard', (req: AuthenticatedRequest, res) => {
+    const uid = req.userId!;
+    const today = getTodayIstDate();
+    const next14 = addDays(today, 14);
+
+    // Run lightweight notification evaluation for current date/time
+    runNotificationTick(db);
+
+    const user = db.prepare('SELECT id, full_name, language, active_journey FROM users WHERE id = ?').get(uid) as Record<string, unknown>;
+    const activeJourney = String(user.active_journey || 'planning');
+
+    const todaysDoses = db
+      .prepare(
+        `SELECT d.*, m.medicine_name, m.strength, m.form, m.custom_form, m.quantity_value, m.quantity_unit, m.food_instruction
+         FROM medicine_doses d
+         JOIN medicines m ON m.id = d.medicine_id
+         WHERE d.user_id = ? AND d.scheduled_date = ? AND m.status = 'active'
+         ORDER BY d.scheduled_time ASC`
+      )
+      .all(uid, today) as Array<Record<string, unknown>>;
+
+    const pendingDoses = todaysDoses.filter((d) => d.status === 'pending' || d.status === 'snoozed');
+    const missedDoses = db
+      .prepare(
+        `SELECT d.*, m.medicine_name, m.strength, m.form, m.custom_form, m.quantity_value, m.quantity_unit, m.food_instruction
+         FROM medicine_doses d
+         JOIN medicines m ON m.id = d.medicine_id
+         WHERE d.user_id = ? AND d.status = 'missed'
+         ORDER BY d.scheduled_date DESC, d.scheduled_time DESC
+         LIMIT 10`
+      )
+      .all(uid) as Array<Record<string, unknown>>;
+
+    const upcomingAppointments = (
+      db
+        .prepare(
+          `SELECT * FROM appointments
+           WHERE user_id = ? AND status = 'scheduled' AND appointment_date >= ?
+           ORDER BY appointment_date ASC, appointment_time ASC
+           LIMIT 5`
+        )
+        .all(uid, today) as Array<Record<string, unknown>>
+    ).map(formatAppointmentRow);
+
+    const rawVaccines = db
+      .prepare(
+        `SELECT v.*, c.name AS child_name
+         FROM vaccine_records v
+         JOIN children c ON c.id = v.child_id
+         WHERE v.user_id = ? AND v.actual_date IS NULL
+         ORDER BY v.recommended_date ASC`
+      )
+      .all(uid) as Array<Record<string, unknown>>;
+
+    const upcomingVaccinations = rawVaccines
+      .map((v) => ({
+        id: String(v.id),
+        childId: String(v.child_id),
+        childName: String(v.child_name),
+        sourceType: String(v.source_type),
+        vaccineName: String(v.vaccine_name),
+        recommendedAgeLabel: String(v.recommended_age_label),
+        recommendedDate: String(v.recommended_date),
+        status: classifyVaccineStatus(String(v.recommended_date), null, today),
+      }))
+      .filter((v) => v.recommendedDate <= next14 || v.status === 'missed' || v.status === 'due')
+      .slice(0, 6);
+
+    // Journey-relevant highlights
+    let pregnancySummary = null;
+    const activePreg = db.prepare(`SELECT * FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`).get(uid) as Record<string, unknown> | undefined;
+    if (activePreg) {
+      pregnancySummary = calculatePregnancyProgress(
+        String(activePreg.lmp_date),
+        String(activePreg.pregnancy_start_date),
+        String(activePreg.edd_date),
+        today
+      );
+    }
+
+    let ivfSummary = null;
+    if (activeJourney === 'ivf' || activeJourney === 'embryo_transfer') {
+      const ivf = db
+        .prepare(`SELECT id, start_date, clinic_name, doctor_name, transfer_type, embryo_age, embryo_transfer_date, beta_hcg_date, status FROM ivf_cycles WHERE user_id = ? AND status = 'active' ORDER BY start_date DESC LIMIT 1`)
+        .get(uid) as Record<string, unknown> | undefined;
+      if (ivf) ivfSummary = ivf;
+    }
+
+    let iuiSummary = null;
+    if (activeJourney === 'iui') {
+      const iui = db
+        .prepare(`SELECT id, start_date, clinic_name, doctor_name, trigger_injection_date, iui_procedure_date, pregnancy_test_date, status FROM iui_cycles WHERE user_id = ? AND status = 'active' ORDER BY start_date DESC LIMIT 1`)
+        .get(uid) as Record<string, unknown> | undefined;
+      if (iui) iuiSummary = iui;
+    }
+
+    let fertilitySummary = null;
+    if (activeJourney === 'planning') {
+      const fp = db.prepare('SELECT * FROM fertility_profiles WHERE user_id = ?').get(uid) as Record<string, unknown> | undefined;
+      if (fp?.lmp_date) {
+        fertilitySummary = calculateFertilityEstimates(
+          String(fp.lmp_date),
+          Number(fp.avg_cycle_length),
+          Boolean(fp.irregular_cycles)
+        );
+      }
+    }
+
+    const unreadNotifications = db
+      .prepare(`SELECT COUNT(*) AS cnt FROM notification_logs WHERE user_id = ? AND status != 'read'`)
+      .get(uid) as { cnt: number };
+
+    const mapDose = (d: Record<string, unknown>) => ({
+      id: String(d.id),
+      medicineId: String(d.medicine_id),
+      medicineName: String(d.medicine_name),
+      strength: String(d.strength || ''),
+      form: d.form === 'Other' && d.custom_form ? String(d.custom_form) : String(d.form),
+      quantity: `${String(d.quantity_value)} ${String(d.quantity_unit)}`,
+      foodInstruction: String(d.food_instruction),
+      foodInstructionLabel: formatFoodInstructionLabel(String(d.food_instruction) as FoodInstruction),
+      scheduledDate: String(d.scheduled_date),
+      scheduledTime: String(d.scheduled_time),
+      status: String(d.status),
+    });
+
+    return res.json({
+      date: today,
+      activeJourney,
+      todaysMedicines: todaysDoses.map(mapDose),
+      pendingMedicineDoses: pendingDoses.map(mapDose),
+      missedMedicineDoses: missedDoses.map(mapDose),
+      upcomingAppointments,
+      upcomingVaccinations,
+      pregnancySummary,
+      ivfSummary,
+      iuiSummary,
+      fertilitySummary,
+      unreadNotificationsCount: Number(unreadNotifications.cnt || 0),
+    });
+  });
+
+  router.get('/notifications', (req: AuthenticatedRequest, res) => {
+    const rows = db
+      .prepare('SELECT * FROM notification_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60')
+      .all(req.userId!);
+    return res.json({ notifications: rows });
+  });
+
+  router.post('/notifications/:id/read', (req: AuthenticatedRequest, res) => {
+    db.prepare(`UPDATE notification_logs SET status = 'read' WHERE id = ? AND user_id = ?`).run(String(req.params.id), req.userId!);
+    return res.json({ ok: true });
+  });
+
+  router.post('/notifications/tick', (req: AuthenticatedRequest, res) => {
+    const nowDate = typeof req.body?.nowDate === 'string' ? req.body.nowDate : undefined;
+    const nowTime = typeof req.body?.nowTime === 'string' ? req.body.nowTime : undefined;
+    const summary = runNotificationTick(db, nowDate, nowTime);
+    return res.json({ summary });
+  });
+
+  return router;
+}

@@ -1,0 +1,1101 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { addDays, diffDays, getNowIstTime, getTodayIstDate, makeId } from './dateUtils';
+import {
+  buildIuiTimeline,
+  buildIvfTimeline,
+  calculateFertilityEstimates,
+  calculatePregnancyProgress,
+  classifyVaccineStatus,
+  computeDueDateFromDob,
+  DEVELOPMENTAL_MILESTONES_INFO,
+  formatFoodInstructionLabel,
+  generateScheduledOccurrences,
+  GOVERNMENT_SCHEDULE_METADATA,
+  MEDICAL_DISCLAIMER_TEXT,
+  MEDICAL_DISCLAIMER_TITLE,
+  MISSED_DOSE_SAFETY_MESSAGE,
+  MOHFW_MAHARASHTRA_NIS_SCHEDULE,
+  WHO_GROWTH_REFERENCE,
+  type FoodInstruction,
+  type FrequencyType,
+} from './domainEngines';
+
+const DB_KEY = 'alphamom_offline_db_v1';
+
+interface OfflineUserData {
+  user: any;
+  fertilityProfile: any | null;
+  periodCycles: any[];
+  ivfCycles: any[];
+  iuiCycles: any[];
+  pregnancies: any[];
+  medicines: any[];
+  medicineDoses: any[];
+  familyLinks: any[];
+  familyAlerts: any[];
+  children: any[];
+  vaccineRecords: any[];
+  growthRecords: any[];
+  appointments: any[];
+  notifications: any[];
+}
+
+interface OfflineDatabase {
+  otpSessions: Record<string, { mobile: string; otp: string; purpose: string; expiresAt: number }>;
+  tokens: Record<string, string>; // token -> userId
+  usersByMobile: Record<string, string>; // normalizedMobile -> userId
+  userData: Record<string, OfflineUserData>;
+}
+
+function normalizeMobile(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10 && /^[6-9]/.test(digits)) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) return `+${digits}`;
+  if (digits.length >= 10 && digits.length <= 15) return `+${digits}`;
+  throw new Error('Invalid mobile number format. Please enter a valid 10-digit Indian mobile number.');
+}
+
+function maskMobile(m: string): string {
+  if (m.length <= 4) return '****';
+  return `${m.slice(0, 3)}******${m.slice(-4)}`;
+}
+
+async function loadDb(): Promise<OfflineDatabase> {
+  const raw = await AsyncStorage.getItem(DB_KEY);
+  if (!raw) {
+    return { otpSessions: {}, tokens: {}, usersByMobile: {}, userData: {} };
+  }
+  try {
+    return JSON.parse(raw) as OfflineDatabase;
+  } catch {
+    return { otpSessions: {}, tokens: {}, usersByMobile: {}, userData: {} };
+  }
+}
+
+async function saveDb(db: OfflineDatabase): Promise<void> {
+  await AsyncStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
+function createEmptyUserData(user: any): OfflineUserData {
+  return {
+    user,
+    fertilityProfile: null,
+    periodCycles: [],
+    ivfCycles: [],
+    iuiCycles: [],
+    pregnancies: [],
+    medicines: [],
+    medicineDoses: [],
+    familyLinks: [],
+    familyAlerts: [],
+    children: [],
+    vaccineRecords: [],
+    growthRecords: [],
+    appointments: [],
+    notifications: [],
+  };
+}
+
+function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string, fromDate = getTodayIstDate()) {
+  const med = ud.medicines.find((m) => m.id === medicineId);
+  if (!med) return;
+
+  ud.medicineDoses = ud.medicineDoses.filter(
+    (d) => !(d.medicineId === medicineId && d.scheduledDate >= fromDate && (d.status === 'pending' || d.status === 'snoozed'))
+  );
+  ud.notifications = ud.notifications.filter(
+    (n) => !(n.ref_id === medicineId && n.category === 'medicine' && n.status === 'queued')
+  );
+
+  if (med.status !== 'active') return;
+
+  const occs = generateScheduledOccurrences(
+    {
+      startDate: med.startDate,
+      endDate: med.endDate,
+      frequencyType: med.frequencyType as FrequencyType,
+      frequencyConfig: med.frequencyConfig || {},
+      reminderTimes: med.reminderTimes || [],
+    },
+    fromDate,
+    60
+  );
+  const now = new Date().toISOString();
+  const existingKeys = new Set(
+    ud.medicineDoses.filter((d) => d.medicineId === medicineId).map((d) => `${d.scheduledDate}|${d.scheduledTime}`)
+  );
+
+  for (const occ of occs) {
+    const key = `${occ.scheduledDate}|${occ.scheduledTime}`;
+    if (existingKeys.has(key)) continue;
+    ud.medicineDoses.push({
+      id: makeId(),
+      medicineId,
+      scheduledDate: occ.scheduledDate,
+      scheduledTime: occ.scheduledTime,
+      scheduledAt: occ.scheduledAt,
+      status: 'pending',
+      actionAt: null,
+      snoozeUntil: null,
+      followUpSent: false,
+      notes: '',
+      createdAt: now,
+    });
+  }
+}
+
+function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate(), nowTime = getNowIstTime()) {
+  const nowIso = new Date().toISOString();
+  const existingKeys = new Set(ud.notifications.map((n) => n.dedupeKey));
+  const summary = {
+    queuedMedicines: 0,
+    followUpAlerts: 0,
+    missedMarked: 0,
+    familyAlertsCreated: 0,
+    appointmentAlerts: 0,
+    vaccinationAlerts: 0,
+  };
+
+  const activeMeds = new Map(ud.medicines.filter((m) => m.status === 'active').map((m) => [m.id, m]));
+
+  for (const dose of ud.medicineDoses) {
+    const med = activeMeds.get(dose.medicineId);
+    if (!med) continue;
+
+    if (dose.scheduledDate === nowDate && dose.scheduledTime <= nowTime && (dose.status === 'pending' || dose.status === 'snoozed')) {
+      if (dose.status === 'snoozed' && dose.snoozeUntil && dose.snoozeUntil > nowIso) continue;
+      const dedupe = `med:${dose.id}:due`;
+      if (!existingKeys.has(dedupe)) {
+        existingKeys.add(dedupe);
+        ud.notifications.unshift({
+          id: makeId(),
+          category: 'medicine',
+          ref_id: med.id,
+          dedupeKey: dedupe,
+          title: `Medicine Reminder: ${med.medicineName}`,
+          body: `${med.quantityValue} ${med.quantityUnit} (${med.displayForm}) • ${dose.scheduledTime} • ${med.foodInstructionLabel}`,
+          status: 'sent',
+          created_at: nowIso,
+        });
+        summary.queuedMedicines += 1;
+      }
+
+      const [sh, sm] = String(dose.scheduledTime).split(':').map(Number);
+      const [nh, nm] = nowTime.split(':').map(Number);
+      if (nh * 60 + nm - (sh * 60 + sm) >= 30 && !dose.followUpSent) {
+        const fKey = `med:${dose.id}:followup`;
+        if (!existingKeys.has(fKey)) {
+          existingKeys.add(fKey);
+          ud.notifications.unshift({
+            id: makeId(),
+            category: 'medicine',
+            ref_id: med.id,
+            dedupeKey: fKey,
+            title: `Unconfirmed Dose: ${med.medicineName}`,
+            body: `Scheduled at ${dose.scheduledTime} (${med.foodInstructionLabel}). Tap Taken, Snooze, or Skip. Never double dose.`,
+            status: 'sent',
+            created_at: nowIso,
+          });
+          dose.followUpSent = true;
+          summary.followUpAlerts += 1;
+        }
+      }
+    } else if (dose.scheduledDate < nowDate && (dose.status === 'pending' || dose.status === 'snoozed')) {
+      dose.status = 'missed';
+      summary.missedMarked += 1;
+    }
+  }
+
+  for (const appt of ud.appointments) {
+    if (appt.status !== 'scheduled' || appt.appointmentDate < nowDate) continue;
+    const daysUntil = diffDays(nowDate, appt.appointmentDate);
+    if ((appt.reminderOffsets || [5, 4, 3, 0]).includes(daysUntil)) {
+      const dedupe = `appt:${appt.id}:d${daysUntil}`;
+      if (!existingKeys.has(dedupe)) {
+        existingKeys.add(dedupe);
+        const label = daysUntil === 0 ? 'Today' : `In ${daysUntil} day${daysUntil > 1 ? 's' : ''}`;
+        ud.notifications.unshift({
+          id: makeId(),
+          category: 'appointment',
+          ref_id: appt.id,
+          dedupeKey: dedupe,
+          title: `Doctor Appointment (${label}): Dr. ${appt.doctorName}`,
+          body: `${appt.appointmentType} on ${appt.appointmentDate} at ${appt.appointmentTime}`,
+          status: 'sent',
+          created_at: nowIso,
+        });
+        summary.appointmentAlerts += 1;
+      }
+    }
+  }
+
+  const childNames = new Map(ud.children.map((c) => [c.id, c.name]));
+  for (const v of ud.vaccineRecords) {
+    if (v.actualDate) continue;
+    const target = v.reminderDate || v.recommendedDate;
+    const daysUntil = diffDays(nowDate, target);
+    let kind: string | null = null;
+    if (daysUntil === 7 || daysUntil === 3) kind = 'upcoming';
+    else if (daysUntil === 0) kind = 'due';
+    else if (daysUntil < -14 && daysUntil >= -30) kind = 'missed';
+    if (kind) {
+      const dedupe = `vax:${v.id}:${kind}:${nowDate}`;
+      if (!existingKeys.has(dedupe)) {
+        existingKeys.add(dedupe);
+        ud.notifications.unshift({
+          id: makeId(),
+          category: 'vaccination',
+          ref_id: v.id,
+          dedupeKey: dedupe,
+          title:
+            kind === 'missed'
+              ? `Missed Vaccination Alert: ${v.vaccineName}`
+              : kind === 'due'
+              ? `Vaccination Due Today: ${v.vaccineName}`
+              : `Upcoming Vaccination: ${v.vaccineName}`,
+          body: `Child: ${childNames.get(v.childId) || 'Child'} • Recommended: ${v.recommendedDate}`,
+          status: 'sent',
+          created_at: nowIso,
+        });
+        summary.vaccinationAlerts += 1;
+      }
+    }
+  }
+
+  ud.notifications = ud.notifications.slice(0, 80);
+  return summary;
+}
+
+function formatDose(dose: any, med: any) {
+  return {
+    id: dose.id,
+    medicineId: med.id,
+    medicineName: med.medicineName,
+    brandName: med.brandName || '',
+    strength: med.strength || '',
+    form: med.displayForm,
+    quantity: `${med.quantityValue} ${med.quantityUnit}`,
+    foodInstruction: med.foodInstruction,
+    foodInstructionLabel: med.foodInstructionLabel,
+    scheduledDate: dose.scheduledDate,
+    scheduledTime: dose.scheduledTime,
+    scheduledAt: dose.scheduledAt,
+    status: dose.status,
+    actionAt: dose.actionAt,
+    snoozeUntil: dose.snoozeUntil,
+    notes: dose.notes || '',
+    medicineStatus: med.status,
+  };
+}
+
+function formatVaccine(v: any) {
+  const status = classifyVaccineStatus(v.recommendedDate, v.actualDate || null);
+  const isCatchUp = status === 'missed' || Boolean(v.actualDate && diffDays(v.recommendedDate, v.actualDate) > 14);
+  return { ...v, status, isCatchUp };
+}
+
+export async function handleOfflineRequest<T = any>(
+  rawPath: string,
+  options: { method?: string; body?: any; token?: string | null } = {}
+): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  const [pathname, queryString] = rawPath.split('?');
+  const query = new URLSearchParams(queryString || '');
+  const body = options.body || {};
+
+  // Public routes
+  if (pathname === '/health') {
+    return { status: 'ok', mode: 'offline', app: 'AlphaMom Care' } as T;
+  }
+  if (pathname === '/disclaimer') {
+    return {
+      title: MEDICAL_DISCLAIMER_TITLE,
+      text: MEDICAL_DISCLAIMER_TEXT,
+      version: '2026.1',
+    } as T;
+  }
+
+  const db = await loadDb();
+
+  if (pathname === '/auth/request-otp' && method === 'POST') {
+    const mobile = normalizeMobile(String(body.mobile || ''));
+    const existingId = db.usersByMobile[mobile];
+    if (body.purpose === 'register' && existingId) {
+      throw new Error('This mobile number is already registered on this device. Please log in instead.');
+    }
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const sessionId = makeId();
+    db.otpSessions[sessionId] = {
+      mobile,
+      otp,
+      purpose: body.purpose || 'login',
+      expiresAt: Date.now() + 10 * 60_000,
+    };
+    await saveDb(db);
+    return {
+      sessionId,
+      maskedMobile: maskMobile(mobile),
+      isExistingUser: Boolean(existingId),
+      deliveryMode: 'offline-on-device',
+      devOtp: otp,
+    } as T;
+  }
+
+  if (pathname === '/auth/verify-otp' && method === 'POST') {
+    const mobile = normalizeMobile(String(body.mobile || ''));
+    const sess = db.otpSessions[body.sessionId];
+    if (!sess || sess.mobile !== mobile) throw new Error('OTP session not found.');
+    if (sess.expiresAt < Date.now()) throw new Error('OTP expired.');
+    if (sess.otp !== String(body.otp || '').trim()) throw new Error('Incorrect OTP.');
+    delete db.otpSessions[body.sessionId];
+
+    let userId = db.usersByMobile[mobile];
+    const now = new Date().toISOString();
+    if (!userId) {
+      if (!body.acceptDpdpConsent || !body.acceptDisclaimer) {
+        throw new Error('Explicit DPDP data consent and Medical Disclaimer acceptance are required to register.');
+      }
+      userId = makeId();
+      const user = {
+        id: userId,
+        mobile,
+        mobileMasked: maskMobile(mobile),
+        fullName: (body.fullName || 'AlphaMom User').trim(),
+        email: '',
+        language: body.language || 'en',
+        activeJourney: body.activeJourney || 'planning',
+        dpdpConsentAt: now,
+        disclaimerAcceptedAt: now,
+        privacySettings: { allowFamilyAlerts: true, hideSensitiveConditionsInDashboard: false },
+        createdAt: now,
+      };
+      db.usersByMobile[mobile] = userId;
+      db.userData[userId] = createEmptyUserData(user);
+    }
+
+    const token = `offline_${makeId()}`;
+    db.tokens[token] = userId;
+    await saveDb(db);
+    return { token, user: db.userData[userId].user } as T;
+  }
+
+  // Authenticated routes
+  const token = options.token;
+  if (!token || !db.tokens[token] || !db.userData[db.tokens[token]]) {
+    throw new Error('Authentication required.');
+  }
+  const userId = db.tokens[token];
+  const ud = db.userData[userId];
+  const now = new Date().toISOString();
+
+  if (pathname === '/auth/logout' && method === 'POST') {
+    delete db.tokens[token];
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+
+  if (pathname === '/account/profile') {
+    if (method === 'GET') return { user: ud.user } as T;
+    if (method === 'PUT') {
+      ud.user = {
+        ...ud.user,
+        ...(body.fullName !== undefined ? { fullName: body.fullName } : {}),
+        ...(body.email !== undefined ? { email: body.email } : {}),
+        ...(body.language !== undefined ? { language: body.language } : {}),
+        ...(body.activeJourney !== undefined ? { activeJourney: body.activeJourney } : {}),
+      };
+      await saveDb(db);
+      return { user: ud.user } as T;
+    }
+  }
+
+  if (pathname === '/account/backup' && method === 'GET') {
+    return {
+      exportedAt: now,
+      schemaVersion: '1.0',
+      mode: 'offline',
+      ...ud,
+    } as T;
+  }
+
+  if (pathname === '/account/restore' && method === 'POST') {
+    const mergeById = (target: any[], incoming: any[]) => {
+      if (!Array.isArray(incoming)) return 0;
+      const ids = new Set(target.map((x) => x.id));
+      let count = 0;
+      for (const item of incoming) {
+        if (item?.id && !ids.has(item.id)) {
+          target.push(item);
+          ids.add(item.id);
+          count += 1;
+        }
+      }
+      return count;
+    };
+    const restoredCounts = {
+      periodCycles: mergeById(ud.periodCycles, body.periodCycles),
+      medicines: mergeById(ud.medicines, body.medicines),
+      children: mergeById(ud.children, body.children),
+      appointments: mergeById(ud.appointments, body.appointments),
+    };
+    mergeById(ud.medicineDoses, body.medicineDoses);
+    mergeById(ud.vaccineRecords, body.vaccineRecords);
+    mergeById(ud.growthRecords, body.growthRecords);
+    mergeById(ud.ivfCycles, body.ivfCycles);
+    mergeById(ud.iuiCycles, body.iuiCycles);
+    mergeById(ud.pregnancies, body.pregnancies);
+    await saveDb(db);
+    return { ok: true, restoredCounts } as T;
+  }
+
+  if (pathname === '/account' && method === 'DELETE') {
+    const mobile = ud.user.mobile;
+    delete db.usersByMobile[mobile];
+    delete db.userData[userId];
+    for (const [tk, uid] of Object.entries(db.tokens)) {
+      if (uid === userId) delete db.tokens[tk];
+    }
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+
+  // Fertility
+  if (pathname === '/fertility' && method === 'GET') {
+    const lmp = ud.fertilityProfile?.lmpDate || ud.periodCycles[0]?.startDate || null;
+    const avgLen = ud.fertilityProfile?.avgCycleLength || 28;
+    const irreg = Boolean(ud.fertilityProfile?.irregularCycles);
+    return {
+      profile: ud.fertilityProfile,
+      estimates: lmp ? calculateFertilityEstimates(lmp, avgLen, irreg) : null,
+      periodHistory: ud.periodCycles,
+    } as T;
+  }
+  if (pathname === '/fertility/profile' && method === 'PUT') {
+    ud.fertilityProfile = {
+      lmpDate: body.lmpDate ?? null,
+      avgCycleLength: Number(body.avgCycleLength || 28),
+      avgPeriodDuration: Number(body.avgPeriodDuration || 5),
+      irregularCycles: Boolean(body.irregularCycles),
+      updatedAt: now,
+    };
+    await saveDb(db);
+    return {
+      ok: true,
+      estimates: body.lmpDate
+        ? calculateFertilityEstimates(body.lmpDate, ud.fertilityProfile.avgCycleLength, ud.fertilityProfile.irregularCycles)
+        : null,
+    } as T;
+  }
+  if (pathname === '/fertility/cycles' && method === 'POST') {
+    const cycle = {
+      id: makeId(),
+      startDate: body.startDate,
+      endDate: body.endDate || null,
+      cycleLength: body.cycleLength || null,
+      isIrregular: Boolean(body.isIrregular),
+      notes: body.notes || '',
+      createdAt: now,
+    };
+    ud.periodCycles.unshift(cycle);
+    if (!ud.fertilityProfile || !ud.fertilityProfile.lmpDate || ud.fertilityProfile.lmpDate < cycle.startDate) {
+      ud.fertilityProfile = {
+        lmpDate: cycle.startDate,
+        avgCycleLength: cycle.cycleLength || ud.fertilityProfile?.avgCycleLength || 28,
+        avgPeriodDuration: 5,
+        irregularCycles: cycle.isIrregular,
+        updatedAt: now,
+      };
+    }
+    await saveDb(db);
+    return { id: cycle.id } as T;
+  }
+
+  // IVF
+  if (pathname === '/ivf' && method === 'GET') {
+    return {
+      cycles: ud.ivfCycles.map((c) => ({ ...c, timeline: buildIvfTimeline(c) })),
+    } as T;
+  }
+  if (pathname === '/ivf' && method === 'POST') {
+    const cycle = {
+      id: makeId(),
+      ...body,
+      betaHcgDate:
+        body.betaHcgDate ||
+        (body.embryoTransferDate ? addDays(body.embryoTransferDate, body.embryoAge === 'day5' ? 11 : 13) : null),
+      status: body.status || 'active',
+      createdAt: now,
+      updatedAt: now,
+    };
+    ud.ivfCycles.unshift(cycle);
+    await saveDb(db);
+    return { cycle: { ...cycle, timeline: buildIvfTimeline(cycle) } } as T;
+  }
+  if (pathname.startsWith('/ivf/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const idx = ud.ivfCycles.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('IVF cycle not found');
+    ud.ivfCycles[idx] = { ...ud.ivfCycles[idx], ...body, updatedAt: now };
+    await saveDb(db);
+    return { cycle: { ...ud.ivfCycles[idx], timeline: buildIvfTimeline(ud.ivfCycles[idx]) } } as T;
+  }
+
+  // IUI
+  if (pathname === '/iui' && method === 'GET') {
+    return {
+      cycles: ud.iuiCycles.map((c) => ({ ...c, timeline: buildIuiTimeline(c) })),
+    } as T;
+  }
+  if (pathname === '/iui' && method === 'POST') {
+    const cycle = {
+      id: makeId(),
+      ...body,
+      pregnancyTestDate: body.pregnancyTestDate || (body.iuiProcedureDate ? addDays(body.iuiProcedureDate, 14) : null),
+      status: body.status || 'active',
+      createdAt: now,
+      updatedAt: now,
+    };
+    ud.iuiCycles.unshift(cycle);
+    await saveDb(db);
+    return { cycle: { ...cycle, timeline: buildIuiTimeline(cycle) } } as T;
+  }
+  if (pathname.startsWith('/iui/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const idx = ud.iuiCycles.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('IUI cycle not found');
+    ud.iuiCycles[idx] = { ...ud.iuiCycles[idx], ...body, updatedAt: now };
+    await saveDb(db);
+    return { cycle: { ...ud.iuiCycles[idx], timeline: buildIuiTimeline(ud.iuiCycles[idx]) } } as T;
+  }
+
+  // Pregnancy
+  if (pathname === '/pregnancy' && method === 'GET') {
+    const list = ud.pregnancies.map((p) => ({
+      ...p,
+      progress: calculatePregnancyProgress(p.lmpDate, p.pregnancyStartDate, p.eddDate),
+    }));
+    return { activePregnancy: list.find((p) => p.isActive) || null, history: list } as T;
+  }
+  if (pathname === '/pregnancy' && method === 'POST') {
+    ud.pregnancies.forEach((p) => (p.isActive = false));
+    const preg = {
+      id: makeId(),
+      isActive: true,
+      lmpDate: body.lmpDate,
+      pregnancyStartDate: body.pregnancyStartDate || body.lmpDate,
+      eddDate: body.eddDate || addDays(body.lmpDate, 280),
+      status: 'active',
+      motherHealthRecords: [],
+      ultrasoundRecords: [],
+      milestones: [],
+      notes: body.notes || '',
+      createdAt: now,
+    };
+    ud.pregnancies.unshift(preg);
+    ud.user.activeJourney = 'pregnancy';
+    await saveDb(db);
+    return { pregnancy: { ...preg, progress: calculatePregnancyProgress(preg.lmpDate, preg.pregnancyStartDate, preg.eddDate) } } as T;
+  }
+  if (pathname.startsWith('/pregnancy/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const idx = ud.pregnancies.findIndex((p) => p.id === id);
+    if (idx === -1) throw new Error('Pregnancy record not found');
+    ud.pregnancies[idx] = { ...ud.pregnancies[idx], ...body, updatedAt: now };
+    await saveDb(db);
+    const p = ud.pregnancies[idx];
+    return { pregnancy: { ...p, progress: calculatePregnancyProgress(p.lmpDate, p.pregnancyStartDate, p.eddDate) } } as T;
+  }
+
+  // Medicines
+  if (pathname === '/medicines' && method === 'GET') {
+    const today = getTodayIstDate();
+    for (const m of ud.medicines) {
+      if (m.status === 'active' && m.endDate < today) m.status = 'completed';
+    }
+    return {
+      active: ud.medicines.filter((m) => m.status === 'active'),
+      paused: ud.medicines.filter((m) => m.status === 'paused'),
+      completedOrDiscontinued: ud.medicines.filter((m) => m.status === 'completed' || m.status === 'discontinued'),
+      all: ud.medicines,
+    } as T;
+  }
+
+  if (pathname === '/medicines' && method === 'POST') {
+    if (body.form === 'Other' && !String(body.customForm || '').trim()) {
+      throw new Error('Please specify the custom medicine form when selecting Other.');
+    }
+    const med = {
+      id: makeId(),
+      medicineName: String(body.medicineName).trim(),
+      brandName: String(body.brandName || '').trim(),
+      category: String(body.category || '').trim(),
+      strength: String(body.strength).trim(),
+      form: body.form,
+      customForm: String(body.customForm || '').trim(),
+      displayForm: body.form === 'Other' && body.customForm ? body.customForm : body.form,
+      quantityValue: String(body.quantityValue || '1'),
+      quantityUnit: String(body.quantityUnit || body.form),
+      startDate: body.startDate,
+      endDate: body.endDate,
+      foodInstruction: body.foodInstruction as FoodInstruction,
+      foodInstructionLabel: formatFoodInstructionLabel(body.foodInstruction as FoodInstruction),
+      frequencyType: body.frequencyType,
+      frequencyConfig: body.frequencyConfig || {},
+      reminderTimes: [...new Set((body.reminderTimes || []) as string[])].sort(),
+      doctorName: String(body.doctorName || ''),
+      notes: String(body.notes || ''),
+      status: 'active',
+      journeyContext: body.journeyContext || 'general',
+      createdAt: now,
+      updatedAt: now,
+    };
+    ud.medicines.unshift(med);
+    syncMedicineDosesLocal(ud, med.id, med.startDate);
+    await saveDb(db);
+    const upcomingDoses = ud.medicineDoses
+      .filter((d) => d.medicineId === med.id)
+      .slice(0, 20)
+      .map((d) => ({ ...d, scheduled_date: d.scheduledDate, scheduled_time: d.scheduledTime }));
+    return { medicine: med, upcomingDoses } as T;
+  }
+
+  if (pathname === '/medicines/doses/today' && method === 'GET') {
+    const targetDate = query.get('date') || getTodayIstDate();
+    const medMap = new Map(ud.medicines.map((m) => [m.id, m]));
+    const doses = ud.medicineDoses
+      .filter((d) => d.scheduledDate === targetDate && medMap.has(d.medicineId))
+      .sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime))
+      .map((d) => formatDose(d, medMap.get(d.medicineId)));
+    return { date: targetDate, doses } as T;
+  }
+
+  if (pathname === '/medicines/history' && method === 'GET') {
+    const medMap = new Map(ud.medicines.map((m) => [m.id, m]));
+    const history = ud.medicineDoses
+      .filter((d) => medMap.has(d.medicineId))
+      .sort((a, b) => `${b.scheduledDate}${b.scheduledTime}`.localeCompare(`${a.scheduledDate}${a.scheduledTime}`))
+      .slice(0, 100)
+      .map((d) => formatDose(d, medMap.get(d.medicineId)));
+    return { history } as T;
+  }
+
+  if (pathname.startsWith('/medicines/doses/') && pathname.endsWith('/action') && method === 'POST') {
+    const doseId = pathname.split('/')[3];
+    const dose = ud.medicineDoses.find((d) => d.id === doseId);
+    if (!dose) throw new Error('Medicine dose not found');
+    const med = ud.medicines.find((m) => m.id === dose.medicineId);
+
+    if (body.action === 'snooze') {
+      dose.status = 'snoozed';
+      dose.snoozeUntil = new Date(Date.now() + Number(body.snoozeMinutes || 15) * 60_000).toISOString();
+    } else {
+      dose.status = body.action === 'skip' ? 'skipped' : body.action;
+      dose.snoozeUntil = null;
+    }
+    dose.actionAt = now;
+    await saveDb(db);
+    return {
+      dose: formatDose(dose, med),
+      ...(body.action === 'missed' || body.action === 'skip' ? { safetyGuidance: MISSED_DOSE_SAFETY_MESSAGE } : {}),
+    } as T;
+  }
+
+  if (pathname.startsWith('/medicines/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const idx = ud.medicines.findIndex((m) => m.id === id);
+    if (idx === -1) throw new Error('Medicine not found');
+    const next = { ...ud.medicines[idx], ...body, updatedAt: now };
+    next.displayForm = next.form === 'Other' && next.customForm ? next.customForm : next.form;
+    next.foodInstructionLabel = formatFoodInstructionLabel(next.foodInstruction);
+    ud.medicines[idx] = next;
+    const syncFrom = next.startDate > getTodayIstDate() ? next.startDate : getTodayIstDate();
+    syncMedicineDosesLocal(ud, id, syncFrom);
+    await saveDb(db);
+    return { medicine: next } as T;
+  }
+
+  if (pathname.startsWith('/medicines/') && pathname.endsWith('/pause') && method === 'POST') {
+    const id = pathname.split('/')[2];
+    const med = ud.medicines.find((m) => m.id === id);
+    if (!med) throw new Error('Medicine not found');
+    med.status = 'paused';
+    syncMedicineDosesLocal(ud, id, getTodayIstDate());
+    await saveDb(db);
+    return { medicine: med } as T;
+  }
+
+  if (pathname.startsWith('/medicines/') && pathname.endsWith('/resume') && method === 'POST') {
+    const id = pathname.split('/')[2];
+    const med = ud.medicines.find((m) => m.id === id);
+    if (!med) throw new Error('Medicine not found');
+    med.status = 'active';
+    const fromDate = med.startDate > getTodayIstDate() ? med.startDate : getTodayIstDate();
+    syncMedicineDosesLocal(ud, id, fromDate);
+    await saveDb(db);
+    return { medicine: med } as T;
+  }
+
+  if (pathname.startsWith('/medicines/') && method === 'DELETE') {
+    const id = pathname.split('/')[2];
+    ud.medicines = ud.medicines.filter((m) => m.id !== id);
+    ud.medicineDoses = ud.medicineDoses.filter((d) => d.medicineId !== id);
+    ud.notifications = ud.notifications.filter((n) => !(n.ref_id === id && n.category === 'medicine'));
+    await saveDb(db);
+    return { ok: true, cancelledNotifications: true } as T;
+  }
+
+  // Family
+  if (pathname === '/family' && method === 'GET') {
+    return {
+      caregivers: ud.familyLinks.filter((l) => l.status !== 'revoked'),
+      monitoringPatients: [],
+      alerts: ud.familyAlerts,
+    } as T;
+  }
+  if (pathname === '/family/invite' && method === 'POST') {
+    if (!body.patientPermissionGranted) {
+      throw new Error('Explicit patient permission is required before sharing medicine alerts.');
+    }
+    const norm = normalizeMobile(String(body.familyMobile || ''));
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const link = {
+      id: makeId(),
+      familyName: body.familyName,
+      relationship: body.relationship,
+      familyMobileMasked: maskMobile(norm),
+      status: 'pending',
+      patientPermissionGranted: true,
+      permissions: body.permissions || {},
+      createdAt: now,
+    };
+    ud.familyLinks.unshift(link);
+    await saveDb(db);
+    return { id: link.id, inviteCode: code, familyMobileMasked: link.familyMobileMasked, status: 'pending' } as T;
+  }
+  if (pathname.startsWith('/family/') && method === 'DELETE') {
+    const id = pathname.split('/')[2];
+    const l = ud.familyLinks.find((x) => x.id === id);
+    if (l) l.status = 'revoked';
+    await saveDb(db);
+    return { ok: true, status: 'revoked' } as T;
+  }
+
+  // Children & Vaccines & Growth
+  if (pathname === '/children' && method === 'GET') {
+    return { children: ud.children } as T;
+  }
+  if (pathname === '/children' && method === 'POST') {
+    const child = {
+      id: makeId(),
+      name: String(body.name).trim(),
+      dob: body.dob,
+      gender: body.gender || '',
+      birthWeightKg: body.birthWeightKg ?? null,
+      birthHeightCm: body.birthHeightCm ?? null,
+      bloodGroup: body.bloodGroup || '',
+      pediatricianName: body.pediatricianName || '',
+      hospitalName: body.hospitalName || '',
+      medicalHistory: body.medicalHistory || '',
+      isJeEndemicDistrict: Boolean(body.isJeEndemicDistrict),
+      createdAt: now,
+    };
+    ud.children.unshift(child);
+    for (const tpl of MOHFW_MAHARASHTRA_NIS_SCHEDULE) {
+      if (tpl.maharashtraEndemicOnly && !child.isJeEndemicDistrict) continue;
+      const dueDate = computeDueDateFromDob(child.dob, tpl);
+      ud.vaccineRecords.push({
+        id: makeId(),
+        childId: child.id,
+        sourceType: 'government',
+        govVaccineId: tpl.govVaccineId,
+        vaccineName: tpl.vaccineName,
+        brandName: '',
+        doseNumber: tpl.doseNumber,
+        recommendedAgeLabel: tpl.recommendedAgeLabel,
+        recommendedDate: dueDate,
+        reminderDate: dueDate,
+        actualDate: null,
+        hospitalOrClinic: '',
+        doctorName: '',
+        notes: tpl.notes,
+      });
+    }
+    if (child.birthWeightKg || child.birthHeightCm) {
+      ud.growthRecords.push({
+        id: makeId(),
+        childId: child.id,
+        recordedDate: child.dob,
+        weightKg: child.birthWeightKg,
+        heightCm: child.birthHeightCm,
+        milestones: ['Birth measurements'],
+        notes: 'Recorded at birth',
+      });
+    }
+    await saveDb(db);
+    return { child } as T;
+  }
+  if (pathname.startsWith('/children/') && pathname.split('/').length === 3 && method === 'PUT') {
+    const childId = pathname.split('/')[2];
+    const idx = ud.children.findIndex((c) => c.id === childId);
+    if (idx === -1) throw new Error('Child not found');
+    const prevDob = ud.children[idx].dob;
+    ud.children[idx] = { ...ud.children[idx], ...body, updatedAt: now };
+    if (body.dob && body.dob !== prevDob) {
+      for (const v of ud.vaccineRecords) {
+        if (v.childId === childId && v.sourceType === 'government' && !v.actualDate) {
+          const tpl = MOHFW_MAHARASHTRA_NIS_SCHEDULE.find((t) => t.govVaccineId === v.govVaccineId);
+          if (tpl) {
+            const nd = computeDueDateFromDob(body.dob, tpl);
+            v.recommendedDate = nd;
+            v.reminderDate = nd;
+          }
+        }
+      }
+    }
+    await saveDb(db);
+    return { child: ud.children[idx] } as T;
+  }
+
+  if (pathname.endsWith('/vaccines') && method === 'GET') {
+    const childId = pathname.split('/')[2];
+    const list = ud.vaccineRecords
+      .filter((v) => v.childId === childId)
+      .map(formatVaccine)
+      .sort((a, b) => a.recommendedDate.localeCompare(b.recommendedDate));
+    return {
+      governmentMetadata: GOVERNMENT_SCHEDULE_METADATA,
+      governmentSchedule: list.filter((v) => v.sourceType === 'government'),
+      customVaccines: list.filter((v) => v.sourceType === 'custom'),
+    } as T;
+  }
+
+  if (pathname.endsWith('/vaccines/custom') && method === 'POST') {
+    const childId = pathname.split('/')[2];
+    const vax = {
+      id: makeId(),
+      childId,
+      sourceType: 'custom',
+      govVaccineId: null,
+      vaccineName: body.vaccineName,
+      brandName: body.brandName || '',
+      doseNumber: body.doseNumber || 'Dose 1',
+      recommendedAgeLabel: body.recommendedAgeLabel || '',
+      recommendedDate: body.recommendedDate,
+      reminderDate: body.reminderDate || body.recommendedDate,
+      actualDate: null,
+      hospitalOrClinic: body.hospitalOrClinic || '',
+      doctorName: body.doctorName || '',
+      notes: body.notes || '',
+    };
+    ud.vaccineRecords.push(vax);
+    await saveDb(db);
+    return { vaccine: formatVaccine(vax) } as T;
+  }
+
+  if (pathname.includes('/vaccines/') && pathname.endsWith('/complete') && method === 'POST') {
+    const vaxId = pathname.split('/')[4];
+    const vax = ud.vaccineRecords.find((v) => v.id === vaxId);
+    if (!vax) throw new Error('Vaccine not found');
+    vax.actualDate = body.actualDate;
+    if (body.hospitalOrClinic !== undefined) vax.hospitalOrClinic = body.hospitalOrClinic;
+    if (body.doctorName !== undefined) vax.doctorName = body.doctorName;
+    await saveDb(db);
+    return { vaccine: formatVaccine(vax) } as T;
+  }
+
+  if (pathname.includes('/vaccines/') && pathname.split('/').length === 5) {
+    const vaxId = pathname.split('/')[4];
+    const idx = ud.vaccineRecords.findIndex((v) => v.id === vaxId);
+    if (idx === -1) throw new Error('Vaccine not found');
+    if (ud.vaccineRecords[idx].sourceType === 'government') {
+      throw new Error('Government schedule vaccines cannot be modified or deleted.');
+    }
+    if (method === 'PUT') {
+      ud.vaccineRecords[idx] = { ...ud.vaccineRecords[idx], ...body };
+      await saveDb(db);
+      return { vaccine: formatVaccine(ud.vaccineRecords[idx]) } as T;
+    }
+    if (method === 'DELETE') {
+      ud.vaccineRecords.splice(idx, 1);
+      await saveDb(db);
+      return { ok: true } as T;
+    }
+  }
+
+  if (pathname.endsWith('/growth') && method === 'GET') {
+    const childId = pathname.split('/')[2];
+    const child = ud.children.find((c) => c.id === childId);
+    const records = ud.growthRecords
+      .filter((r) => r.childId === childId)
+      .sort((a, b) => a.recordedDate.localeCompare(b.recordedDate));
+    return {
+      child,
+      records,
+      whoReference: WHO_GROWTH_REFERENCE,
+      developmentalMilestonesInfo: DEVELOPMENTAL_MILESTONES_INFO,
+      informationalDisclaimer:
+        'WHO Child Growth Standards and Indian pediatric growth references are provided strictly as informational tracking tools and are NOT medical diagnoses.',
+    } as T;
+  }
+  if (pathname.endsWith('/growth') && method === 'POST') {
+    const childId = pathname.split('/')[2];
+    const rec = {
+      id: makeId(),
+      childId,
+      recordedDate: body.recordedDate,
+      weightKg: body.weightKg ?? null,
+      heightCm: body.heightCm ?? null,
+      headCircumferenceCm: body.headCircumferenceCm ?? null,
+      milestones: body.milestones || [],
+      notes: body.notes || '',
+    };
+    ud.growthRecords.push(rec);
+    await saveDb(db);
+    return { id: rec.id } as T;
+  }
+
+  // Appointments
+  if (pathname === '/appointments' && method === 'GET') {
+    const sorted = [...ud.appointments].sort((a, b) =>
+      `${a.appointmentDate}${a.appointmentTime}`.localeCompare(`${b.appointmentDate}${b.appointmentTime}`)
+    );
+    return { appointments: sorted } as T;
+  }
+  if (pathname === '/appointments' && method === 'POST') {
+    const appt = {
+      id: makeId(),
+      childId: body.childId ?? null,
+      appointmentType: body.appointmentType,
+      doctorName: body.doctorName,
+      clinicOrHospital: body.clinicOrHospital || '',
+      appointmentDate: body.appointmentDate,
+      appointmentTime: body.appointmentTime,
+      purpose: body.purpose || '',
+      notes: body.notes || '',
+      reminderOffsets: body.reminderOffsets || [5, 4, 3, 0],
+      status: 'scheduled',
+      createdAt: now,
+    };
+    ud.appointments.push(appt);
+    await saveDb(db);
+    return { appointment: appt } as T;
+  }
+  if (pathname.startsWith('/appointments/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const idx = ud.appointments.findIndex((a) => a.id === id);
+    if (idx === -1) throw new Error('Appointment not found');
+    ud.appointments[idx] = { ...ud.appointments[idx], ...body };
+    await saveDb(db);
+    return { appointment: ud.appointments[idx] } as T;
+  }
+  if (pathname.startsWith('/appointments/') && method === 'DELETE') {
+    const id = pathname.split('/')[2];
+    ud.appointments = ud.appointments.filter((a) => a.id !== id);
+    ud.notifications = ud.notifications.filter((n) => !(n.ref_id === id && n.category === 'appointment'));
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+
+  // Notifications & Dashboard
+  if (pathname === '/notifications' && method === 'GET') {
+    return { notifications: ud.notifications } as T;
+  }
+  if (pathname.startsWith('/notifications/') && pathname.endsWith('/read') && method === 'POST') {
+    const id = pathname.split('/')[2];
+    const n = ud.notifications.find((x) => x.id === id);
+    if (n) n.status = 'read';
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+  if (pathname === '/notifications/tick' && method === 'POST') {
+    const summary = runNotificationTickLocal(ud, body.nowDate, body.nowTime);
+    await saveDb(db);
+    return { summary } as T;
+  }
+
+  if (pathname === '/dashboard' && method === 'GET') {
+    const today = getTodayIstDate();
+    const next14 = addDays(today, 14);
+    runNotificationTickLocal(ud, today, getNowIstTime());
+    await saveDb(db);
+
+    const activeMedsMap = new Map(ud.medicines.filter((m) => m.status === 'active').map((m) => [m.id, m]));
+    const todaysMedicines = ud.medicineDoses
+      .filter((d) => d.scheduledDate === today && activeMedsMap.has(d.medicineId))
+      .sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime))
+      .map((d) => formatDose(d, activeMedsMap.get(d.medicineId)));
+
+    const pendingMedicineDoses = todaysMedicines.filter((d) => d.status === 'pending' || d.status === 'snoozed');
+    const missedMedicineDoses = ud.medicineDoses
+      .filter((d) => d.status === 'missed' && activeMedsMap.has(d.medicineId))
+      .slice(0, 10)
+      .map((d) => formatDose(d, activeMedsMap.get(d.medicineId)));
+
+    const upcomingAppointments = ud.appointments
+      .filter((a) => a.status === 'scheduled' && a.appointmentDate >= today)
+      .sort((a, b) => `${a.appointmentDate}${a.appointmentTime}`.localeCompare(`${b.appointmentDate}${b.appointmentTime}`))
+      .slice(0, 5);
+
+    const childNames = new Map(ud.children.map((c) => [c.id, c.name]));
+    const upcomingVaccinations = ud.vaccineRecords
+      .filter((v) => !v.actualDate)
+      .map((v) => ({
+        ...formatVaccine(v),
+        childName: childNames.get(v.childId) || 'Child',
+      }))
+      .filter((v) => v.recommendedDate <= next14 || v.status === 'missed' || v.status === 'due')
+      .slice(0, 6);
+
+    const activePreg = ud.pregnancies.find((p) => p.isActive);
+    const pregnancySummary = activePreg
+      ? calculatePregnancyProgress(activePreg.lmpDate, activePreg.pregnancyStartDate, activePreg.eddDate, today)
+      : null;
+
+    const activeJourney = ud.user.activeJourney || 'planning';
+    const ivfSummary =
+      activeJourney === 'ivf' || activeJourney === 'embryo_transfer'
+        ? ud.ivfCycles.find((c) => c.status === 'active') || null
+        : null;
+    const iuiSummary = activeJourney === 'iui' ? ud.iuiCycles.find((c) => c.status === 'active') || null : null;
+    const fertilitySummary =
+      activeJourney === 'planning' && ud.fertilityProfile?.lmpDate
+        ? calculateFertilityEstimates(
+            ud.fertilityProfile.lmpDate,
+            ud.fertilityProfile.avgCycleLength,
+            ud.fertilityProfile.irregularCycles
+          )
+        : null;
+
+    return {
+      date: today,
+      activeJourney,
+      todaysMedicines,
+      pendingMedicineDoses,
+      missedMedicineDoses,
+      upcomingAppointments,
+      upcomingVaccinations,
+      pregnancySummary,
+      ivfSummary: ivfSummary
+        ? {
+            ...ivfSummary,
+            clinic_name: ivfSummary.clinicName,
+            start_date: ivfSummary.startDate,
+            embryo_transfer_date: ivfSummary.embryoTransferDate,
+            embryo_age: ivfSummary.embryoAge,
+            beta_hcg_date: ivfSummary.betaHcgDate,
+          }
+        : null,
+      iuiSummary: iuiSummary
+        ? {
+            ...iuiSummary,
+            start_date: iuiSummary.startDate,
+            iui_procedure_date: iuiSummary.iuiProcedureDate,
+          }
+        : null,
+      fertilitySummary,
+      unreadNotificationsCount: ud.notifications.filter((n) => n.status !== 'read').length,
+    } as T;
+  }
+
+  throw new Error(`Offline route not handled: ${method} ${pathname}`);
+}
