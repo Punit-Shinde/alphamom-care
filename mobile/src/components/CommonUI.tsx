@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -14,41 +15,25 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { COLORS, RADII, SHADOW } from '../theme';
 
+const APP_ICON_ASSET = require('../../assets/icon.png');
+
 /**
- * Custom AlphaMom Care Brand Emblem (Warm botanical lotus cradle & mother-baby heart curve).
- * Explicitly avoids any Greek Alpha symbol.
+ * AlphaMom Care Brand Logo using the generated app icon asset.
  */
 export function AlphaMomLogo({ size = 54 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Defs>
-        <LinearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#7FD1CE" />
-          <Stop offset="1" stopColor="#FFD6BA" />
-        </LinearGradient>
-        <LinearGradient id="petalGrad" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" />
-          <Stop offset="1" stopColor="#FBE2E6" />
-        </LinearGradient>
-      </Defs>
-      <Circle cx="50" cy="50" r="46" fill="url(#bgGrad)" />
-      {/* Protective cradling hands / lotus leaves */}
-      <Path
-        d="M22 60 C22 77, 42 84, 50 84 C58 84, 78 77, 78 60 C68 68, 57 70, 50 70 C43 70, 32 68, 22 60 Z"
-        fill="#FFFFFF"
-        opacity="0.92"
-      />
-      {/* Gentle blooming care heart / mother-child silhouette */}
-      <Path
-        d="M50 66 C34 55, 28 42, 36 33 C41 28, 48 31, 50 37 C52 31, 59 28, 64 33 C72 42, 66 55, 50 66 Z"
-        fill="url(#petalGrad)"
-      />
-      {/* Tiny new beginning bud */}
-      <Circle cx="50" cy="24" r="6" fill="#FFFFFF" />
-    </Svg>
+    <Image
+      source={APP_ICON_ASSET}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.26),
+      }}
+      resizeMode="cover"
+      accessibilityLabel="AlphaMom Care Logo"
+    />
   );
 }
 
