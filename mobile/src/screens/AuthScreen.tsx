@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiRequest, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, setAuthToken, type AppMode } from '../api/client';
 import {
   AlphaMomLogo,
@@ -55,6 +55,9 @@ export function AuthScreen({
   const [showServerCfg, setShowServerCfg] = useState(false);
   const [serverUrl, setServerUrl] = useState('');
   const [appMode, setModeState] = useState<AppMode>('offline');
+  const insets = useSafeAreaInsets();
+  const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
+  const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
 
   useEffect(() => {
     getAppMode().then(setModeState).catch(() => {});
@@ -132,7 +135,7 @@ export function AuthScreen({
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: topInset, paddingBottom: bottomInset }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -350,7 +353,7 @@ export function AuthScreen({
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

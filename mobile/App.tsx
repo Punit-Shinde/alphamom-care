@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -100,20 +105,20 @@ export default function App() {
 
   if (booting) {
     return (
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.center}>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <View style={styles.center}>
           <ActivityIndicator size="large" color={COLORS.deepTeal} />
           <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
             AlphaMom Care
           </Text>
-        </SafeAreaView>
+        </View>
       </SafeAreaProvider>
     );
   }
 
   if (!user) {
     return (
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar style="dark" />
         <AuthScreen
           lang={lang}
@@ -128,6 +133,51 @@ export default function App() {
     );
   }
 
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <MainAppShell
+        lang={lang}
+        user={user}
+        activeTab={activeTab}
+        medSubTab={medSubTab}
+        liveAlert={liveAlert}
+        setActiveTab={setActiveTab}
+        setMedSubTab={setMedSubTab}
+        setLiveAlert={setLiveAlert}
+        handleChangeLang={handleChangeLang}
+        setUser={setUser}
+      />
+    </SafeAreaProvider>
+  );
+}
+
+function MainAppShell({
+  lang,
+  user,
+  activeTab,
+  medSubTab,
+  liveAlert,
+  setActiveTab,
+  setMedSubTab,
+  setLiveAlert,
+  handleChangeLang,
+  setUser,
+}: {
+  lang: Language;
+  user: any;
+  activeTab: MainTab;
+  medSubTab: 'today' | 'list' | 'history' | 'family';
+  liveAlert: any;
+  setActiveTab: (t: MainTab) => void;
+  setMedSubTab: (s: 'today' | 'list' | 'history' | 'family') => void;
+  setLiveAlert: (a: any) => void;
+  handleChangeLang: (l: Language) => void;
+  setUser: (u: any) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
+  const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
+
   const navItems: Array<{ key: MainTab; icon: keyof typeof Ionicons.glyphMap; labelKey: any }> = [
     { key: 'home', icon: 'home-outline', labelKey: 'tab_home' },
     { key: 'pregnancy', icon: 'heart-outline', labelKey: 'tab_pregnancy' },
@@ -137,12 +187,11 @@ export default function App() {
   ];
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <StatusBar style="dark" />
-      <View style={styles.topHeader}>
+      <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
         <Text style={styles.topTitle}>{t(lang, 'appName')}</Text>
-        <Text style={styles.topSub}>{t(lang, 'tagline')}</Text>
+        <Text style={styles.topSub} numberOfLines={1}>{t(lang, 'tagline')}</Text>
       </View>
 
       {liveAlert ? (
@@ -192,7 +241,7 @@ export default function App() {
         )}
       </View>
 
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, { paddingBottom: bottomInset }]}>
         {navItems.map((item) => {
           const active = activeTab === item.key;
           return (
@@ -213,8 +262,7 @@ export default function App() {
           );
         })}
       </View>
-    </SafeAreaView>
-    </SafeAreaProvider>
+    </View>
   );
 }
 
@@ -232,13 +280,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   topTitle: { fontSize: 17, fontWeight: '800', color: COLORS.deepTeal },
-  topSub: { fontSize: 11.5, color: COLORS.inkMuted, fontWeight: '600' },
+  topSub: { fontSize: 11.5, color: COLORS.inkMuted, fontWeight: '600', flexShrink: 1, marginLeft: 8, textAlign: 'right' },
   bottomNav: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    paddingVertical: 8,
+    paddingTop: 8,
     paddingHorizontal: 4,
   },
   navBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
