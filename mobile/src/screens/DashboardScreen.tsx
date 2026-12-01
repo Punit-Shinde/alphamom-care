@@ -35,19 +35,13 @@ export function DashboardScreen({
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
 }) {
   const [data, setData] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
-  const [showNotifs, setShowNotifs] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     try {
-      const [dash, notifs] = await Promise.all([
-        apiRequest('/dashboard'),
-        apiRequest<{ notifications: any[] }>('/notifications'),
-      ]);
+      const dash = await apiRequest('/dashboard');
       setData(dash);
-      setNotifications(notifs.notifications || []);
 
       // Schedule local native notifications for today's pending doses
       for (const dose of dash.pendingMedicineDoses || []) {
@@ -106,43 +100,12 @@ export function DashboardScreen({
               <Text style={styles.tagline}>{t(lang, 'tagline')}</Text>
             </View>
           </View>
-          <TouchableOpacity onPress={() => setShowNotifs(!showNotifs)} style={styles.bellBtn}>
-            <Ionicons name="notifications-outline" size={22} color={COLORS.deepTeal} />
-            {(data?.unreadNotificationsCount || 0) > 0 ? (
-              <View style={styles.badgeDot}>
-                <Text style={styles.badgeDotText}>{data.unreadNotificationsCount}</Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
         </View>
-        <View style={{ marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
           <PillBadge label={journeyLabel} tone="peach" />
           <Text style={styles.datePill}>{data?.date || ''}</Text>
         </View>
       </View>
-
-      {showNotifs ? (
-        <Card>
-          <SectionTitle title="Recent Alerts & Reminders" />
-          {notifications.length === 0 ? (
-            <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
-          ) : (
-            notifications.slice(0, 6).map((n) => (
-              <TouchableOpacity
-                key={n.id}
-                onPress={async () => {
-                  await apiRequest(`/notifications/${n.id}/read`, { method: 'POST' });
-                  loadDashboard();
-                }}
-                style={styles.notifItem}
-              >
-                <Text style={styles.notifTitle}>{n.title}</Text>
-                <Text style={styles.notifBody}>{n.body}</Text>
-              </TouchableOpacity>
-            ))
-          )}
-        </Card>
-      ) : null}
 
       {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
 

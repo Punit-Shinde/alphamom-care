@@ -25,16 +25,25 @@ const APP_ICON_ASSET = require('../../assets/icon.png');
  */
 export function AlphaMomLogo({ size = 54 }: { size?: number }) {
   return (
-    <Image
-      source={APP_ICON_ASSET}
+    <View
       style={{
         width: size,
         height: size,
         borderRadius: Math.round(size * 0.26),
+        overflow: 'hidden',
       }}
-      resizeMode="cover"
-      accessibilityLabel="AlphaMom Care Logo"
-    />
+    >
+      <Image
+        source={APP_ICON_ASSET}
+        style={{
+          width: size,
+          height: size,
+          transform: [{ scale: 1.38 }],
+        }}
+        resizeMode="cover"
+        accessibilityLabel="AlphaMom Care Logo"
+      />
+    </View>
   );
 }
 

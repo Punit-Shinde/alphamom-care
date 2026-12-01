@@ -359,18 +359,18 @@ function MainAppShell({
             <TouchableOpacity
               key={item.key}
               onPress={() => setActiveTab(item.key)}
-              style={[styles.navBtn, active && styles.navBtnActive]}
+              style={styles.navBtn}
             >
               <Ionicons
-                name={active ? item.activeIcon : item.icon}
-                size={26}
+                name={item.icon}
+                size={21}
                 color={active ? COLORS.deepTeal : COLORS.inkMuted}
               />
               <Text
                 style={[styles.navText, active && styles.navTextActive]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.82}
+                minimumFontScale={0.85}
               >
                 {t(lang, item.labelKey)}
               </Text>
@@ -519,14 +519,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    paddingVertical: 6,
+    gap: 2,
+    paddingVertical: 2,
     paddingHorizontal: 2,
-    borderRadius: 12,
-    marginHorizontal: 2,
-  },
-  navBtnActive: {
-    backgroundColor: COLORS.softAqua,
   },
   navText: { fontSize: 10.5, fontWeight: '600', color: COLORS.inkMuted, textAlign: 'center' },
   navTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
