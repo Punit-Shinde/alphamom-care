@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
-  SafeAreaView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, setAuthToken, type AppMode } from '../api/client';
 import {
   AlphaMomLogo,
@@ -131,14 +133,23 @@ export function AuthScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.brandHeader}>
-          <AlphaMomLogo size={74} />
-          <Text style={styles.brandTitle}>{t(lang, 'appName')}</Text>
-          <Text style={styles.brandTagline}>{t(lang, 'tagline')}</Text>
-        </View>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.centerWrap}>
+            <View style={styles.brandHeader}>
+              <AlphaMomLogo size={74} />
+              <Text style={styles.brandTitle}>{t(lang, 'appName')}</Text>
+              <Text style={styles.brandTagline}>{t(lang, 'tagline')}</Text>
+            </View>
 
-        <Card>
+            <Card>
           <Text style={styles.label}>{t(lang, 'selectLanguage')}</Text>
           <View style={styles.langRow}>
             {(['en', 'hi', 'mr'] as Language[]).map((l) => (
@@ -319,8 +330,10 @@ export function AuthScreen({
               ) : null}
             </View>
           ) : null}
-        </Card>
-      </ScrollView>
+            </Card>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal visible={disclaimerModal} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
@@ -343,8 +356,15 @@ export function AuthScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
-  scrollContent: { padding: 18, paddingBottom: 40 },
-  brandHeader: { alignItems: 'center', marginTop: 14, marginBottom: 18 },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 24,
+  },
+  centerWrap: { width: '100%', maxWidth: 460, alignSelf: 'center' },
+  brandHeader: { alignItems: 'center', marginBottom: 18 },
   brandTitle: { fontSize: 26, fontWeight: '800', color: COLORS.deepTeal, marginTop: 10 },
   brandTagline: { fontSize: 14, color: COLORS.inkMuted, marginTop: 3 },
   label: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6 },

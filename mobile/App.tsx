@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -100,18 +100,20 @@ export default function App() {
 
   if (booting) {
     return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.deepTeal} />
-        <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
-          AlphaMom Care
-        </Text>
-      </SafeAreaView>
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.deepTeal} />
+          <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
+            AlphaMom Care
+          </Text>
+        </SafeAreaView>
+      </SafeAreaProvider>
     );
   }
 
   if (!user) {
     return (
-      <>
+      <SafeAreaProvider>
         <StatusBar style="dark" />
         <AuthScreen
           lang={lang}
@@ -122,7 +124,7 @@ export default function App() {
             setActiveTab('home');
           }}
         />
-      </>
+      </SafeAreaProvider>
     );
   }
 
@@ -135,7 +137,8 @@ export default function App() {
   ];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
       <View style={styles.topHeader}>
         <Text style={styles.topTitle}>{t(lang, 'appName')}</Text>
@@ -211,6 +214,7 @@ export default function App() {
         })}
       </View>
     </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
