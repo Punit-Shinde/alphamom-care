@@ -178,12 +178,17 @@ function MainAppShell({
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
 
-  const navItems: Array<{ key: MainTab; icon: keyof typeof Ionicons.glyphMap; labelKey: any }> = [
-    { key: 'home', icon: 'home-outline', labelKey: 'tab_home' },
-    { key: 'pregnancy', icon: 'heart-outline', labelKey: 'tab_pregnancy' },
-    { key: 'medicines', icon: 'medkit-outline', labelKey: 'tab_medicines' },
-    { key: 'children', icon: 'happy-outline', labelKey: 'tab_children' },
-    { key: 'settings', icon: 'person-outline', labelKey: 'tab_settings' },
+  const navItems: Array<{
+    key: MainTab;
+    icon: keyof typeof Ionicons.glyphMap;
+    activeIcon: keyof typeof Ionicons.glyphMap;
+    labelKey: any;
+  }> = [
+    { key: 'home', icon: 'home-outline', activeIcon: 'home', labelKey: 'tab_home' },
+    { key: 'pregnancy', icon: 'heart-outline', activeIcon: 'heart', labelKey: 'tab_pregnancy' },
+    { key: 'medicines', icon: 'medkit-outline', activeIcon: 'medkit', labelKey: 'tab_medicines' },
+    { key: 'children', icon: 'happy-outline', activeIcon: 'happy', labelKey: 'tab_children' },
+    { key: 'settings', icon: 'person-outline', activeIcon: 'person', labelKey: 'tab_settings' },
   ];
 
   return (
@@ -248,11 +253,11 @@ function MainAppShell({
             <TouchableOpacity
               key={item.key}
               onPress={() => setActiveTab(item.key)}
-              style={styles.navBtn}
+              style={[styles.navBtn, active && styles.navBtnActive]}
             >
               <Ionicons
-                name={item.icon}
-                size={21}
+                name={active ? item.activeIcon : item.icon}
+                size={26}
                 color={active ? COLORS.deepTeal : COLORS.inkMuted}
               />
               <Text style={[styles.navText, active && styles.navTextActive]} numberOfLines={1}>
@@ -289,8 +294,19 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingHorizontal: 4,
   },
-  navBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  navText: { fontSize: 10.5, fontWeight: '600', color: COLORS.inkMuted },
+  navBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 6,
+    borderRadius: 12,
+    marginHorizontal: 2,
+  },
+  navBtnActive: {
+    backgroundColor: COLORS.softAqua,
+  },
+  navText: { fontSize: 11.5, fontWeight: '600', color: COLORS.inkMuted },
   navTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
   liveBanner: {
     backgroundColor: '#E1F5F2',
