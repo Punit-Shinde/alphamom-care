@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Modal,
   Platform,
   ScrollView,
@@ -205,6 +206,42 @@ function MainAppShell({
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
+  const slideAnim = useRef(new Animated.Value(400)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (drawerOpen) {
+      slideAnim.setValue(400);
+      fadeAnim.setValue(0);
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 240,
+          useNativeDriver: true,
+        }),
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [drawerOpen, slideAnim, fadeAnim]);
+
+  const closeDrawer = () => {
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: 400,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setDrawerOpen(false));
+  };
 
   const markRead = async (id: string) => {
     try {
@@ -342,17 +379,26 @@ function MainAppShell({
         })}
       </View>
 
-      {/* NOTIFICATION DRAWER */}
+      {/* NOTIFICATION DRAWER (SLIDES FROM RIGHT) */}
       <Modal
         visible={drawerOpen}
-        animationType="slide"
+        animationType="none"
         transparent
         statusBarTranslucent
-        onRequestClose={() => setDrawerOpen(false)}
+        onRequestClose={closeDrawer}
       >
-        <View style={styles.drawerOverlay}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setDrawerOpen(false)} />
-          <View style={[styles.drawerSheet, { paddingTop: topInset + 14, paddingBottom: bottomInset + 14 }]}>
+        <Animated.View style={[styles.drawerOverlay, { opacity: fadeAnim }]}>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={closeDrawer} />
+          <Animated.View
+            style={[
+              styles.drawerSheet,
+              {
+                paddingTop: topInset + 14,
+                paddingBottom: bottomInset + 14,
+                transform: [{ translateX: slideAnim }],
+              },
+            ]}
+          >
             <View style={styles.drawerHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.drawerTitle}>Notifications ({notifications.length})</Text>
@@ -365,7 +411,7 @@ function MainAppShell({
                   <Text style={styles.markAllText}>Mark all read</Text>
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity onPress={() => setDrawerOpen(false)} style={styles.drawerCloseBtn}>
+              <TouchableOpacity onPress={closeDrawer} style={styles.drawerCloseBtn}>
                 <Ionicons name="close" size={22} color={COLORS.ink} />
               </TouchableOpacity>
             </View>
@@ -406,11 +452,11 @@ function MainAppShell({
             <PrimaryButton
               label={t(lang, 'close')}
               tone="outline"
-              onPress={() => setDrawerOpen(false)}
+              onPress={closeDrawer}
               style={{ marginTop: 10 }}
             />
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Modal>
     </View>
   );
