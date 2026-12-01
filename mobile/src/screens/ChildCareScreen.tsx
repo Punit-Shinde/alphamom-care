@@ -266,8 +266,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               {items.map((v: any) => (
                 <View key={v.id} style={styles.vaxCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>{v.vaccineName}</Text>
-                    <View style={{ flexDirection: 'row', gap: 4 }}>
+                    <Text style={[styles.bold, { flexShrink: 1, flexGrow: 1 }]}>{v.vaccineName}</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                       <PillBadge label={v.groupLabel} tone={v.sourceType === 'government' ? 'teal' : 'peach'} />
                       {v.isCatchUp ? <PillBadge label="CATCH-UP" tone="warning" /> : null}
                       <PillBadge
@@ -594,7 +594,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               <InfoNotice text={t(lang, 'growthDisclaimer')} tone="peach" />
               <Card>
                 <View style={styles.rowBetween}>
-                  <SectionTitle title={t(lang, 'growthTracking')} />
+                  <View style={{ flex: 1, minWidth: 180 }}>
+                    <SectionTitle title={t(lang, 'growthTracking')} />
+                  </View>
                   <PrimaryButton
                     label={`+ ${t(lang, 'addMeasurement')}`}
                     onPress={() => setGrowthOpen(true)}
@@ -743,9 +745,15 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
   muted: { fontSize: 13, color: COLORS.inkMuted },
-  bold: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink },
+  bold: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flexShrink: 1 },
   meta: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3 },
   childChip: {
     paddingHorizontal: 12,
@@ -761,10 +769,20 @@ const styles = StyleSheet.create({
   profileSummary: { flexDirection: 'row', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
   editBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
   editBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
-  tabRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  tabPill: { flex: 1, paddingVertical: 9, borderRadius: RADII.pill, backgroundColor: '#FFF', borderWidth: 1, borderColor: COLORS.border, alignItems: 'center' },
+  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  tabPill: {
+    flexGrow: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADII.pill,
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tabPillActive: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
-  tabText: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkMuted },
+  tabText: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkMuted, textAlign: 'center' },
   tabTextActive: { color: '#FFF' },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
   filterChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADII.pill, backgroundColor: '#FFF', borderWidth: 1, borderColor: COLORS.border },
@@ -778,7 +796,7 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 16, maxHeight: '90%' },
   modalTitle: { fontSize: 18, fontWeight: '800', color: COLORS.ink, marginBottom: 12 },
   fieldLabel: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6 },
-  chipRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: RADII.pill, backgroundColor: COLORS.cream, borderWidth: 1, borderColor: COLORS.border },
   chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
   chipText: { fontSize: 12, fontWeight: '600', color: COLORS.inkMuted },

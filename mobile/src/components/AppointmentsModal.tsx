@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
   dateText: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
   docText: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
   metaText: { fontSize: 13, color: COLORS.inkMuted, marginTop: 2 },
