@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,7 @@ import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
+  ConfirmDialog,
   InfoNotice,
   LabeledInput,
   PillBadge,
@@ -71,6 +71,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const [gWeight, setGWeight] = useState('');
   const [gHeight, setGHeight] = useState('');
   const [gNotes, setGNotes] = useState('');
+  const [deleteVaxTargetId, setDeleteVaxTargetId] = useState<string | null>(null);
 
   const loadChildren = useCallback(async () => {
     try {
@@ -187,18 +188,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
   const deleteCustomVaccine = (vaxId: string) => {
     if (!selectedChildId) return;
-    const doDel = async () => {
-      await apiRequest(`/children/${selectedChildId}/vaccines/${vaxId}`, { method: 'DELETE' });
-      await loadChildDetails(selectedChildId);
-    };
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (window.confirm('Delete this custom vaccine?')) doDel();
-      return;
-    }
-    Alert.alert(t(lang, 'confirmDelete'), 'Delete this custom vaccine?', [
-      { text: t(lang, 'cancel'), style: 'cancel' },
-      { text: t(lang, 'delete'), style: 'destructive', onPress: doDel },
-    ]);
+    setDeleteVaxTargetId(vaxId);
+  };
+
+  const confirmDeleteCustomVaccine = async () => {
+    if (!selectedChildId || !deleteVaxTargetId) return;
+    await apiRequest(`/children/${selectedChildId}/vaccines/${deleteVaxTargetId}`, { method: 'DELETE' });
+    setDeleteVaxTargetId(null);
+    await loadChildDetails(selectedChildId);
   };
 
   const submitCompleteVaccine = async () => {
@@ -738,6 +735,16 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           </View>
         </View>
       </Modal>
+
+      <ConfirmDialog
+        visible={Boolean(deleteVaxTargetId)}
+        title={t(lang, 'confirmDelete')}
+        message="Delete this custom vaccine?"
+        confirmLabel={t(lang, 'delete')}
+        cancelLabel={t(lang, 'cancel')}
+        onCancel={() => setDeleteVaxTargetId(null)}
+        onConfirm={confirmDeleteCustomVaccine}
+      />
     </ScrollView>
   );
 }

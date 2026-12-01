@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -11,7 +10,7 @@ import {
 import { apiRequest } from '../api/client';
 import { t, type Language } from '../i18n/translations';
 import { COLORS, RADII } from '../theme';
-import { Card, LabeledInput, PillBadge, PrimaryButton, SectionTitle } from './CommonUI';
+import { Card, ConfirmDialog, LabeledInput, PillBadge, PrimaryButton, SectionTitle } from './CommonUI';
 
 const APPOINTMENT_TYPES = [
   'Gynecologist',
@@ -70,6 +69,7 @@ export function AppointmentsManager({
   const [notes, setNotes] = useState('');
   const [reminderOffsets, setReminderOffsets] = useState<number[]>([5, 4, 3, 0]);
   const [error, setError] = useState('');
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const load = async () => {
     try {
@@ -149,19 +149,15 @@ export function AppointmentsManager({
   };
 
   const deleteAppointment = (id: string) => {
-    const doDelete = async () => {
-      await apiRequest(`/appointments/${id}`, { method: 'DELETE' });
-      await load();
-      onChanged?.();
-    };
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (window.confirm('Delete this doctor appointment?')) doDelete();
-      return;
-    }
-    Alert.alert(t(lang, 'confirmDelete'), 'Delete this doctor appointment?', [
-      { text: t(lang, 'cancel'), style: 'cancel' },
-      { text: t(lang, 'delete'), style: 'destructive', onPress: doDelete },
-    ]);
+    setDeleteTargetId(id);
+  };
+
+  const confirmDeleteAppointment = async () => {
+    if (!deleteTargetId) return;
+    await apiRequest(`/appointments/${deleteTargetId}`, { method: 'DELETE' });
+    setDeleteTargetId(null);
+    await load();
+    onChanged?.();
   };
 
   return (
@@ -266,6 +262,15 @@ export function AppointmentsManager({
           </View>
         </View>
       </Modal>
+      <ConfirmDialog
+        visible={Boolean(deleteTargetId)}
+        title={t(lang, 'confirmDelete')}
+        message="Delete this doctor appointment?"
+        confirmLabel={t(lang, 'delete')}
+        cancelLabel={t(lang, 'cancel')}
+        onCancel={() => setDeleteTargetId(null)}
+        onConfirm={confirmDeleteAppointment}
+      />
     </Card>
   );
 }

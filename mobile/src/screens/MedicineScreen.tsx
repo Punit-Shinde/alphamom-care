@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
 import { apiRequest } from '../api/client';
 import {
   Card,
+  ConfirmDialog,
   InfoNotice,
   LabeledInput,
   PillBadge,
@@ -77,6 +77,7 @@ export function MedicineScreen({
   const [history, setHistory] = useState<any[]>([]);
   const [familyData, setFamilyData] = useState<any>({ caregivers: [], monitoringPatients: [], alerts: [] });
   const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
+  const [deleteMedTarget, setDeleteMedTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Add / Edit Manual Medicine Form Modal
   const [formOpen, setFormOpen] = useState(false);
@@ -314,18 +315,14 @@ export function MedicineScreen({
   };
 
   const confirmDeleteMedicine = (id: string, name: string) => {
-    const doDel = async () => {
-      await apiRequest(`/medicines/${id}`, { method: 'DELETE' });
-      await loadAll();
-    };
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (window.confirm(`Delete ${name} and stop all future reminders?`)) doDel();
-      return;
-    }
-    Alert.alert(t(lang, 'confirmDelete'), `Delete ${name} and stop all future reminders?`, [
-      { text: t(lang, 'cancel'), style: 'cancel' },
-      { text: t(lang, 'delete'), style: 'destructive', onPress: doDel },
-    ]);
+    setDeleteMedTarget({ id, name });
+  };
+
+  const executeDeleteMedicine = async () => {
+    if (!deleteMedTarget) return;
+    await apiRequest(`/medicines/${deleteMedTarget.id}`, { method: 'DELETE' });
+    setDeleteMedTarget(null);
+    await loadAll();
   };
 
   const inviteFamily = async () => {
@@ -909,6 +906,16 @@ export function MedicineScreen({
           </View>
         </View>
       </Modal>
+
+      <ConfirmDialog
+        visible={Boolean(deleteMedTarget)}
+        title={t(lang, 'confirmDelete')}
+        message={deleteMedTarget ? `Delete ${deleteMedTarget.name} and stop all future reminders?` : ''}
+        confirmLabel={t(lang, 'delete')}
+        cancelLabel={t(lang, 'cancel')}
+        onCancel={() => setDeleteMedTarget(null)}
+        onConfirm={executeDeleteMedicine}
+      />
     </ScrollView>
   );
 }

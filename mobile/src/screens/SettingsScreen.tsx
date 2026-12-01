@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
@@ -12,6 +11,7 @@ import {
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, type AppMode } from '../api/client';
 import {
   Card,
+  ConfirmDialog,
   InfoNotice,
   LabeledInput,
   PrimaryButton,
@@ -53,6 +53,7 @@ export function SettingsScreen({
   const [restoreJson, setRestoreJson] = useState('');
   const [serverUrl, setServerUrl] = useState('');
   const [appMode, setModeState] = useState<AppMode>('offline');
+  const [deleteAccOpen, setDeleteAccOpen] = useState(false);
 
   useEffect(() => {
     getAppMode().then(setModeState).catch(() => {});
@@ -113,21 +114,14 @@ export function SettingsScreen({
   };
 
   const handleDeleteAccount = () => {
-    const executeDelete = async () => {
-      await apiRequest('/account', { method: 'DELETE' });
-      await clearAuthToken();
-      onLoggedOut();
-    };
-    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-      if (window.confirm(t(lang, 'deleteAccountWarning'))) {
-        executeDelete();
-      }
-      return;
-    }
-    Alert.alert(t(lang, 'deleteAccount'), t(lang, 'deleteAccountWarning'), [
-      { text: t(lang, 'cancel'), style: 'cancel' },
-      { text: t(lang, 'delete'), style: 'destructive', onPress: executeDelete },
-    ]);
+    setDeleteAccOpen(true);
+  };
+
+  const executeDeleteAccount = async () => {
+    await apiRequest('/account', { method: 'DELETE' });
+    setDeleteAccOpen(false);
+    await clearAuthToken();
+    onLoggedOut();
   };
 
   return (
@@ -293,6 +287,16 @@ export function SettingsScreen({
           </View>
         </View>
       </Modal>
+
+      <ConfirmDialog
+        visible={deleteAccOpen}
+        title={t(lang, 'deleteAccount')}
+        message={t(lang, 'deleteAccountWarning')}
+        confirmLabel={t(lang, 'delete')}
+        cancelLabel={t(lang, 'cancel')}
+        onCancel={() => setDeleteAccOpen(false)}
+        onConfirm={executeDeleteAccount}
+      />
     </ScrollView>
   );
 }
