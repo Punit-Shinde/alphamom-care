@@ -51,24 +51,27 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
-      const savedLang = await getStoredLanguage();
-      setLang(savedLang);
-      initializeNotifications().catch(() => {});
+      try {
+        const savedLang = await getStoredLanguage();
+        setLang(savedLang);
+        initializeNotifications().catch(() => {});
 
-      const token = await getAuthToken();
-      if (token) {
-        try {
-          const res = await apiRequest<{ user: any }>('/account/profile');
-          setUser(res.user);
-          if (res.user?.language) {
-            setLang(res.user.language);
-            await setStoredLanguage(res.user.language);
+        const token = await getAuthToken();
+        if (token) {
+          try {
+            const res = await apiRequest<{ user: any }>('/account/profile');
+            setUser(res.user);
+            if (res.user?.language) {
+              setLang(res.user.language);
+              await setStoredLanguage(res.user.language);
+            }
+          } catch {
+            await clearAuthToken();
           }
-        } catch {
-          await clearAuthToken();
         }
+      } finally {
+        setBooting(false);
       }
-      setBooting(false);
     })();
 
     const removeListener = registerNotificationResponseListener(async (doseId, action) => {
@@ -119,54 +122,46 @@ export default function App() {
     await setStoredLanguage(next);
   };
 
-  if (booting) {
-    return (
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      {booting ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={COLORS.deepTeal} />
           <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
             AlphaMom Care
           </Text>
         </View>
-      </SafeAreaProvider>
-    );
-  }
-
-  if (!user) {
-    return (
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <StatusBar style="dark" />
-        <AuthScreen
+      ) : !user ? (
+        <>
+          <StatusBar style="dark" />
+          <AuthScreen
+            lang={lang}
+            onChangeLang={handleChangeLang}
+            onAuthenticated={(u) => {
+              setUser(u);
+              if (u.language) handleChangeLang(u.language);
+              setActiveTab('home');
+            }}
+          />
+        </>
+      ) : (
+        <MainAppShell
           lang={lang}
-          onChangeLang={handleChangeLang}
-          onAuthenticated={(u) => {
-            setUser(u);
-            if (u.language) handleChangeLang(u.language);
-            setActiveTab('home');
-          }}
+          user={user}
+          activeTab={activeTab}
+          medSubTab={medSubTab}
+          liveAlert={liveAlert}
+          notifications={notifications}
+          drawerOpen={drawerOpen}
+          setDrawerOpen={setDrawerOpen}
+          refreshNotifications={refreshNotifications}
+          setActiveTab={setActiveTab}
+          setMedSubTab={setMedSubTab}
+          setLiveAlert={setLiveAlert}
+          handleChangeLang={handleChangeLang}
+          setUser={setUser}
         />
-      </SafeAreaProvider>
-    );
-  }
-
-  return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <MainAppShell
-        lang={lang}
-        user={user}
-        activeTab={activeTab}
-        medSubTab={medSubTab}
-        liveAlert={liveAlert}
-        notifications={notifications}
-        drawerOpen={drawerOpen}
-        setDrawerOpen={setDrawerOpen}
-        refreshNotifications={refreshNotifications}
-        setActiveTab={setActiveTab}
-        setMedSubTab={setMedSubTab}
-        setLiveAlert={setLiveAlert}
-        handleChangeLang={handleChangeLang}
-        setUser={setUser}
-      />
+      )}
     </SafeAreaProvider>
   );
 }

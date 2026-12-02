@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -11,7 +12,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { apiRequest, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, setAuthToken, type AppMode } from '../api/client';
 import {
   AlphaMomLogo,
@@ -23,6 +23,8 @@ import {
 } from '../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../i18n/translations';
 import { COLORS, RADII } from '../theme';
+
+const AUTH_BG_ASSET = require('../../assets/auth-bg.png');
 
 const JOURNEYS = [
   { key: 'planning', labelKey: 'journey_planning' as const },
@@ -142,32 +144,9 @@ export function AuthScreen({
   return (
     <View style={[styles.container, { paddingTop: topInset, paddingBottom: bottomInset }]}>
       {/* Soft Pastel Gradient Background matching the AlphaMom Care App Icon */}
-      <Svg
-        style={StyleSheet.absoluteFill}
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        pointerEvents="none"
-      >
-        <Defs>
-          <LinearGradient id="authBgMain" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#B8E7E4" />
-            <Stop offset="0.45" stopColor="#E6F6F4" />
-            <Stop offset="0.75" stopColor="#FBE6EA" />
-            <Stop offset="1" stopColor="#FFE4CE" />
-          </LinearGradient>
-          <RadialGradient id="authPinkGlow" cx="85%" cy="18%" r="55%">
-            <Stop offset="0" stopColor="#FADADD" stopOpacity="0.85" />
-            <Stop offset="1" stopColor="#FADADD" stopOpacity="0" />
-          </RadialGradient>
-          <RadialGradient id="authCreamGlow" cx="18%" cy="82%" r="60%">
-            <Stop offset="0" stopColor="#FFF9F4" stopOpacity="0.9" />
-            <Stop offset="1" stopColor="#FFF9F4" stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill="url(#authBgMain)" />
-        <Rect x="0" y="0" width="100" height="100" fill="url(#authPinkGlow)" />
-        <Rect x="0" y="0" width="100" height="100" fill="url(#authCreamGlow)" />
-      </Svg>
+      <View pointerEvents="none" style={styles.bgLayer}>
+        <Image source={AUTH_BG_ASSET} style={styles.bgImage} resizeMode="cover" />
+      </View>
 
       {/* Top-right floating language FAB */}
       <TouchableOpacity
@@ -182,9 +161,9 @@ export function AuthScreen({
       </TouchableOpacity>
 
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        enabled={Platform.OS !== 'web'}
+        style={{ flex: 1, zIndex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={Platform.OS === 'ios'}
       >
         <ScrollView
           contentContainerStyle={[styles.scrollContent, kbHeight > 0 ? { paddingBottom: 140 } : null]}
@@ -427,6 +406,18 @@ export function AuthScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#E6F6F4' },
+  bgLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 0,
+  },
+  bgImage: {
+    width: '100%',
+    height: '100%',
+  },
   logoHalo: {
     padding: 3,
     borderRadius: 23,
@@ -440,7 +431,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    alignItems: 'center',
     paddingHorizontal: 18,
     paddingVertical: 24,
   },

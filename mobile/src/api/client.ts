@@ -40,7 +40,11 @@ export async function getStoredValue(key: string): Promise<string | null> {
       return null;
     }
   }
-  return SecureStore.getItemAsync(key);
+  try {
+    return await SecureStore.getItemAsync(key);
+  } catch {
+    return null;
+  }
 }
 
 export async function setStoredValue(key: string, value: string): Promise<void> {
@@ -52,7 +56,11 @@ export async function setStoredValue(key: string, value: string): Promise<void> 
     }
     return;
   }
-  await SecureStore.setItemAsync(key, value);
+  try {
+    await SecureStore.setItemAsync(key, value);
+  } catch {
+    // ignore keystore errors on restricted/reinstalled Android state
+  }
 }
 
 export async function removeStoredValue(key: string): Promise<void> {
@@ -64,7 +72,11 @@ export async function removeStoredValue(key: string): Promise<void> {
     }
     return;
   }
-  await SecureStore.deleteItemAsync(key);
+  try {
+    await SecureStore.deleteItemAsync(key);
+  } catch {
+    // ignore
+  }
 }
 
 export async function getAuthToken(): Promise<string | null> {
