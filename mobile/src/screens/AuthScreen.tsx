@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { apiRequest, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, setAuthToken, type AppMode } from '../api/client';
 import {
@@ -57,6 +58,7 @@ export function AuthScreen({
   const [showServerCfg, setShowServerCfg] = useState(false);
   const [serverUrl, setServerUrl] = useState('');
   const [appMode, setModeState] = useState<AppMode>('offline');
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
@@ -141,7 +143,7 @@ export function AuthScreen({
     <View style={[styles.container, { paddingTop: topInset, paddingBottom: bottomInset }]}>
       {/* Soft Pastel Gradient Background matching the AlphaMom Care App Icon */}
       <Svg
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
         pointerEvents="none"
@@ -167,6 +169,18 @@ export function AuthScreen({
         <Rect x="0" y="0" width="100" height="100" fill="url(#authCreamGlow)" />
       </Svg>
 
+      {/* Top-right floating language FAB */}
+      <TouchableOpacity
+        onPress={() => setLangMenuOpen(true)}
+        style={[styles.langFab, { top: topInset + 12 }]}
+        accessibilityLabel={t(lang, 'selectLanguage')}
+      >
+        <Ionicons name="language-outline" size={19} color={COLORS.deepTeal} />
+        <Text style={styles.langFabText}>
+          {lang === 'en' ? 'EN' : lang === 'hi' ? 'हिं' : 'मर'}
+        </Text>
+      </TouchableOpacity>
+
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -188,21 +202,6 @@ export function AuthScreen({
             </View>
 
             <Card>
-          <Text style={styles.label}>{t(lang, 'selectLanguage')}</Text>
-          <View style={styles.langRow}>
-            {(['en', 'hi', 'mr'] as Language[]).map((l) => (
-              <TouchableOpacity
-                key={l}
-                onPress={() => onChangeLang(l)}
-                style={[styles.langChip, lang === l && styles.langChipActive]}
-              >
-                <Text style={[styles.langText, lang === l && styles.langTextActive]}>
-                  {LANGUAGE_LABELS[l]}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
           <View style={styles.modeTabs}>
             <TouchableOpacity
               onPress={() => {
@@ -388,6 +387,40 @@ export function AuthScreen({
           </View>
         </View>
       </Modal>
+
+      {/* Language Picker Popover */}
+      <Modal
+        visible={langMenuOpen}
+        animationType="fade"
+        transparent
+        statusBarTranslucent
+        onRequestClose={() => setLangMenuOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.langBackdrop}
+          activeOpacity={1}
+          onPress={() => setLangMenuOpen(false)}
+        >
+          <View style={[styles.langPopover, { top: topInset + 56 }]}>
+            <Text style={styles.langPopoverTitle}>{t(lang, 'selectLanguage')}</Text>
+            {(['en', 'hi', 'mr'] as Language[]).map((l) => (
+              <TouchableOpacity
+                key={l}
+                onPress={() => {
+                  onChangeLang(l);
+                  setLangMenuOpen(false);
+                }}
+                style={[styles.langOption, lang === l && styles.langOptionActive]}
+              >
+                <Text style={[styles.langOptionText, lang === l && styles.langOptionTextActive]}>
+                  {LANGUAGE_LABELS[l]}
+                </Text>
+                {lang === l ? <Ionicons name="checkmark" size={17} color={COLORS.deepTeal} /> : null}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -428,6 +461,54 @@ const styles = StyleSheet.create({
   langChipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
   langText: { fontSize: 12, fontWeight: '600', color: COLORS.inkMuted },
   langTextActive: { color: COLORS.deepTeal, fontWeight: '700' },
+  langFab: {
+    position: 'absolute',
+    right: 16,
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    shadowColor: '#2B6E70',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  langFabText: { fontSize: 12, fontWeight: '800', color: COLORS.deepTeal },
+  langBackdrop: { flex: 1, backgroundColor: 'rgba(30,52,59,0.22)' },
+  langPopover: {
+    position: 'absolute',
+    right: 16,
+    width: 210,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: '#2B6E70',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    elevation: 8,
+  },
+  langPopoverTitle: { fontSize: 12, fontWeight: '700', color: COLORS.inkMuted, marginBottom: 6, paddingHorizontal: 6 },
+  langOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: RADII.sm,
+  },
+  langOptionActive: { backgroundColor: COLORS.softAqua },
+  langOptionText: { fontSize: 13.5, fontWeight: '600', color: COLORS.ink },
+  langOptionTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
   modeTabs: {
     flexDirection: 'row',
     backgroundColor: COLORS.cream,
