@@ -459,22 +459,39 @@ export async function handleOfflineRequest<T = any>(
     return { ok: true } as T;
   }
 
+function computeAutoCycleLength(cycles: Array<{ startDate: string }>): number {
+  const ordered = [...cycles].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const gaps: number[] = [];
+  for (let i = 1; i < ordered.length; i++) {
+    const prevMs = new Date(`${ordered[i - 1].startDate}T00:00:00Z`).getTime();
+    const curMs = new Date(`${ordered[i].startDate}T00:00:00Z`).getTime();
+    const diff = Math.round((curMs - prevMs) / 86_400_000);
+    if (diff >= 18 && diff <= 60) gaps.push(diff);
+  }
+  return gaps.length > 0 ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length) : 28;
+}
+
   // Fertility
   if (pathname === '/fertility' && method === 'GET') {
     const sortedCycles = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate));
     const lmp = ud.fertilityProfile?.lmpDate || sortedCycles[0]?.startDate || null;
-    const avgLen = ud.fertilityProfile?.avgCycleLength || 28;
+    const avgLen = sortedCycles.length >= 2
+      ? computeAutoCycleLength(sortedCycles)
+      : ud.fertilityProfile?.avgCycleLength || 28;
     const irreg = Boolean(ud.fertilityProfile?.irregularCycles);
     return {
-      profile: ud.fertilityProfile,
+      profile: ud.fertilityProfile ? { ...ud.fertilityProfile, avgCycleLength: avgLen } : null,
       estimates: lmp ? calculateFertilityEstimates(lmp, avgLen, irreg) : null,
       periodHistory: sortedCycles,
     } as T;
   }
   if (pathname === '/fertility/profile' && method === 'PUT') {
+    const autoLen = ud.periodCycles.length >= 2
+      ? computeAutoCycleLength(ud.periodCycles)
+      : Number(body.avgCycleLength || 28);
     ud.fertilityProfile = {
       lmpDate: body.lmpDate ?? null,
-      avgCycleLength: Number(body.avgCycleLength || 28),
+      avgCycleLength: autoLen,
       avgPeriodDuration: Number(body.avgPeriodDuration || 5),
       irregularCycles: Boolean(body.irregularCycles),
       updatedAt: now,
@@ -498,15 +515,15 @@ export async function handleOfflineRequest<T = any>(
       createdAt: now,
     };
     ud.periodCycles.unshift(cycle);
-    if (!ud.fertilityProfile || !ud.fertilityProfile.lmpDate || ud.fertilityProfile.lmpDate < cycle.startDate) {
-      ud.fertilityProfile = {
-        lmpDate: cycle.startDate,
-        avgCycleLength: cycle.cycleLength || ud.fertilityProfile?.avgCycleLength || 28,
-        avgPeriodDuration: 5,
-        irregularCycles: cycle.isIrregular,
-        updatedAt: now,
-      };
-    }
+    const sorted = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate));
+    const autoLen = computeAutoCycleLength(sorted);
+    ud.fertilityProfile = {
+      lmpDate: sorted[0]?.startDate || cycle.startDate,
+      avgCycleLength: autoLen,
+      avgPeriodDuration: 5,
+      irregularCycles: ud.fertilityProfile?.irregularCycles ?? cycle.isIrregular,
+      updatedAt: now,
+    };
     await saveDb(db);
     return { id: cycle.id } as T;
   }
@@ -523,8 +540,10 @@ export async function handleOfflineRequest<T = any>(
       updatedAt: now,
     };
     const latest = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+    const autoLen = computeAutoCycleLength(ud.periodCycles);
     if (latest && ud.fertilityProfile) {
       ud.fertilityProfile.lmpDate = latest.startDate;
+      ud.fertilityProfile.avgCycleLength = autoLen;
       ud.fertilityProfile.updatedAt = now;
     }
     await saveDb(db);
@@ -536,8 +555,10 @@ export async function handleOfflineRequest<T = any>(
     ud.periodCycles = ud.periodCycles.filter((c) => c.id !== id);
     if (ud.periodCycles.length === prevLen) throw new Error('Period record not found');
     const latest = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+    const autoLen = computeAutoCycleLength(ud.periodCycles);
     if (ud.fertilityProfile) {
       ud.fertilityProfile.lmpDate = latest ? latest.startDate : null;
+      ud.fertilityProfile.avgCycleLength = autoLen;
       ud.fertilityProfile.updatedAt = now;
     }
     await saveDb(db);

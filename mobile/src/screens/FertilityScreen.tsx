@@ -55,7 +55,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const [draftCycles, setDraftCycles] = useState<DraftCycle[]>([
     { startDate: new Date().toISOString().slice(0, 10), endDate: '' },
   ]);
-  const [avgCycle, setAvgCycle] = useState('28');
   const [irregular, setIrregular] = useState(false);
   const [savingSetup, setSavingSetup] = useState(false);
 
@@ -79,7 +78,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         apiRequest<{ appointments: any[] }>('/appointments'),
       ]);
       setFertility(fRes);
-      if (fRes.profile?.avgCycleLength) setAvgCycle(String(fRes.profile.avgCycleLength));
       if (fRes.profile?.irregularCycles !== undefined) {
         setIrregular(Boolean(fRes.profile.irregularCycles));
       }
@@ -136,7 +134,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       const chronological = [...filled].sort((a, b) => a.startDate.localeCompare(b.startDate));
 
       // Compute average cycle duration from consecutive start dates if 2+ cycles were logged
-      let computedAvg = Number(avgCycle) || 28;
+      let computedAvg = 28;
       if (chronological.length >= 2) {
         const gaps: number[] = [];
         for (let i = 1; i < chronological.length; i++) {
@@ -173,7 +171,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         },
       });
 
-      setAvgCycle(String(computedAvg));
       setMsg(`${chronological.length} period cycle${chronological.length > 1 ? 's' : ''} saved.`);
       await loadAll();
     } catch (e) {
@@ -190,7 +187,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       method: 'PUT',
       body: {
         lmpDate: latestLmp,
-        avgCycleLength: Number(avgCycle) || 28,
+        avgCycleLength: fertility?.profile?.avgCycleLength || 28,
         irregularCycles: irregular,
       },
     });
@@ -245,7 +242,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           body: {
             startDate: periodStart,
             endDate: periodEnd || null,
-            cycleLength: Number(avgCycle) || 28,
+            cycleLength: fertility?.profile?.avgCycleLength || 28,
             isIrregular: irregular,
             notes: periodNotes,
           },
@@ -458,11 +455,9 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               />
             ) : null}
 
-            <LabeledInput
-              label={`${t(lang, 'avgCycleDuration')} (auto-calculated if 2+ cycles added)`}
-              value={avgCycle}
-              onChangeText={setAvgCycle}
-              keyboardType="numeric"
+            <InfoNotice
+              text="Note: After 2 entries of cycle, cycle duration is auto-calculated from your logged dates."
+              tone="aqua"
             />
             <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
               <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
@@ -510,15 +505,19 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               <Text style={styles.estLine}>
                 {t(lang, 'estimatedFertileWindow')}: {formatDate(fertility.estimates.estimatedFertileWindowStart)} → {formatDate(fertility.estimates.estimatedFertileWindowEnd)}
               </Text>
+              <Text style={styles.muted}>
+                Cycle Duration: {fertility?.profile?.avgCycleLength || 28} days •{' '}
+                {periodHistory.length >= 2
+                  ? 'Auto-calculated from your cycle entries'
+                  : 'Note: Auto-calculated after 2 entries of cycle'}
+              </Text>
               <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
 
               {showSettings ? (
                 <View style={styles.settingsBox}>
-                  <LabeledInput
-                    label={t(lang, 'avgCycleDuration')}
-                    value={avgCycle}
-                    onChangeText={setAvgCycle}
-                    keyboardType="numeric"
+                  <InfoNotice
+                    text="Note: After 2 entries of cycle, cycle duration is auto-calculated from your logged dates."
+                    tone="aqua"
                   />
                   <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
                     <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
