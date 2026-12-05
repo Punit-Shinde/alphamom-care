@@ -462,6 +462,22 @@ export function ClockPickerModal({
   const displayedHour = is12h ? String(hour12).padStart(2, '0') : String(hour24).padStart(2, '0');
   const displayedMin = String(minute).padStart(2, '0');
 
+  const stepHour = (delta: 1 | -1) => {
+    setMode('hour');
+    if (is12h) {
+      const next12 = ((hour12 - 1 + delta + 12) % 12) + 1;
+      const base = next12 === 12 ? 0 : next12;
+      setHour24(amPm === 'PM' ? base + 12 : base);
+    } else {
+      setHour24((h) => (h + delta + 24) % 24);
+    }
+  };
+
+  const stepMinute = (delta: 1 | -1) => {
+    setMode('minute');
+    setMinute((m) => (m + delta + 60) % 60);
+  };
+
   return (
     <Modal visible={visible} animationType="fade" transparent statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -473,25 +489,59 @@ export function ClockPickerModal({
             </TouchableOpacity>
           </View>
 
-          {/* Digital readout + AM/PM */}
+          {/* Digital readout with Up/Down arrows + AM/PM */}
           <View style={styles.clockReadoutRow}>
-            <TouchableOpacity
-              onPress={() => setMode('hour')}
-              style={[styles.clockDigitBox, mode === 'hour' && styles.clockDigitBoxActive]}
-            >
-              <Text style={[styles.clockDigitText, mode === 'hour' && styles.clockDigitTextActive]}>
-                {displayedHour}
-              </Text>
-            </TouchableOpacity>
+            <View style={styles.stepperCol}>
+              <TouchableOpacity
+                onPress={() => stepHour(1)}
+                style={styles.arrowBtn}
+                accessibilityLabel="Increase hour"
+              >
+                <Ionicons name="chevron-up" size={20} color={COLORS.deepTeal} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setMode('hour')}
+                style={[styles.clockDigitBox, mode === 'hour' && styles.clockDigitBoxActive]}
+              >
+                <Text style={[styles.clockDigitText, mode === 'hour' && styles.clockDigitTextActive]}>
+                  {displayedHour}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => stepHour(-1)}
+                style={styles.arrowBtn}
+                accessibilityLabel="Decrease hour"
+              >
+                <Ionicons name="chevron-down" size={20} color={COLORS.deepTeal} />
+              </TouchableOpacity>
+            </View>
+
             <Text style={styles.clockColon}>:</Text>
-            <TouchableOpacity
-              onPress={() => setMode('minute')}
-              style={[styles.clockDigitBox, mode === 'minute' && styles.clockDigitBoxActive]}
-            >
-              <Text style={[styles.clockDigitText, mode === 'minute' && styles.clockDigitTextActive]}>
-                {displayedMin}
-              </Text>
-            </TouchableOpacity>
+
+            <View style={styles.stepperCol}>
+              <TouchableOpacity
+                onPress={() => stepMinute(1)}
+                style={styles.arrowBtn}
+                accessibilityLabel="Increase minute"
+              >
+                <Ionicons name="chevron-up" size={20} color={COLORS.deepTeal} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setMode('minute')}
+                style={[styles.clockDigitBox, mode === 'minute' && styles.clockDigitBoxActive]}
+              >
+                <Text style={[styles.clockDigitText, mode === 'minute' && styles.clockDigitTextActive]}>
+                  {displayedMin}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => stepMinute(-1)}
+                style={styles.arrowBtn}
+                accessibilityLabel="Decrease minute"
+              >
+                <Ionicons name="chevron-down" size={20} color={COLORS.deepTeal} />
+              </TouchableOpacity>
+            </View>
 
             {is12h ? (
               <View style={styles.ampmCol}>
@@ -509,7 +559,9 @@ export function ClockPickerModal({
           </View>
 
           <Text style={styles.dialHint}>
-            {mode === 'hour' ? 'Tap clock face to set Hour' : 'Tap clock face or +/- for exact Minute'}
+            {mode === 'hour'
+              ? 'Tap clock face or up/down arrows for Hour'
+              : 'Tap clock face or up/down arrows for Minute'}
           </Text>
 
           {/* Analog Clock Dial */}
@@ -534,25 +586,6 @@ export function ClockPickerModal({
                 : renderMinutes()}
             </View>
           </View>
-
-          {/* Fine minute adjuster */}
-          {mode === 'minute' ? (
-            <View style={styles.fineMinuteRow}>
-              <TouchableOpacity
-                onPress={() => setMinute((m) => (m + 59) % 60)}
-                style={styles.fineBtn}
-              >
-                <Text style={styles.fineBtnTxt}>-1m</Text>
-              </TouchableOpacity>
-              <Text style={styles.fineLabel}>:{displayedMin}</Text>
-              <TouchableOpacity
-                onPress={() => setMinute((m) => (m + 1) % 60)}
-                style={styles.fineBtn}
-              >
-                <Text style={styles.fineBtnTxt}>+1m</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
 
           <View style={styles.modalActions}>
             <PrimaryButton
@@ -790,8 +823,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     marginBottom: 8,
+  },
+  stepperCol: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  arrowBtn: {
+    width: 48,
+    height: 28,
+    borderRadius: RADII.sm,
+    backgroundColor: COLORS.softAqua,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   clockDigitBox: {
     backgroundColor: COLORS.cream,
@@ -929,28 +974,5 @@ const styles = StyleSheet.create({
   dialItemTxtActive: {
     color: '#FFFFFF',
     fontWeight: '800',
-  },
-  fineMinuteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
-    marginTop: 8,
-  },
-  fineBtn: {
-    backgroundColor: COLORS.softAqua,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: RADII.pill,
-  },
-  fineBtnTxt: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: COLORS.deepTeal,
-  },
-  fineLabel: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: COLORS.ink,
   },
 });
