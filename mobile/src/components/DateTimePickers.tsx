@@ -255,6 +255,7 @@ export function DatePickerField({
   minDate,
   placeholder,
   optional,
+  error,
   style,
 }: {
   label: string;
@@ -264,6 +265,7 @@ export function DatePickerField({
   minDate?: string;
   placeholder?: string;
   optional?: boolean;
+  error?: string;
   style?: ViewStyle;
 }) {
   const { dateFormat, formatDate } = useDateTimePrefs();
@@ -274,11 +276,11 @@ export function DatePickerField({
 
   return (
     <View style={[{ marginBottom: 12 }, style]}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={[styles.fieldLabel, error ? styles.fieldLabelError : null]}>{label}</Text>
       <TouchableOpacity
         activeOpacity={0.75}
         onPress={() => setOpen(true)}
-        style={styles.pickerBox}
+        style={[styles.pickerBox, error ? styles.pickerBoxError : null]}
       >
         <Text style={[styles.pickerText, !display && styles.placeholderText]}>
           {display || fallbackPlaceholder}
@@ -293,9 +295,10 @@ export function DatePickerField({
               <Ionicons name="close-circle" size={18} color={COLORS.inkMuted} />
             </TouchableOpacity>
           ) : null}
-          <Ionicons name="calendar-outline" size={20} color={COLORS.deepTeal} />
+          <Ionicons name="calendar-outline" size={20} color={error ? COLORS.danger : COLORS.deepTeal} />
         </View>
       </TouchableOpacity>
+      {error ? <Text style={styles.fieldErrorText}>{error}</Text> : null}
 
       <CalendarPickerModal
         visible={open}
@@ -615,12 +618,14 @@ export function TimePickerField({
   value,
   onChange,
   placeholder,
+  error,
   style,
 }: {
   label: string;
   value: string;
   onChange: (hhmm24: string) => void;
   placeholder?: string;
+  error?: string;
   style?: ViewStyle;
 }) {
   const { timeFormat, formatTime } = useDateTimePrefs();
@@ -631,17 +636,18 @@ export function TimePickerField({
 
   return (
     <View style={[{ marginBottom: 12 }, style]}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={[styles.fieldLabel, error ? styles.fieldLabelError : null]}>{label}</Text>
       <TouchableOpacity
         activeOpacity={0.75}
         onPress={() => setOpen(true)}
-        style={styles.pickerBox}
+        style={[styles.pickerBox, error ? styles.pickerBoxError : null]}
       >
         <Text style={[styles.pickerText, !display && styles.placeholderText]}>
           {display || fallbackPlaceholder}
         </Text>
-        <Ionicons name="time-outline" size={20} color={COLORS.deepTeal} />
+        <Ionicons name="time-outline" size={20} color={error ? COLORS.danger : COLORS.deepTeal} />
       </TouchableOpacity>
+      {error ? <Text style={styles.fieldErrorText}>{error}</Text> : null}
 
       <ClockPickerModal
         visible={open}
@@ -661,6 +667,9 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     marginBottom: 5,
   },
+  fieldLabelError: {
+    color: COLORS.danger,
+  },
   pickerBox: {
     backgroundColor: '#FCFDFD',
     borderWidth: 1.2,
@@ -671,6 +680,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  pickerBoxError: {
+    borderColor: COLORS.danger,
+    borderWidth: 1.5,
+    backgroundColor: '#FFF9FA',
+  },
+  fieldErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.danger,
+    marginTop: 4,
   },
   pickerText: {
     fontSize: 15,

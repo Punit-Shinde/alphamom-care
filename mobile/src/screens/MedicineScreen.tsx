@@ -118,6 +118,16 @@ export function MedicineScreen({
   const [notes, setNotes] = useState('');
   const [journeyContext, setJourneyContext] = useState('general');
   const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   // Family invite form
   const [famMobile, setFamMobile] = useState('');
@@ -180,6 +190,7 @@ export function MedicineScreen({
     setNotes('');
     setJourneyContext('general');
     setFormError('');
+    setFieldErrors({});
   };
 
   const openEditMedicine = (m: any) => {
@@ -205,6 +216,7 @@ export function MedicineScreen({
     setNotes(m.notes || '');
     setJourneyContext(m.journeyContext || 'general');
     setFormError('');
+    setFieldErrors({});
     setFormOpen(true);
   };
 
@@ -219,26 +231,33 @@ export function MedicineScreen({
 
   const saveMedicine = async () => {
     setFormError('');
-    if (!medicineName.trim() || !strength.trim()) {
-      setFormError('Medicine Name and Strength are required.');
-      return;
+    const errs: Record<string, string> = {};
+    if (!medicineName.trim()) {
+      errs.medicineName = 'Medicine Name is required.';
     }
-    if (!startDate || !endDate) {
-      setFormError('Please select Start Date and End Date.');
-      return;
-    }
-    if (endDate < startDate) {
-      setFormError('End Date cannot be earlier than Start Date.');
-      return;
-    }
-    if (!foodInstruction) {
-      setFormError('Please tap one Food Instruction (Before Food, After Food, or No Food Instruction).');
-      return;
+    if (!strength.trim()) {
+      errs.strength = 'Medicine Strength is required (e.g., 500 mg).';
     }
     if (form === 'Other' && !customForm.trim()) {
-      setFormError('Please specify the custom medicine form.');
+      errs.customForm = 'Please specify the custom medicine form.';
+    }
+    if (!startDate) {
+      errs.startDate = 'Please select a Start Date.';
+    }
+    if (!endDate) {
+      errs.endDate = 'Please select an End Date.';
+    } else if (startDate && endDate < startDate) {
+      errs.endDate = 'End Date cannot be earlier than Start Date.';
+    }
+    if (!foodInstruction) {
+      errs.foodInstruction = 'Please tap one option: Before Food, After Food, or No Food Instruction.';
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
+    setFieldErrors({});
 
     const frequencyConfig: any = {};
     if (['once_a_week', 'two_times_a_week', 'custom_times_per_week'].includes(frequencyType)) {
@@ -634,10 +653,28 @@ export function MedicineScreen({
         <Text style={styles.modalTitle}>{editingId ? 'Edit Medicine' : t(lang, 'addMedicine')}</Text>
               {formError ? <InfoNotice text={formError} tone="pink" /> : null}
 
-              <LabeledInput label={`1. ${t(lang, 'medicineName')} *`} value={medicineName} onChangeText={setMedicineName} placeholder="e.g., Folic Acid" />
+              <LabeledInput
+                label={`1. ${t(lang, 'medicineName')} *`}
+                value={medicineName}
+                onChangeText={(val) => {
+                  setMedicineName(val);
+                  if (val.trim()) clearFieldError('medicineName');
+                }}
+                error={fieldErrors.medicineName}
+                placeholder="e.g., Folic Acid"
+              />
               <LabeledInput label={`2. ${t(lang, 'brandName')}`} value={brandName} onChangeText={setBrandName} placeholder="Optional" />
               <LabeledInput label={`3. ${t(lang, 'medicineCategory')}`} value={category} onChangeText={setCategory} placeholder="e.g., Prenatal / Hormone" />
-              <LabeledInput label={`4. ${t(lang, 'medicineStrength')} *`} value={strength} onChangeText={setStrength} placeholder="e.g., 5 mg / 200 mg" />
+              <LabeledInput
+                label={`4. ${t(lang, 'medicineStrength')} *`}
+                value={strength}
+                onChangeText={(val) => {
+                  setStrength(val);
+                  if (val.trim()) clearFieldError('strength');
+                }}
+                error={fieldErrors.strength}
+                placeholder="e.g., 5 mg / 200 mg"
+              />
 
               {/* 5. Medicine Form */}
               <Text style={styles.fieldLabel}>5. {t(lang, 'medicineForm')} *</Text>
@@ -670,7 +707,16 @@ export function MedicineScreen({
                 ))}
               </View>
               {form === 'Other' ? (
-                <LabeledInput label={t(lang, 'customForm')} value={customForm} onChangeText={setCustomForm} placeholder="Enter custom form" />
+                <LabeledInput
+                  label={`${t(lang, 'customForm')} *`}
+                  value={customForm}
+                  onChangeText={(val) => {
+                    setCustomForm(val);
+                    if (val.trim()) clearFieldError('customForm');
+                  }}
+                  error={fieldErrors.customForm}
+                  placeholder="Enter custom form"
+                />
               ) : null}
 
               {/* 6. Quantity per Dose */}
@@ -737,8 +783,10 @@ export function MedicineScreen({
               <DatePickerField
                 label={`7. ${t(lang, 'startDate')} *`}
                 value={startDate}
+                error={fieldErrors.startDate}
                 onChange={(val) => {
                   setStartDate(val);
+                  if (val) clearFieldError('startDate');
                   if (endDate && val && endDate < val) setEndDate('');
                 }}
               />
@@ -747,12 +795,18 @@ export function MedicineScreen({
                 value={endDate}
                 initialFocusDate={startDate}
                 minDate={startDate || undefined}
-                onChange={setEndDate}
+                error={fieldErrors.endDate}
+                onChange={(val) => {
+                  setEndDate(val);
+                  if (val) clearFieldError('endDate');
+                }}
               />
 
               {/* 9. FOOD INSTRUCTION – ONE-TAP SELECTION (NO PRE-SELECTION!) */}
-              <Text style={styles.fieldLabel}>9. {t(lang, 'foodInstruction')} *</Text>
-              <View style={styles.foodCol}>
+              <Text style={[styles.fieldLabel, fieldErrors.foodInstruction ? { color: COLORS.danger } : null]}>
+                9. {t(lang, 'foodInstruction')} *
+              </Text>
+              <View style={[styles.foodCol, fieldErrors.foodInstruction ? { marginBottom: 6 } : null]}>
                 {(
                   [
                     { k: 'before_food', l: t(lang, 'beforeFood') },
@@ -764,8 +818,15 @@ export function MedicineScreen({
                   return (
                     <TouchableOpacity
                       key={opt.k}
-                      onPress={() => setFoodInstruction(opt.k)}
-                      style={[styles.foodBtn, selected && styles.foodBtnSelected]}
+                      onPress={() => {
+                        setFoodInstruction(opt.k);
+                        clearFieldError('foodInstruction');
+                      }}
+                      style={[
+                        styles.foodBtn,
+                        fieldErrors.foodInstruction && !selected ? styles.foodBtnError : null,
+                        selected && styles.foodBtnSelected,
+                      ]}
                     >
                       <Text style={[styles.foodBtnText, selected && styles.foodBtnTextSelected]}>
                         {selected ? '● ' : '○ '}
@@ -775,6 +836,9 @@ export function MedicineScreen({
                   );
                 })}
               </View>
+              {fieldErrors.foodInstruction ? (
+                <Text style={styles.fieldErrorText}>{fieldErrors.foodInstruction}</Text>
+              ) : null}
 
               {/* 10. Reminder Frequency (15 predefined options; NO Every 15 Days) */}
               <Text style={styles.fieldLabel}>10. {t(lang, 'reminderFrequency')} *</Text>
@@ -1040,7 +1104,9 @@ const styles = StyleSheet.create({
   chipTextActive: { fontSize: 12, fontWeight: '800', color: COLORS.deepTeal },
   foodCol: { gap: 8, marginBottom: 14 },
   foodBtn: { padding: 12, borderRadius: RADII.md, borderWidth: 1.5, borderColor: COLORS.aquaBorder, backgroundColor: '#FCFDFD' },
+  foodBtnError: { borderColor: COLORS.danger, backgroundColor: '#FFF9FA' },
   foodBtnSelected: { backgroundColor: COLORS.peach, borderColor: COLORS.peachDeep },
   foodBtnText: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
   foodBtnTextSelected: { color: COLORS.peachDeep },
+  fieldErrorText: { fontSize: 12, fontWeight: '600', color: COLORS.danger, marginBottom: 12 },
 });

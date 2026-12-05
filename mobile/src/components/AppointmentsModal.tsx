@@ -69,6 +69,7 @@ export function AppointmentsManager({
   const [notes, setNotes] = useState('');
   const [reminderOffsets, setReminderOffsets] = useState<number[]>([5, 4, 3, 0]);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const { formatDate, formatTime } = useDateTimePrefs();
 
@@ -96,6 +97,7 @@ export function AppointmentsManager({
     setNotes('');
     setReminderOffsets([5, 4, 3, 0]);
     setError('');
+    setFieldErrors({});
   };
 
   const openEdit = (item: AppointmentItem) => {
@@ -108,6 +110,8 @@ export function AppointmentsManager({
     setPurpose(item.purpose);
     setNotes(item.notes);
     setReminderOffsets(item.reminderOffsets);
+    setError('');
+    setFieldErrors({});
     setModalOpen(true);
   };
 
@@ -119,10 +123,21 @@ export function AppointmentsManager({
 
   const saveAppointment = async () => {
     setError('');
+    const errs: Record<string, string> = {};
     if (!doctorName.trim()) {
-      setError('Doctor Name is required.');
+      errs.doctorName = 'Doctor Name is required.';
+    }
+    if (!appointmentDate.trim()) {
+      errs.appointmentDate = 'Appointment Date is required.';
+    }
+    if (!appointmentTime.trim()) {
+      errs.appointmentTime = 'Appointment Time is required.';
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
+    setFieldErrors({});
     try {
       const payload = {
         childId,
@@ -227,10 +242,35 @@ export function AppointmentsManager({
           ))}
         </View>
 
-        <LabeledInput label={t(lang, 'doctorName')} value={doctorName} onChangeText={setDoctorName} placeholder="e.g., Dr. Deshmukh" />
+        <LabeledInput
+          label={`${t(lang, 'doctorName')} *`}
+          value={doctorName}
+          onChangeText={(val) => {
+            setDoctorName(val);
+            if (val.trim()) setFieldErrors((p) => ({ ...p, doctorName: '' }));
+          }}
+          error={fieldErrors.doctorName}
+          placeholder="e.g., Dr. Deshmukh"
+        />
         <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder="Clinic / Hospital" />
-        <DatePickerField label={t(lang, 'date')} value={appointmentDate} onChange={setAppointmentDate} />
-        <TimePickerField label={t(lang, 'time')} value={appointmentTime} onChange={setAppointmentTime} />
+        <DatePickerField
+          label={`${t(lang, 'date')} *`}
+          value={appointmentDate}
+          error={fieldErrors.appointmentDate}
+          onChange={(val) => {
+            setAppointmentDate(val);
+            if (val) setFieldErrors((p) => ({ ...p, appointmentDate: '' }));
+          }}
+        />
+        <TimePickerField
+          label={`${t(lang, 'time')} *`}
+          value={appointmentTime}
+          error={fieldErrors.appointmentTime}
+          onChange={(val) => {
+            setAppointmentTime(val);
+            if (val) setFieldErrors((p) => ({ ...p, appointmentTime: '' }));
+          }}
+        />
         <LabeledInput label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="Scan / Consultation / Follow-up" />
         <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
 

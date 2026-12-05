@@ -206,17 +206,19 @@ export function PrimaryButton({
 
 export function LabeledInput({
   label,
+  error,
   style,
   ...props
-}: TextInputProps & { label: string }) {
+}: TextInputProps & { label: string; error?: string }) {
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={styles.inputLabel}>{label}</Text>
+      <Text style={[styles.inputLabel, error ? styles.inputLabelError : null]}>{label}</Text>
       <TextInput
         placeholderTextColor={COLORS.inkMuted}
-        style={[styles.input, style]}
+        style={[styles.input, error ? styles.inputError : null, style]}
         {...props}
       />
+      {error ? <Text style={styles.inputErrorText}>{error}</Text> : null}
     </View>
   );
 }
@@ -428,6 +430,9 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     marginBottom: 5,
   },
+  inputLabelError: {
+    color: COLORS.danger,
+  },
   input: {
     backgroundColor: '#FCFDFD',
     borderWidth: 1.2,
@@ -437,6 +442,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
     color: COLORS.ink,
+  },
+  inputError: {
+    borderColor: COLORS.danger,
+    borderWidth: 1.5,
+    backgroundColor: '#FFF9FA',
+  },
+  inputErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.danger,
+    marginTop: 4,
   },
   notice: {
     borderRadius: RADII.md,

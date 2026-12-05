@@ -76,6 +76,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const [gHeight, setGHeight] = useState('');
   const [gNotes, setGNotes] = useState('');
   const [deleteVaxTargetId, setDeleteVaxTargetId] = useState<string | null>(null);
+  const [childErrors, setChildErrors] = useState<Record<string, string>>({});
+  const [vaxErrors, setVaxErrors] = useState<Record<string, string>>({});
 
   const loadChildren = useCallback(async () => {
     try {
@@ -124,6 +126,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     setCHosp('');
     setCHist('');
     setCJeEndemic(false);
+    setChildErrors({});
     setChildModalOpen(true);
   };
 
@@ -139,11 +142,19 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     setCHosp(ch.hospitalName || '');
     setCHist(ch.medicalHistory || '');
     setCJeEndemic(Boolean(ch.isJeEndemicDistrict));
+    setChildErrors({});
     setChildModalOpen(true);
   };
 
   const saveChild = async () => {
-    if (!cName.trim()) return;
+    const errs: Record<string, string> = {};
+    if (!cName.trim()) errs.cName = 'Child Name is required.';
+    if (!cDob.trim()) errs.cDob = 'Date of Birth is required.';
+    if (Object.keys(errs).length > 0) {
+      setChildErrors(errs);
+      return;
+    }
+    setChildErrors({});
     const payload = {
       name: cName.trim(),
       dob: cDob.trim(),
@@ -168,7 +179,15 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   };
 
   const saveCustomVaccine = async () => {
-    if (!selectedChildId || !vName.trim()) return;
+    if (!selectedChildId) return;
+    const errs: Record<string, string> = {};
+    if (!vName.trim()) errs.vName = 'Vaccine Name is required.';
+    if (!vDate.trim()) errs.vDate = 'Recommended Vaccination Date is required.';
+    if (Object.keys(errs).length > 0) {
+      setVaxErrors(errs);
+      return;
+    }
+    setVaxErrors({});
     const payload = {
       vaccineName: vName.trim(),
       brandName: vBrand.trim(),
@@ -523,6 +542,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                     setVClinic(selectedChild.hospitalName || '');
                     setVDoc(selectedChild.pediatricianName || '');
                     setVNotes('');
+                    setVaxErrors({});
                     setCustomVaxOpen(true);
                   }}
                   style={{ marginBottom: 12 }}
@@ -570,6 +590,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                             setVClinic(v.hospitalOrClinic || '');
                             setVDoc(v.doctorName || '');
                             setVNotes(v.notes || '');
+                            setVaxErrors({});
                             setCustomVaxOpen(true);
                           }}
                           style={styles.editBtn}
@@ -649,8 +670,24 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       {/* CHILD PROFILE MODAL */}
       <FormModal visible={childModalOpen} onRequestClose={() => setChildModalOpen(false)}>
         <Text style={styles.modalTitle}>{editingChildId ? 'Edit Child Profile' : t(lang, 'addChildProfile')}</Text>
-        <LabeledInput label={`${t(lang, 'childName')} *`} value={cName} onChangeText={setCName} />
-        <DatePickerField label={`${t(lang, 'dob')} *`} value={cDob} onChange={setCDob} />
+        <LabeledInput
+          label={`${t(lang, 'childName')} *`}
+          value={cName}
+          error={childErrors.cName}
+          onChangeText={(val) => {
+            setCName(val);
+            if (val.trim()) setChildErrors((p) => ({ ...p, cName: '' }));
+          }}
+        />
+        <DatePickerField
+          label={`${t(lang, 'dob')} *`}
+          value={cDob}
+          error={childErrors.cDob}
+          onChange={(val) => {
+            setCDob(val);
+            if (val) setChildErrors((p) => ({ ...p, cDob: '' }));
+          }}
+        />
         <Text style={styles.fieldLabel}>{t(lang, 'gender')}</Text>
         <View style={styles.chipRow}>
           {(['female', 'male', 'other'] as const).map((g) => (
@@ -680,10 +717,27 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       {/* CUSTOM VACCINE MODAL */}
       <FormModal visible={customVaxOpen} onRequestClose={() => setCustomVaxOpen(false)}>
         <Text style={styles.modalTitle}>{editingVaxId ? 'Edit Custom Vaccine' : t(lang, 'addCustomVaccine')}</Text>
-        <LabeledInput label="Vaccine Name *" value={vName} onChangeText={setVName} placeholder="e.g., Influenza / Typhoid / Chickenpox" />
+        <LabeledInput
+          label="Vaccine Name *"
+          value={vName}
+          error={vaxErrors.vName}
+          onChangeText={(val) => {
+            setVName(val);
+            if (val.trim()) setVaxErrors((p) => ({ ...p, vName: '' }));
+          }}
+          placeholder="e.g., Influenza / Typhoid / Chickenpox"
+        />
         <LabeledInput label="Brand Name (Optional)" value={vBrand} onChangeText={setVBrand} />
         <LabeledInput label="Recommended Dose Number *" value={vDose} onChangeText={setVDose} />
-        <DatePickerField label="Recommended Vaccination Date *" value={vDate} onChange={setVDate} />
+        <DatePickerField
+          label="Recommended Vaccination Date *"
+          value={vDate}
+          error={vaxErrors.vDate}
+          onChange={(val) => {
+            setVDate(val);
+            if (val) setVaxErrors((p) => ({ ...p, vDate: '' }));
+          }}
+        />
         <LabeledInput label="Child's Age at Vaccination *" value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
         <DatePickerField label="Reminder Date" value={vRemDate} initialFocusDate={vDate} onChange={setVRemDate} optional />
         <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />

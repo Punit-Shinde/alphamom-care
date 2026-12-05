@@ -66,6 +66,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const [periodEnd, setPeriodEnd] = useState('');
   const [periodNotes, setPeriodNotes] = useState('');
   const [modalError, setModalError] = useState('');
+  const [modalFieldErrors, setModalFieldErrors] = useState<Record<string, string>>({});
+  const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [msg, setMsg] = useState('');
@@ -123,18 +125,21 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const saveInitialCycles = async () => {
     setErrorMsg('');
     setMsg('');
+    const errs: Record<string, string> = {};
     const filled = draftCycles.filter((c) => c.startDate.trim());
     if (filled.length === 0) {
-      setErrorMsg('Please select at least 1 period start date to continue.');
+      errs['c_0_start'] = 'Please select a Period Start Date.';
+    }
+    draftCycles.forEach((c, i) => {
+      if (c.startDate && c.endDate && c.endDate < c.startDate) {
+        errs[`c_${i}_end`] = 'End date cannot be earlier than start date.';
+      }
+    });
+    if (Object.keys(errs).length > 0) {
+      setDraftErrors(errs);
       return;
     }
-    for (let i = 0; i < filled.length; i++) {
-      const c = filled[i];
-      if (c.endDate && c.endDate < c.startDate) {
-        setErrorMsg(`Cycle ${i + 1}: End date cannot be earlier than start date.`);
-        return;
-      }
-    }
+    setDraftErrors({});
 
     setSavingSetup(true);
     try {
@@ -209,6 +214,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     setPeriodEnd('');
     setPeriodNotes('');
     setModalError('');
+    setModalFieldErrors({});
     setPeriodModalOpen(true);
   };
 
@@ -218,19 +224,24 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     setPeriodEnd(cycle.endDate || '');
     setPeriodNotes(cycle.notes || '');
     setModalError('');
+    setModalFieldErrors({});
     setPeriodModalOpen(true);
   };
 
   const savePeriodModal = async () => {
     setModalError('');
+    const errs: Record<string, string> = {};
     if (!periodStart) {
-      setModalError('Period Start Date is required.');
+      errs.periodStart = 'Period Start Date is required.';
+    }
+    if (periodStart && periodEnd && periodEnd < periodStart) {
+      errs.periodEnd = 'Period End Date cannot be earlier than Start Date.';
+    }
+    if (Object.keys(errs).length > 0) {
+      setModalFieldErrors(errs);
       return;
     }
-    if (periodEnd && periodEnd < periodStart) {
-      setModalError('Period End Date cannot be earlier than Start Date.');
-      return;
-    }
+    setModalFieldErrors({});
     try {
       if (editingCycleId) {
         await apiRequest(`/fertility/cycles/${editingCycleId}`, {
@@ -517,14 +528,22 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                   <DatePickerField
                     label="Period Start Date *"
                     value={cycle.startDate}
-                    onChange={(val) => updateDraftCycle(index, 'startDate', val)}
+                    error={draftErrors[`c_${index}_start`]}
+                    onChange={(val) => {
+                      updateDraftCycle(index, 'startDate', val);
+                      setDraftErrors((p) => ({ ...p, [`c_${index}_start`]: '', [`c_${index}_end`]: '' }));
+                    }}
                   />
                   <DatePickerField
                     label="Period End Date (Optional)"
                     value={cycle.endDate}
                     initialFocusDate={cycle.startDate}
                     minDate={cycle.startDate || undefined}
-                    onChange={(val) => updateDraftCycle(index, 'endDate', val)}
+                    error={draftErrors[`c_${index}_end`]}
+                    onChange={(val) => {
+                      updateDraftCycle(index, 'endDate', val);
+                      setDraftErrors((p) => ({ ...p, [`c_${index}_end`]: '' }));
+                    }}
                     optional
                   />
                 </View>
@@ -634,8 +653,10 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         <DatePickerField
           label="Period Start Date *"
           value={periodStart}
+          error={modalFieldErrors.periodStart}
           onChange={(val) => {
             setPeriodStart(val);
+            setModalFieldErrors((p) => ({ ...p, periodStart: '' }));
             if (periodEnd && val && periodEnd < val) {
               setPeriodEnd('');
             }
@@ -646,7 +667,11 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           value={periodEnd}
           initialFocusDate={periodStart}
           minDate={periodStart || undefined}
-          onChange={setPeriodEnd}
+          error={modalFieldErrors.periodEnd}
+          onChange={(val) => {
+            setPeriodEnd(val);
+            setModalFieldErrors((p) => ({ ...p, periodEnd: '' }));
+          }}
           optional
         />
         <LabeledInput
