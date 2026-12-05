@@ -18,6 +18,7 @@ import {
   LabeledInput,
   PrimaryButton,
   SectionTitle,
+  SelectDropdown,
 } from '../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../i18n/translations';
 import {
@@ -141,20 +142,12 @@ export function SettingsScreen({
         <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
         <LabeledInput label="Email (Optional)" value={email} onChangeText={setEmail} keyboardType="email-address" />
 
-        <Text style={styles.label}>{t(lang, 'selectJourney')}</Text>
-        <View style={styles.chipWrap}>
-          {JOURNEYS.map((j) => (
-            <TouchableOpacity
-              key={j}
-              onPress={() => setActiveJourney(j)}
-              style={[styles.chip, activeJourney === j && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, activeJourney === j && styles.chipTextActive]}>
-                {t(lang, (`journey_${j}`) as any)}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SelectDropdown
+          label={t(lang, 'selectJourney')}
+          value={activeJourney}
+          options={JOURNEYS.map((j) => ({ value: j, label: t(lang, (`journey_${j}`) as any) }))}
+          onChange={setActiveJourney}
+        />
         <PrimaryButton label={t(lang, 'save')} onPress={saveProfile} />
       </Card>
 

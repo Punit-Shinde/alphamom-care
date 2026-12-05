@@ -16,6 +16,7 @@ import {
   PillBadge,
   PrimaryButton,
   SectionTitle,
+  SelectDropdown,
 } from '../components/CommonUI';
 import {
   CalendarPickerModal,
@@ -677,35 +678,29 @@ export function MedicineScreen({
               />
 
               {/* 5. Medicine Form */}
-              <Text style={styles.fieldLabel}>5. {t(lang, 'medicineForm')} *</Text>
-              <View style={styles.chipWrap}>
-                {MEDICINE_FORMS.map((f) => (
-                  <TouchableOpacity
-                    key={f}
-                    onPress={() => {
-                      setForm(f);
-                      if (f === 'Tablet') {
-                        setTabletChoice('1 Tablet');
-                        setQuantityValue('1');
-                        setQuantityUnit('Tablet');
-                      } else if (f === 'Capsule') {
-                        setQuantityUnit('Capsules');
-                      } else if (f === 'Syrup') {
-                        setQuantityUnit('ml');
-                      } else if (f === 'Injection') {
-                        setQuantityUnit('Injections');
-                      } else if (f === 'Drops') {
-                        setQuantityUnit('Drops');
-                      } else if (f === 'Sachet') {
-                        setQuantityUnit('Sachets');
-                      }
-                    }}
-                    style={[styles.chip, form === f && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, form === f && styles.chipTextActive]}>{f}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <SelectDropdown
+                label={`5. ${t(lang, 'medicineForm')} *`}
+                value={form}
+                options={MEDICINE_FORMS.map((f) => ({ value: f, label: f }))}
+                onChange={(f) => {
+                  setForm(f);
+                  if (f === 'Tablet') {
+                    setTabletChoice('1 Tablet');
+                    setQuantityValue('1');
+                    setQuantityUnit('Tablet');
+                  } else if (f === 'Capsule') {
+                    setQuantityUnit('Capsules');
+                  } else if (f === 'Syrup') {
+                    setQuantityUnit('ml');
+                  } else if (f === 'Injection') {
+                    setQuantityUnit('Injections');
+                  } else if (f === 'Drops') {
+                    setQuantityUnit('Drops');
+                  } else if (f === 'Sachet') {
+                    setQuantityUnit('Sachets');
+                  }
+                }}
+              />
               {form === 'Other' ? (
                 <LabeledInput
                   label={`${t(lang, 'customForm')} *`}
@@ -720,27 +715,21 @@ export function MedicineScreen({
               ) : null}
 
               {/* 6. Quantity per Dose */}
-              <Text style={styles.fieldLabel}>6. {t(lang, 'quantityPerDose')} *</Text>
               {form === 'Tablet' ? (
                 <>
-                  <View style={styles.chipWrap}>
-                    {TABLET_QUANTITIES.map((tq) => (
-                      <TouchableOpacity
-                        key={tq}
-                        onPress={() => {
-                          setTabletChoice(tq);
-                          if (tq !== 'Custom Quantity') {
-                            const num = tq.split(' ')[0];
-                            setQuantityValue(num);
-                            setQuantityUnit(num === '1' ? 'Tablet' : 'Tablets');
-                          }
-                        }}
-                        style={[styles.chip, tabletChoice === tq && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, tabletChoice === tq && styles.chipTextActive]}>{tq}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
+                  <SelectDropdown
+                    label={`6. ${t(lang, 'quantityPerDose')} *`}
+                    value={tabletChoice}
+                    options={TABLET_QUANTITIES.map((tq) => ({ value: tq, label: tq }))}
+                    onChange={(tq) => {
+                      setTabletChoice(tq);
+                      if (tq !== 'Custom Quantity') {
+                        const num = tq.split(' ')[0];
+                        setQuantityValue(num);
+                        setQuantityUnit(num === '1' ? 'Tablet' : 'Tablets');
+                      }
+                    }}
+                  />
                   {tabletChoice === 'Custom Quantity' ? (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <View style={{ flex: 1 }}>
@@ -754,20 +743,15 @@ export function MedicineScreen({
                 </>
               ) : (
                 <>
-                  <View style={styles.chipWrap}>
-                    {OTHER_UNITS.map((u) => (
-                      <TouchableOpacity
-                        key={u}
-                        onPress={() => {
-                          if (u !== 'Custom Units') setQuantityUnit(u);
-                          else setQuantityUnit('');
-                        }}
-                        style={[styles.chip, quantityUnit === u && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, quantityUnit === u && styles.chipTextActive]}>{u}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
+                  <SelectDropdown
+                    label={`6. ${t(lang, 'quantityPerDose')} *`}
+                    value={(OTHER_UNITS as readonly string[]).includes(quantityUnit) ? quantityUnit : 'Custom Units'}
+                    options={OTHER_UNITS.map((u) => ({ value: u, label: u }))}
+                    onChange={(u) => {
+                      if (u !== 'Custom Units') setQuantityUnit(u);
+                      else setQuantityUnit('');
+                    }}
+                  />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={{ flex: 1 }}>
                       <LabeledInput label="Quantity" value={quantityValue} onChangeText={setQuantityValue} placeholder="e.g., 5" />
@@ -841,18 +825,12 @@ export function MedicineScreen({
               ) : null}
 
               {/* 10. Reminder Frequency (15 predefined options; NO Every 15 Days) */}
-              <Text style={styles.fieldLabel}>10. {t(lang, 'reminderFrequency')} *</Text>
-              <View style={styles.chipWrap}>
-                {FREQUENCY_OPTIONS.map((fr) => (
-                  <TouchableOpacity
-                    key={fr.key}
-                    onPress={() => onSelectFrequency(fr.key)}
-                    style={[styles.chip, frequencyType === fr.key && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, frequencyType === fr.key && styles.chipTextActive]}>{fr.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <SelectDropdown
+                label={`10. ${t(lang, 'reminderFrequency')} *`}
+                value={frequencyType}
+                options={FREQUENCY_OPTIONS.map((fr) => ({ value: fr.key, label: fr.label }))}
+                onChange={onSelectFrequency}
+              />
 
               {['once_a_week', 'two_times_a_week', 'custom_times_per_week'].includes(frequencyType) ? (
                 <View style={{ marginBottom: 10 }}>
@@ -981,28 +959,20 @@ export function MedicineScreen({
               />
 
               {/* 12 & 13 */}
-              <Text style={styles.fieldLabel}>{t(lang, 'journeyContextLabel')}</Text>
-              <View style={styles.chipWrap}>
-                {(
-                  [
-                    { k: 'general', l: 'General' },
-                    { k: 'pre_pregnancy', l: 'Period / Fertility' },
-                    { k: 'ivf', l: 'IVF' },
-                    { k: 'post_transfer', l: 'Post-Transfer' },
-                    { k: 'iui', l: 'IUI' },
-                    { k: 'pregnancy', l: 'Pregnancy' },
-                    { k: 'child_care', l: 'Child Care' },
-                  ] as const
-                ).map((jc) => (
-                  <TouchableOpacity
-                    key={jc.k}
-                    onPress={() => setJourneyContext(jc.k)}
-                    style={[styles.chip, journeyContext === jc.k && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, journeyContext === jc.k && styles.chipTextActive]}>{jc.l}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <SelectDropdown
+                label={t(lang, 'journeyContextLabel')}
+                value={journeyContext}
+                options={[
+                  { value: 'general', label: 'General' },
+                  { value: 'pre_pregnancy', label: 'Period / Fertility' },
+                  { value: 'ivf', label: 'IVF' },
+                  { value: 'post_transfer', label: 'Post-Transfer' },
+                  { value: 'iui', label: 'IUI' },
+                  { value: 'pregnancy', label: 'Pregnancy' },
+                  { value: 'child_care', label: 'Child Care' },
+                ]}
+                onChange={setJourneyContext}
+              />
               <LabeledInput label={`12. ${t(lang, 'doctorName')} (${t(lang, 'optional')})`} value={doctorName} onChangeText={setDoctorName} />
               <LabeledInput label={`13. ${t(lang, 'notes')}`} value={notes} onChangeText={setNotes} multiline />
 

@@ -19,6 +19,7 @@ import {
   InfoNotice,
   LabeledInput,
   PrimaryButton,
+  SelectDropdown,
   useKeyboardHeight,
 } from '../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../i18n/translations';
@@ -226,20 +227,12 @@ export function AuthScreen({
                 onChangeText={setFullName}
                 placeholder="e.g., Priya Sharma"
               />
-              <Text style={styles.label}>{t(lang, 'selectJourney')}</Text>
-              <View style={styles.chipWrap}>
-                {JOURNEYS.map((j) => (
-                  <TouchableOpacity
-                    key={j.key}
-                    onPress={() => setActiveJourney(j.key)}
-                    style={[styles.chip, activeJourney === j.key && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, activeJourney === j.key && styles.chipTextActive]}>
-                      {t(lang, j.labelKey)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <SelectDropdown
+                label={t(lang, 'selectJourney')}
+                value={activeJourney}
+                options={JOURNEYS.map((j) => ({ value: j.key, label: t(lang, j.labelKey) }))}
+                onChange={setActiveJourney}
+              />
 
               <TouchableOpacity
                 onPress={() => setDpdpConsent(!dpdpConsent)}

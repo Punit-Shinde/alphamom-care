@@ -15,6 +15,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII, SHADOW } from '../theme';
@@ -201,6 +202,110 @@ export function PrimaryButton({
     >
       <Text style={[styles.buttonText, { color: textColor }]}>{label}</Text>
     </TouchableOpacity>
+  );
+}
+
+export type SelectOption = {
+  value: string;
+  label: string;
+};
+
+/**
+ * Clean single-select dropdown menu rendered in a modal list so long option sets
+ * (frequencies, appointment types, journeys) stay compact inside forms.
+ */
+export function SelectDropdown({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder = 'Select an option',
+  error,
+  style,
+}: {
+  label: string;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  error?: string;
+  style?: ViewStyle;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.value === value);
+
+  return (
+    <View style={[{ marginBottom: 12 }, style]}>
+      <Text style={[styles.inputLabel, error ? styles.inputLabelError : null]}>{label}</Text>
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={() => setOpen(true)}
+        style={[styles.selectBox, error ? styles.inputError : null]}
+      >
+        <Text
+          style={[styles.selectText, !selected && { color: COLORS.inkMuted, fontWeight: '400' }]}
+          numberOfLines={1}
+        >
+          {selected ? selected.label : placeholder}
+        </Text>
+        <Ionicons
+          name="chevron-down"
+          size={19}
+          color={error ? COLORS.danger : COLORS.deepTeal}
+        />
+      </TouchableOpacity>
+      {error ? <Text style={styles.inputErrorText}>{error}</Text> : null}
+
+      <Modal
+        visible={open}
+        animationType="fade"
+        transparent
+        statusBarTranslucent
+        onRequestClose={() => setOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setOpen(false)}
+          style={styles.selectOverlay}
+        >
+          <View style={styles.selectModalCard} onStartShouldSetResponder={() => true}>
+            <View style={styles.selectHeader}>
+              <Text style={styles.selectModalTitle} numberOfLines={2}>{label}</Text>
+              <TouchableOpacity onPress={() => setOpen(false)} style={{ padding: 4 }}>
+                <Ionicons name="close" size={20} color={COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+              {options.map((opt) => {
+                const isActive = opt.value === value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    style={[styles.selectOptionRow, isActive && styles.selectOptionRowActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.selectOptionText,
+                        isActive && styles.selectOptionTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {isActive ? (
+                      <Ionicons name="checkmark" size={18} color={COLORS.deepTeal} />
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </View>
   );
 }
 
@@ -453,6 +558,80 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.danger,
     marginTop: 4,
+  },
+  selectBox: {
+    backgroundColor: '#FCFDFD',
+    borderWidth: 1.2,
+    borderColor: COLORS.aquaBorder,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  selectText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.ink,
+  },
+  selectOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(30,52,59,0.52)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
+  },
+  selectModalCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.lg,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOW,
+  },
+  selectHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 10,
+    marginBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: 8,
+  },
+  selectModalTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.deepTeal,
+  },
+  selectOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: RADII.sm,
+    marginBottom: 4,
+    gap: 8,
+  },
+  selectOptionRowActive: {
+    backgroundColor: COLORS.softAqua,
+  },
+  selectOptionText: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: COLORS.ink,
+  },
+  selectOptionTextActive: {
+    color: COLORS.deepTeal,
+    fontWeight: '800',
   },
   notice: {
     borderRadius: RADII.md,

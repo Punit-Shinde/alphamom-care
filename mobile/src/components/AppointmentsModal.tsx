@@ -9,7 +9,7 @@ import { apiRequest } from '../api/client';
 import { t, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII } from '../theme';
-import { Card, ConfirmDialog, FormModal, LabeledInput, PillBadge, PrimaryButton, SectionTitle } from './CommonUI';
+import { Card, ConfirmDialog, FormModal, LabeledInput, PillBadge, PrimaryButton, SectionTitle, SelectDropdown } from './CommonUI';
 import { DatePickerField, TimePickerField } from './DateTimePickers';
 
 const APPOINTMENT_TYPES = [
@@ -227,20 +227,12 @@ export function AppointmentsManager({
         </Text>
         {error ? <Text style={styles.errText}>{error}</Text> : null}
 
-        <Text style={styles.label}>Appointment Type</Text>
-        <View style={styles.chipWrap}>
-          {APPOINTMENT_TYPES.map((tp) => (
-            <TouchableOpacity
-              key={tp}
-              onPress={() => setAppointmentType(tp)}
-              style={[styles.chip, appointmentType === tp && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, appointmentType === tp && styles.chipTextActive]}>
-                {tp}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SelectDropdown
+          label="Appointment Type"
+          value={appointmentType}
+          options={APPOINTMENT_TYPES.map((tp) => ({ value: tp, label: tp }))}
+          onChange={setAppointmentType}
+        />
 
         <LabeledInput
           label={`${t(lang, 'doctorName')} *`}
