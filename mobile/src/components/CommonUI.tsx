@@ -439,7 +439,7 @@ export function FormModal({
       >
         <View style={styles.formModalCard}>
           <ScrollView
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
             showsVerticalScrollIndicator={false}
           >
             {children}

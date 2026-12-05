@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -77,7 +78,11 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const [gNotes, setGNotes] = useState('');
   const [deleteVaxTargetId, setDeleteVaxTargetId] = useState<string | null>(null);
   const [childErrors, setChildErrors] = useState<Record<string, string>>({});
+  const [childSaveError, setChildSaveError] = useState('');
+  const [savingChild, setSavingChild] = useState(false);
   const [vaxErrors, setVaxErrors] = useState<Record<string, string>>({});
+  const [vaxSaveError, setVaxSaveError] = useState('');
+  const [savingVax, setSavingVax] = useState(false);
 
   const loadChildren = useCallback(async () => {
     try {
@@ -127,6 +132,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     setCHist('');
     setCJeEndemic(false);
     setChildErrors({});
+    setChildSaveError('');
     setChildModalOpen(true);
   };
 
@@ -143,42 +149,75 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     setCHist(ch.medicalHistory || '');
     setCJeEndemic(Boolean(ch.isJeEndemicDistrict));
     setChildErrors({});
+    setChildSaveError('');
     setChildModalOpen(true);
   };
 
+  const parseOptionalNumber = (raw: string): number | null | 'invalid' => {
+    const cleaned = raw.trim().replace(',', '.');
+    if (!cleaned) return null;
+    if (!/^\d+(\.\d+)?$/.test(cleaned)) return 'invalid';
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 ? num : 'invalid';
+  };
+
   const saveChild = async () => {
+    Keyboard.dismiss();
+    setChildSaveError('');
     const errs: Record<string, string> = {};
     if (!cName.trim()) errs.cName = 'Child Name is required.';
-    if (!cDob.trim()) errs.cDob = 'Date of Birth is required.';
+    if (!cDob.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(cDob.trim())) {
+      errs.cDob = 'Please select a valid Date of Birth.';
+    }
+    const parsedWeight = parseOptionalNumber(cWeight);
+    if (parsedWeight === 'invalid' || (typeof parsedWeight === 'number' && (parsedWeight < 0.3 || parsedWeight > 25))) {
+      errs.cWeight = 'Enter valid weight in kg (e.g., 3.2).';
+    }
+    const parsedHeight = parseOptionalNumber(cHeight);
+    if (parsedHeight === 'invalid' || (typeof parsedHeight === 'number' && (parsedHeight < 20 || parsedHeight > 150))) {
+      errs.cHeight = 'Enter valid height in cm (e.g., 50).';
+    }
+
     if (Object.keys(errs).length > 0) {
       setChildErrors(errs);
       return;
     }
     setChildErrors({});
-    const payload = {
-      name: cName.trim(),
-      dob: cDob.trim(),
-      gender: cGender,
-      birthWeightKg: cWeight ? Number(cWeight) : null,
-      birthHeightCm: cHeight ? Number(cHeight) : null,
-      bloodGroup: cBlood.trim(),
-      pediatricianName: cPed.trim(),
-      hospitalName: cHosp.trim(),
-      medicalHistory: cHist.trim(),
-      isJeEndemicDistrict: cJeEndemic,
-    };
-    if (editingChildId) {
-      await apiRequest(`/children/${editingChildId}`, { method: 'PUT', body: payload });
-    } else {
-      const res = await apiRequest<{ child: any }>('/children', { method: 'POST', body: payload });
-      setSelectedChildId(res.child.id);
+    setSavingChild(true);
+    try {
+      const payload = {
+        name: cName.trim(),
+        dob: cDob.trim(),
+        gender: cGender,
+        birthWeightKg: parsedWeight === 'invalid' ? null : parsedWeight,
+        birthHeightCm: parsedHeight === 'invalid' ? null : parsedHeight,
+        bloodGroup: cBlood.trim(),
+        pediatricianName: cPed.trim(),
+        hospitalName: cHosp.trim(),
+        medicalHistory: cHist.trim(),
+        isJeEndemicDistrict: cJeEndemic,
+      };
+      let savedId = editingChildId;
+      if (editingChildId) {
+        await apiRequest(`/children/${editingChildId}`, { method: 'PUT', body: payload });
+      } else {
+        const res = await apiRequest<{ child: any }>('/children', { method: 'POST', body: payload });
+        savedId = res.child?.id || null;
+        if (savedId) setSelectedChildId(savedId);
+      }
+      setChildModalOpen(false);
+      await loadChildren();
+      if (savedId) await loadChildDetails(savedId);
+    } catch (e) {
+      setChildSaveError(e instanceof Error ? e.message : 'Failed to save child profile');
+    } finally {
+      setSavingChild(false);
     }
-    setChildModalOpen(false);
-    await loadChildren();
-    if (selectedChildId) await loadChildDetails(selectedChildId);
   };
 
   const saveCustomVaccine = async () => {
+    Keyboard.dismiss();
+    setVaxSaveError('');
     if (!selectedChildId) return;
     const errs: Record<string, string> = {};
     if (!vName.trim()) errs.vName = 'Vaccine Name is required.';
@@ -188,25 +227,32 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       return;
     }
     setVaxErrors({});
-    const payload = {
-      vaccineName: vName.trim(),
-      brandName: vBrand.trim(),
-      doseNumber: vDose.trim() || 'Dose 1',
-      recommendedDate: vDate.trim(),
-      recommendedAgeLabel: vAge.trim() || 'As advised by pediatrician',
-      reminderDate: vRemDate.trim() || vDate.trim(),
-      hospitalOrClinic: vClinic.trim(),
-      doctorName: vDoc.trim(),
-      notes: vNotes.trim(),
-    };
-    if (editingVaxId) {
-      await apiRequest(`/children/${selectedChildId}/vaccines/${editingVaxId}`, { method: 'PUT', body: payload });
-    } else {
-      await apiRequest(`/children/${selectedChildId}/vaccines/custom`, { method: 'POST', body: payload });
+    setSavingVax(true);
+    try {
+      const payload = {
+        vaccineName: vName.trim(),
+        brandName: vBrand.trim(),
+        doseNumber: vDose.trim() || 'Dose 1',
+        recommendedDate: vDate.trim(),
+        recommendedAgeLabel: vAge.trim() || 'As advised by pediatrician',
+        reminderDate: vRemDate.trim() || vDate.trim(),
+        hospitalOrClinic: vClinic.trim(),
+        doctorName: vDoc.trim(),
+        notes: vNotes.trim(),
+      };
+      if (editingVaxId) {
+        await apiRequest(`/children/${selectedChildId}/vaccines/${editingVaxId}`, { method: 'PUT', body: payload });
+      } else {
+        await apiRequest(`/children/${selectedChildId}/vaccines/custom`, { method: 'POST', body: payload });
+      }
+      setCustomVaxOpen(false);
+      setEditingVaxId(null);
+      await loadChildDetails(selectedChildId);
+    } catch (e) {
+      setVaxSaveError(e instanceof Error ? e.message : 'Failed to save vaccine');
+    } finally {
+      setSavingVax(false);
     }
-    setCustomVaxOpen(false);
-    setEditingVaxId(null);
-    await loadChildDetails(selectedChildId);
   };
 
   const deleteCustomVaccine = (vaxId: string) => {
@@ -543,6 +589,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                     setVDoc(selectedChild.pediatricianName || '');
                     setVNotes('');
                     setVaxErrors({});
+                    setVaxSaveError('');
                     setCustomVaxOpen(true);
                   }}
                   style={{ marginBottom: 12 }}
@@ -591,6 +638,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                             setVDoc(v.doctorName || '');
                             setVNotes(v.notes || '');
                             setVaxErrors({});
+                            setVaxSaveError('');
                             setCustomVaxOpen(true);
                           }}
                           style={styles.editBtn}
@@ -670,6 +718,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       {/* CHILD PROFILE MODAL */}
       <FormModal visible={childModalOpen} onRequestClose={() => setChildModalOpen(false)}>
         <Text style={styles.modalTitle}>{editingChildId ? 'Edit Child Profile' : t(lang, 'addChildProfile')}</Text>
+        {childSaveError ? <InfoNotice text={childSaveError} tone="pink" /> : null}
         <LabeledInput
           label={`${t(lang, 'childName')} *`}
           value={cName}
@@ -696,8 +745,28 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             </TouchableOpacity>
           ))}
         </View>
-        <LabeledInput label={t(lang, 'birthWeight')} value={cWeight} onChangeText={setCWeight} keyboardType="numeric" />
-        <LabeledInput label={t(lang, 'birthHeight')} value={cHeight} onChangeText={setCHeight} keyboardType="numeric" />
+        <LabeledInput
+          label={t(lang, 'birthWeight')}
+          value={cWeight}
+          error={childErrors.cWeight}
+          onChangeText={(val) => {
+            setCWeight(val);
+            setChildErrors((p) => ({ ...p, cWeight: '' }));
+          }}
+          keyboardType="decimal-pad"
+          placeholder="e.g., 3.2"
+        />
+        <LabeledInput
+          label={t(lang, 'birthHeight')}
+          value={cHeight}
+          error={childErrors.cHeight}
+          onChangeText={(val) => {
+            setCHeight(val);
+            setChildErrors((p) => ({ ...p, cHeight: '' }));
+          }}
+          keyboardType="decimal-pad"
+          placeholder="e.g., 50"
+        />
         <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
         <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
         <LabeledInput label="Hospital Details" value={cHosp} onChangeText={setCHosp} />
@@ -710,13 +779,19 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         </TouchableOpacity>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setChildModalOpen(false)} style={{ flex: 1 }} />
-          <PrimaryButton label={t(lang, 'save')} onPress={saveChild} style={{ flex: 1 }} />
+          <PrimaryButton
+            label={savingChild ? t(lang, 'loading') : t(lang, 'save')}
+            onPress={saveChild}
+            disabled={savingChild}
+            style={{ flex: 1 }}
+          />
         </View>
       </FormModal>
 
       {/* CUSTOM VACCINE MODAL */}
       <FormModal visible={customVaxOpen} onRequestClose={() => setCustomVaxOpen(false)}>
         <Text style={styles.modalTitle}>{editingVaxId ? 'Edit Custom Vaccine' : t(lang, 'addCustomVaccine')}</Text>
+        {vaxSaveError ? <InfoNotice text={vaxSaveError} tone="pink" /> : null}
         <LabeledInput
           label="Vaccine Name *"
           value={vName}
@@ -745,7 +820,12 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCustomVaxOpen(false)} style={{ flex: 1 }} />
-          <PrimaryButton label={t(lang, 'save')} onPress={saveCustomVaccine} style={{ flex: 1 }} />
+          <PrimaryButton
+            label={savingVax ? t(lang, 'loading') : t(lang, 'save')}
+            onPress={saveCustomVaccine}
+            disabled={savingVax}
+            style={{ flex: 1 }}
+          />
         </View>
       </FormModal>
 
