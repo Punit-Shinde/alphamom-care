@@ -461,13 +461,14 @@ export async function handleOfflineRequest<T = any>(
 
   // Fertility
   if (pathname === '/fertility' && method === 'GET') {
-    const lmp = ud.fertilityProfile?.lmpDate || ud.periodCycles[0]?.startDate || null;
+    const sortedCycles = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate));
+    const lmp = ud.fertilityProfile?.lmpDate || sortedCycles[0]?.startDate || null;
     const avgLen = ud.fertilityProfile?.avgCycleLength || 28;
     const irreg = Boolean(ud.fertilityProfile?.irregularCycles);
     return {
       profile: ud.fertilityProfile,
       estimates: lmp ? calculateFertilityEstimates(lmp, avgLen, irreg) : null,
-      periodHistory: ud.periodCycles,
+      periodHistory: sortedCycles,
     } as T;
   }
   if (pathname === '/fertility/profile' && method === 'PUT') {
@@ -508,6 +509,39 @@ export async function handleOfflineRequest<T = any>(
     }
     await saveDb(db);
     return { id: cycle.id } as T;
+  }
+  if (pathname.startsWith('/fertility/cycles/') && method === 'PUT') {
+    const id = pathname.split('/').pop()!;
+    const idx = ud.periodCycles.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('Period record not found');
+    ud.periodCycles[idx] = {
+      ...ud.periodCycles[idx],
+      startDate: body.startDate ?? ud.periodCycles[idx].startDate,
+      endDate: body.endDate !== undefined ? body.endDate || null : ud.periodCycles[idx].endDate,
+      isIrregular: body.isIrregular !== undefined ? Boolean(body.isIrregular) : ud.periodCycles[idx].isIrregular,
+      notes: body.notes !== undefined ? body.notes : ud.periodCycles[idx].notes,
+      updatedAt: now,
+    };
+    const latest = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+    if (latest && ud.fertilityProfile) {
+      ud.fertilityProfile.lmpDate = latest.startDate;
+      ud.fertilityProfile.updatedAt = now;
+    }
+    await saveDb(db);
+    return { ok: true, cycle: ud.periodCycles[idx] } as T;
+  }
+  if (pathname.startsWith('/fertility/cycles/') && method === 'DELETE') {
+    const id = pathname.split('/').pop()!;
+    const prevLen = ud.periodCycles.length;
+    ud.periodCycles = ud.periodCycles.filter((c) => c.id !== id);
+    if (ud.periodCycles.length === prevLen) throw new Error('Period record not found');
+    const latest = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+    if (ud.fertilityProfile) {
+      ud.fertilityProfile.lmpDate = latest ? latest.startDate : null;
+      ud.fertilityProfile.updatedAt = now;
+    }
+    await saveDb(db);
+    return { ok: true } as T;
   }
 
   // IVF

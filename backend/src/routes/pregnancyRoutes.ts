@@ -134,9 +134,60 @@ export function createPregnancyRouter(db: DatabaseSync) {
     }
   });
 
+  router.put('/fertility/cycles/:id', (req: AuthenticatedRequest, res) => {
+    const schema = z.object({
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      isIrregular: z.boolean().optional(),
+      notes: z.string().max(500).optional(),
+    });
+    try {
+      const parsed = schema.parse(req.body);
+      const now = new Date().toISOString();
+      const info = db
+        .prepare(
+          `UPDATE period_cycles
+           SET start_date = ?, end_date = ?, is_irregular = COALESCE(?, is_irregular),
+               notes_encrypted = COALESCE(?, notes_encrypted), updated_at = ?
+           WHERE id = ? AND user_id = ?`
+        )
+        .run(
+          parsed.startDate,
+          parsed.endDate ?? null,
+          parsed.isIrregular !== undefined ? (parsed.isIrregular ? 1 : 0) : null,
+          parsed.notes !== undefined ? encryptText(parsed.notes) : null,
+          now,
+          String(req.params.id),
+          req.userId!
+        );
+      if (!info.changes) return res.status(404).json({ error: 'Period record not found' });
+      const latest = db
+        .prepare('SELECT start_date FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC LIMIT 1')
+        .get(req.userId!) as { start_date: string } | undefined;
+      if (latest) {
+        db.prepare('UPDATE fertility_profiles SET lmp_date = ?, updated_at = ? WHERE user_id = ?').run(
+          latest.start_date,
+          now,
+          req.userId!
+        );
+      }
+      return res.json({ ok: true });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update period cycle' });
+    }
+  });
+
   router.delete('/fertility/cycles/:id', (req: AuthenticatedRequest, res) => {
     const info = db.prepare('DELETE FROM period_cycles WHERE id = ? AND user_id = ?').run(String(req.params.id), req.userId!);
     if (!info.changes) return res.status(404).json({ error: 'Period record not found' });
+    const latest = db
+      .prepare('SELECT start_date FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC LIMIT 1')
+      .get(req.userId!) as { start_date: string } | undefined;
+    db.prepare('UPDATE fertility_profiles SET lmp_date = ?, updated_at = ? WHERE user_id = ?').run(
+      latest ? latest.start_date : null,
+      new Date().toISOString(),
+      req.userId!
+    );
     return res.json({ ok: true });
   });
 

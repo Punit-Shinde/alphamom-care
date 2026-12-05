@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
+  ConfirmDialog,
+  FormModal,
   InfoNotice,
   JourneyMedicinesCard,
   KeyboardAwareScrollView,
@@ -27,12 +31,18 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+type DraftCycle = { startDate: string; endDate: string };
+
 /**
- * Dedicated Period & Fertility Tracker screen for cycle history, ovulation,
- * and fertile window estimates independent of pregnancy or fertility treatments.
+ * Dedicated Period & Fertility Tracker screen:
+ * - When no periods are logged yet, shows an initial form to log 1–5 previous cycles
+ *   (start & end dates) before revealing the calendar.
+ * - Once at least one period exists, shows cycle estimates, the calendar, period history,
+ *   and an "+ Add Period" button/modal for logging new period start/end dates.
  */
 export function FertilityScreen({ lang }: { lang: Language }) {
   const { formatDate } = useDateTimePrefs();
+  const [loading, setLoading] = useState(true);
   const [fertility, setFertility] = useState<any>(null);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [medicines, setMedicines] = useState<any[]>([]);
@@ -40,13 +50,26 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     const d = new Date();
     return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
   });
-  const [lmpDate, setLmpDate] = useState(new Date().toISOString().slice(0, 10));
+
+  // Initial setup form (up to 5 previous cycles) shown only when no periods exist yet
+  const [draftCycles, setDraftCycles] = useState<DraftCycle[]>([
+    { startDate: new Date().toISOString().slice(0, 10), endDate: '' },
+  ]);
   const [avgCycle, setAvgCycle] = useState('28');
   const [irregular, setIrregular] = useState(false);
+  const [savingSetup, setSavingSetup] = useState(false);
+
+  // Add / Edit Period Modal (when calendar is unlocked)
+  const [periodModalOpen, setPeriodModalOpen] = useState(false);
+  const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
   const [periodStart, setPeriodStart] = useState(new Date().toISOString().slice(0, 10));
   const [periodEnd, setPeriodEnd] = useState('');
   const [periodNotes, setPeriodNotes] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const [msg, setMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const loadAll = useCallback(async () => {
     try {
@@ -56,7 +79,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         apiRequest<{ appointments: any[] }>('/appointments'),
       ]);
       setFertility(fRes);
-      if (fRes.profile?.lmpDate) setLmpDate(fRes.profile.lmpDate);
       if (fRes.profile?.avgCycleLength) setAvgCycle(String(fRes.profile.avgCycleLength));
       if (fRes.profile?.irregularCycles !== undefined) {
         setIrregular(Boolean(fRes.profile.irregularCycles));
@@ -65,6 +87,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       setAppointments(aRes.appointments || []);
     } catch {
       // handled cleanly
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -72,34 +96,174 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     loadAll();
   }, [loadAll]);
 
-  const saveFertilityProfile = async () => {
+  const periodHistory: any[] = fertility?.periodHistory || [];
+  const hasPeriods = periodHistory.length > 0;
+
+  const updateDraftCycle = (index: number, field: keyof DraftCycle, val: string) => {
+    setDraftCycles((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, [field]: val } : item))
+    );
+  };
+
+  const addDraftCycleRow = () => {
+    if (draftCycles.length >= 5) return;
+    setDraftCycles((prev) => [...prev, { startDate: '', endDate: '' }]);
+  };
+
+  const removeDraftCycleRow = (index: number) => {
+    if (draftCycles.length <= 1) return;
+    setDraftCycles((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const saveInitialCycles = async () => {
+    setErrorMsg('');
     setMsg('');
+    const filled = draftCycles.filter((c) => c.startDate.trim());
+    if (filled.length === 0) {
+      setErrorMsg('Please select at least 1 period start date to continue.');
+      return;
+    }
+    for (let i = 0; i < filled.length; i++) {
+      const c = filled[i];
+      if (c.endDate && c.endDate < c.startDate) {
+        setErrorMsg(`Cycle ${i + 1}: End date cannot be earlier than start date.`);
+        return;
+      }
+    }
+
+    setSavingSetup(true);
+    try {
+      const chronological = [...filled].sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+      // Compute average cycle duration from consecutive start dates if 2+ cycles were logged
+      let computedAvg = Number(avgCycle) || 28;
+      if (chronological.length >= 2) {
+        const gaps: number[] = [];
+        for (let i = 1; i < chronological.length; i++) {
+          const prevMs = new Date(`${chronological[i - 1].startDate}T00:00:00Z`).getTime();
+          const curMs = new Date(`${chronological[i].startDate}T00:00:00Z`).getTime();
+          const diff = Math.round((curMs - prevMs) / 86_400_000);
+          if (diff >= 18 && diff <= 60) gaps.push(diff);
+        }
+        if (gaps.length > 0) {
+          computedAvg = Math.round(gaps.reduce((sum, g) => sum + g, 0) / gaps.length);
+        }
+      }
+
+      for (const c of chronological) {
+        await apiRequest('/fertility/cycles', {
+          method: 'POST',
+          body: {
+            startDate: c.startDate,
+            endDate: c.endDate || null,
+            cycleLength: computedAvg,
+            isIrregular: irregular,
+            notes: '',
+          },
+        });
+      }
+
+      const latestStart = chronological[chronological.length - 1].startDate;
+      await apiRequest('/fertility/profile', {
+        method: 'PUT',
+        body: {
+          lmpDate: latestStart,
+          avgCycleLength: computedAvg,
+          irregularCycles: irregular,
+        },
+      });
+
+      setAvgCycle(String(computedAvg));
+      setMsg(`${chronological.length} period cycle${chronological.length > 1 ? 's' : ''} saved.`);
+      await loadAll();
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : 'Failed to save period records');
+    } finally {
+      setSavingSetup(false);
+    }
+  };
+
+  const saveCycleSettings = async () => {
+    setMsg('');
+    const latestLmp = fertility?.profile?.lmpDate || periodHistory[0]?.startDate || null;
     await apiRequest('/fertility/profile', {
       method: 'PUT',
       body: {
-        lmpDate,
+        lmpDate: latestLmp,
         avgCycleLength: Number(avgCycle) || 28,
         irregularCycles: irregular,
       },
     });
-    setMsg('Cycle & fertility estimates updated.');
+    setMsg('Cycle settings updated.');
+    setShowSettings(false);
     await loadAll();
   };
 
-  const logPeriodCycle = async () => {
-    setMsg('');
-    await apiRequest('/fertility/cycles', {
-      method: 'POST',
-      body: {
-        startDate: periodStart,
-        endDate: periodEnd || null,
-        cycleLength: Number(avgCycle) || 28,
-        isIrregular: irregular,
-        notes: periodNotes,
-      },
-    });
+  const openAddPeriodModal = () => {
+    setEditingCycleId(null);
+    setPeriodStart(new Date().toISOString().slice(0, 10));
+    setPeriodEnd('');
     setPeriodNotes('');
-    setMsg('Period cycle logged.');
+    setModalError('');
+    setPeriodModalOpen(true);
+  };
+
+  const openEditPeriodModal = (cycle: any) => {
+    setEditingCycleId(cycle.id);
+    setPeriodStart(cycle.startDate || new Date().toISOString().slice(0, 10));
+    setPeriodEnd(cycle.endDate || '');
+    setPeriodNotes(cycle.notes || '');
+    setModalError('');
+    setPeriodModalOpen(true);
+  };
+
+  const savePeriodModal = async () => {
+    setModalError('');
+    if (!periodStart) {
+      setModalError('Period Start Date is required.');
+      return;
+    }
+    if (periodEnd && periodEnd < periodStart) {
+      setModalError('Period End Date cannot be earlier than Start Date.');
+      return;
+    }
+    try {
+      if (editingCycleId) {
+        await apiRequest(`/fertility/cycles/${editingCycleId}`, {
+          method: 'PUT',
+          body: {
+            startDate: periodStart,
+            endDate: periodEnd || null,
+            isIrregular: irregular,
+            notes: periodNotes,
+          },
+        });
+        setMsg('Period entry updated.');
+      } else {
+        await apiRequest('/fertility/cycles', {
+          method: 'POST',
+          body: {
+            startDate: periodStart,
+            endDate: periodEnd || null,
+            cycleLength: Number(avgCycle) || 28,
+            isIrregular: irregular,
+            notes: periodNotes,
+          },
+        });
+        setMsg('New period entry added.');
+      }
+      setPeriodModalOpen(false);
+      await loadAll();
+    } catch (e) {
+      setModalError(e instanceof Error ? e.message : 'Failed to save period entry');
+    }
+  };
+
+  const executeDeletePeriod = async () => {
+    if (!deleteTargetId) return;
+    await apiRequest(`/fertility/cycles/${deleteTargetId}`, { method: 'DELETE' });
+    setDeleteTargetId(null);
+    setMsg('Period entry deleted.');
     await loadAll();
   };
 
@@ -116,7 +280,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     }
 
     const est = fertility?.estimates;
-    const periodHistory = fertility?.periodHistory || [];
     const apptDates = new Set(appointments.map((a) => a.appointmentDate));
 
     const isPeriodDay = (ds: string) => {
@@ -138,8 +301,10 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     return (
       <Card>
         <View style={styles.rowBetween}>
-          <SectionTitle title={t(lang, 'planningCalendar')} subtitle={t(lang, 'estimateBadge')} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SectionTitle title={t(lang, 'planningCalendar')} subtitle={t(lang, 'estimateBadge')} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TouchableOpacity
               onPress={() =>
                 setCalMonth((prev) =>
@@ -227,78 +392,265 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     );
   };
 
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color={COLORS.deepTeal} />
+      </View>
+    );
+  }
+
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
-      <InfoNotice text={t(lang, 'estimateBadge')} tone="peach" />
+      {errorMsg ? <InfoNotice text={errorMsg} tone="pink" /> : null}
 
-      <Card>
-        <SectionTitle title={t(lang, 'sub_fertility')} />
-        <DatePickerField label={t(lang, 'lmpDate')} value={lmpDate} onChange={setLmpDate} />
-        <LabeledInput label={t(lang, 'avgCycleDuration')} value={avgCycle} onChangeText={setAvgCycle} keyboardType="numeric" />
-        <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
-          <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
-          <PillBadge label={irregular ? t(lang, 'yes') : t(lang, 'no')} tone={irregular ? 'warning' : 'teal'} />
-        </TouchableOpacity>
-        <PrimaryButton label={t(lang, 'save')} onPress={saveFertilityProfile} />
+      {!hasPeriods ? (
+        /* INITIAL SETUP VIEW: Shown when zero period entries exist yet */
+        <>
+          <InfoNotice
+            text="Log your recent periods (up to 5 previous cycles) to view your Period & Fertility Calendar and cycle predictions."
+            tone="peach"
+          />
+          <Card>
+            <SectionTitle
+              title="Log Last Period Cycles (Up to 5)"
+              subtitle="Select Period Start & End dates using the calendar"
+            />
 
-        {fertility?.estimates ? (
-          <View style={styles.estimateBox}>
-            <PillBadge label={t(lang, 'estimateBadge')} tone="pink" />
-            <Text style={styles.estLine}>
-              {t(lang, 'expectedNextPeriod')}: {formatDate(fertility.estimates.expectedNextPeriodDate)}
-            </Text>
-            <Text style={styles.estLine}>
-              {t(lang, 'estimatedOvulation')}: {formatDate(fertility.estimates.estimatedOvulationDate)}
-            </Text>
-            <Text style={styles.estLine}>
-              {t(lang, 'estimatedFertileWindow')}: {formatDate(fertility.estimates.estimatedFertileWindowStart)} → {formatDate(fertility.estimates.estimatedFertileWindowEnd)}
-            </Text>
-            <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
-          </View>
-        ) : null}
-      </Card>
+            {draftCycles.map((cycle, index) => (
+              <View key={index} style={styles.draftCycleBox}>
+                <View style={styles.rowBetween}>
+                  <PillBadge
+                    label={index === 0 ? 'Cycle 1 (Latest)' : `Previous Cycle ${index + 1}`}
+                    tone="teal"
+                  />
+                  {draftCycles.length > 1 ? (
+                    <TouchableOpacity onPress={() => removeDraftCycleRow(index)} style={styles.removeBtn}>
+                      <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
+                      <Text style={styles.removeBtnTxt}>Remove</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
 
-      {renderCycleCalendar()}
+                <View style={{ marginTop: 10 }}>
+                  <DatePickerField
+                    label="Period Start Date *"
+                    value={cycle.startDate}
+                    onChange={(val) => updateDraftCycle(index, 'startDate', val)}
+                  />
+                  <DatePickerField
+                    label="Period End Date (Optional)"
+                    value={cycle.endDate}
+                    onChange={(val) => updateDraftCycle(index, 'endDate', val)}
+                    optional
+                  />
+                </View>
+              </View>
+            ))}
 
-      <Card>
-        <SectionTitle title={t(lang, 'logPeriod')} />
-        <DatePickerField label="Period Start Date" value={periodStart} onChange={setPeriodStart} />
-        <DatePickerField label="Period End Date (Optional)" value={periodEnd} onChange={setPeriodEnd} optional />
-        <LabeledInput label={t(lang, 'notes')} value={periodNotes} onChangeText={setPeriodNotes} placeholder="Flow / irregular cycle notes" />
-        <PrimaryButton label={t(lang, 'add')} onPress={logPeriodCycle} />
+            {draftCycles.length < 5 ? (
+              <PrimaryButton
+                label={`+ Add Previous Cycle (${draftCycles.length}/5)`}
+                tone="outline"
+                onPress={addDraftCycleRow}
+                style={{ marginBottom: 14 }}
+              />
+            ) : null}
 
-        <Text style={[styles.bold, { marginTop: 14, marginBottom: 6 }]}>Period History</Text>
-        {(fertility?.periodHistory || []).length === 0 ? (
-          <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
-        ) : (
-          fertility.periodHistory.map((c: any) => (
-            <View key={c.id} style={styles.listRow}>
-              <Text style={styles.bold}>
-                {formatDate(c.startDate)} {c.endDate ? `→ ${formatDate(c.endDate)}` : ''}
-              </Text>
-              <Text style={styles.muted}>
-                {c.isIrregular ? 'Irregular cycle • ' : ''}
-                {c.notes || 'Logged cycle'}
-              </Text>
+            <LabeledInput
+              label={`${t(lang, 'avgCycleDuration')} (auto-calculated if 2+ cycles added)`}
+              value={avgCycle}
+              onChangeText={setAvgCycle}
+              keyboardType="numeric"
+            />
+            <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
+              <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
+              <PillBadge label={irregular ? t(lang, 'yes') : t(lang, 'no')} tone={irregular ? 'warning' : 'teal'} />
+            </TouchableOpacity>
+
+            <PrimaryButton
+              label={savingSetup ? t(lang, 'loading') : 'Save & Show Calendar'}
+              onPress={saveInitialCycles}
+              disabled={savingSetup}
+            />
+          </Card>
+        </>
+      ) : (
+        /* CALENDAR + PERIOD HISTORY VIEW: Unlocked once 1+ period records exist */
+        <>
+          <View style={styles.topActionRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pageHeading}>{t(lang, 'sub_fertility')}</Text>
+              <Text style={styles.muted}>{t(lang, 'estimateBadge')}</Text>
             </View>
-          ))
-        )}
-      </Card>
+            <PrimaryButton
+              label={`+ ${t(lang, 'add')} Period`}
+              onPress={openAddPeriodModal}
+              style={{ paddingVertical: 10, paddingHorizontal: 14 }}
+            />
+          </View>
 
-      <JourneyMedicinesCard
-        medicines={medicines}
-        contexts={['pre_pregnancy']}
-        title="Cycle & Fertility Medicine Reminders"
+          {fertility?.estimates ? (
+            <Card>
+              <View style={styles.rowBetween}>
+                <PillBadge label={t(lang, 'estimateBadge')} tone="pink" />
+                <TouchableOpacity onPress={() => setShowSettings((s) => !s)}>
+                  <Text style={styles.editLink}>
+                    {showSettings ? 'Hide Cycle Settings' : 'Cycle Settings'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.estLine}>
+                {t(lang, 'expectedNextPeriod')}: {formatDate(fertility.estimates.expectedNextPeriodDate)}
+              </Text>
+              <Text style={styles.estLine}>
+                {t(lang, 'estimatedOvulation')}: {formatDate(fertility.estimates.estimatedOvulationDate)}
+              </Text>
+              <Text style={styles.estLine}>
+                {t(lang, 'estimatedFertileWindow')}: {formatDate(fertility.estimates.estimatedFertileWindowStart)} → {formatDate(fertility.estimates.estimatedFertileWindowEnd)}
+              </Text>
+              <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
+
+              {showSettings ? (
+                <View style={styles.settingsBox}>
+                  <LabeledInput
+                    label={t(lang, 'avgCycleDuration')}
+                    value={avgCycle}
+                    onChangeText={setAvgCycle}
+                    keyboardType="numeric"
+                  />
+                  <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
+                    <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
+                    <PillBadge label={irregular ? t(lang, 'yes') : t(lang, 'no')} tone={irregular ? 'warning' : 'teal'} />
+                  </TouchableOpacity>
+                  <PrimaryButton label={t(lang, 'save')} onPress={saveCycleSettings} />
+                </View>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {renderCycleCalendar()}
+
+          <Card>
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1 }}>
+                <SectionTitle title="Period History" subtitle={`${periodHistory.length} cycle record${periodHistory.length === 1 ? '' : 's'}`} />
+              </View>
+              <PrimaryButton
+                label={`+ ${t(lang, 'add')}`}
+                tone="peach"
+                onPress={openAddPeriodModal}
+                style={{ paddingVertical: 8, paddingHorizontal: 14 }}
+              />
+            </View>
+
+            {periodHistory.map((c: any) => (
+              <View key={c.id} style={styles.listRow}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.bold}>
+                    {formatDate(c.startDate)} → {c.endDate ? formatDate(c.endDate) : 'End date not set'}
+                  </Text>
+                  <View style={styles.rowActions}>
+                    <TouchableOpacity
+                      onPress={() => openEditPeriodModal(c)}
+                      style={styles.smallBtn}
+                    >
+                      <Text style={styles.smallBtnTxt}>
+                        {c.endDate ? t(lang, 'edit') : 'Add End Date'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setDeleteTargetId(c.id)}
+                      style={[styles.smallBtn, { backgroundColor: COLORS.dangerBg }]}
+                    >
+                      <Text style={[styles.smallBtnTxt, { color: COLORS.danger }]}>{t(lang, 'delete')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <Text style={styles.muted}>
+                  {c.isIrregular ? 'Irregular cycle • ' : ''}
+                  {c.notes || 'Logged cycle'}
+                </Text>
+              </View>
+            ))}
+          </Card>
+
+          <JourneyMedicinesCard
+            medicines={medicines}
+            contexts={['pre_pregnancy']}
+            title="Cycle & Fertility Medicine Reminders"
+          />
+          <AppointmentsManager lang={lang} defaultType="Gynecologist" onChanged={loadAll} />
+        </>
+      )}
+
+      {/* ADD / EDIT PERIOD START OR END MODAL */}
+      <FormModal visible={periodModalOpen} onRequestClose={() => setPeriodModalOpen(false)}>
+        <Text style={styles.modalTitle}>
+          {editingCycleId ? 'Update Period Entry' : t(lang, 'logPeriod')}
+        </Text>
+        {modalError ? <InfoNotice text={modalError} tone="pink" /> : null}
+        <DatePickerField label="Period Start Date *" value={periodStart} onChange={setPeriodStart} />
+        <DatePickerField label="Period End Date (Optional)" value={periodEnd} onChange={setPeriodEnd} optional />
+        <LabeledInput
+          label={t(lang, 'notes')}
+          value={periodNotes}
+          onChangeText={setPeriodNotes}
+          placeholder="Flow / irregular cycle notes"
+        />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+          <PrimaryButton
+            label={t(lang, 'cancel')}
+            tone="outline"
+            onPress={() => setPeriodModalOpen(false)}
+            style={{ flex: 1 }}
+          />
+          <PrimaryButton label={t(lang, 'save')} onPress={savePeriodModal} style={{ flex: 1 }} />
+        </View>
+      </FormModal>
+
+      <ConfirmDialog
+        visible={Boolean(deleteTargetId)}
+        title={t(lang, 'confirmDelete')}
+        message="Delete this logged period entry?"
+        confirmLabel={t(lang, 'delete')}
+        cancelLabel={t(lang, 'cancel')}
+        onCancel={() => setDeleteTargetId(null)}
+        onConfirm={executeDeletePeriod}
       />
-      <AppointmentsManager lang={lang} defaultType="Gynecologist" onChanged={loadAll} />
     </KeyboardAwareScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.cream },
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
+  topActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+  },
+  pageHeading: { fontSize: 19, fontWeight: '800', color: COLORS.ink },
+  draftCycleBox: {
+    backgroundColor: COLORS.cream,
+    borderRadius: RADII.md,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  removeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  removeBtnTxt: { fontSize: 12, fontWeight: '700', color: COLORS.danger },
   toggleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -306,17 +658,24 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 8,
   },
-  estimateBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.cream,
-    borderWidth: 1,
-    borderColor: COLORS.peach,
+  settingsBox: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
-  estLine: { fontSize: 13.5, fontWeight: '700', color: COLORS.ink, marginTop: 6 },
+  estLine: { fontSize: 13.5, fontWeight: '700', color: COLORS.ink, marginTop: 8 },
   smallDisclaimer: { fontSize: 11.5, color: COLORS.inkMuted, marginTop: 8, lineHeight: 16 },
-  listRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  editLink: { color: COLORS.deepTeal, fontWeight: '700', fontSize: 13 },
+  listRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  rowActions: { flexDirection: 'row', gap: 6 },
+  smallBtn: {
+    backgroundColor: COLORS.softAqua,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADII.sm,
+  },
+  smallBtnTxt: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
   bold: { fontSize: 14, fontWeight: '700', color: COLORS.ink, flexShrink: 1 },
   muted: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
@@ -339,4 +698,5 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendSwatch: { width: 12, height: 12, borderRadius: 3 },
   legendTxt: { fontSize: 11.5, color: COLORS.inkMuted },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: COLORS.deepTeal, marginBottom: 12 },
 });
