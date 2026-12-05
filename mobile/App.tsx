@@ -365,7 +365,7 @@ function MainAppShell({
               style={styles.navBtn}
             >
               <Ionicons
-                name={item.icon}
+                name={active ? item.activeIcon : item.icon}
                 size={21}
                 color={active ? COLORS.deepTeal : COLORS.inkMuted}
               />
