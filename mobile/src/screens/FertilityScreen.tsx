@@ -203,9 +203,9 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     await loadAll();
   };
 
-  const openAddPeriodModal = () => {
+  const openAddPeriodModal = (initialStart?: string) => {
     setEditingCycleId(null);
-    setPeriodStart(new Date().toISOString().slice(0, 10));
+    setPeriodStart(initialStart || new Date().toISOString().slice(0, 10));
     setPeriodEnd('');
     setPeriodNotes('');
     setModalError('');
@@ -326,14 +326,26 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       }
     }
 
-    const isPeriodDay = (ds: string) => {
-      if (est?.expectedNextPeriodDate === ds || predictedPeriods.includes(ds)) return true;
-      return periodHistory.some((c: any) => {
+    const findLoggedCycleForDay = (ds: string) =>
+      periodHistory.find((c: any) => {
         if (!c.startDate) return false;
         if (c.endDate) return ds >= c.startDate && ds <= c.endDate;
         return ds === c.startDate;
       });
-    };
+
+    const isPeriodDay = (ds: string) =>
+      Boolean(
+        est?.expectedNextPeriodDate === ds ||
+          predictedPeriods.includes(ds) ||
+          findLoggedCycleForDay(ds)
+      );
+
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const visibleMonthCycles = periodHistory.filter(
+      (c: any) =>
+        (c.startDate && c.startDate.startsWith(monthPrefix)) ||
+        (c.endDate && c.endDate.startsWith(monthPrefix))
+    );
 
     const isOvulationDay = (ds: string) => windows.some((w) => w.ovulationDate === ds);
     const isFertileDay = (ds: string) => windows.some((w) => ds >= w.fertileStart && ds <= w.fertileEnd);
@@ -381,14 +393,23 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               return <View key={idx} style={styles.calCell} />;
             }
             const ds = cell.dateStr;
+            const loggedCycle = findLoggedCycleForDay(ds);
             const period = isPeriodDay(ds);
             const ovulation = isOvulationDay(ds);
             const fertile = isFertileDay(ds);
             const hasAppt = apptDates.has(ds);
 
             return (
-              <View
+              <TouchableOpacity
                 key={ds}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (loggedCycle) {
+                    openEditPeriodModal(loggedCycle);
+                  } else {
+                    openAddPeriodModal(ds);
+                  }
+                }}
                 style={[
                   styles.calCell,
                   fertile && { backgroundColor: COLORS.softAqua },
@@ -406,7 +427,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                   {cell.day}
                 </Text>
                 {hasAppt ? <View style={styles.calApptDot} /> : null}
-              </View>
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -428,6 +449,25 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             <Text style={styles.legendTxt}>Appointment</Text>
           </View>
         </View>
+
+        {visibleMonthCycles.length > 0 ? (
+          <View style={styles.calEditBar}>
+            {visibleMonthCycles.map((vc: any) => (
+              <View key={vc.id} style={styles.calEditRow}>
+                <Text style={styles.calEditText}>
+                  Period: {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : 'End date not set'}
+                </Text>
+                <TouchableOpacity onPress={() => openEditPeriodModal(vc)} style={styles.smallBtn}>
+                  <Text style={styles.smallBtnTxt}>
+                    {vc.endDate ? t(lang, 'edit') : 'Add End Date'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.calTapHint}>Tap any highlighted period day to edit, or any date to log a period.</Text>
+        )}
       </Card>
     );
   };
@@ -526,7 +566,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             </View>
             <PrimaryButton
               label={`+ ${t(lang, 'add')} Period`}
-              onPress={openAddPeriodModal}
+              onPress={() => openAddPeriodModal()}
               style={{ paddingVertical: 10, paddingHorizontal: 14 }}
             />
           </View>
@@ -576,50 +616,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             </Card>
           ) : null}
 
-          <Card>
-            <View style={styles.rowBetween}>
-              <View style={{ flex: 1 }}>
-                <SectionTitle title="Period History" subtitle={`${periodHistory.length} cycle record${periodHistory.length === 1 ? '' : 's'}`} />
-              </View>
-              <PrimaryButton
-                label={`+ ${t(lang, 'add')}`}
-                tone="peach"
-                onPress={openAddPeriodModal}
-                style={{ paddingVertical: 8, paddingHorizontal: 14 }}
-              />
-            </View>
-
-            {periodHistory.map((c: any) => (
-              <View key={c.id} style={styles.listRow}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.bold}>
-                    {formatDate(c.startDate)} → {c.endDate ? formatDate(c.endDate) : 'End date not set'}
-                  </Text>
-                  <View style={styles.rowActions}>
-                    <TouchableOpacity
-                      onPress={() => openEditPeriodModal(c)}
-                      style={styles.smallBtn}
-                    >
-                      <Text style={styles.smallBtnTxt}>
-                        {c.endDate ? t(lang, 'edit') : 'Add End Date'}
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => setDeleteTargetId(c.id)}
-                      style={[styles.smallBtn, { backgroundColor: COLORS.dangerBg }]}
-                    >
-                      <Text style={[styles.smallBtnTxt, { color: COLORS.danger }]}>{t(lang, 'delete')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <Text style={styles.muted}>
-                  {c.isIrregular ? 'Irregular cycle • ' : ''}
-                  {c.notes || 'Logged cycle'}
-                </Text>
-              </View>
-            ))}
-          </Card>
-
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['pre_pregnancy']}
@@ -668,6 +664,18 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           />
           <PrimaryButton label={t(lang, 'save')} onPress={savePeriodModal} style={{ flex: 1 }} />
         </View>
+        {editingCycleId ? (
+          <TouchableOpacity
+            onPress={() => {
+              const target = editingCycleId;
+              setPeriodModalOpen(false);
+              setDeleteTargetId(target);
+            }}
+            style={styles.modalDeleteLink}
+          >
+            <Text style={styles.modalDeleteTxt}>Remove mistaken entry</Text>
+          </TouchableOpacity>
+        ) : null}
       </FormModal>
 
       <ConfirmDialog
@@ -758,5 +766,40 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendSwatch: { width: 12, height: 12, borderRadius: 3 },
   legendTxt: { fontSize: 11.5, color: COLORS.inkMuted },
+  calEditBar: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    gap: 8,
+  },
+  calEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  calEditText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.ink,
+    flex: 1,
+  },
+  calTapHint: {
+    fontSize: 11.5,
+    color: COLORS.inkMuted,
+    marginTop: 10,
+  },
   modalTitle: { fontSize: 18, fontWeight: '800', color: COLORS.deepTeal, marginBottom: 12 },
+  modalDeleteLink: {
+    marginTop: 14,
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  modalDeleteTxt: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.danger,
+  },
 });
