@@ -126,8 +126,8 @@ const en = {
   customForm: 'Custom Medicine Form',
   quantityPerDose: 'Quantity per Dose',
   customQuantity: 'Custom Quantity / Unit',
-  startDate: 'Start Date (YYYY-MM-DD)',
-  endDate: 'End Date (YYYY-MM-DD)',
+  startDate: 'Start Date',
+  endDate: 'End Date',
   foodInstruction: 'Food Instruction (Tap One – Required)',
   beforeFood: 'Before Food',
   afterFood: 'After Food',
@@ -154,7 +154,7 @@ const en = {
   // Child Care & Vaccination
   addChildProfile: 'Add Child Profile',
   childName: 'Child Name',
-  dob: 'Date of Birth (YYYY-MM-DD)',
+  dob: 'Date of Birth',
   gender: 'Gender (Optional)',
   birthWeight: 'Birth Weight (kg)',
   birthHeight: 'Birth Height (cm)',
@@ -190,6 +190,11 @@ const en = {
   chronologicalCalendarTitle: 'Chronological Vaccination Calendar',
   weightChartTab: 'Weight (WHO)',
   heightChartTab: 'Height (WHO)',
+  dateTimePrefsTitle: 'Date & Time Display Format',
+  dateFormatLabel: 'Date Format',
+  timeFormatLabel: 'Time Format',
+  timeFormat12h: '12-Hour (AM / PM)',
+  timeFormat24h: '24-Hour',
 };
 
 const hi: typeof en = {
@@ -307,8 +312,8 @@ const hi: typeof en = {
   customForm: 'कस्टम दवा प्रकार',
   quantityPerDose: 'प्रति खुराक मात्रा',
   customQuantity: 'कस्टम मात्रा / इकाई',
-  startDate: 'प्रारंभ तिथि (YYYY-MM-DD)',
-  endDate: 'समाप्ति तिथि (YYYY-MM-DD)',
+  startDate: 'प्रारंभ तिथि',
+  endDate: 'समाप्ति तिथि',
   foodInstruction: 'भोजन निर्देश (एक विकल्प चुनें – आवश्यक)',
   beforeFood: 'भोजन से पहले',
   afterFood: 'भोजन के बाद',
@@ -334,7 +339,7 @@ const hi: typeof en = {
 
   addChildProfile: 'शिशु प्रोफ़ाइल जोड़ें',
   childName: 'शिशु का नाम',
-  dob: 'जन्म तिथि (YYYY-MM-DD)',
+  dob: 'जन्म तिथि',
   gender: 'लिंग (वैकल्पिक)',
   birthWeight: 'जन्म के समय वजन (kg)',
   birthHeight: 'जन्म के समय लंबाई (cm)',
@@ -368,6 +373,11 @@ const hi: typeof en = {
   chronologicalCalendarTitle: 'कालानुक्रमिक टीकाकरण कैलेंडर',
   weightChartTab: 'वजन (WHO)',
   heightChartTab: 'लंबाई (WHO)',
+  dateTimePrefsTitle: 'तारीख और समय प्रारूप',
+  dateFormatLabel: 'तारीख प्रारूप',
+  timeFormatLabel: 'समय प्रारूप',
+  timeFormat12h: '12-घंटे (AM / PM)',
+  timeFormat24h: '24-घंटे',
 };
 
 const mr: typeof en = {
@@ -485,8 +495,8 @@ const mr: typeof en = {
   customForm: 'इतर औषध प्रकार',
   quantityPerDose: 'प्रति डोस प्रमाण',
   customQuantity: 'इतर प्रमाण / एकक',
-  startDate: 'सुरू तारीख (YYYY-MM-DD)',
-  endDate: 'शेवटची तारीख (YYYY-MM-DD)',
+  startDate: 'सुरू तारीख',
+  endDate: 'शेवटची तारीख',
   foodInstruction: 'जेवणाची सूचना (एक पर्याय निवडा – आवश्यक)',
   beforeFood: 'जेवणापूर्वी',
   afterFood: 'जेवणानंतर',
@@ -512,7 +522,7 @@ const mr: typeof en = {
 
   addChildProfile: 'बाळाचे प्रोफाइल जोडा',
   childName: 'बाळाचे नाव',
-  dob: 'जन्मतारीख (YYYY-MM-DD)',
+  dob: 'जन्मतारीख',
   gender: 'लिंग (पर्यायी)',
   birthWeight: 'जन्माचे वजन (kg)',
   birthHeight: 'जन्माची उंची (cm)',
@@ -546,6 +556,11 @@ const mr: typeof en = {
   chronologicalCalendarTitle: 'कालक्रमानुसार लसीकरण कॅलेंडर',
   weightChartTab: 'वजन (WHO)',
   heightChartTab: 'उंची (WHO)',
+  dateTimePrefsTitle: 'तारीख आणि वेळ स्वरूप',
+  dateFormatLabel: 'तारीख स्वरूप',
+  timeFormatLabel: 'वेळ स्वरूप',
+  timeFormat12h: '12-तास (AM / PM)',
+  timeFormat24h: '24-तास',
 };
 
 export const TRANSLATIONS: Record<Language, typeof en> = { en, hi, mr };

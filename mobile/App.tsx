@@ -26,6 +26,7 @@ import {
 } from './src/api/client';
 import { AlphaMomLogo, PillBadge, PrimaryButton } from './src/components/CommonUI';
 import { t, type Language } from './src/i18n/translations';
+import { DateTimePrefsProvider, useDateTimePrefs } from './src/preferences/dateTimePrefs';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ChildCareScreen } from './src/screens/ChildCareScreen';
 import { DashboardScreen, type MainTab } from './src/screens/DashboardScreen';
@@ -125,44 +126,46 @@ export default function App() {
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      {booting ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={COLORS.deepTeal} />
-          <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
-            AlphaMom Care
-          </Text>
-        </View>
-      ) : !user ? (
-        <>
-          <StatusBar style="dark" />
-          <AuthScreen
+      <DateTimePrefsProvider>
+        {booting ? (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={COLORS.deepTeal} />
+            <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
+              AlphaMom Care
+            </Text>
+          </View>
+        ) : !user ? (
+          <>
+            <StatusBar style="dark" />
+            <AuthScreen
+              lang={lang}
+              onChangeLang={handleChangeLang}
+              onAuthenticated={(u) => {
+                setUser(u);
+                if (u.language) handleChangeLang(u.language);
+                setActiveTab('home');
+              }}
+            />
+          </>
+        ) : (
+          <MainAppShell
             lang={lang}
-            onChangeLang={handleChangeLang}
-            onAuthenticated={(u) => {
-              setUser(u);
-              if (u.language) handleChangeLang(u.language);
-              setActiveTab('home');
-            }}
+            user={user}
+            activeTab={activeTab}
+            medSubTab={medSubTab}
+            liveAlert={liveAlert}
+            notifications={notifications}
+            drawerOpen={drawerOpen}
+            setDrawerOpen={setDrawerOpen}
+            refreshNotifications={refreshNotifications}
+            setActiveTab={setActiveTab}
+            setMedSubTab={setMedSubTab}
+            setLiveAlert={setLiveAlert}
+            handleChangeLang={handleChangeLang}
+            setUser={setUser}
           />
-        </>
-      ) : (
-        <MainAppShell
-          lang={lang}
-          user={user}
-          activeTab={activeTab}
-          medSubTab={medSubTab}
-          liveAlert={liveAlert}
-          notifications={notifications}
-          drawerOpen={drawerOpen}
-          setDrawerOpen={setDrawerOpen}
-          refreshNotifications={refreshNotifications}
-          setActiveTab={setActiveTab}
-          setMedSubTab={setMedSubTab}
-          setLiveAlert={setLiveAlert}
-          handleChangeLang={handleChangeLang}
-          setUser={setUser}
-        />
-      )}
+        )}
+      </DateTimePrefsProvider>
     </SafeAreaProvider>
   );
 }
@@ -199,6 +202,7 @@ function MainAppShell({
   setUser: (u: any) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { formatDateTime } = useDateTimePrefs();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
@@ -436,7 +440,7 @@ function MainAppShell({
                           tone={cat === 'MEDICINE' ? 'teal' : cat === 'VACCINATION' ? 'peach' : 'pink'}
                         />
                         <Text style={styles.drawerTime}>
-                          {n.created_at ? String(n.created_at).slice(0, 16).replace('T', ' ') : ''}
+                          {n.created_at ? formatDateTime(String(n.created_at)) : ''}
                         </Text>
                       </View>
                       <Text style={styles.drawerItemTitle}>{n.title}</Text>

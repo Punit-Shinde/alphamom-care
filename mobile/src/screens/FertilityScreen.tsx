@@ -17,7 +17,9 @@ import {
   PrimaryButton,
   SectionTitle,
 } from '../components/CommonUI';
+import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
+import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII } from '../theme';
 
 const MONTH_NAMES = [
@@ -30,6 +32,7 @@ const MONTH_NAMES = [
  * and fertile window estimates independent of pregnancy or fertility treatments.
  */
 export function FertilityScreen({ lang }: { lang: Language }) {
+  const { formatDate } = useDateTimePrefs();
   const [fertility, setFertility] = useState<any>(null);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [medicines, setMedicines] = useState<any[]>([]);
@@ -231,7 +234,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
       <Card>
         <SectionTitle title={t(lang, 'sub_fertility')} />
-        <LabeledInput label={t(lang, 'lmpDate')} value={lmpDate} onChangeText={setLmpDate} placeholder="YYYY-MM-DD" />
+        <DatePickerField label={t(lang, 'lmpDate')} value={lmpDate} onChange={setLmpDate} />
         <LabeledInput label={t(lang, 'avgCycleDuration')} value={avgCycle} onChangeText={setAvgCycle} keyboardType="numeric" />
         <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
           <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
@@ -243,13 +246,13 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           <View style={styles.estimateBox}>
             <PillBadge label={t(lang, 'estimateBadge')} tone="pink" />
             <Text style={styles.estLine}>
-              {t(lang, 'expectedNextPeriod')}: {fertility.estimates.expectedNextPeriodDate}
+              {t(lang, 'expectedNextPeriod')}: {formatDate(fertility.estimates.expectedNextPeriodDate)}
             </Text>
             <Text style={styles.estLine}>
-              {t(lang, 'estimatedOvulation')}: {fertility.estimates.estimatedOvulationDate}
+              {t(lang, 'estimatedOvulation')}: {formatDate(fertility.estimates.estimatedOvulationDate)}
             </Text>
             <Text style={styles.estLine}>
-              {t(lang, 'estimatedFertileWindow')}: {fertility.estimates.estimatedFertileWindowStart} → {fertility.estimates.estimatedFertileWindowEnd}
+              {t(lang, 'estimatedFertileWindow')}: {formatDate(fertility.estimates.estimatedFertileWindowStart)} → {formatDate(fertility.estimates.estimatedFertileWindowEnd)}
             </Text>
             <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
           </View>
@@ -260,8 +263,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
       <Card>
         <SectionTitle title={t(lang, 'logPeriod')} />
-        <LabeledInput label="Period Start Date (YYYY-MM-DD)" value={periodStart} onChangeText={setPeriodStart} />
-        <LabeledInput label="Period End Date (YYYY-MM-DD)" value={periodEnd} onChangeText={setPeriodEnd} placeholder="Optional" />
+        <DatePickerField label="Period Start Date" value={periodStart} onChange={setPeriodStart} />
+        <DatePickerField label="Period End Date (Optional)" value={periodEnd} onChange={setPeriodEnd} optional />
         <LabeledInput label={t(lang, 'notes')} value={periodNotes} onChangeText={setPeriodNotes} placeholder="Flow / irregular cycle notes" />
         <PrimaryButton label={t(lang, 'add')} onPress={logPeriodCycle} />
 
@@ -272,7 +275,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           fertility.periodHistory.map((c: any) => (
             <View key={c.id} style={styles.listRow}>
               <Text style={styles.bold}>
-                {c.startDate} {c.endDate ? `→ ${c.endDate}` : ''}
+                {formatDate(c.startDate)} {c.endDate ? `→ ${formatDate(c.endDate)}` : ''}
               </Text>
               <Text style={styles.muted}>
                 {c.isIrregular ? 'Irregular cycle • ' : ''}

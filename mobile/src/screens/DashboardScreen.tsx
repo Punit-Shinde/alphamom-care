@@ -18,6 +18,7 @@ import {
   SectionTitle,
 } from '../components/CommonUI';
 import { t, type Language } from '../i18n/translations';
+import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { scheduleMedicineLocalNotification, triggerWebOrFallbackToast } from '../services/localNotifications';
 import { COLORS, RADII } from '../theme';
 
@@ -37,6 +38,7 @@ export function DashboardScreen({
   const [data, setData] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
+  const { formatDate, formatTime } = useDateTimePrefs();
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -103,7 +105,7 @@ export function DashboardScreen({
         </View>
         <View style={{ marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
           <PillBadge label={journeyLabel} tone="peach" />
-          <Text style={styles.datePill}>{data?.date || ''}</Text>
+          <Text style={styles.datePill}>{data?.date ? formatDate(data.date) : ''}</Text>
         </View>
       </View>
 
@@ -114,7 +116,7 @@ export function DashboardScreen({
         <Card style={{ backgroundColor: '#FFF5F7', borderColor: COLORS.lightPink }}>
           <View style={styles.rowBetween}>
             <PillBadge label={t(lang, 'journey_pregnancy')} tone="pink" />
-            <Text style={styles.muted}>{t(lang, 'eddLabel')}: {data.pregnancySummary.eddDate}</Text>
+            <Text style={styles.muted}>{t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}</Text>
           </View>
           <Text style={styles.bigMetric}>
             Week {data.pregnancySummary.gestationalWeek}, Day {data.pregnancySummary.gestationalDay} • Trimester {data.pregnancySummary.trimester}
@@ -130,11 +132,11 @@ export function DashboardScreen({
         <Card style={{ backgroundColor: '#F3FBFA' }}>
           <PillBadge label="Active IVF / Transfer Cycle" tone="teal" />
           <Text style={styles.bigMetric}>
-            Clinic: {data.ivfSummary.clinic_name || 'Not set'} • Start: {data.ivfSummary.start_date}
+            Clinic: {data.ivfSummary.clinic_name || 'Not set'} • Start: {formatDate(data.ivfSummary.start_date)}
           </Text>
           {data.ivfSummary.embryo_transfer_date ? (
             <Text style={styles.muted}>
-              Transfer: {data.ivfSummary.embryo_transfer_date} ({data.ivfSummary.embryo_age}) • Beta-hCG: {data.ivfSummary.beta_hcg_date || 'TBD'}
+              Transfer: {formatDate(data.ivfSummary.embryo_transfer_date)} ({data.ivfSummary.embryo_age}) • Beta-hCG: {data.ivfSummary.beta_hcg_date ? formatDate(data.ivfSummary.beta_hcg_date) : 'TBD'}
             </Text>
           ) : null}
         </Card>
@@ -144,7 +146,7 @@ export function DashboardScreen({
         <Card style={{ backgroundColor: '#F3FBFA' }}>
           <PillBadge label="Active IUI Cycle" tone="teal" />
           <Text style={styles.bigMetric}>
-            Start: {data.iuiSummary.start_date} • Procedure: {data.iuiSummary.iui_procedure_date || 'Planned'}
+            Start: {formatDate(data.iuiSummary.start_date)} • Procedure: {data.iuiSummary.iui_procedure_date ? formatDate(data.iuiSummary.iui_procedure_date) : 'Planned'}
           </Text>
         </Card>
       ) : null}
@@ -156,12 +158,12 @@ export function DashboardScreen({
               <PillBadge label={t(lang, 'estimateBadge')} tone="peach" />
             </View>
             <Text style={[styles.bigMetric, { marginTop: 6 }]}>
-              {t(lang, 'estimatedFertileWindow')}: {data.fertilitySummary.estimatedFertileWindowStart} → {data.fertilitySummary.estimatedFertileWindowEnd}
+              {t(lang, 'estimatedFertileWindow')}: {formatDate(data.fertilitySummary.estimatedFertileWindowStart)} → {formatDate(data.fertilitySummary.estimatedFertileWindowEnd)}
             </Text>
             <Text style={styles.muted}>
-              {t(lang, 'estimatedOvulation')}: {data.fertilitySummary.estimatedOvulationDate}
+              {t(lang, 'estimatedOvulation')}: {formatDate(data.fertilitySummary.estimatedOvulationDate)}
               {data.fertilitySummary.expectedNextPeriodDate
-                ? ` • ${t(lang, 'expectedNextPeriod')}: ${data.fertilitySummary.expectedNextPeriodDate}`
+                ? ` • ${t(lang, 'expectedNextPeriod')}: ${formatDate(data.fertilitySummary.expectedNextPeriodDate)}`
                 : ''}
             </Text>
           </Card>
@@ -260,7 +262,7 @@ export function DashboardScreen({
                   {d.medicineName} • {d.quantity} ({d.form})
                 </Text>
                 <Text style={styles.doseMeta}>
-                  {d.scheduledTime} • {d.foodInstructionLabel} • Status: {d.status.toUpperCase()}
+                  {formatTime(d.scheduledTime)} • {d.foodInstructionLabel} • Status: {d.status.toUpperCase()}
                 </Text>
               </View>
               {d.status === 'pending' || d.status === 'snoozed' ? (
@@ -292,7 +294,7 @@ export function DashboardScreen({
               <View style={{ flex: 1 }}>
                 <Text style={styles.doseTitle}>{v.vaccineName} ({v.childName})</Text>
                 <Text style={styles.doseMeta}>
-                  Due: {v.recommendedDate} ({v.recommendedAgeLabel}) • {v.sourceType === 'government' ? 'Gov NIS' : 'Custom'}
+                  Due: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel}) • {v.sourceType === 'government' ? 'Gov NIS' : 'Custom'}
                 </Text>
               </View>
               <PillBadge

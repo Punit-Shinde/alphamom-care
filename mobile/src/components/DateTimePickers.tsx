@@ -1,0 +1,937 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useDateTimePrefs } from '../preferences/dateTimePrefs';
+import { COLORS, RADII, SHADOW } from '../theme';
+import { PrimaryButton } from './CommonUI';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+function parseIsoDate(iso?: string): { year: number; month: number; day: number } {
+  if (iso && /^(\d{4})-(\d{2})-(\d{2})$/.test(iso.trim())) {
+    const [y, m, d] = iso.trim().split('-').map(Number);
+    if (y >= 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return { year: y, month: m - 1, day: d };
+    }
+  }
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
+}
+
+function toIsoDate(year: number, month0: number, day: number): string {
+  return `${year}-${String(month0 + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function parseTime24(hhmm?: string): { hour24: number; minute: number } {
+  if (hhmm && /^(\d{1,2}):(\d{2})$/.test(hhmm.trim())) {
+    const [h, m] = hhmm.trim().split(':').map(Number);
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return { hour24: h, minute: m };
+    }
+  }
+  return { hour24: 9, minute: 0 };
+}
+
+/**
+ * Reusable Calendar modal allowing month navigation, quick year selection,
+ * and single-tap date selection returning canonical YYYY-MM-DD strings.
+ */
+export function CalendarPickerModal({
+  visible,
+  value,
+  title,
+  optional,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  value?: string;
+  title?: string;
+  optional?: boolean;
+  onSelect: (isoDate: string) => void;
+  onClose: () => void;
+}) {
+  const initial = useMemo(() => parseIsoDate(value), [value]);
+  const [viewYear, setViewYear] = useState(initial.year);
+  const [viewMonth, setViewMonth] = useState(initial.month);
+  const [showYearGrid, setShowYearGrid] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      const parsed = parseIsoDate(value);
+      setViewYear(parsed.year);
+      setViewMonth(parsed.month);
+      setShowYearGrid(false);
+    }
+  }, [visible, value]);
+
+  const todayIso = useMemo(() => {
+    const d = new Date();
+    return toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+  }, []);
+
+  const firstDay = new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
+  const cells: Array<{ day: number | null; iso: string | null }> = [];
+  for (let i = 0; i < firstDay; i++) cells.push({ day: null, iso: null });
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push({ day: d, iso: toIsoDate(viewYear, viewMonth, d) });
+  }
+
+  const currentYear = new Date().getFullYear();
+  const years = useMemo(() => {
+    const list: number[] = [];
+    for (let y = currentYear + 5; y >= currentYear - 25; y--) list.push(y);
+    return list;
+  }, [currentYear]);
+
+  const shiftMonth = (delta: number) => {
+    const next = viewMonth + delta;
+    if (next < 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else if (next > 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth(next);
+    }
+  };
+
+  return (
+    <Modal visible={visible} animationType="fade" transparent statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{title || 'Select Date'}</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeIconBtn}>
+              <Ionicons name="close" size={20} color={COLORS.ink} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.calTopBar}>
+            <TouchableOpacity onPress={() => shiftMonth(-1)} style={styles.navCircle}>
+              <Ionicons name="chevron-back" size={18} color={COLORS.deepTeal} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowYearGrid((s) => !s)}
+              style={styles.monthYearBtn}
+            >
+              <Text style={styles.monthYearText}>
+                {MONTH_NAMES[viewMonth]} {viewYear}
+              </Text>
+              <Ionicons name={showYearGrid ? 'chevron-up' : 'chevron-down'} size={15} color={COLORS.deepTeal} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => shiftMonth(1)} style={styles.navCircle}>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
+            </TouchableOpacity>
+          </View>
+
+          {showYearGrid ? (
+            <ScrollView style={{ maxHeight: 240 }} showsVerticalScrollIndicator={false}>
+              <View style={styles.yearGrid}>
+                {years.map((yr) => (
+                  <TouchableOpacity
+                    key={yr}
+                    onPress={() => {
+                      setViewYear(yr);
+                      setShowYearGrid(false);
+                    }}
+                    style={[styles.yearCell, yr === viewYear && styles.yearCellActive]}
+                  >
+                    <Text style={[styles.yearTxt, yr === viewYear && styles.yearTxtActive]}>
+                      {yr}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+          ) : (
+            <>
+              <View style={styles.weekRow}>
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((wd) => (
+                  <Text key={wd} style={styles.weekCell}>{wd}</Text>
+                ))}
+              </View>
+              <View style={styles.dayGrid}>
+                {cells.map((cell, idx) => {
+                  if (!cell.day || !cell.iso) {
+                    return <View key={`e-${idx}`} style={styles.dayCell} />;
+                  }
+                  const selected = cell.iso === value;
+                  const isToday = cell.iso === todayIso;
+                  return (
+                    <TouchableOpacity
+                      key={cell.iso}
+                      onPress={() => {
+                        onSelect(cell.iso!);
+                        onClose();
+                      }}
+                      style={[
+                        styles.dayCell,
+                        isToday && !selected && styles.dayCellToday,
+                        selected && styles.dayCellSelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dayTxt,
+                          isToday && !selected && { color: COLORS.deepTeal, fontWeight: '800' },
+                          selected && styles.dayTxtSelected,
+                        ]}
+                      >
+                        {cell.day}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
+          )}
+
+          <View style={styles.modalActions}>
+            <TouchableOpacity
+              onPress={() => {
+                onSelect(todayIso);
+                onClose();
+              }}
+              style={styles.quickBtn}
+            >
+              <Text style={styles.quickBtnTxt}>Today</Text>
+            </TouchableOpacity>
+            {optional ? (
+              <TouchableOpacity
+                onPress={() => {
+                  onSelect('');
+                  onClose();
+                }}
+                style={[styles.quickBtn, { backgroundColor: COLORS.cream }]}
+              >
+                <Text style={[styles.quickBtnTxt, { color: COLORS.inkMuted }]}>Clear</Text>
+              </TouchableOpacity>
+            ) : null}
+            <View style={{ flex: 1 }} />
+            <PrimaryButton label="Cancel" tone="outline" onPress={onClose} style={{ paddingVertical: 9, paddingHorizontal: 16 }} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * Form field for selecting a date via a Calendar modal while displaying dates
+ * in the user's preferred Account Setting format (DD-MM-YYYY by default).
+ */
+export function DatePickerField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  optional,
+  style,
+}: {
+  label: string;
+  value: string;
+  onChange: (isoDate: string) => void;
+  placeholder?: string;
+  optional?: boolean;
+  style?: ViewStyle;
+}) {
+  const { dateFormat, formatDate } = useDateTimePrefs();
+  const [open, setOpen] = useState(false);
+
+  const display = value ? formatDate(value) : '';
+  const fallbackPlaceholder = placeholder || dateFormat;
+
+  return (
+    <View style={[{ marginBottom: 12 }, style]}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={() => setOpen(true)}
+        style={styles.pickerBox}
+      >
+        <Text style={[styles.pickerText, !display && styles.placeholderText]}>
+          {display || fallbackPlaceholder}
+        </Text>
+        <View style={styles.iconRow}>
+          {optional && value ? (
+            <TouchableOpacity
+              onPress={() => onChange('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={{ marginRight: 6 }}
+            >
+              <Ionicons name="close-circle" size={18} color={COLORS.inkMuted} />
+            </TouchableOpacity>
+          ) : null}
+          <Ionicons name="calendar-outline" size={20} color={COLORS.deepTeal} />
+        </View>
+      </TouchableOpacity>
+
+      <CalendarPickerModal
+        visible={open}
+        value={value}
+        title={label}
+        optional={optional}
+        onSelect={onChange}
+        onClose={() => setOpen(false)}
+      />
+    </View>
+  );
+}
+
+const DIAL_SIZE = 228;
+const DIAL_CENTER = DIAL_SIZE / 2;
+const OUTER_RADIUS = 88;
+const INNER_RADIUS = 56;
+
+/**
+ * Reusable interactive analog Clock modal allowing users to pick hours and minutes
+ * in either 12-hour AM/PM (default) or 24-hour format, returning canonical HH:MM.
+ */
+export function ClockPickerModal({
+  visible,
+  value,
+  title,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  value?: string;
+  title?: string;
+  onSelect: (hhmm24: string) => void;
+  onClose: () => void;
+}) {
+  const { timeFormat } = useDateTimePrefs();
+  const is12h = timeFormat === '12h';
+
+  const initial = useMemo(() => parseTime24(value), [value]);
+  const [hour24, setHour24] = useState(initial.hour24);
+  const [minute, setMinute] = useState(initial.minute);
+  const [mode, setMode] = useState<'hour' | 'minute'>('hour');
+
+  useEffect(() => {
+    if (visible) {
+      const parsed = parseTime24(value);
+      setHour24(parsed.hour24);
+      setMinute(parsed.minute);
+      setMode('hour');
+    }
+  }, [visible, value]);
+
+  const amPm: 'AM' | 'PM' = hour24 >= 12 ? 'PM' : 'AM';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+
+  const setAmPm = (target: 'AM' | 'PM') => {
+    if (target === 'AM' && hour24 >= 12) setHour24(hour24 - 12);
+    if (target === 'PM' && hour24 < 12) setHour24(hour24 + 12);
+  };
+
+  // Clock hand angle in degrees (0 deg = 12 o'clock pointing up)
+  const handSteps = mode === 'hour' ? (hour24 % 12) * 5 : minute;
+  const handDeg = handSteps * 6;
+  const isInnerRing = mode === 'hour' && !is12h && (hour24 === 0 || hour24 >= 13 || hour24 === 12);
+  const handLen = mode === 'hour' && !is12h && hour24 >= 12 ? INNER_RADIUS : OUTER_RADIUS;
+
+  const confirmTime = () => {
+    const out = `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    onSelect(out);
+    onClose();
+  };
+
+  const render12hHours = () => {
+    const nums = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    return nums.map((num, idx) => {
+      const angle = ((idx * 30 - 90) * Math.PI) / 180;
+      const x = DIAL_CENTER + OUTER_RADIUS * Math.cos(angle) - 18;
+      const y = DIAL_CENTER + OUTER_RADIUS * Math.sin(angle) - 18;
+      const active = hour12 === num;
+      return (
+        <TouchableOpacity
+          key={num}
+          onPress={() => {
+            const base = num === 12 ? 0 : num;
+            setHour24(amPm === 'PM' ? base + 12 : base);
+            setMode('minute');
+          }}
+          style={[styles.dialItem, { left: x, top: y }, active && styles.dialItemActive]}
+        >
+          <Text style={[styles.dialItemTxt, active && styles.dialItemTxtActive]}>{num}</Text>
+        </TouchableOpacity>
+      );
+    });
+  };
+
+  const render24hHours = () => {
+    const outer = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    const inner = [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+    return [
+      ...outer.map((h, idx) => {
+        const angle = ((idx * 30 - 90) * Math.PI) / 180;
+        const x = DIAL_CENTER + OUTER_RADIUS * Math.cos(angle) - 17;
+        const y = DIAL_CENTER + OUTER_RADIUS * Math.sin(angle) - 17;
+        const active = hour24 === h;
+        return (
+          <TouchableOpacity
+            key={`o-${h}`}
+            onPress={() => {
+              setHour24(h);
+              setMode('minute');
+            }}
+            style={[styles.dialItemSmall, { left: x, top: y }, active && styles.dialItemActive]}
+          >
+            <Text style={[styles.dialItemTxt, active && styles.dialItemTxtActive]}>
+              {String(h).padStart(2, '0')}
+            </Text>
+          </TouchableOpacity>
+        );
+      }),
+      ...inner.map((h, idx) => {
+        const angle = ((idx * 30 - 90) * Math.PI) / 180;
+        const x = DIAL_CENTER + INNER_RADIUS * Math.cos(angle) - 15;
+        const y = DIAL_CENTER + INNER_RADIUS * Math.sin(angle) - 15;
+        const active = hour24 === h;
+        return (
+          <TouchableOpacity
+            key={`i-${h}`}
+            onPress={() => {
+              setHour24(h);
+              setMode('minute');
+            }}
+            style={[styles.dialItemTiny, { left: x, top: y }, active && styles.dialItemActive]}
+          >
+            <Text style={[styles.dialItemTinyTxt, active && styles.dialItemTxtActive]}>{h}</Text>
+          </TouchableOpacity>
+        );
+      }),
+    ];
+  };
+
+  const renderMinutes = () => {
+    const mins = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+    return mins.map((m, idx) => {
+      const angle = ((idx * 30 - 90) * Math.PI) / 180;
+      const x = DIAL_CENTER + OUTER_RADIUS * Math.cos(angle) - 18;
+      const y = DIAL_CENTER + OUTER_RADIUS * Math.sin(angle) - 18;
+      const active = minute === m;
+      return (
+        <TouchableOpacity
+          key={m}
+          onPress={() => setMinute(m)}
+          style={[styles.dialItem, { left: x, top: y }, active && styles.dialItemActive]}
+        >
+          <Text style={[styles.dialItemTxt, active && styles.dialItemTxtActive]}>
+            {String(m).padStart(2, '0')}
+          </Text>
+        </TouchableOpacity>
+      );
+    });
+  };
+
+  const displayedHour = is12h ? String(hour12).padStart(2, '0') : String(hour24).padStart(2, '0');
+  const displayedMin = String(minute).padStart(2, '0');
+
+  return (
+    <Modal visible={visible} animationType="fade" transparent statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{title || 'Select Time'}</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeIconBtn}>
+              <Ionicons name="close" size={20} color={COLORS.ink} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Digital readout + AM/PM */}
+          <View style={styles.clockReadoutRow}>
+            <TouchableOpacity
+              onPress={() => setMode('hour')}
+              style={[styles.clockDigitBox, mode === 'hour' && styles.clockDigitBoxActive]}
+            >
+              <Text style={[styles.clockDigitText, mode === 'hour' && styles.clockDigitTextActive]}>
+                {displayedHour}
+              </Text>
+            </TouchableOpacity>
+            <Text style={styles.clockColon}>:</Text>
+            <TouchableOpacity
+              onPress={() => setMode('minute')}
+              style={[styles.clockDigitBox, mode === 'minute' && styles.clockDigitBoxActive]}
+            >
+              <Text style={[styles.clockDigitText, mode === 'minute' && styles.clockDigitTextActive]}>
+                {displayedMin}
+              </Text>
+            </TouchableOpacity>
+
+            {is12h ? (
+              <View style={styles.ampmCol}>
+                {(['AM', 'PM'] as const).map((ap) => (
+                  <TouchableOpacity
+                    key={ap}
+                    onPress={() => setAmPm(ap)}
+                    style={[styles.ampmBtn, amPm === ap && styles.ampmBtnActive]}
+                  >
+                    <Text style={[styles.ampmTxt, amPm === ap && styles.ampmTxtActive]}>{ap}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
+          </View>
+
+          <Text style={styles.dialHint}>
+            {mode === 'hour' ? 'Tap clock face to set Hour' : 'Tap clock face or +/- for exact Minute'}
+          </Text>
+
+          {/* Analog Clock Dial */}
+          <View style={styles.dialWrap}>
+            <View style={styles.dialCircle}>
+              {/* Hand */}
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.handAnchor,
+                  { transform: [{ rotate: `${handDeg}deg` }] },
+                ]}
+              >
+                <View style={[styles.handLine, { height: isInnerRing ? INNER_RADIUS : handLen }]} />
+              </View>
+              <View pointerEvents="none" style={styles.dialCenterDot} />
+
+              {mode === 'hour'
+                ? is12h
+                  ? render12hHours()
+                  : render24hHours()
+                : renderMinutes()}
+            </View>
+          </View>
+
+          {/* Fine minute adjuster */}
+          {mode === 'minute' ? (
+            <View style={styles.fineMinuteRow}>
+              <TouchableOpacity
+                onPress={() => setMinute((m) => (m + 59) % 60)}
+                style={styles.fineBtn}
+              >
+                <Text style={styles.fineBtnTxt}>-1m</Text>
+              </TouchableOpacity>
+              <Text style={styles.fineLabel}>:{displayedMin}</Text>
+              <TouchableOpacity
+                onPress={() => setMinute((m) => (m + 1) % 60)}
+                style={styles.fineBtn}
+              >
+                <Text style={styles.fineBtnTxt}>+1m</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          <View style={styles.modalActions}>
+            <PrimaryButton
+              label="Cancel"
+              tone="outline"
+              onPress={onClose}
+              style={{ flex: 1, paddingVertical: 10 }}
+            />
+            <PrimaryButton
+              label="Set Time"
+              onPress={confirmTime}
+              style={{ flex: 1, paddingVertical: 10 }}
+            />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * Form field for selecting a time via an analog Clock modal while displaying time
+ * in the user's preferred format (12-hr AM/PM by default).
+ */
+export function TimePickerField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  style,
+}: {
+  label: string;
+  value: string;
+  onChange: (hhmm24: string) => void;
+  placeholder?: string;
+  style?: ViewStyle;
+}) {
+  const { timeFormat, formatTime } = useDateTimePrefs();
+  const [open, setOpen] = useState(false);
+
+  const display = value ? formatTime(value) : '';
+  const fallbackPlaceholder = placeholder || (timeFormat === '12h' ? '09:00 AM' : '09:00');
+
+  return (
+    <View style={[{ marginBottom: 12 }, style]}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={() => setOpen(true)}
+        style={styles.pickerBox}
+      >
+        <Text style={[styles.pickerText, !display && styles.placeholderText]}>
+          {display || fallbackPlaceholder}
+        </Text>
+        <Ionicons name="time-outline" size={20} color={COLORS.deepTeal} />
+      </TouchableOpacity>
+
+      <ClockPickerModal
+        visible={open}
+        value={value}
+        title={label}
+        onSelect={onChange}
+        onClose={() => setOpen(false)}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.ink,
+    marginBottom: 5,
+  },
+  pickerBox: {
+    backgroundColor: '#FCFDFD',
+    borderWidth: 1.2,
+    borderColor: COLORS.aquaBorder,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pickerText: {
+    fontSize: 15,
+    color: COLORS.ink,
+    fontWeight: '600',
+  },
+  placeholderText: {
+    color: COLORS.inkMuted,
+    fontWeight: '400',
+  },
+  iconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(30,52,59,0.52)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.lg,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOW,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.deepTeal,
+    flex: 1,
+    marginRight: 8,
+  },
+  closeIconBtn: {
+    padding: 4,
+  },
+  calTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  navCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.softAqua,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthYearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.cream,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  monthYearText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  yearGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingVertical: 6,
+    justifyContent: 'center',
+  },
+  yearCell: {
+    width: '29%',
+    paddingVertical: 10,
+    borderRadius: RADII.sm,
+    backgroundColor: COLORS.cream,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  yearCellActive: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
+  },
+  yearTxt: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
+  yearTxtActive: { color: '#FFFFFF' },
+  weekRow: { flexDirection: 'row', marginBottom: 4 },
+  weekCell: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+  },
+  dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  dayCell: {
+    width: '14.28%',
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+  },
+  dayCellToday: {
+    borderWidth: 1.5,
+    borderColor: COLORS.deepTeal,
+  },
+  dayCellSelected: {
+    backgroundColor: COLORS.deepTeal,
+  },
+  dayTxt: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.ink,
+  },
+  dayTxtSelected: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  quickBtn: {
+    backgroundColor: COLORS.softAqua,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: RADII.sm,
+  },
+  quickBtnTxt: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.deepTeal,
+  },
+  clockReadoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  clockDigitBox: {
+    backgroundColor: COLORS.cream,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: RADII.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    minWidth: 66,
+    alignItems: 'center',
+  },
+  clockDigitBoxActive: {
+    backgroundColor: COLORS.softAqua,
+    borderColor: COLORS.deepTeal,
+  },
+  clockDigitText: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  clockDigitTextActive: {
+    color: COLORS.deepTeal,
+  },
+  clockColon: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: COLORS.inkMuted,
+  },
+  ampmCol: {
+    marginLeft: 8,
+    gap: 4,
+  },
+  ampmBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: RADII.sm,
+    backgroundColor: COLORS.cream,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+  },
+  ampmBtnActive: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
+  },
+  ampmTxt: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.inkMuted,
+  },
+  ampmTxtActive: {
+    color: '#FFFFFF',
+  },
+  dialHint: {
+    textAlign: 'center',
+    fontSize: 11.5,
+    color: COLORS.inkMuted,
+    marginBottom: 8,
+  },
+  dialWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 4,
+  },
+  dialCircle: {
+    width: DIAL_SIZE,
+    height: DIAL_SIZE,
+    borderRadius: DIAL_SIZE / 2,
+    backgroundColor: COLORS.cream,
+    borderWidth: 1.5,
+    borderColor: COLORS.aquaBorder,
+    position: 'relative',
+  },
+  handAnchor: {
+    position: 'absolute',
+    left: DIAL_CENTER - 1,
+    top: DIAL_CENTER,
+    width: 2,
+    height: 0,
+    alignItems: 'center',
+  },
+  handLine: {
+    position: 'absolute',
+    bottom: 0,
+    width: 2.5,
+    backgroundColor: COLORS.pastelTeal,
+    borderRadius: 2,
+  },
+  dialCenterDot: {
+    position: 'absolute',
+    left: DIAL_CENTER - 5,
+    top: DIAL_CENTER - 5,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.deepTeal,
+  },
+  dialItem: {
+    position: 'absolute',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialItemSmall: {
+    position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialItemTiny: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialItemActive: {
+    backgroundColor: COLORS.deepTeal,
+  },
+  dialItemTxt: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  dialItemTinyTxt: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+  },
+  dialItemTxtActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  fineMinuteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    marginTop: 8,
+  },
+  fineBtn: {
+    backgroundColor: COLORS.softAqua,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  fineBtnTxt: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.deepTeal,
+  },
+  fineLabel: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+});

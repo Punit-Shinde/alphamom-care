@@ -17,7 +17,13 @@ import {
   PrimaryButton,
   SectionTitle,
 } from '../components/CommonUI';
+import {
+  CalendarPickerModal,
+  ClockPickerModal,
+  DatePickerField,
+} from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
+import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { scheduleMedicineLocalNotification } from '../services/localNotifications';
 import { COLORS, RADII } from '../theme';
 
@@ -65,6 +71,7 @@ export function MedicineScreen({
   lang: Language;
   initialSubTab?: MedSubTab;
 }) {
+  const { formatDate, formatTime } = useDateTimePrefs();
   const [subTab, setSubTab] = useState<MedSubTab>(initialSubTab);
   const [listFilter, setListFilter] = useState<'active' | 'paused' | 'completed'>('active');
 
@@ -99,7 +106,8 @@ export function MedicineScreen({
   const [foodInstruction, setFoodInstruction] = useState<'before_food' | 'after_food' | 'no_instruction' | null>(null);
   const [frequencyType, setFrequencyType] = useState<string>('once_daily');
   const [reminderTimes, setReminderTimes] = useState<string[]>(['08:00']);
-  const [newTimeInput, setNewTimeInput] = useState('20:00');
+  const [clockAddOpen, setClockAddOpen] = useState(false);
+  const [customCalOpen, setCustomCalOpen] = useState(false);
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([1, 4]);
   const [intervalDays, setIntervalDays] = useState('3');
   const [customIntervalMode, setCustomIntervalMode] = useState<'days' | 'hours' | 'cycle'>('days');
@@ -410,7 +418,7 @@ export function MedicineScreen({
                   />
                 </View>
                 <Text style={styles.meta}>
-                  {d.quantity} ({d.form}) • {d.scheduledTime} • {d.foodInstructionLabel}
+                  {d.quantity} ({d.form}) • {formatTime(d.scheduledTime)} • {d.foodInstructionLabel}
                 </Text>
                 <View style={styles.actRow}>
                   <TouchableOpacity onPress={() => handleDoseAction(d.id, 'taken')} style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}>
@@ -467,7 +475,7 @@ export function MedicineScreen({
                   {m.quantityValue} {m.quantityUnit} • {m.displayForm} • {m.frequencyType.replace(/_/g, ' ')}
                 </Text>
                 <Text style={styles.meta}>
-                  {m.startDate} → {m.endDate} • Times: {m.reminderTimes.join(', ')}
+                  {formatDate(m.startDate)} → {formatDate(m.endDate)} • Times: {(m.reminderTimes || []).map((rt: string) => formatTime(rt)).join(', ')}
                 </Text>
                 {m.doctorName ? <Text style={styles.meta}>Doctor: {m.doctorName}</Text> : null}
                 <View style={styles.actRow}>
@@ -520,7 +528,7 @@ export function MedicineScreen({
                 <View style={{ flex: 1 }}>
                   <Text style={styles.bold}>{h.medicineName} • {h.quantity}</Text>
                   <Text style={styles.meta}>
-                    {h.scheduledDate} {h.scheduledTime} • {h.foodInstructionLabel}
+                    {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)} • {h.foodInstructionLabel}
                   </Text>
                 </View>
                 <PillBadge
@@ -720,8 +728,8 @@ export function MedicineScreen({
               )}
 
               {/* 7 & 8. Start and End Dates */}
-              <LabeledInput label={`7. ${t(lang, 'startDate')} *`} value={startDate} onChangeText={setStartDate} />
-              <LabeledInput label={`8. ${t(lang, 'endDate')} *`} value={endDate} onChangeText={setEndDate} />
+              <DatePickerField label={`7. ${t(lang, 'startDate')} *`} value={startDate} onChange={setStartDate} />
+              <DatePickerField label={`8. ${t(lang, 'endDate')} *`} value={endDate} onChange={setEndDate} />
 
               {/* 9. FOOD INSTRUCTION – ONE-TAP SELECTION (NO PRE-SELECTION!) */}
               <Text style={styles.fieldLabel}>9. {t(lang, 'foodInstruction')} *</Text>
@@ -833,7 +841,36 @@ export function MedicineScreen({
               ) : null}
 
               {frequencyType === 'custom_date_based' ? (
-                <LabeledInput label="Custom Dates (YYYY-MM-DD, comma separated)" value={customDatesText} onChangeText={setCustomDatesText} placeholder="2026-12-05, 2026-12-12" />
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={styles.fieldLabel}>Custom Dates (Pick on Calendar)</Text>
+                  <View style={styles.chipWrap}>
+                    {customDatesText
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                      .map((d) => (
+                        <TouchableOpacity
+                          key={d}
+                          onPress={() => {
+                            const next = customDatesText
+                              .split(',')
+                              .map((s) => s.trim())
+                              .filter((item) => item && item !== d);
+                            setCustomDatesText(next.join(', '));
+                          }}
+                          style={[styles.chip, styles.chipActive]}
+                        >
+                          <Text style={styles.chipTextActive}>{formatDate(d)} ✕</Text>
+                        </TouchableOpacity>
+                      ))}
+                  </View>
+                  <PrimaryButton
+                    label="+ Add Date (Calendar)"
+                    tone="outline"
+                    onPress={() => setCustomCalOpen(true)}
+                    style={{ paddingVertical: 10 }}
+                  />
+                </View>
               ) : null}
 
               {/* 11. Reminder Times */}
@@ -849,25 +886,16 @@ export function MedicineScreen({
                     }}
                     style={[styles.chip, styles.chipActive]}
                   >
-                    <Text style={styles.chipTextActive}>{rt} ✕</Text>
+                    <Text style={styles.chipTextActive}>{formatTime(rt)} ✕</Text>
                   </TouchableOpacity>
                 ))}
               </View>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginBottom: 12 }}>
-                <View style={{ flex: 1 }}>
-                  <LabeledInput label="Add Time (HH:MM)" value={newTimeInput} onChangeText={setNewTimeInput} placeholder="14:00" />
-                </View>
-                <PrimaryButton
-                  label={`+ ${t(lang, 'addTime')}`}
-                  tone="outline"
-                  onPress={() => {
-                    if (/^\d{2}:\d{2}$/.test(newTimeInput.trim()) && !reminderTimes.includes(newTimeInput.trim())) {
-                      setReminderTimes([...reminderTimes, newTimeInput.trim()].sort());
-                    }
-                  }}
-                  style={{ marginBottom: 12, paddingVertical: 11 }}
-                />
-              </View>
+              <PrimaryButton
+                label={`+ ${t(lang, 'addTime')}`}
+                tone="outline"
+                onPress={() => setClockAddOpen(true)}
+                style={{ marginBottom: 12, paddingVertical: 10 }}
+              />
 
               {/* 12 & 13 */}
               <Text style={styles.fieldLabel}>{t(lang, 'journeyContextLabel')}</Text>
@@ -909,6 +937,33 @@ export function MedicineScreen({
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteMedTarget(null)}
         onConfirm={executeDeleteMedicine}
+      />
+
+      <ClockPickerModal
+        visible={clockAddOpen}
+        value="20:00"
+        title={t(lang, 'addTime')}
+        onSelect={(hhmm) => {
+          if (!reminderTimes.includes(hhmm)) {
+            setReminderTimes([...reminderTimes, hhmm].sort());
+          }
+        }}
+        onClose={() => setClockAddOpen(false)}
+      />
+
+      <CalendarPickerModal
+        visible={customCalOpen}
+        title="Add Custom Medicine Date"
+        onSelect={(iso) => {
+          const existing = customDatesText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (!existing.includes(iso)) {
+            setCustomDatesText([...existing, iso].sort().join(', '));
+          }
+        }}
+        onClose={() => setCustomCalOpen(false)}
       />
     </KeyboardAwareScrollView>
   );

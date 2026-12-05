@@ -20,6 +20,11 @@ import {
   SectionTitle,
 } from '../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../i18n/translations';
+import {
+  useDateTimePrefs,
+  type DateFormatPref,
+  type TimeFormatPref,
+} from '../preferences/dateTimePrefs';
 import { COLORS, RADII } from '../theme';
 
 const JOURNEYS = [
@@ -56,6 +61,7 @@ export function SettingsScreen({
   const [serverUrl, setServerUrl] = useState('');
   const [appMode, setModeState] = useState<AppMode>('offline');
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
+  const { dateFormat, timeFormat, setDateFormat, setTimeFormat, formatDate, formatTime } = useDateTimePrefs();
 
   useEffect(() => {
     getAppMode().then(setModeState).catch(() => {});
@@ -162,6 +168,59 @@ export function SettingsScreen({
               style={[styles.chip, lang === l && styles.chipActive]}
             >
               <Text style={[styles.chipText, lang === l && styles.chipTextActive]}>{LANGUAGE_LABELS[l]}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Card>
+
+      <Card>
+        <SectionTitle
+          title={t(lang, 'dateTimePrefsTitle')}
+          subtitle={`Preview: ${formatDate('2026-12-05')} • ${formatTime('14:30')}`}
+        />
+        <Text style={styles.label}>{t(lang, 'dateFormatLabel')}</Text>
+        <View style={styles.chipWrap}>
+          {(
+            [
+              { k: 'DD-MM-YYYY', l: 'DD-MM-YYYY' },
+              { k: 'MM-DD-YYYY', l: 'MM-DD-YYYY' },
+              { k: 'YYYY-MM-DD', l: 'YYYY-MM-DD' },
+            ] as Array<{ k: DateFormatPref; l: string }>
+          ).map((opt) => (
+            <TouchableOpacity
+              key={opt.k}
+              onPress={async () => {
+                await setDateFormat(opt.k);
+                setStatusMsg(`Date format updated to ${opt.l}`);
+              }}
+              style={[styles.chip, dateFormat === opt.k && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, dateFormat === opt.k && styles.chipTextActive]}>
+                {opt.l}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={styles.label}>{t(lang, 'timeFormatLabel')}</Text>
+        <View style={styles.chipWrap}>
+          {(
+            [
+              { k: '12h', l: t(lang, 'timeFormat12h') },
+              { k: '24h', l: t(lang, 'timeFormat24h') },
+            ] as Array<{ k: TimeFormatPref; l: string }>
+          ).map((opt) => (
+            <TouchableOpacity
+              key={opt.k}
+              onPress={async () => {
+                await setTimeFormat(opt.k);
+                setStatusMsg(`Time format updated to ${opt.l}`);
+              }}
+              style={[styles.chip, timeFormat === opt.k && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, timeFormat === opt.k && styles.chipTextActive]}>
+                {opt.l}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>

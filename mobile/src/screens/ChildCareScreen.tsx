@@ -20,10 +20,13 @@ import {
   PrimaryButton,
   SectionTitle,
 } from '../components/CommonUI';
+import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
+import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII } from '../theme';
 
 export function ChildCareScreen({ lang }: { lang: Language }) {
+  const { formatDate } = useDateTimePrefs();
   const [children, setChildren] = useState<any[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const [vaxData, setVaxData] = useState<any>(null);
@@ -275,8 +278,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                     </View>
                   </View>
                   <Text style={styles.meta}>
-                    Due: {v.recommendedDate} ({v.recommendedAgeLabel})
-                    {v.actualDate ? ` • Given: ${v.actualDate}` : ''}
+                    Due: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel})
+                    {v.actualDate ? ` • Given: ${formatDate(v.actualDate)}` : ''}
                   </Text>
                 </View>
               ))}
@@ -374,7 +377,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   style={[styles.childChip, selectedChildId === ch.id && styles.childChipActive]}
                 >
                   <Text style={[styles.childChipText, selectedChildId === ch.id && styles.childChipTextActive]}>
-                    {ch.name} ({ch.dob})
+                    {ch.name} ({formatDate(ch.dob)})
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -387,7 +390,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.bold}>{selectedChild.name}</Text>
               <Text style={styles.meta}>
-                DOB: {selectedChild.dob} {selectedChild.gender ? `• ${selectedChild.gender}` : ''} {selectedChild.bloodGroup ? `• ${selectedChild.bloodGroup}` : ''}
+                DOB: {formatDate(selectedChild.dob)} {selectedChild.gender ? `• ${selectedChild.gender}` : ''} {selectedChild.bloodGroup ? `• ${selectedChild.bloodGroup}` : ''}
               </Text>
               {selectedChild.pediatricianName ? (
                 <Text style={styles.meta}>Pediatrician: {selectedChild.pediatricianName}</Text>
@@ -476,8 +479,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                       />
                     </View>
                     <Text style={styles.meta}>
-                      Age: {v.recommendedAgeLabel} • Due: {v.recommendedDate}
-                      {v.actualDate ? ` • Given: ${v.actualDate}` : ''}
+                      Age: {v.recommendedAgeLabel} • Due: {formatDate(v.recommendedDate)}
+                      {v.actualDate ? ` • Given: ${formatDate(v.actualDate)}` : ''}
                     </Text>
                     {v.status !== 'completed' ? (
                       <TouchableOpacity
@@ -538,9 +541,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                         />
                       </View>
                       <Text style={styles.meta}>
-                        {v.brandName ? `Brand: ${v.brandName} • ` : ''}Age: {v.recommendedAgeLabel} • Date: {v.recommendedDate}
+                        {v.brandName ? `Brand: ${v.brandName} • ` : ''}Age: {v.recommendedAgeLabel} • Date: {formatDate(v.recommendedDate)}
                       </Text>
-                      {v.actualDate ? <Text style={styles.meta}>Actual Date: {v.actualDate}</Text> : null}
+                      {v.actualDate ? <Text style={styles.meta}>Actual Date: {formatDate(v.actualDate)}</Text> : null}
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                         {v.status !== 'completed' ? (
                           <TouchableOpacity
@@ -617,7 +620,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                 {renderWhoChart(growthChartMode)}
                 {(growthData?.records || []).map((r: any) => (
                   <View key={r.id} style={styles.vaxCard}>
-                    <Text style={styles.bold}>{r.recordedDate}</Text>
+                    <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
                     <Text style={styles.meta}>
                       Weight: {r.weightKg ?? '—'} kg • Height: {r.heightCm ?? '—'} cm
                     </Text>
@@ -647,7 +650,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       <FormModal visible={childModalOpen} onRequestClose={() => setChildModalOpen(false)}>
         <Text style={styles.modalTitle}>{editingChildId ? 'Edit Child Profile' : t(lang, 'addChildProfile')}</Text>
         <LabeledInput label={`${t(lang, 'childName')} *`} value={cName} onChangeText={setCName} />
-        <LabeledInput label={`${t(lang, 'dob')} *`} value={cDob} onChangeText={setCDob} />
+        <DatePickerField label={`${t(lang, 'dob')} *`} value={cDob} onChange={setCDob} />
         <Text style={styles.fieldLabel}>{t(lang, 'gender')}</Text>
         <View style={styles.chipRow}>
           {(['female', 'male', 'other'] as const).map((g) => (
@@ -680,9 +683,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         <LabeledInput label="Vaccine Name *" value={vName} onChangeText={setVName} placeholder="e.g., Influenza / Typhoid / Chickenpox" />
         <LabeledInput label="Brand Name (Optional)" value={vBrand} onChangeText={setVBrand} />
         <LabeledInput label="Recommended Dose Number *" value={vDose} onChangeText={setVDose} />
-        <LabeledInput label="Recommended Vaccination Date (YYYY-MM-DD) *" value={vDate} onChangeText={setVDate} />
+        <DatePickerField label="Recommended Vaccination Date *" value={vDate} onChange={setVDate} />
         <LabeledInput label="Child's Age at Vaccination *" value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
-        <LabeledInput label="Reminder Date (YYYY-MM-DD)" value={vRemDate} onChangeText={setVRemDate} />
+        <DatePickerField label="Reminder Date" value={vRemDate} onChange={setVRemDate} optional />
         <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />
         <LabeledInput label="Doctor Name (Optional)" value={vDoc} onChangeText={setVDoc} />
         <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />
@@ -695,7 +698,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       {/* MARK COMPLETED MODAL */}
       <FormModal visible={Boolean(completeModalVax)} animationType="fade" onRequestClose={() => setCompleteModalVax(null)}>
         <Text style={styles.modalTitle}>{t(lang, 'markCompleted')}: {completeModalVax?.vaccineName}</Text>
-        <LabeledInput label={t(lang, 'actualDate')} value={actualDate} onChangeText={setActualDate} />
+        <DatePickerField label={t(lang, 'actualDate')} value={actualDate} onChange={setActualDate} />
         <LabeledInput label="Vaccination Centre / Hospital" value={compClinic} onChangeText={setCompClinic} />
         <LabeledInput label={t(lang, 'doctorName')} value={compDoc} onChangeText={setCompDoc} />
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
@@ -707,7 +710,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       {/* ADD GROWTH MEASUREMENT MODAL */}
       <FormModal visible={growthOpen} animationType="fade" onRequestClose={() => setGrowthOpen(false)}>
         <Text style={styles.modalTitle}>{t(lang, 'addMeasurement')}</Text>
-        <LabeledInput label="Date (YYYY-MM-DD)" value={gDate} onChangeText={setGDate} />
+        <DatePickerField label={t(lang, 'date')} value={gDate} onChange={setGDate} />
         <LabeledInput label="Weight (kg)" value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
         <LabeledInput label="Height (cm)" value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
         <LabeledInput label={t(lang, 'notes')} value={gNotes} onChangeText={setGNotes} />

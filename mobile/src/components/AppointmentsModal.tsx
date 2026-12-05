@@ -7,8 +7,10 @@ import {
 } from 'react-native';
 import { apiRequest } from '../api/client';
 import { t, type Language } from '../i18n/translations';
+import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII } from '../theme';
 import { Card, ConfirmDialog, FormModal, LabeledInput, PillBadge, PrimaryButton, SectionTitle } from './CommonUI';
+import { DatePickerField, TimePickerField } from './DateTimePickers';
 
 const APPOINTMENT_TYPES = [
   'Gynecologist',
@@ -68,6 +70,7 @@ export function AppointmentsManager({
   const [reminderOffsets, setReminderOffsets] = useState<number[]>([5, 4, 3, 0]);
   const [error, setError] = useState('');
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const { formatDate, formatTime } = useDateTimePrefs();
 
   const load = async () => {
     try {
@@ -182,7 +185,7 @@ export function AppointmentsManager({
             <View style={styles.rowBetween}>
               <PillBadge label={a.appointmentType} tone="pink" />
               <Text style={styles.dateText}>
-                {a.appointmentDate} • {a.appointmentTime}
+                {formatDate(a.appointmentDate)} • {formatTime(a.appointmentTime)}
               </Text>
             </View>
             <Text style={styles.docText}>Dr. {a.doctorName}</Text>
@@ -226,8 +229,8 @@ export function AppointmentsManager({
 
         <LabeledInput label={t(lang, 'doctorName')} value={doctorName} onChangeText={setDoctorName} placeholder="e.g., Dr. Deshmukh" />
         <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder="Clinic / Hospital" />
-        <LabeledInput label={`${t(lang, 'date')} (YYYY-MM-DD)`} value={appointmentDate} onChangeText={setAppointmentDate} placeholder="2026-12-15" />
-        <LabeledInput label={`${t(lang, 'time')} (HH:MM)`} value={appointmentTime} onChangeText={setAppointmentTime} placeholder="10:30" />
+        <DatePickerField label={t(lang, 'date')} value={appointmentDate} onChange={setAppointmentDate} />
+        <TimePickerField label={t(lang, 'time')} value={appointmentTime} onChange={setAppointmentTime} />
         <LabeledInput label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="Scan / Consultation / Follow-up" />
         <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
 

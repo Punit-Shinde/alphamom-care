@@ -16,6 +16,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII, SHADOW } from '../theme';
 
 const APP_ICON_ASSET = require('../../assets/icon.png');
@@ -106,6 +107,7 @@ export function JourneyMedicinesCard({
   contexts: string[];
   title: string;
 }) {
+  const { formatTime } = useDateTimePrefs();
   const filtered = medicines.filter(
     (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
   );
@@ -129,7 +131,7 @@ export function JourneyMedicinesCard({
             </Text>
             <Text style={styles.sectionSubtitle}>
               {m.quantityValue} {m.quantityUnit} • {m.foodInstructionLabel} • Times:{' '}
-              {(m.reminderTimes || []).join(', ')}
+              {(m.reminderTimes || []).map((tm: string) => formatTime(tm)).join(', ')}
             </Text>
           </View>
         ))
