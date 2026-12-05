@@ -21,7 +21,7 @@ import { t, type Language } from '../i18n/translations';
 import { scheduleMedicineLocalNotification, triggerWebOrFallbackToast } from '../services/localNotifications';
 import { COLORS, RADII } from '../theme';
 
-export type MainTab = 'home' | 'pregnancy' | 'medicines' | 'children' | 'settings';
+export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'children' | 'settings';
 
 export function DashboardScreen({
   lang,
@@ -150,22 +150,36 @@ export function DashboardScreen({
       ) : null}
 
       {data?.fertilitySummary ? (
-        <Card style={{ backgroundColor: '#FFF8F1' }}>
-          <View style={styles.rowBetween}>
-            <PillBadge label={t(lang, 'estimateBadge')} tone="peach" />
-          </View>
-          <Text style={[styles.bigMetric, { marginTop: 6 }]}>
-            {t(lang, 'estimatedFertileWindow')}: {data.fertilitySummary.estimatedFertileWindowStart} → {data.fertilitySummary.estimatedFertileWindowEnd}
-          </Text>
-          <Text style={styles.muted}>
-            {t(lang, 'estimatedOvulation')}: {data.fertilitySummary.estimatedOvulationDate}
-          </Text>
-        </Card>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => onNavigateTab('fertility')}>
+          <Card style={{ backgroundColor: '#FFF8F1' }}>
+            <View style={styles.rowBetween}>
+              <PillBadge label={t(lang, 'estimateBadge')} tone="peach" />
+            </View>
+            <Text style={[styles.bigMetric, { marginTop: 6 }]}>
+              {t(lang, 'estimatedFertileWindow')}: {data.fertilitySummary.estimatedFertileWindowStart} → {data.fertilitySummary.estimatedFertileWindowEnd}
+            </Text>
+            <Text style={styles.muted}>
+              {t(lang, 'estimatedOvulation')}: {data.fertilitySummary.estimatedOvulationDate}
+              {data.fertilitySummary.expectedNextPeriodDate
+                ? ` • ${t(lang, 'expectedNextPeriod')}: ${data.fertilitySummary.expectedNextPeriodDate}`
+                : ''}
+            </Text>
+          </Card>
+        </TouchableOpacity>
       ) : null}
 
-      {/* ONLY THE THREE PRIMARY MODULES */}
+      {/* FOUR CORE CARE MODULES (Period & Fertility separated from Pregnancy & IVF) */}
       <SectionTitle title={t(lang, 'primaryModules')} />
       <View style={styles.moduleGrid}>
+        <TouchableOpacity
+          style={[styles.moduleCard, { backgroundColor: '#F6F1FE', borderColor: '#DED0FA' }]}
+          onPress={() => onNavigateTab('fertility')}
+        >
+          <Ionicons name="calendar-outline" size={30} color="#6D4AA6" />
+          <Text style={styles.moduleTitle}>{t(lang, 'mod_fertility')}</Text>
+          <Text style={styles.moduleDesc}>{t(lang, 'mod_fertility_desc')}</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity
           style={[styles.moduleCard, { backgroundColor: '#FDECEF', borderColor: '#F5C7D0' }]}
           onPress={() => onNavigateTab('pregnancy')}

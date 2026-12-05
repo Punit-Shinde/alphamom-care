@@ -11,6 +11,7 @@ import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
   InfoNotice,
+  JourneyMedicinesCard,
   KeyboardAwareScrollView,
   LabeledInput,
   PillBadge,
@@ -20,29 +21,10 @@ import {
 import { t, type Language } from '../i18n/translations';
 import { COLORS, RADII } from '../theme';
 
-type SubSection = 'fertility' | 'ivf' | 'transfer' | 'iui' | 'pregnancy';
-
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
+type SubSection = 'pregnancy' | 'ivf' | 'transfer' | 'iui';
 
 export function PregnancyIvfScreen({ lang }: { lang: Language }) {
-  const [sub, setSub] = useState<SubSection>('fertility');
-
-  // Fertility & Calendar state
-  const [fertility, setFertility] = useState<any>(null);
-  const [appointments, setAppointments] = useState<any[]>([]);
-  const [calMonth, setCalMonth] = useState(() => {
-    const d = new Date();
-    return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
-  });
-  const [lmpDate, setLmpDate] = useState(new Date().toISOString().slice(0, 10));
-  const [avgCycle, setAvgCycle] = useState('28');
-  const [irregular, setIrregular] = useState(false);
-  const [periodStart, setPeriodStart] = useState(new Date().toISOString().slice(0, 10));
-  const [periodEnd, setPeriodEnd] = useState('');
-  const [periodNotes, setPeriodNotes] = useState('');
+  const [sub, setSub] = useState<SubSection>('pregnancy');
 
   // IVF & Transfer state
   const [ivfCycles, setIvfCycles] = useState<any[]>([]);
@@ -99,23 +81,16 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
 
   const loadAll = useCallback(async () => {
     try {
-      const [fRes, ivfRes, iuiRes, pRes, mRes, aRes] = await Promise.all([
-        apiRequest('/fertility'),
+      const [ivfRes, iuiRes, pRes, mRes] = await Promise.all([
         apiRequest<{ cycles: any[] }>('/ivf'),
         apiRequest<{ cycles: any[] }>('/iui'),
         apiRequest('/pregnancy'),
         apiRequest<{ active: any[] }>('/medicines'),
-        apiRequest<{ appointments: any[] }>('/appointments'),
       ]);
-      setFertility(fRes);
-      if (fRes.profile?.lmpDate) setLmpDate(fRes.profile.lmpDate);
-      if (fRes.profile?.avgCycleLength) setAvgCycle(String(fRes.profile.avgCycleLength));
-      if (fRes.profile?.irregularCycles !== undefined) setIrregular(Boolean(fRes.profile.irregularCycles));
       setIvfCycles(ivfRes.cycles || []);
       setIuiCycles(iuiRes.cycles || []);
       setPregData(pRes);
       setMedicines(mRes.active || []);
-      setAppointments(aRes.appointments || []);
     } catch {
       // handled cleanly
     }
@@ -124,37 +99,6 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const saveFertilityProfile = async () => {
-    setMsg('');
-    await apiRequest('/fertility/profile', {
-      method: 'PUT',
-      body: {
-        lmpDate,
-        avgCycleLength: Number(avgCycle) || 28,
-        irregularCycles: irregular,
-      },
-    });
-    setMsg('Fertility estimates updated.');
-    await loadAll();
-  };
-
-  const logPeriodCycle = async () => {
-    setMsg('');
-    await apiRequest('/fertility/cycles', {
-      method: 'POST',
-      body: {
-        startDate: periodStart,
-        endDate: periodEnd || null,
-        cycleLength: Number(avgCycle) || 28,
-        isIrregular: irregular,
-        notes: periodNotes,
-      },
-    });
-    setPeriodNotes('');
-    setMsg('Period cycle logged.');
-    await loadAll();
-  };
 
   const saveIvfCycle = async () => {
     setMsg('');
@@ -344,151 +288,6 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
     await loadAll();
   };
 
-  const renderPlanningCalendar = () => {
-    const { year, month } = calMonth;
-    const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
-    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    const cells: Array<{ day: number | null; dateStr: string | null }> = [];
-    for (let i = 0; i < firstDay; i++) cells.push({ day: null, dateStr: null });
-    for (let d = 1; d <= daysInMonth; d++) {
-      const mm = String(month + 1).padStart(2, '0');
-      const dd = String(d).padStart(2, '0');
-      cells.push({ day: d, dateStr: `${year}-${mm}-${dd}` });
-    }
-
-    const est = fertility?.estimates;
-    const periodHistory = fertility?.periodHistory || [];
-    const apptDates = new Set(appointments.map((a) => a.appointmentDate));
-
-    const isPeriodDay = (ds: string) => {
-      if (est?.expectedNextPeriodDate === ds) return true;
-      return periodHistory.some((c: any) => {
-        if (!c.startDate) return false;
-        if (c.endDate) return ds >= c.startDate && ds <= c.endDate;
-        return ds === c.startDate;
-      });
-    };
-
-    const isFertileDay = (ds: string) =>
-      Boolean(
-        est &&
-          ds >= est.estimatedFertileWindowStart &&
-          ds <= est.estimatedFertileWindowEnd
-      );
-
-    return (
-      <Card>
-        <View style={styles.rowBetween}>
-          <SectionTitle title={t(lang, 'planningCalendar')} subtitle={t(lang, 'estimateBadge')} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity
-              onPress={() =>
-                setCalMonth((prev) =>
-                  prev.month === 0 ? { year: prev.year - 1, month: 11 } : { year: prev.year, month: prev.month - 1 }
-                )
-              }
-              style={styles.calNavBtn}
-            >
-              <Text style={styles.calNavTxt}>‹</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() =>
-                setCalMonth((prev) =>
-                  prev.month === 11 ? { year: prev.year + 1, month: 0 } : { year: prev.year, month: prev.month + 1 }
-                )
-              }
-              style={styles.calNavBtn}
-            >
-              <Text style={styles.calNavTxt}>›</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-        <Text style={[styles.bold, { textAlign: 'center', marginBottom: 8 }]}>
-          {MONTH_NAMES[month]} {year}
-        </Text>
-        <View style={styles.calHeaderRow}>
-          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((wd, idx) => (
-            <Text key={idx} style={styles.calHeaderCell}>{wd}</Text>
-          ))}
-        </View>
-        <View style={styles.calGrid}>
-          {cells.map((cell, idx) => {
-            if (!cell.day || !cell.dateStr) {
-              return <View key={idx} style={styles.calCell} />;
-            }
-            const ds = cell.dateStr;
-            const period = isPeriodDay(ds);
-            const ovulation = est?.estimatedOvulationDate === ds;
-            const fertile = isFertileDay(ds);
-            const hasAppt = apptDates.has(ds);
-
-            return (
-              <View
-                key={ds}
-                style={[
-                  styles.calCell,
-                  fertile && { backgroundColor: COLORS.softAqua },
-                  period && { backgroundColor: COLORS.lightPink },
-                  ovulation && { backgroundColor: COLORS.pastelTeal },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.calDayTxt,
-                    ovulation && { color: '#FFFFFF', fontWeight: '800' },
-                    period && { color: COLORS.pinkDeep, fontWeight: '800' },
-                  ]}
-                >
-                  {cell.day}
-                </Text>
-                {hasAppt ? <View style={styles.calApptDot} /> : null}
-              </View>
-            );
-          })}
-        </View>
-        <View style={styles.legendRow}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: COLORS.lightPink }]} />
-            <Text style={styles.legendTxt}>Period / Next Est.</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: COLORS.softAqua }]} />
-            <Text style={styles.legendTxt}>Fertile Window (Est.)</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: COLORS.pastelTeal }]} />
-            <Text style={styles.legendTxt}>Ovulation (Est.)</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.calApptDot, { position: 'relative', bottom: 0 }]} />
-            <Text style={styles.legendTxt}>Appointment</Text>
-          </View>
-        </View>
-      </Card>
-    );
-  };
-
-  const renderJourneyMedicines = (contexts: string[], title: string) => {
-    const filtered = medicines.filter((m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general');
-    return (
-      <Card>
-        <SectionTitle title={title} subtitle="Managed in Medicine Reminder module" />
-        {filtered.length === 0 ? (
-          <Text style={styles.muted}>No active medicines in this phase yet.</Text>
-        ) : (
-          filtered.map((m) => (
-            <View key={m.id} style={styles.listRow}>
-              <Text style={styles.bold}>{m.medicineName} ({m.strength})</Text>
-              <Text style={styles.muted}>
-                {m.quantityValue} {m.quantityUnit} • {m.foodInstructionLabel} • Times: {m.reminderTimes.join(', ')}
-              </Text>
-            </View>
-          ))
-        )}
-      </Card>
-    );
-  };
-
   const latestTransferCycle = ivfCycles.find((c) => c.embryoTransferDate || c.transferType !== 'none') || ivfCycles[0];
 
   return (
@@ -498,11 +297,10 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(
             [
-              { k: 'fertility', l: t(lang, 'sub_fertility') },
+              { k: 'pregnancy', l: t(lang, 'sub_pregnancy') },
               { k: 'ivf', l: t(lang, 'sub_ivf') },
               { k: 'transfer', l: t(lang, 'sub_transfer') },
               { k: 'iui', l: t(lang, 'sub_iui') },
-              { k: 'pregnancy', l: t(lang, 'sub_pregnancy') },
             ] as Array<{ k: SubSection; l: string }>
           ).map((item) => (
             <TouchableOpacity
@@ -517,69 +315,6 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
       </ScrollView>
 
       {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
-
-      {/* A. BEFORE PREGNANCY – PERIOD & FERTILITY */}
-      {sub === 'fertility' ? (
-        <>
-          <InfoNotice text={t(lang, 'estimateBadge')} tone="peach" />
-          <Card>
-            <SectionTitle title={t(lang, 'sub_fertility')} />
-            <LabeledInput label={t(lang, 'lmpDate')} value={lmpDate} onChangeText={setLmpDate} placeholder="YYYY-MM-DD" />
-            <LabeledInput label={t(lang, 'avgCycleDuration')} value={avgCycle} onChangeText={setAvgCycle} keyboardType="numeric" />
-            <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
-              <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
-              <PillBadge label={irregular ? t(lang, 'yes') : t(lang, 'no')} tone={irregular ? 'warning' : 'teal'} />
-            </TouchableOpacity>
-            <PrimaryButton label={t(lang, 'save')} onPress={saveFertilityProfile} />
-
-            {fertility?.estimates ? (
-              <View style={styles.estimateBox}>
-                <PillBadge label={t(lang, 'estimateBadge')} tone="pink" />
-                <Text style={styles.estLine}>
-                  {t(lang, 'expectedNextPeriod')}: {fertility.estimates.expectedNextPeriodDate}
-                </Text>
-                <Text style={styles.estLine}>
-                  {t(lang, 'estimatedOvulation')}: {fertility.estimates.estimatedOvulationDate}
-                </Text>
-                <Text style={styles.estLine}>
-                  {t(lang, 'estimatedFertileWindow')}: {fertility.estimates.estimatedFertileWindowStart} → {fertility.estimates.estimatedFertileWindowEnd}
-                </Text>
-                <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
-              </View>
-            ) : null}
-          </Card>
-
-          {renderPlanningCalendar()}
-
-          <Card>
-            <SectionTitle title={t(lang, 'logPeriod')} />
-            <LabeledInput label="Period Start Date (YYYY-MM-DD)" value={periodStart} onChangeText={setPeriodStart} />
-            <LabeledInput label="Period End Date (YYYY-MM-DD)" value={periodEnd} onChangeText={setPeriodEnd} placeholder="Optional" />
-            <LabeledInput label={t(lang, 'notes')} value={periodNotes} onChangeText={setPeriodNotes} placeholder="Flow / irregular cycle notes" />
-            <PrimaryButton label={t(lang, 'add')} onPress={logPeriodCycle} />
-
-            <Text style={[styles.bold, { marginTop: 14, marginBottom: 6 }]}>Period History</Text>
-            {(fertility?.periodHistory || []).length === 0 ? (
-              <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
-            ) : (
-              fertility.periodHistory.map((c: any) => (
-                <View key={c.id} style={styles.listRow}>
-                  <Text style={styles.bold}>
-                    {c.startDate} {c.endDate ? `→ ${c.endDate}` : ''}
-                  </Text>
-                  <Text style={styles.muted}>
-                    {c.isIrregular ? 'Irregular cycle • ' : ''}
-                    {c.notes || 'Logged cycle'}
-                  </Text>
-                </View>
-              ))
-            )}
-          </Card>
-
-          {renderJourneyMedicines(['pre_pregnancy'], 'Pre-Pregnancy Medicine Reminders')}
-          <AppointmentsManager lang={lang} defaultType="Gynecologist" onChanged={loadAll} />
-        </>
-      ) : null}
 
       {/* B. IVF TREATMENT TRACKER */}
       {sub === 'ivf' ? (
@@ -638,7 +373,11 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             )}
           </Card>
 
-          {renderJourneyMedicines(['ivf', 'post_transfer'], 'IVF Injections & Post-Transfer Medicines')}
+          <JourneyMedicinesCard
+            medicines={medicines}
+            contexts={['ivf', 'post_transfer']}
+            title="IVF Injections & Post-Transfer Medicines"
+          />
           <AppointmentsManager lang={lang} defaultType="IVF Specialist" onChanged={loadAll} />
         </>
       ) : null}
@@ -699,7 +438,11 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             <PrimaryButton label={t(lang, 'save')} onPress={saveIvfCycle} />
           </Card>
 
-          {renderJourneyMedicines(['post_transfer', 'ivf'], 'Post-Transfer Medicine Schedule')}
+          <JourneyMedicinesCard
+            medicines={medicines}
+            contexts={['post_transfer', 'ivf']}
+            title="Post-Transfer Medicine Schedule"
+          />
           <AppointmentsManager lang={lang} defaultType="Embryo Transfer" onChanged={loadAll} />
         </>
       ) : null}
@@ -746,7 +489,11 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             )}
           </Card>
 
-          {renderJourneyMedicines(['iui'], 'Post-IUI Medicine Reminders')}
+          <JourneyMedicinesCard
+            medicines={medicines}
+            contexts={['iui']}
+            title="Post-IUI Medicine Reminders"
+          />
           <AppointmentsManager lang={lang} defaultType="IUI Treatment" onChanged={loadAll} />
         </>
       ) : null}
@@ -869,7 +616,11 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             </Card>
           ) : null}
 
-          {renderJourneyMedicines(['pregnancy'], 'Pregnancy Medicine Reminders')}
+          <JourneyMedicinesCard
+            medicines={medicines}
+            contexts={['pregnancy']}
+            title="Pregnancy Medicine Reminders"
+          />
           <AppointmentsManager lang={lang} defaultType="Pregnancy Checkups" onChanged={loadAll} />
         </>
       ) : null}
@@ -891,23 +642,6 @@ const styles = StyleSheet.create({
   subPillActive: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
   subPillText: { fontSize: 13, fontWeight: '700', color: COLORS.inkMuted },
   subPillTextActive: { color: '#FFFFFF' },
-  toggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    marginBottom: 8,
-  },
-  estimateBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.cream,
-    borderWidth: 1,
-    borderColor: COLORS.peach,
-  },
-  estLine: { fontSize: 13.5, fontWeight: '700', color: COLORS.ink, marginTop: 6 },
-  smallDisclaimer: { fontSize: 11.5, color: COLORS.inkMuted, marginTop: 8, lineHeight: 16 },
   listRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   bold: { fontSize: 14, fontWeight: '700', color: COLORS.ink, flexShrink: 1 },
   muted: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
@@ -929,25 +663,6 @@ const styles = StyleSheet.create({
   bigPregTitle: { fontSize: 22, fontWeight: '800', color: COLORS.deepTeal, marginVertical: 8 },
   progressTrack: { height: 10, backgroundColor: COLORS.lightPink, borderRadius: 5, overflow: 'hidden', marginBottom: 10 },
   progressFill: { height: '100%', backgroundColor: COLORS.pinkDeep },
-  calNavBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
-  calNavTxt: { fontSize: 16, fontWeight: '800', color: COLORS.deepTeal },
-  calHeaderRow: { flexDirection: 'row', marginBottom: 4 },
-  calHeaderCell: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: COLORS.inkMuted },
-  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calCell: {
-    width: '14.28%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    position: 'relative',
-  },
-  calDayTxt: { fontSize: 12.5, fontWeight: '600', color: COLORS.ink },
-  calApptDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.peachDeep, position: 'absolute', bottom: 4 },
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendSwatch: { width: 12, height: 12, borderRadius: 3 },
-  legendTxt: { fontSize: 11.5, color: COLORS.inkMuted },
   weekPillCard: {
     width: 170,
     backgroundColor: COLORS.cream,

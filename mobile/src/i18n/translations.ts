@@ -48,16 +48,17 @@ const en = {
   devOtpNotice: 'Test / Demo OTP (SMS Gateway Offline Mode):',
 
   // Journeys
-  journey_planning: 'Pre-Pregnancy & Fertility',
+  journey_planning: 'Period & Fertility Tracking',
   journey_ivf: 'IVF Treatment',
   journey_iui: 'IUI Treatment',
   journey_embryo_transfer: 'Embryo Transfer',
   journey_pregnancy: 'Pregnancy Mode',
   journey_child_care: 'Child Care & Vaccination',
 
-  // Navigation (ONLY 3 primary modules + Home + Settings)
+  // Navigation (4 core care modules + Home + Account)
   tab_home: 'Home',
-  tab_pregnancy: 'Pregnancy & IVF',
+  tab_fertility: 'Period',
+  tab_pregnancy: 'Pregnancy',
   tab_medicines: 'Medicines',
   tab_children: 'Child Care',
   tab_settings: 'Account',
@@ -65,8 +66,10 @@ const en = {
   // Dashboard
   goodMorning: 'Warm Wishes',
   primaryModules: 'Core Care Modules',
+  mod_fertility: 'Period & Fertility Tracker',
+  mod_fertility_desc: 'Cycle history, next period, ovulation & fertile window',
   mod_pregnancy: 'Pregnancy & IVF Tracker',
-  mod_pregnancy_desc: 'Fertility, IVF, IUI, Embryo Transfer & Pregnancy',
+  mod_pregnancy_desc: 'Pregnancy mode, IVF, IUI & Embryo Transfer',
   mod_medicines: 'Medicine Reminder',
   mod_medicines_desc: 'Manual schedules, food rules & family alerts',
   mod_children: 'Child Care & Vaccination Tracker',
@@ -176,7 +179,7 @@ const en = {
   deleteAccountWarning: 'This permanently deletes your account and all medical, pregnancy, medicine, and child records.',
 
   // Extended interactive view labels
-  planningCalendar: 'Pregnancy Planning Calendar',
+  planningCalendar: 'Period & Fertility Calendar',
   transferTimeline: 'Embryo Transfer Journey Timeline',
   weeklyTimelineTitle: 'Weekly Pregnancy Timeline',
   pregnancyMilestonesTitle: 'Pregnancy Milestones',
@@ -230,7 +233,7 @@ const hi: typeof en = {
   viewDisclaimer: 'चिकित्सा अस्वीकरण देखें',
   devOtpNotice: 'टेस्ट / डेमो OTP (ऑफ़लाइन SMS मोड):',
 
-  journey_planning: 'गर्भधारण पूर्व और प्रजनन',
+  journey_planning: 'पीरियड और प्रजनन ट्रैकिंग',
   journey_ivf: 'IVF उपचार',
   journey_iui: 'IUI उपचार',
   journey_embryo_transfer: 'भ्रूण स्थानांतरण (Embryo Transfer)',
@@ -238,15 +241,18 @@ const hi: typeof en = {
   journey_child_care: 'शिशु देखभाल और टीकाकरण',
 
   tab_home: 'होम',
-  tab_pregnancy: 'गर्भावस्था व IVF',
+  tab_fertility: 'पीरियड',
+  tab_pregnancy: 'गर्भावस्था',
   tab_medicines: 'दवाइयाँ',
   tab_children: 'शिशु देखभाल',
   tab_settings: 'खाता',
 
   goodMorning: 'शुभकामनाएँ',
   primaryModules: 'मुख्य देखभाल मॉड्यूल',
+  mod_fertility: 'पीरियड और प्रजनन ट्रैकर',
+  mod_fertility_desc: 'मासिक धर्म इतिहास, अगला पीरियड, ओव्यूलेशन और उपजाऊ दिन',
   mod_pregnancy: 'गर्भावस्था और IVF ट्रैकर',
-  mod_pregnancy_desc: 'प्रजनन, IVF, IUI, भ्रूण स्थानांतरण और गर्भावस्था',
+  mod_pregnancy_desc: 'गर्भावस्था मोड, IVF, IUI और भ्रूण स्थानांतरण',
   mod_medicines: 'दवा रिमाइंडर',
   mod_medicines_desc: 'मैन्युअल दवा समय, भोजन निर्देश और परिवार अलर्ट',
   mod_children: 'शिशु देखभाल और टीकाकरण ट्रैकर',
@@ -351,7 +357,7 @@ const hi: typeof en = {
   deleteAccount: 'खाता स्थायी रूप से हटाएं',
   deleteAccountWarning: 'यह आपके खाते और सभी स्वास्थ्य, गर्भावस्था, दवा और शिशु रिकॉर्ड को स्थायी रूप से हटा देगा।',
 
-  planningCalendar: 'गर्भधारण योजना कैलेंडर',
+  planningCalendar: 'पीरियड और प्रजनन कैलेंडर',
   transferTimeline: 'भ्रूण स्थानांतरण यात्रा समयरेखा',
   weeklyTimelineTitle: 'साप्ताहिक गर्भावस्था समयरेखा',
   pregnancyMilestonesTitle: 'गर्भावस्था के मील के पत्थर',
@@ -405,7 +411,7 @@ const mr: typeof en = {
   viewDisclaimer: 'वैद्यकीय अस्वीकरण पहा',
   devOtpNotice: 'टेस्ट / डेमो OTP (ऑफलाइन SMS मोड):',
 
-  journey_planning: 'गर्भधारणा पूर्व व प्रजनन',
+  journey_planning: 'मासिक पाळी आणि प्रजनन ट्रॅकिंग',
   journey_ivf: 'IVF उपचार',
   journey_iui: 'IUI उपचार',
   journey_embryo_transfer: 'गर्भ रोपण (Embryo Transfer)',
@@ -413,15 +419,18 @@ const mr: typeof en = {
   journey_child_care: 'बाल संगोपन आणि लसीकरण',
 
   tab_home: 'मुख्यपृष्ठ',
-  tab_pregnancy: 'गर्भधारणा व IVF',
+  tab_fertility: 'पाळी',
+  tab_pregnancy: 'गर्भधारणा',
   tab_medicines: 'औषधे',
   tab_children: 'बाल संगोपन',
   tab_settings: 'खाते',
 
   goodMorning: 'शुभेच्छा',
   primaryModules: 'मुख्य काळजी विभाग',
+  mod_fertility: 'मासिक पाळी आणि प्रजनन ट्रॅकर',
+  mod_fertility_desc: 'पाळी इतिहास, पुढील पाळी, ओव्हुलेशन आणि सुपीक कालावधी',
   mod_pregnancy: 'गर्भधारणा आणि IVF ट्रॅकर',
-  mod_pregnancy_desc: 'प्रजनन, IVF, IUI, गर्भ रोपण आणि गर्भधारणा',
+  mod_pregnancy_desc: 'गर्भधारणा मोड, IVF, IUI आणि गर्भ रोपण',
   mod_medicines: 'औषध स्मरणपत्र',
   mod_medicines_desc: 'स्वतः औषध वेळापत्रक, जेवण सूचना आणि कुटुंब अलर्ट',
   mod_children: 'बाल संगोपन आणि लसीकरण ट्रॅकर',
@@ -526,7 +535,7 @@ const mr: typeof en = {
   deleteAccount: 'खाते कायमचे हटवा',
   deleteAccountWarning: 'यामुळे तुमचे खाते आणि सर्व वैद्यकीय, गर्भधारणा, औषध व बाळाच्या नोंदी कायमच्या हटवल्या जातील.',
 
-  planningCalendar: 'गर्भधारणा नियोजन कॅलेंडर',
+  planningCalendar: 'मासिक पाळी आणि प्रजनन कॅलेंडर',
   transferTimeline: 'गर्भ रोपण प्रवास वेळापत्रक',
   weeklyTimelineTitle: 'साप्ताहिक गर्भधारणा वेळापत्रक',
   pregnancyMilestonesTitle: 'गर्भधारणेचे टप्पे',

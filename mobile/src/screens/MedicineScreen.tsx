@@ -875,7 +875,7 @@ export function MedicineScreen({
                 {(
                   [
                     { k: 'general', l: 'General' },
-                    { k: 'pre_pregnancy', l: 'Pre-Pregnancy' },
+                    { k: 'pre_pregnancy', l: 'Period / Fertility' },
                     { k: 'ivf', l: 'IVF' },
                     { k: 'post_transfer', l: 'Post-Transfer' },
                     { k: 'iui', l: 'IUI' },

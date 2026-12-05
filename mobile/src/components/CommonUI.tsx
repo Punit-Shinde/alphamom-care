@@ -97,6 +97,47 @@ export function SectionTitle({ title, subtitle }: { title: string; subtitle?: st
   );
 }
 
+export function JourneyMedicinesCard({
+  medicines,
+  contexts,
+  title,
+}: {
+  medicines: any[];
+  contexts: string[];
+  title: string;
+}) {
+  const filtered = medicines.filter(
+    (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
+  );
+  return (
+    <Card>
+      <SectionTitle title={title} subtitle="Managed in Medicine Reminder module" />
+      {filtered.length === 0 ? (
+        <Text style={styles.sectionSubtitle}>No active medicines in this phase yet.</Text>
+      ) : (
+        filtered.map((m) => (
+          <View
+            key={m.id}
+            style={{
+              paddingVertical: 8,
+              borderBottomWidth: 1,
+              borderBottomColor: COLORS.border,
+            }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.ink }}>
+              {m.medicineName} {m.strength ? `(${m.strength})` : ''}
+            </Text>
+            <Text style={styles.sectionSubtitle}>
+              {m.quantityValue} {m.quantityUnit} • {m.foodInstructionLabel} • Times:{' '}
+              {(m.reminderTimes || []).join(', ')}
+            </Text>
+          </View>
+        ))
+      )}
+    </Card>
+  );
+}
+
 export function PillBadge({
   label,
   tone = 'teal',

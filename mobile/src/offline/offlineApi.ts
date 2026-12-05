@@ -1058,7 +1058,7 @@ export async function handleOfflineRequest<T = any>(
         : null;
     const iuiSummary = activeJourney === 'iui' ? ud.iuiCycles.find((c) => c.status === 'active') || null : null;
     const fertilitySummary =
-      activeJourney === 'planning' && ud.fertilityProfile?.lmpDate
+      !pregnancySummary && ud.fertilityProfile?.lmpDate
         ? calculateFertilityEstimates(
             ud.fertilityProfile.lmpDate,
             ud.fertilityProfile.avgCycleLength,

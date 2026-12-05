@@ -29,6 +29,7 @@ import { t, type Language } from './src/i18n/translations';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ChildCareScreen } from './src/screens/ChildCareScreen';
 import { DashboardScreen, type MainTab } from './src/screens/DashboardScreen';
+import { FertilityScreen } from './src/screens/FertilityScreen';
 import { MedicineScreen } from './src/screens/MedicineScreen';
 import { PregnancyIvfScreen } from './src/screens/PregnancyIvfScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -267,6 +268,7 @@ function MainAppShell({
     labelKey: any;
   }> = [
     { key: 'home', icon: 'home-outline', activeIcon: 'home', labelKey: 'tab_home' },
+    { key: 'fertility', icon: 'calendar-outline', activeIcon: 'calendar', labelKey: 'tab_fertility' },
     { key: 'pregnancy', icon: 'heart-outline', activeIcon: 'heart', labelKey: 'tab_pregnancy' },
     { key: 'medicines', icon: 'medkit-outline', activeIcon: 'medkit', labelKey: 'tab_medicines' },
     { key: 'children', icon: 'happy-outline', activeIcon: 'happy', labelKey: 'tab_children' },
@@ -330,6 +332,8 @@ function MainAppShell({
             onNavigateTab={setActiveTab}
             onOpenMedicineSubTab={setMedSubTab}
           />
+        ) : activeTab === 'fertility' ? (
+          <FertilityScreen lang={lang} />
         ) : activeTab === 'pregnancy' ? (
           <PregnancyIvfScreen lang={lang} />
         ) : activeTab === 'medicines' ? (
@@ -365,7 +369,7 @@ function MainAppShell({
                 style={[styles.navText, active && styles.navTextActive]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.85}
+                minimumFontScale={0.75}
               >
                 {t(lang, item.labelKey)}
               </Text>
@@ -516,9 +520,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     paddingVertical: 2,
-    paddingHorizontal: 2,
+    paddingHorizontal: 1,
   },
-  navText: { fontSize: 10.5, fontWeight: '600', color: COLORS.inkMuted, textAlign: 'center' },
+  navText: { fontSize: 10, fontWeight: '600', color: COLORS.inkMuted, textAlign: 'center' },
   navTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
   drawerOverlay: {
     flex: 1,
