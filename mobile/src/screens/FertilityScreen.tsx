@@ -23,6 +23,7 @@ import {
 } from '../components/CommonUI';
 import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
+import { addDays } from '../offline/dateUtils';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII } from '../theme';
 
@@ -284,9 +285,49 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
     const est = fertility?.estimates;
     const apptDates = new Set(appointments.map((a) => a.appointmentDate));
+    const avgLen = Math.min(45, Math.max(20, Math.round(est?.avgCycleLength || fertility?.profile?.avgCycleLength || 28)));
+    const isIrreg = Boolean(est?.irregularCycles ?? fertility?.profile?.irregularCycles);
+    const fertOffsetStart = isIrreg ? -6 : -5;
+    const fertOffsetEnd = isIrreg ? 2 : 1;
+
+    // Build ovulation & fertile windows for EVERY logged cycle (past months + current + upcoming)
+    const chronological = [...periodHistory]
+      .filter((c) => typeof c.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+    const windows: Array<{ ovulationDate: string; fertileStart: string; fertileEnd: string }> = [];
+    const predictedPeriods: string[] = [];
+
+    for (let i = 0; i < chronological.length; i++) {
+      const curStart = chronological[i].startDate;
+      const nextStart = chronological[i + 1]?.startDate || addDays(curStart, avgLen);
+      const ovDate = addDays(nextStart, -14);
+      windows.push({
+        ovulationDate: ovDate,
+        fertileStart: addDays(ovDate, fertOffsetStart),
+        fertileEnd: addDays(ovDate, fertOffsetEnd),
+      });
+    }
+
+    // Project 2 upcoming cycles after the latest period for future calendar browsing
+    if (chronological.length > 0) {
+      let anchorStart = chronological[chronological.length - 1].startDate;
+      for (let p = 0; p < 2; p++) {
+        const nextPeriod = addDays(anchorStart, avgLen);
+        predictedPeriods.push(nextPeriod);
+        const upcomingNext = addDays(nextPeriod, avgLen);
+        const ovDate = addDays(upcomingNext, -14);
+        windows.push({
+          ovulationDate: ovDate,
+          fertileStart: addDays(ovDate, fertOffsetStart),
+          fertileEnd: addDays(ovDate, fertOffsetEnd),
+        });
+        anchorStart = nextPeriod;
+      }
+    }
 
     const isPeriodDay = (ds: string) => {
-      if (est?.expectedNextPeriodDate === ds) return true;
+      if (est?.expectedNextPeriodDate === ds || predictedPeriods.includes(ds)) return true;
       return periodHistory.some((c: any) => {
         if (!c.startDate) return false;
         if (c.endDate) return ds >= c.startDate && ds <= c.endDate;
@@ -294,12 +335,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       });
     };
 
-    const isFertileDay = (ds: string) =>
-      Boolean(
-        est &&
-          ds >= est.estimatedFertileWindowStart &&
-          ds <= est.estimatedFertileWindowEnd
-      );
+    const isOvulationDay = (ds: string) => windows.some((w) => w.ovulationDate === ds);
+    const isFertileDay = (ds: string) => windows.some((w) => ds >= w.fertileStart && ds <= w.fertileEnd);
 
     return (
       <Card>
@@ -345,7 +382,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             }
             const ds = cell.dateStr;
             const period = isPeriodDay(ds);
-            const ovulation = est?.estimatedOvulationDate === ds;
+            const ovulation = isOvulationDay(ds);
             const fertile = isFertileDay(ds);
             const hasAppt = apptDates.has(ds);
 
