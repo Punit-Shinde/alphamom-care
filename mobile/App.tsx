@@ -17,6 +17,7 @@ import {
 } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { PaperProvider } from 'react-native-paper';
 import {
   apiRequest,
   clearAuthToken,
@@ -39,7 +40,7 @@ import {
   registerNotificationResponseListener,
   triggerWebOrFallbackToast,
 } from './src/services/localNotifications';
-import { COLORS } from './src/theme';
+import { COLORS, PAPER_THEME } from './src/theme';
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -126,46 +127,60 @@ export default function App() {
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <DateTimePrefsProvider>
-        {booting ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color={COLORS.deepTeal} />
-            <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
-              AlphaMom Care
-            </Text>
-          </View>
-        ) : !user ? (
-          <>
-            <StatusBar style="dark" />
-            <AuthScreen
-              lang={lang}
-              onChangeLang={handleChangeLang}
-              onAuthenticated={(u) => {
-                setUser(u);
-                if (u.language) handleChangeLang(u.language);
-                setActiveTab('home');
-              }}
+      <PaperProvider
+        theme={PAPER_THEME}
+        settings={{
+          icon: ({ name, color, size, direction }) => (
+            <Ionicons
+              name={name as any}
+              size={size}
+              color={color}
+              style={{ transform: [{ scaleX: direction === 'rtl' ? -1 : 1 }] }}
             />
-          </>
-        ) : (
-          <MainAppShell
-            lang={lang}
-            user={user}
-            activeTab={activeTab}
-            medSubTab={medSubTab}
-            liveAlert={liveAlert}
-            notifications={notifications}
-            drawerOpen={drawerOpen}
-            setDrawerOpen={setDrawerOpen}
-            refreshNotifications={refreshNotifications}
-            setActiveTab={setActiveTab}
-            setMedSubTab={setMedSubTab}
-            setLiveAlert={setLiveAlert}
-            handleChangeLang={handleChangeLang}
-            setUser={setUser}
-          />
-        )}
-      </DateTimePrefsProvider>
+          ),
+        }}
+      >
+        <DateTimePrefsProvider>
+          {booting ? (
+            <View style={styles.center}>
+              <ActivityIndicator size="large" color={COLORS.deepTeal} />
+              <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
+                AlphaMom Care
+              </Text>
+            </View>
+          ) : !user ? (
+            <>
+              <StatusBar style="dark" />
+              <AuthScreen
+                lang={lang}
+                onChangeLang={handleChangeLang}
+                onAuthenticated={(u) => {
+                  setUser(u);
+                  if (u.language) handleChangeLang(u.language);
+                  setActiveTab('home');
+                }}
+              />
+            </>
+          ) : (
+            <MainAppShell
+              lang={lang}
+              user={user}
+              activeTab={activeTab}
+              medSubTab={medSubTab}
+              liveAlert={liveAlert}
+              notifications={notifications}
+              drawerOpen={drawerOpen}
+              setDrawerOpen={setDrawerOpen}
+              refreshNotifications={refreshNotifications}
+              setActiveTab={setActiveTab}
+              setMedSubTab={setMedSubTab}
+              setLiveAlert={setLiveAlert}
+              handleChangeLang={handleChangeLang}
+              setUser={setUser}
+            />
+          )}
+        </DateTimePrefsProvider>
+      </PaperProvider>
     </SafeAreaProvider>
   );
 }

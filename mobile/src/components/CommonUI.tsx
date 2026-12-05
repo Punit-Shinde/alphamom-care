@@ -16,6 +16,16 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  Banner,
+  Button as PaperButton,
+  Chip,
+  Dialog,
+  HelperText,
+  Portal,
+  Surface,
+  TextInput as PaperTextInput,
+} from 'react-native-paper';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, RADII, SHADOW } from '../theme';
@@ -87,7 +97,11 @@ export function Card({
   children: React.ReactNode;
   style?: ViewStyle;
 }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  return (
+    <Surface elevation={1} style={[styles.card, style]}>
+      {children}
+    </Surface>
+  );
 }
 
 export function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
@@ -158,10 +172,48 @@ export function PillBadge({
   }[tone];
 
   return (
-    <View style={[styles.badge, { backgroundColor: map.bg }]}>
-      <Text style={[styles.badgeText, { color: map.fg }]}>{label}</Text>
-    </View>
+    <Chip
+      compact
+      style={[styles.badge, { backgroundColor: map.bg }]}
+      textStyle={[styles.badgeText, { color: map.fg }]}
+    >
+      {label}
+    </Chip>
   );
+}
+
+const PADDING_STYLE_KEYS = new Set([
+  'padding',
+  'paddingTop',
+  'paddingBottom',
+  'paddingLeft',
+  'paddingRight',
+  'paddingVertical',
+  'paddingHorizontal',
+  'paddingStart',
+  'paddingEnd',
+]);
+
+function splitPaddingStyle(style?: ViewStyle): {
+  outerStyle: ViewStyle;
+  paddingStyle: ViewStyle;
+} {
+  if (!style) return { outerStyle: {}, paddingStyle: {} };
+  const flat = StyleSheet.flatten(style) as Record<string, any>;
+  const outerStyle: Record<string, any> = {};
+  const paddingStyle: Record<string, any> = {};
+  for (const [key, value] of Object.entries(flat)) {
+    if (value === undefined) continue;
+    if (PADDING_STYLE_KEYS.has(key)) {
+      paddingStyle[key] = value;
+    } else {
+      outerStyle[key] = value;
+    }
+  }
+  return {
+    outerStyle: outerStyle as ViewStyle,
+    paddingStyle: paddingStyle as ViewStyle,
+  };
 }
 
 export function PrimaryButton({
@@ -187,21 +239,28 @@ export function PrimaryButton({
       : 'transparent';
   const textColor = tone === 'outline' ? COLORS.deepTeal : '#FFFFFF';
   const borderColor = tone === 'outline' ? COLORS.pastelTeal : bg;
+  const { outerStyle, paddingStyle } = splitPaddingStyle(style);
+  const hasCustomPadding = Object.keys(paddingStyle).length > 0;
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
+    <PaperButton
+      mode={tone === 'outline' ? 'outlined' : 'contained'}
+      compact={hasCustomPadding}
+      buttonColor={tone === 'outline' ? 'transparent' : bg}
+      textColor={textColor}
       disabled={disabled}
       onPress={onPress}
       style={[
         styles.button,
-        { backgroundColor: bg, borderColor, borderWidth: tone === 'outline' ? 1.5 : 0 },
-        disabled && { opacity: 0.5 },
-        style,
+        tone === 'outline' && { borderColor, borderWidth: 1.5 },
+        disabled && { opacity: 0.6 },
+        outerStyle,
       ]}
+      contentStyle={[styles.buttonContent, paddingStyle]}
+      labelStyle={[styles.buttonText, { color: textColor }]}
     >
-      <Text style={[styles.buttonText, { color: textColor }]}>{label}</Text>
-    </TouchableOpacity>
+      {label}
+    </PaperButton>
   );
 }
 
@@ -317,13 +376,26 @@ export function LabeledInput({
 }: TextInputProps & { label: string; error?: string }) {
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={[styles.inputLabel, error ? styles.inputLabelError : null]}>{label}</Text>
-      <TextInput
+      <PaperTextInput
+        mode="outlined"
+        label={label}
+        error={Boolean(error)}
+        outlineColor={COLORS.aquaBorder}
+        activeOutlineColor={error ? COLORS.danger : COLORS.deepTeal}
+        textColor={COLORS.ink}
         placeholderTextColor={COLORS.inkMuted}
-        style={[styles.input, error ? styles.inputError : null, style]}
-        {...props}
+        outlineStyle={[
+          styles.paperOutline,
+          error ? styles.inputErrorOutline : null,
+        ]}
+        style={[styles.paperInput, error ? styles.paperInputError : null, style]}
+        {...(props as any)}
       />
-      {error ? <Text style={styles.inputErrorText}>{error}</Text> : null}
+      {error ? (
+        <HelperText type="error" visible padding="none" style={styles.inputErrorText}>
+          {error}
+        </HelperText>
+      ) : null}
     </View>
   );
 }
@@ -335,27 +407,26 @@ export function InfoNotice({
   text: string;
   tone?: 'aqua' | 'peach' | 'pink' | 'warning';
 }) {
-  const bg =
-    tone === 'aqua'
-      ? COLORS.softAqua
-      : tone === 'peach'
-      ? '#FFF2E8'
-      : tone === 'pink'
-      ? COLORS.lightPink
-      : COLORS.warningBg;
-  const fg =
-    tone === 'aqua'
-      ? COLORS.deepTeal
-      : tone === 'peach'
-      ? COLORS.peachDeep
-      : tone === 'pink'
-      ? COLORS.pinkDeep
-      : COLORS.warning;
+  const map = {
+    aqua: { bg: COLORS.softAqua, fg: COLORS.deepTeal, icon: 'information-circle-outline' as const },
+    peach: { bg: '#FFF2E8', fg: COLORS.peachDeep, icon: 'sparkles-outline' as const },
+    pink: { bg: COLORS.lightPink, fg: COLORS.pinkDeep, icon: 'heart-circle-outline' as const },
+    warning: { bg: COLORS.warningBg, fg: COLORS.warning, icon: 'warning-outline' as const },
+  }[tone];
 
   return (
-    <View style={[styles.notice, { backgroundColor: bg }]}>
-      <Text style={[styles.noticeText, { color: fg }]}>{text}</Text>
-    </View>
+    <Banner
+      visible
+      elevation={0}
+      actions={[]}
+      icon={({ size }) => (
+        <Ionicons name={map.icon} size={Math.min(size, 22)} color={map.fg} />
+      )}
+      style={[styles.notice, { backgroundColor: map.bg }]}
+      contentStyle={styles.noticeContent}
+    >
+      <Text style={[styles.noticeText, { color: map.fg }]}>{text}</Text>
+    </Banner>
   );
 }
 
@@ -470,18 +541,18 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={onCancel}>
-      <View style={styles.confirmOverlay}>
-        <View style={styles.confirmCard}>
-          <Text style={styles.confirmTitle}>{title}</Text>
+    <Portal>
+      <Dialog visible={visible} onDismiss={onCancel} style={styles.confirmCard}>
+        <Dialog.Title style={styles.confirmTitle}>{title}</Dialog.Title>
+        <Dialog.Content>
           <Text style={styles.confirmMessage}>{message}</Text>
-          <View style={styles.confirmActions}>
-            <PrimaryButton label={cancelLabel} tone="outline" onPress={onCancel} style={{ flex: 1 }} />
-            <PrimaryButton label={confirmLabel} tone={tone} onPress={onConfirm} style={{ flex: 1 }} />
-          </View>
-        </View>
-      </View>
-    </Modal>
+        </Dialog.Content>
+        <Dialog.Actions style={styles.confirmActions}>
+          <PrimaryButton label={cancelLabel} tone="outline" onPress={onCancel} style={{ flex: 1 }} />
+          <PrimaryButton label={confirmLabel} tone={tone} onPress={onConfirm} style={{ flex: 1 }} />
+        </Dialog.Actions>
+      </Dialog>
+    </Portal>
   );
 }
 
@@ -509,25 +580,30 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
     borderRadius: RADII.pill,
     alignSelf: 'flex-start',
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '600',
+    marginVertical: 2,
+    marginHorizontal: 6,
   },
   button: {
-    paddingVertical: 13,
-    paddingHorizontal: 18,
     borderRadius: RADII.md,
-    alignItems: 'center',
     justifyContent: 'center',
+  },
+  buttonContent: {
+    paddingVertical: 11,
+    paddingHorizontal: 18,
   },
   buttonText: {
     fontSize: 15,
+    lineHeight: 20,
     fontWeight: '700',
+    marginVertical: 0,
+    marginHorizontal: 0,
+    letterSpacing: 0,
   },
   inputLabel: {
     fontSize: 13,
@@ -538,15 +614,19 @@ const styles = StyleSheet.create({
   inputLabelError: {
     color: COLORS.danger,
   },
-  input: {
+  paperInput: {
     backgroundColor: '#FCFDFD',
-    borderWidth: 1.2,
-    borderColor: COLORS.aquaBorder,
-    borderRadius: RADII.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     fontSize: 15,
-    color: COLORS.ink,
+  },
+  paperInputError: {
+    backgroundColor: '#FFF9FA',
+  },
+  paperOutline: {
+    borderRadius: RADII.sm,
+    borderWidth: 1.2,
+  },
+  inputErrorOutline: {
+    borderWidth: 1.5,
   },
   inputError: {
     borderColor: COLORS.danger,
@@ -635,46 +715,39 @@ const styles = StyleSheet.create({
   },
   notice: {
     borderRadius: RADII.md,
-    padding: 12,
     marginBottom: 12,
+    overflow: 'hidden',
+  },
+  noticeContent: {
+    paddingVertical: 0,
   },
   noticeText: {
     fontSize: 13,
     lineHeight: 19,
     fontWeight: '500',
   },
-  confirmOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(30,52,59,0.52)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
   confirmCard: {
-    width: '100%',
-    maxWidth: 380,
+    maxWidth: 400,
+    alignSelf: 'center',
+    width: '92%',
     backgroundColor: '#FFFFFF',
     borderRadius: RADII.lg,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOW,
   },
   confirmTitle: {
     fontSize: 18,
     fontWeight: '800',
     color: COLORS.ink,
-    marginBottom: 8,
   },
   confirmMessage: {
     fontSize: 14,
     lineHeight: 20,
     color: COLORS.inkMuted,
-    marginBottom: 18,
   },
   confirmActions: {
     flexDirection: 'row',
     gap: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   formModalOverlay: {
     flex: 1,

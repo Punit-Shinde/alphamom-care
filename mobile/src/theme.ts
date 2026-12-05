@@ -1,3 +1,5 @@
+import { MD3LightTheme, type MD3Theme } from 'react-native-paper';
+
 export const COLORS = {
   pastelTeal: '#5BB5B5',
   deepTeal: '#2B6E70',
@@ -33,4 +35,31 @@ export const RADII = {
   md: 16,
   lg: 22,
   pill: 999,
+};
+
+export const PAPER_THEME: MD3Theme = {
+  ...MD3LightTheme,
+  roundness: 4,
+  colors: {
+    ...MD3LightTheme.colors,
+    primary: COLORS.deepTeal,
+    onPrimary: '#FFFFFF',
+    primaryContainer: COLORS.softAqua,
+    onPrimaryContainer: COLORS.ink,
+    secondary: COLORS.pastelTeal,
+    onSecondary: '#FFFFFF',
+    secondaryContainer: COLORS.peach,
+    onSecondaryContainer: COLORS.peachDeep,
+    tertiary: COLORS.pinkDeep,
+    tertiaryContainer: COLORS.lightPink,
+    background: COLORS.cream,
+    surface: COLORS.cardBg,
+    surfaceVariant: COLORS.softAqua,
+    onSurface: COLORS.ink,
+    onSurfaceVariant: COLORS.inkMuted,
+    outline: COLORS.border,
+    outlineVariant: COLORS.aquaBorder,
+    error: COLORS.danger,
+    errorContainer: COLORS.dangerBg,
+  },
 };

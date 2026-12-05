@@ -426,7 +426,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Multiple Child Profile Switcher */}
       <Card>
-        <View style={styles.rowBetween}>
+        <View style={[styles.rowBetween, { marginBottom: 8 }]}>
           <SectionTitle title="Child Profiles" />
           <PrimaryButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />
         </View>
@@ -663,16 +663,12 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             <>
               <InfoNotice text={t(lang, 'growthDisclaimer')} tone="peach" />
               <Card>
-                <View style={styles.rowBetween}>
-                  <View style={{ flex: 1, minWidth: 180 }}>
-                    <SectionTitle title={t(lang, 'growthTracking')} />
-                  </View>
-                  <PrimaryButton
-                    label={`+ ${t(lang, 'addMeasurement')}`}
-                    onPress={() => setGrowthOpen(true)}
-                    style={{ paddingVertical: 8, paddingHorizontal: 12 }}
-                  />
-                </View>
+                <SectionTitle title={t(lang, 'growthTracking')} />
+                <PrimaryButton
+                  label={`+ ${t(lang, 'addMeasurement')}`}
+                  onPress={() => setGrowthOpen(true)}
+                  style={{ marginBottom: 12, paddingVertical: 10 }}
+                />
                 <View style={styles.tabRow}>
                   {(['weight', 'height'] as const).map((gm) => (
                     <TouchableOpacity
