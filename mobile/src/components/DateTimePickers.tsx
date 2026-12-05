@@ -50,6 +50,8 @@ function parseTime24(hhmm?: string): { hour24: number; minute: number } {
 export function CalendarPickerModal({
   visible,
   value,
+  initialFocusDate,
+  minDate,
   title,
   optional,
   onSelect,
@@ -57,24 +59,28 @@ export function CalendarPickerModal({
 }: {
   visible: boolean;
   value?: string;
+  initialFocusDate?: string;
+  minDate?: string;
   title?: string;
   optional?: boolean;
   onSelect: (isoDate: string) => void;
   onClose: () => void;
 }) {
-  const initial = useMemo(() => parseIsoDate(value), [value]);
+  const focusIso = value && (!minDate || value >= minDate) ? value : initialFocusDate || minDate;
+  const initial = useMemo(() => parseIsoDate(focusIso), [focusIso]);
   const [viewYear, setViewYear] = useState(initial.year);
   const [viewMonth, setViewMonth] = useState(initial.month);
   const [showYearGrid, setShowYearGrid] = useState(false);
 
   useEffect(() => {
     if (visible) {
-      const parsed = parseIsoDate(value);
+      const target = value && (!minDate || value >= minDate) ? value : initialFocusDate || minDate;
+      const parsed = parseIsoDate(target);
       setViewYear(parsed.year);
       setViewMonth(parsed.month);
       setShowYearGrid(false);
     }
-  }, [visible, value]);
+  }, [visible, value, initialFocusDate, minDate]);
 
   const todayIso = useMemo(() => {
     const d = new Date();
@@ -171,23 +177,28 @@ export function CalendarPickerModal({
                   }
                   const selected = cell.iso === value;
                   const isToday = cell.iso === todayIso;
+                  const isAnchor = Boolean(initialFocusDate && cell.iso === initialFocusDate && !selected);
+                  const disabled = Boolean(minDate && cell.iso < minDate);
                   return (
                     <TouchableOpacity
                       key={cell.iso}
+                      disabled={disabled}
                       onPress={() => {
                         onSelect(cell.iso!);
                         onClose();
                       }}
                       style={[
                         styles.dayCell,
+                        isAnchor && { backgroundColor: COLORS.softAqua },
                         isToday && !selected && styles.dayCellToday,
                         selected && styles.dayCellSelected,
+                        disabled && { opacity: 0.35 },
                       ]}
                     >
                       <Text
                         style={[
                           styles.dayTxt,
-                          isToday && !selected && { color: COLORS.deepTeal, fontWeight: '800' },
+                          (isToday || isAnchor) && !selected && { color: COLORS.deepTeal, fontWeight: '800' },
                           selected && styles.dayTxtSelected,
                         ]}
                       >
@@ -201,15 +212,17 @@ export function CalendarPickerModal({
           )}
 
           <View style={styles.modalActions}>
-            <TouchableOpacity
-              onPress={() => {
-                onSelect(todayIso);
-                onClose();
-              }}
-              style={styles.quickBtn}
-            >
-              <Text style={styles.quickBtnTxt}>Today</Text>
-            </TouchableOpacity>
+            {!minDate || todayIso >= minDate ? (
+              <TouchableOpacity
+                onPress={() => {
+                  onSelect(todayIso);
+                  onClose();
+                }}
+                style={styles.quickBtn}
+              >
+                <Text style={styles.quickBtnTxt}>Today</Text>
+              </TouchableOpacity>
+            ) : null}
             {optional ? (
               <TouchableOpacity
                 onPress={() => {
@@ -238,6 +251,8 @@ export function DatePickerField({
   label,
   value,
   onChange,
+  initialFocusDate,
+  minDate,
   placeholder,
   optional,
   style,
@@ -245,6 +260,8 @@ export function DatePickerField({
   label: string;
   value: string;
   onChange: (isoDate: string) => void;
+  initialFocusDate?: string;
+  minDate?: string;
   placeholder?: string;
   optional?: boolean;
   style?: ViewStyle;
@@ -283,6 +300,8 @@ export function DatePickerField({
       <CalendarPickerModal
         visible={open}
         value={value}
+        initialFocusDate={initialFocusDate}
+        minDate={minDate}
         title={label}
         optional={optional}
         onSelect={onChange}

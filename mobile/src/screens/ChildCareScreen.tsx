@@ -685,7 +685,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         <LabeledInput label="Recommended Dose Number *" value={vDose} onChangeText={setVDose} />
         <DatePickerField label="Recommended Vaccination Date *" value={vDate} onChange={setVDate} />
         <LabeledInput label="Child's Age at Vaccination *" value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
-        <DatePickerField label="Reminder Date" value={vRemDate} onChange={setVRemDate} optional />
+        <DatePickerField label="Reminder Date" value={vRemDate} initialFocusDate={vDate} onChange={setVRemDate} optional />
         <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />
         <LabeledInput label="Doctor Name (Optional)" value={vDoc} onChangeText={setVDoc} />
         <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />

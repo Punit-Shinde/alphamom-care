@@ -99,7 +99,13 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
   const updateDraftCycle = (index: number, field: keyof DraftCycle, val: string) => {
     setDraftCycles((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, [field]: val } : item))
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        if (field === 'startDate' && item.endDate && val && item.endDate < val) {
+          return { startDate: val, endDate: '' };
+        }
+        return { ...item, [field]: val };
+      })
     );
   };
 
@@ -439,6 +445,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                   <DatePickerField
                     label="Period End Date (Optional)"
                     value={cycle.endDate}
+                    initialFocusDate={cycle.startDate}
+                    minDate={cycle.startDate || undefined}
                     onChange={(val) => updateDraftCycle(index, 'endDate', val)}
                     optional
                   />
@@ -590,8 +598,24 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           {editingCycleId ? 'Update Period Entry' : t(lang, 'logPeriod')}
         </Text>
         {modalError ? <InfoNotice text={modalError} tone="pink" /> : null}
-        <DatePickerField label="Period Start Date *" value={periodStart} onChange={setPeriodStart} />
-        <DatePickerField label="Period End Date (Optional)" value={periodEnd} onChange={setPeriodEnd} optional />
+        <DatePickerField
+          label="Period Start Date *"
+          value={periodStart}
+          onChange={(val) => {
+            setPeriodStart(val);
+            if (periodEnd && val && periodEnd < val) {
+              setPeriodEnd('');
+            }
+          }}
+        />
+        <DatePickerField
+          label="Period End Date (Optional)"
+          value={periodEnd}
+          initialFocusDate={periodStart}
+          minDate={periodStart || undefined}
+          onChange={setPeriodEnd}
+          optional
+        />
         <LabeledInput
           label={t(lang, 'notes')}
           value={periodNotes}

@@ -99,9 +99,7 @@ export function MedicineScreen({
   const [quantityValue, setQuantityValue] = useState('1');
   const [quantityUnit, setQuantityUnit] = useState('Tablet');
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState(
-    new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
-  );
+  const [endDate, setEndDate] = useState('');
   // IMPORTANT: Food Instruction MUST start unselected (null) so user manually taps one!
   const [foodInstruction, setFoodInstruction] = useState<'before_food' | 'after_food' | 'no_instruction' | null>(null);
   const [frequencyType, setFrequencyType] = useState<string>('once_daily');
@@ -166,7 +164,7 @@ export function MedicineScreen({
     setQuantityValue('1');
     setQuantityUnit('Tablet');
     setStartDate(new Date().toISOString().slice(0, 10));
-    setEndDate(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
+    setEndDate('');
     setFoodInstruction(null); // Strictly NO automatic selection!
     setFrequencyType('once_daily');
     setReminderTimes(['08:00']);
@@ -223,6 +221,14 @@ export function MedicineScreen({
     setFormError('');
     if (!medicineName.trim() || !strength.trim()) {
       setFormError('Medicine Name and Strength are required.');
+      return;
+    }
+    if (!startDate || !endDate) {
+      setFormError('Please select Start Date and End Date.');
+      return;
+    }
+    if (endDate < startDate) {
+      setFormError('End Date cannot be earlier than Start Date.');
       return;
     }
     if (!foodInstruction) {
@@ -728,8 +734,21 @@ export function MedicineScreen({
               )}
 
               {/* 7 & 8. Start and End Dates */}
-              <DatePickerField label={`7. ${t(lang, 'startDate')} *`} value={startDate} onChange={setStartDate} />
-              <DatePickerField label={`8. ${t(lang, 'endDate')} *`} value={endDate} onChange={setEndDate} />
+              <DatePickerField
+                label={`7. ${t(lang, 'startDate')} *`}
+                value={startDate}
+                onChange={(val) => {
+                  setStartDate(val);
+                  if (endDate && val && endDate < val) setEndDate('');
+                }}
+              />
+              <DatePickerField
+                label={`8. ${t(lang, 'endDate')} *`}
+                value={endDate}
+                initialFocusDate={startDate}
+                minDate={startDate || undefined}
+                onChange={setEndDate}
+              />
 
               {/* 9. FOOD INSTRUCTION – ONE-TAP SELECTION (NO PRE-SELECTION!) */}
               <Text style={styles.fieldLabel}>9. {t(lang, 'foodInstruction')} *</Text>

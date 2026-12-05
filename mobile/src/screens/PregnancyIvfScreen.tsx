@@ -330,11 +330,11 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             <DatePickerField label="IVF Treatment Start Date" value={ivfStart} onChange={setIvfStart} />
             <LabeledInput label="Fertility Clinic Details" value={ivfClinic} onChangeText={setIvfClinic} placeholder="Clinic Name & City" />
             <LabeledInput label={t(lang, 'doctorName')} value={ivfDoctor} onChangeText={setIvfDoctor} />
-            <DatePickerField label="Ovarian Stimulation Start Date" value={stimStart} onChange={setStimStart} optional />
+            <DatePickerField label="Ovarian Stimulation Start Date" value={stimStart} initialFocusDate={ivfStart} minDate={ivfStart || undefined} onChange={setStimStart} optional />
             <LabeledInput label="Stimulation Phase Details" value={stimNotes} onChangeText={setStimNotes} placeholder="Protocol / dosage notes" />
             <LabeledInput label="Add Follicle Monitoring Record" value={follicleNote} onChangeText={setFollicleNote} placeholder="e.g., Right 6 follicles, Left 5 follicles" />
             <LabeledInput label="Add Ultrasound & Blood Test Record" value={scanBloodNote} onChangeText={setScanBloodNote} placeholder="e.g., E2, LH, Endometrium 9mm" />
-            <DatePickerField label="Egg Retrieval Date" value={eggRetrievalDate} onChange={setEggRetrievalDate} optional />
+            <DatePickerField label="Egg Retrieval Date" value={eggRetrievalDate} initialFocusDate={stimStart || ivfStart} minDate={ivfStart || undefined} onChange={setEggRetrievalDate} optional />
             <LabeledInput label="Eggs Retrieved Count" value={eggsRetrieved} onChangeText={setEggsRetrieved} keyboardType="numeric" />
             <LabeledInput label="Fertilization Updates" value={fertUpdates} onChangeText={setFertUpdates} placeholder="e.g., 8 mature eggs fertilized" />
             <LabeledInput label="Add Embryo Development Record" value={embryoDevNote} onChangeText={setEmbryoDevNote} placeholder="e.g., 4 Day-5 blastocysts" />
@@ -434,9 +434,9 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               ))}
             </View>
 
-            <DatePickerField label="Embryo Transfer Date" value={transferDate} onChange={setTransferDate} optional />
+            <DatePickerField label="Embryo Transfer Date" value={transferDate} initialFocusDate={eggRetrievalDate || ivfStart} onChange={setTransferDate} optional />
             <LabeledInput label="Embryo Transfer Details" value={transferDetails} onChangeText={setTransferDetails} placeholder="Grade, number transferred, clinic notes" />
-            <DatePickerField label={`${t(lang, 'betaHcgReminder')} Date`} value={betaHcgDate} onChange={setBetaHcgDate} placeholder="Auto-calculated if blank" optional />
+            <DatePickerField label={`${t(lang, 'betaHcgReminder')} Date`} value={betaHcgDate} initialFocusDate={transferDate || ivfStart} minDate={transferDate || undefined} onChange={setBetaHcgDate} placeholder="Auto-calculated if blank" optional />
             <LabeledInput label="Pregnancy Test / Beta-hCG Result" value={betaHcgResult} onChangeText={setBetaHcgResult} placeholder="e.g., Beta-hCG 245 mIU/mL (Positive)" />
             <PrimaryButton label={t(lang, 'save')} onPress={saveIvfCycle} />
           </Card>
@@ -460,10 +460,10 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             <LabeledInput label={t(lang, 'doctorName')} value={iuiDoctor} onChangeText={setIuiDoctor} />
             <LabeledInput label="Add Follicle Monitoring" value={iuiFollicle} onChangeText={setIuiFollicle} placeholder="e.g., Dominant follicle 18mm" />
             <LabeledInput label="Add Ovulation Monitoring" value={iuiOvulation} onChangeText={setIuiOvulation} placeholder="LH surge / scan note" />
-            <DatePickerField label={`${t(lang, 'triggerInjection')} Date`} value={triggerDate} onChange={setTriggerDate} optional />
+            <DatePickerField label={`${t(lang, 'triggerInjection')} Date`} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} onChange={setTriggerDate} optional />
             <TimePickerField label="Trigger Injection Time" value={triggerTime} onChange={setTriggerTime} />
-            <DatePickerField label="IUI Procedure Date" value={iuiProcDate} onChange={setIuiProcDate} optional />
-            <DatePickerField label="Pregnancy Test Reminder Date" value={iuiTestDate} onChange={setIuiTestDate} optional />
+            <DatePickerField label="IUI Procedure Date" value={iuiProcDate} initialFocusDate={triggerDate || iuiStart} minDate={iuiStart || undefined} onChange={setIuiProcDate} optional />
+            <DatePickerField label="Pregnancy Test Reminder Date" value={iuiTestDate} initialFocusDate={iuiProcDate || iuiStart} minDate={iuiProcDate || iuiStart || undefined} onChange={setIuiTestDate} optional />
             <LabeledInput label="Pregnancy Test Result" value={iuiTestResult} onChangeText={setIuiTestResult} placeholder="Pending / Positive / Negative" />
             <PrimaryButton label={editingIuiId ? 'Update IUI Cycle' : 'Save IUI Cycle'} onPress={saveIuiCycle} />
           </Card>
@@ -600,7 +600,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <Card>
             <SectionTitle title={t(lang, 'activatePregnancyMode')} />
             <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} />
-            <DatePickerField label="Pregnancy Confirmation / Start Date" value={pregStart} onChange={setPregStart} />
+            <DatePickerField label="Pregnancy Confirmation / Start Date" value={pregStart} initialFocusDate={pregLmp} minDate={pregLmp || undefined} onChange={setPregStart} />
             <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} />
           </Card>
 
