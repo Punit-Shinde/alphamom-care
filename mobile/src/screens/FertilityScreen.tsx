@@ -531,6 +531,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             />
           </View>
 
+          {renderCycleCalendar()}
+
           {fertility?.estimates ? (
             <Card>
               <View style={styles.rowBetween}>
@@ -573,8 +575,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               ) : null}
             </Card>
           ) : null}
-
-          {renderCycleCalendar()}
 
           <Card>
             <View style={styles.rowBetween}>
