@@ -174,9 +174,7 @@ export function AuthScreen({
         >
           <View style={styles.centerWrap}>
             <View style={styles.brandHeader}>
-              <View style={styles.logoHalo}>
-                <AlphaMomLogo size={76} />
-              </View>
+              <AlphaMomLogo size={88} variant="mark" />
               <Text style={styles.brandTitle}>{t(lang, 'appName')}</Text>
               <Text style={styles.brandTagline}>{t(lang, 'tagline')}</Text>
             </View>
@@ -187,9 +185,7 @@ export function AuthScreen({
               {mode === 'login' ? t(lang, 'loginTab') : t(lang, 'registerTab')}
             </Text>
             <Text style={styles.authSub}>
-              {mode === 'login'
-                ? 'Sign in securely with your mobile number'
-                : 'Create your private maternal & child care space'}
+              {mode === 'login' ? t(lang, 'loginSubtitle') : t(lang, 'registerSubtitle')}
             </Text>
           </View>
 
@@ -269,7 +265,7 @@ export function AuthScreen({
                 disabled={busy}
               />
               <TouchableOpacity onPress={handleRequestOtp} style={{ marginTop: 10, alignItems: 'center' }}>
-                <Text style={styles.linkText}>Resend OTP</Text>
+                <Text style={styles.linkText}>{t(lang, 'resendOtp')}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -283,9 +279,9 @@ export function AuthScreen({
             style={styles.switchFooter}
           >
             <Text style={styles.switchFooterMuted}>
-              {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+              {mode === 'login' ? `${t(lang, 'dontHaveAccount')} ` : `${t(lang, 'alreadyHaveAccount')} `}
               <Text style={styles.switchFooterLink}>
-                {mode === 'login' ? 'Click here to create' : 'Click here to login'}
+                {mode === 'login' ? t(lang, 'clickToCreate') : t(lang, 'clickToLogin')}
               </Text>
             </Text>
           </TouchableOpacity>
@@ -295,17 +291,17 @@ export function AuthScreen({
             style={{ marginTop: 12, alignItems: 'center' }}
           >
             <Text style={styles.linkText}>
-              {appMode === 'offline' ? 'Mode: 100% Offline On-Device (Tap to configure)' : 'Mode: Remote Server (Tap to configure)'}
+              {appMode === 'offline' ? t(lang, 'offlineModeTapCfg') : t(lang, 'serverModeTapCfg')}
             </Text>
           </TouchableOpacity>
           {showServerCfg ? (
             <View style={{ marginTop: 12 }}>
               <SelectDropdown
-                label="Storage Mode"
+                label={t(lang, 'storageMode')}
                 value={appMode}
                 options={[
-                  { value: 'offline', label: '100% Offline (No PC Needed)' },
-                  { value: 'server', label: 'Remote / PC Server' },
+                  { value: 'offline', label: t(lang, 'offlineModeShort') },
+                  { value: 'server', label: t(lang, 'serverModeLabel') },
                 ]}
                 onChange={async (val) => {
                   const m = val as AppMode;
@@ -323,7 +319,7 @@ export function AuthScreen({
                     autoCapitalize="none"
                   />
                   <PrimaryButton
-                    label="Save Server URL"
+                    label={t(lang, 'saveServerUrl')}
                     tone="outline"
                     onPress={async () => {
                       if (serverUrl.trim()) {
@@ -408,16 +404,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  logoHalo: {
-    padding: 3,
-    borderRadius: 23,
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    shadowColor: '#2B6E70',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    elevation: 4,
-  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -428,9 +414,9 @@ const styles = StyleSheet.create({
   brandHeader: { alignItems: 'center', marginBottom: 18 },
   brandTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 26, color: COLORS.deepTeal, marginTop: 10 },
   brandTagline: { fontFamily: FONT_FAMILY.regular, fontSize: 14, color: COLORS.inkMuted, marginTop: 3 },
-  authHeaderRow: { marginBottom: 14 },
-  authHeading: { fontFamily: FONT_FAMILY.bold, fontSize: 20, color: PALETTE.text.primary },
-  authSub: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.text.secondary, marginTop: 2 },
+  authHeaderRow: { marginBottom: 14, alignItems: 'center' },
+  authHeading: { fontFamily: FONT_FAMILY.bold, fontSize: 20, color: PALETTE.text.primary, textAlign: 'center' },
+  authSub: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.text.secondary, marginTop: 2, textAlign: 'center' },
   switchFooter: { marginTop: 16, alignItems: 'center', paddingVertical: 4 },
   switchFooterMuted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.text.secondary, textAlign: 'center' },
   switchFooterLink: { fontFamily: FONT_FAMILY.bold, color: COLORS.deepTeal, textDecorationLine: 'underline' },

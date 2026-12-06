@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { t, useLanguage } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 import { OutlinedPickerField, PrimaryButton } from './CommonUI';
@@ -17,6 +18,15 @@ const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+
+function getLocalizedMonthName(month0: number, year: number, lang: 'en' | 'hi' | 'mr'): string {
+  try {
+    const loc = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-US';
+    return new Intl.DateTimeFormat(loc, { month: 'long' }).format(new Date(year, month0, 1));
+  } catch {
+    return MONTH_NAMES[month0] || '';
+  }
+}
 
 function parseIsoDate(iso?: string): { year: number; month: number; day: number } {
   if (iso && /^(\d{4})-(\d{2})-(\d{2})$/.test(iso.trim())) {
@@ -66,6 +76,7 @@ export function CalendarPickerModal({
   onSelect: (isoDate: string) => void;
   onClose: () => void;
 }) {
+  const lang = useLanguage();
   const focusIso = value && (!minDate || value >= minDate) ? value : initialFocusDate || minDate;
   const initial = useMemo(() => parseIsoDate(focusIso), [focusIso]);
   const [viewYear, setViewYear] = useState(initial.year);
@@ -142,7 +153,7 @@ export function CalendarPickerModal({
               style={styles.monthYearBtn}
             >
               <Text style={styles.monthYearText}>
-                {MONTH_NAMES[viewMonth]} {viewYear}
+                {getLocalizedMonthName(viewMonth, viewYear, lang)} {viewYear}
               </Text>
               <Ionicons name={showYearGrid ? 'chevron-up' : 'chevron-down'} size={15} color={COLORS.deepTeal} />
             </TouchableOpacity>
@@ -173,8 +184,8 @@ export function CalendarPickerModal({
           ) : (
             <>
               <View style={styles.weekRow}>
-                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((wd) => (
-                  <Text key={wd} style={styles.weekCell}>{wd}</Text>
+                {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+                  <Text key={idx} style={styles.weekCell}>{t(lang, `wd_${idx}` as any)}</Text>
                 ))}
               </View>
               <View style={styles.dayGrid}>
@@ -234,7 +245,7 @@ export function CalendarPickerModal({
                 }}
                 style={styles.quickBtn}
               >
-                <Text style={styles.quickBtnTxt}>Today</Text>
+                <Text style={styles.quickBtnTxt}>{t(lang, 'todayBtn')}</Text>
               </TouchableOpacity>
             ) : null}
             {optional ? (
@@ -245,11 +256,11 @@ export function CalendarPickerModal({
                 }}
                 style={[styles.quickBtn, { backgroundColor: COLORS.cream }]}
               >
-                <Text style={[styles.quickBtnTxt, { color: COLORS.inkMuted }]}>Clear</Text>
+                <Text style={[styles.quickBtnTxt, { color: COLORS.inkMuted }]}>{t(lang, 'clearBtn')}</Text>
               </TouchableOpacity>
             ) : null}
             <View style={{ flex: 1 }} />
-            <PrimaryButton label="Cancel" tone="outline" onPress={onClose} style={{ paddingVertical: 9, paddingHorizontal: 16 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={onClose} style={{ paddingVertical: 9, paddingHorizontal: 16 }} />
           </View>
         </View>
       </View>
@@ -335,6 +346,7 @@ export function ClockPickerModal({
   onClose: () => void;
 }) {
   const { timeFormat } = useDateTimePrefs();
+  const lang = useLanguage();
   const is12h = timeFormat === '12h';
 
   const initial = useMemo(() => parseTime24(value), [value]);
@@ -590,13 +602,13 @@ export function ClockPickerModal({
 
           <View style={styles.modalActions}>
             <PrimaryButton
-              label="Cancel"
+              label={t(lang, 'cancel')}
               tone="outline"
               onPress={onClose}
               style={{ flex: 1, paddingVertical: 10 }}
             />
             <PrimaryButton
-              label="Set Time"
+              label={t(lang, 'save')}
               onPress={confirmTime}
               style={{ flex: 1, paddingVertical: 10 }}
             />

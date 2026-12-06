@@ -25,7 +25,7 @@ import {
   SelectDropdown,
 } from '../components/CommonUI';
 import { DatePickerField } from '../components/DateTimePickers';
-import { t, type Language } from '../i18n/translations';
+import { t, translateGenderLabel, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
@@ -309,8 +309,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   };
 
   const renderChronologicalCalendarView = () => {
-    const gov = filterList(vaxData?.governmentSchedule || []).map((v: any) => ({ ...v, groupLabel: 'Gov NIS' }));
-    const custom = filterList(vaxData?.customVaccines || []).map((v: any) => ({ ...v, groupLabel: 'Custom' }));
+    const gov = filterList(vaxData?.governmentSchedule || []).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeGovNis') }));
+    const custom = filterList(vaxData?.customVaccines || []).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeCustom') }));
     const combined = [...gov, ...custom].sort((a, b) => a.recommendedDate.localeCompare(b.recommendedDate));
 
     const byMonth = new Map<string, any[]>();
@@ -324,7 +324,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       <Card>
         <SectionTitle
           title={t(lang, 'chronologicalCalendarTitle')}
-          subtitle="Government Schedule and Parent Custom Vaccines clearly separated by badge"
+          subtitle={t(lang, 'govCustomBadgeSub')}
         />
         {combined.length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
@@ -338,16 +338,16 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                     <Text style={[styles.bold, { flexShrink: 1, flexGrow: 1 }]}>{v.vaccineName}</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                       <PillBadge label={v.groupLabel} tone={v.sourceType === 'government' ? 'teal' : 'peach'} />
-                      {v.isCatchUp ? <PillBadge label="CATCH-UP" tone="warning" /> : null}
+                      {v.isCatchUp ? <PillBadge label={t(lang, 'badgeCatchUp')} tone="warning" /> : null}
                       <PillBadge
-                        label={v.status.toUpperCase()}
+                        label={translateStatusLabel(lang, v.status)}
                         tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'teal'}
                       />
                     </View>
                   </View>
                   <Text style={styles.meta}>
-                    Due: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel})
-                    {v.actualDate ? ` • Given: ${formatDate(v.actualDate)}` : ''}
+                    {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel})
+                    {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
                   </Text>
                 </View>
               ))}
@@ -432,16 +432,16 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         <View style={[styles.rowBetween, { marginBottom: 10 }]}>
           <Image source={ILLUSTRATIONS.childCare} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>Child Profiles</Text>
-            <Text style={styles.muted}>Vaccinations & WHO growth charts</Text>
+            <Text style={styles.heroTitle}>{t(lang, 'childProfilesTitle')}</Text>
+            <Text style={styles.muted}>{t(lang, 'childProfilesSub')}</Text>
           </View>
           <PrimaryButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />
         </View>
         {children.length === 0 ? (
-          <Text style={styles.muted}>Add a child profile to unlock MoHFW/Maharashtra vaccination & WHO growth tracking.</Text>
+          <Text style={styles.muted}>{t(lang, 'addChildHint')}</Text>
         ) : (
           <SelectDropdown
-            label="Selected Child Profile"
+            label={t(lang, 'selectedChildProfile')}
             value={selectedChildId || ''}
             options={children.map((ch) => ({
               value: ch.id,
@@ -457,10 +457,10 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.bold}>{selectedChild.name}</Text>
               <Text style={styles.meta}>
-                DOB: {formatDate(selectedChild.dob)} {selectedChild.gender ? `• ${selectedChild.gender}` : ''} {selectedChild.bloodGroup ? `• ${selectedChild.bloodGroup}` : ''}
+                {t(lang, 'dob')}: {formatDate(selectedChild.dob)}{selectedChild.gender ? ` • ${translateGenderLabel(lang, selectedChild.gender)}` : ''}{selectedChild.bloodGroup ? ` • ${selectedChild.bloodGroup}` : ''}
               </Text>
               {selectedChild.pediatricianName ? (
-                <Text style={styles.meta}>Pediatrician: {selectedChild.pediatricianName}</Text>
+                <Text style={styles.meta}>{t(lang, 'pediatrician')}: {selectedChild.pediatricianName}</Text>
               ) : null}
             </View>
             <TouchableOpacity onPress={() => openEditChild(selectedChild)} style={styles.editBtn}>
@@ -475,12 +475,12 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           {/* Module Section & View Dropdowns */}
           <Card>
             <SelectDropdown
-              label="Child Care Section"
+              label={t(lang, 'childCareSection')}
               value={subTab}
               options={[
-                { value: 'vaccines', label: 'Vaccinations' },
-                { value: 'growth', label: 'Growth & Milestones' },
-                { value: 'appointments', label: 'Pediatric Visits' },
+                { value: 'vaccines', label: t(lang, 'vaccinationsTabLabel') },
+                { value: 'growth', label: t(lang, 'growthTabLabel') },
+                { value: 'appointments', label: t(lang, 'pediatricVisitsTabLabel') },
               ]}
               onChange={(v) => setSubTab(v as 'vaccines' | 'growth' | 'appointments')}
               style={subTab === 'vaccines' ? undefined : { marginBottom: 0 }}
@@ -488,7 +488,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             {subTab === 'vaccines' ? (
               <>
                 <SelectDropdown
-                  label="Vaccination View"
+                  label={t(lang, 'vaccinationViewLabel')}
                   value={vaxViewMode}
                   options={[
                     { value: 'list', label: t(lang, 'separatedListView') },
@@ -497,15 +497,15 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   onChange={(v) => setVaxViewMode(v as 'list' | 'calendar')}
                 />
                 <SelectDropdown
-                  label="Filter Vaccines by Status"
+                  label={t(lang, 'filterVaccinesStatus')}
                   value={statusFilter}
                   options={[
-                    { value: 'all', label: 'ALL' },
-                    { value: 'upcoming', label: 'UPCOMING' },
-                    { value: 'due', label: 'DUE' },
-                    { value: 'completed', label: 'COMPLETED' },
-                    { value: 'missed', label: 'MISSED' },
-                    { value: 'catchup', label: 'CATCH-UP' },
+                    { value: 'all', label: t(lang, 'status_all') },
+                    { value: 'upcoming', label: t(lang, 'status_upcoming') },
+                    { value: 'due', label: t(lang, 'status_due') },
+                    { value: 'completed', label: t(lang, 'status_completed') },
+                    { value: 'missed', label: t(lang, 'status_missed') },
+                    { value: 'catchup', label: t(lang, 'status_catchup') },
                   ]}
                   onChange={(v) =>
                     setStatusFilter(v as 'all' | 'upcoming' | 'due' | 'completed' | 'missed' | 'catchup')
@@ -539,13 +539,13 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                     <View style={styles.rowBetween}>
                       <Text style={styles.bold}>{v.vaccineName}</Text>
                       <PillBadge
-                        label={v.status.toUpperCase()}
+                        label={translateStatusLabel(lang, v.status)}
                         tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
                       />
                     </View>
                     <Text style={styles.meta}>
-                      Age: {v.recommendedAgeLabel} • Due: {formatDate(v.recommendedDate)}
-                      {v.actualDate ? ` • Given: ${formatDate(v.actualDate)}` : ''}
+                      {v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
+                      {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
                     </Text>
                     {v.status !== 'completed' ? (
                       <TouchableOpacity
@@ -570,7 +570,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   <View style={{ flex: 1 }}>
                     <SectionTitle
                       title={t(lang, 'customScheduleHeading')}
-                      subtitle="Entered manually per your pediatrician / RMP. Separate from Government schedule."
+                      subtitle={t(lang, 'govCustomBadgeSub')}
                     />
                   </View>
                 </View>
@@ -603,14 +603,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                       <View style={styles.rowBetween}>
                         <Text style={styles.bold}>{v.vaccineName} ({v.doseNumber})</Text>
                         <PillBadge
-                          label={v.status.toUpperCase()}
+                          label={translateStatusLabel(lang, v.status)}
                           tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'peach'}
                         />
                       </View>
                       <Text style={styles.meta}>
-                        {v.brandName ? `Brand: ${v.brandName} • ` : ''}Age: {v.recommendedAgeLabel} • Date: {formatDate(v.recommendedDate)}
+                        {v.brandName ? `${v.brandName} • ` : ''}{v.recommendedAgeLabel} • {formatDate(v.recommendedDate)}
                       </Text>
-                      {v.actualDate ? <Text style={styles.meta}>Actual Date: {formatDate(v.actualDate)}</Text> : null}
+                      {v.actualDate ? <Text style={styles.meta}>{t(lang, 'actualDate')}: {formatDate(v.actualDate)}</Text> : null}
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                         {v.status !== 'completed' ? (
                           <TouchableOpacity
@@ -670,7 +670,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   style={{ marginBottom: 12, paddingVertical: 10 }}
                 />
                 <SelectDropdown
-                  label="WHO Growth Chart Metric"
+                  label={t(lang, 'whoGrowthChartMetric')}
                   value={growthChartMode}
                   options={[
                     { value: 'weight', label: t(lang, 'weightChartTab') },
@@ -683,14 +683,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   <View key={r.id} style={styles.vaxCard}>
                     <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
                     <Text style={styles.meta}>
-                      Weight: {r.weightKg ?? '—'} kg • Height: {r.heightCm ?? '—'} cm
+                      {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
                     </Text>
                   </View>
                 ))}
               </Card>
 
               <Card>
-                <SectionTitle title="Developmental Milestones (Informational)" />
+                <SectionTitle title={t(lang, 'devMilestonesTitle')} />
                 {(growthData?.developmentalMilestonesInfo || []).map((m: any) => (
                   <View key={m.ageRange} style={styles.vaxCard}>
                     <Text style={styles.bold}>{m.ageRange}</Text>
@@ -709,7 +709,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
       {/* CHILD PROFILE MODAL */}
       <FormModal visible={childModalOpen} onRequestClose={() => setChildModalOpen(false)}>
-        <Text style={styles.modalTitle}>{editingChildId ? 'Edit Child Profile' : t(lang, 'addChildProfile')}</Text>
+        <Text style={styles.modalTitle}>{editingChildId ? t(lang, 'editChildProfile') : t(lang, 'addChildProfile')}</Text>
         {childSaveError ? <InfoNotice text={childSaveError} tone="pink" /> : null}
         <LabeledInput
           label={`${t(lang, 'childName')} *`}
@@ -733,16 +733,16 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           label={t(lang, 'gender')}
           value={cGender}
           options={[
-            { value: 'female', label: 'Female' },
-            { value: 'male', label: 'Male' },
-            { value: 'other', label: 'Other' },
+            { value: 'female', label: t(lang, 'genderFemale') },
+            { value: 'male', label: t(lang, 'genderMale') },
+            { value: 'other', label: t(lang, 'genderOther') },
           ]}
           onChange={(v) => setCGender(v as 'female' | 'male' | 'other')}
         />
         <CollapsibleSection
-          title="Advanced Birth & Medical Details"
-          subtitle="Birth measurements, blood group, doctor & JE district"
-          badgeText={`${[cWeight, cHeight, cBlood, cPed, cHosp, cHist].filter((x) => x.trim()).length + (cJeEndemic ? 1 : 0)} filled`}
+          title={t(lang, 'advBirthDetails')}
+          subtitle={t(lang, 'advBirthDetailsSub')}
+          badgeText={`${[cWeight, cHeight, cBlood, cPed, cHosp, cHist].filter((x) => x.trim()).length + (cJeEndemic ? 1 : 0)} ${t(lang, 'filledSuffix')}`}
         >
           <LabeledInput
             label={t(lang, 'birthWeight')}
@@ -768,13 +768,15 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           />
           <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
           <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
-          <LabeledInput label="Hospital Details" value={cHosp} onChangeText={setCHosp} />
-          <LabeledInput label="Medical History (Optional)" value={cHist} onChangeText={setCHist} multiline />
+          <LabeledInput label={t(lang, 'hospitalDetailsLabel')} value={cHosp} onChangeText={setCHosp} />
+          <LabeledInput label={t(lang, 'medicalHistoryOpt')} value={cHist} onChangeText={setCHist} multiline />
           <TouchableOpacity onPress={() => setCJeEndemic(!cJeEndemic)} style={styles.checkRow}>
             <View style={[styles.checkbox, cJeEndemic && styles.checkboxChecked]}>
               {cJeEndemic ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
             </View>
-            <Text style={{ flex: 1, fontSize: 12.5, color: COLORS.ink }}>{t(lang, 'jeEndemicDistrict')} (includes JE-1 & JE-2)</Text>
+            <Text style={{ flex: 1, fontSize: 12.5, color: COLORS.ink }}>
+              {t(lang, 'jeEndemicDistrict')} {t(lang, 'jeEndemicInclude')}
+            </Text>
           </TouchableOpacity>
         </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
@@ -790,10 +792,10 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
       {/* CUSTOM VACCINE MODAL */}
       <FormModal visible={customVaxOpen} onRequestClose={() => setCustomVaxOpen(false)}>
-        <Text style={styles.modalTitle}>{editingVaxId ? 'Edit Custom Vaccine' : t(lang, 'addCustomVaccine')}</Text>
+        <Text style={styles.modalTitle}>{editingVaxId ? t(lang, 'editCustomVaccine') : t(lang, 'addCustomVaccine')}</Text>
         {vaxSaveError ? <InfoNotice text={vaxSaveError} tone="pink" /> : null}
         <LabeledInput
-          label="Vaccine Name *"
+          label={t(lang, 'vaccineNameReq')}
           value={vName}
           error={vaxErrors.vName}
           onChangeText={(val) => {
@@ -802,9 +804,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           }}
           placeholder="e.g., Influenza / Typhoid / Chickenpox"
         />
-        <LabeledInput label="Recommended Dose Number *" value={vDose} onChangeText={setVDose} />
+        <LabeledInput label={t(lang, 'doseNumberReq')} value={vDose} onChangeText={setVDose} />
         <DatePickerField
-          label="Recommended Vaccination Date *"
+          label={t(lang, 'recommendedVaxDateReq')}
           value={vDate}
           error={vaxErrors.vDate}
           onChange={(val) => {
@@ -812,16 +814,16 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             if (val) setVaxErrors((p) => ({ ...p, vDate: '' }));
           }}
         />
-        <LabeledInput label="Child's Age at Vaccination *" value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
+        <LabeledInput label={t(lang, 'childAgeAtVaxReq')} value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
         <CollapsibleSection
-          title="Advanced Clinic & Reminder Details"
-          subtitle="Brand, reminder date, hospital, doctor & notes"
-          badgeText={`${[vBrand, vClinic, vDoc, vNotes].filter((x) => x.trim()).length} filled`}
+          title={t(lang, 'advCustomVaxTitle')}
+          subtitle={t(lang, 'advCustomVaxSub')}
+          badgeText={`${[vBrand, vClinic, vDoc, vNotes].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
         >
-          <LabeledInput label="Brand Name (Optional)" value={vBrand} onChangeText={setVBrand} />
-          <DatePickerField label="Reminder Date" value={vRemDate} initialFocusDate={vDate} onChange={setVRemDate} optional />
-          <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />
-          <LabeledInput label="Doctor Name (Optional)" value={vDoc} onChangeText={setVDoc} />
+          <LabeledInput label={t(lang, 'brandName')} value={vBrand} onChangeText={setVBrand} />
+          <DatePickerField label={t(lang, 'reminderDateLabel')} value={vRemDate} initialFocusDate={vDate} onChange={setVRemDate} optional />
+          <LabeledInput label={t(lang, 'hospitalClinicOpt')} value={vClinic} onChangeText={setVClinic} />
+          <LabeledInput label={t(lang, 'doctorNameOpt')} value={vDoc} onChangeText={setVDoc} />
           <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />
         </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
@@ -840,11 +842,11 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         <Text style={styles.modalTitle}>{t(lang, 'markCompleted')}: {completeModalVax?.vaccineName}</Text>
         <DatePickerField label={t(lang, 'actualDate')} value={actualDate} onChange={setActualDate} />
         <CollapsibleSection
-          title="Additional Clinic Details"
-          subtitle="Vaccination centre & doctor (optional)"
-          badgeText={`${[compClinic, compDoc].filter((x) => x.trim()).length} filled`}
+          title={t(lang, 'advClinicDetails')}
+          subtitle={t(lang, 'advClinicDetailsSub')}
+          badgeText={`${[compClinic, compDoc].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
         >
-          <LabeledInput label="Vaccination Centre / Hospital" value={compClinic} onChangeText={setCompClinic} />
+          <LabeledInput label={t(lang, 'vaxCentreHospital')} value={compClinic} onChangeText={setCompClinic} />
           <LabeledInput label={t(lang, 'doctorName')} value={compDoc} onChangeText={setCompDoc} />
         </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
@@ -857,11 +859,11 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       <FormModal visible={growthOpen} animationType="fade" onRequestClose={() => setGrowthOpen(false)}>
         <Text style={styles.modalTitle}>{t(lang, 'addMeasurement')}</Text>
         <DatePickerField label={t(lang, 'date')} value={gDate} onChange={setGDate} />
-        <LabeledInput label="Weight (kg)" value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
-        <LabeledInput label="Height (cm)" value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
+        <LabeledInput label={t(lang, 'weightKgLabel')} value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
+        <LabeledInput label={t(lang, 'heightCmLabel')} value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
         <CollapsibleSection
-          title="Additional Notes"
-          badgeText={gNotes.trim() ? '1 filled' : undefined}
+          title={t(lang, 'additionalNotesTitle')}
+          badgeText={gNotes.trim() ? `1 ${t(lang, 'filledSuffix')}` : undefined}
         >
           <LabeledInput label={t(lang, 'notes')} value={gNotes} onChangeText={setGNotes} multiline />
         </CollapsibleSection>
@@ -874,7 +876,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       <ConfirmDialog
         visible={Boolean(deleteVaxTargetId)}
         title={t(lang, 'confirmDelete')}
-        message="Delete this custom vaccine?"
+        message={t(lang, 'deleteCustomVaxConfirm')}
         confirmLabel={t(lang, 'delete')}
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteVaxTargetId(null)}

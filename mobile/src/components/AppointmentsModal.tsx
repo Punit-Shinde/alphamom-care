@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import { apiRequest } from '../api/client';
-import { t, type Language } from '../i18n/translations';
+import { t, translateAppointmentType, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import {
@@ -206,16 +206,16 @@ export function AppointmentsManager({
         appointments.map((a) => (
           <View key={a.id} style={styles.apptCard}>
             <View style={styles.rowBetween}>
-              <PillBadge label={a.appointmentType} tone="pink" />
+              <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="pink" />
               <Text style={styles.dateText}>
                 {formatDate(a.appointmentDate)} • {formatTime(a.appointmentTime)}
               </Text>
             </View>
             <Text style={styles.docText}>Dr. {a.doctorName}</Text>
             {a.clinicOrHospital ? <Text style={styles.metaText}>{a.clinicOrHospital}</Text> : null}
-            {a.purpose ? <Text style={styles.metaText}>Purpose: {a.purpose}</Text> : null}
+            {a.purpose ? <Text style={styles.metaText}>{t(lang, 'purposeLabel')}: {a.purpose}</Text> : null}
             <Text style={styles.remText}>
-              Reminders: {a.reminderOffsets.map((o) => (o === 0 ? 'Day-of' : `${o}d before`)).join(', ')}
+              {t(lang, 'reminderTiming')}: {a.reminderOffsets.map((o) => (o === 0 ? t(lang, 'rem_0') : t(lang, (`rem_${o}`) as any))).join(', ')}
             </Text>
             <View style={styles.actionRow}>
               <TouchableOpacity onPress={() => openEdit(a)} style={styles.smallBtn}>
@@ -236,9 +236,9 @@ export function AppointmentsManager({
         {error ? <Text style={styles.errText}>{error}</Text> : null}
 
         <SelectDropdown
-          label="Appointment Type"
+          label={t(lang, 'appointmentTypeLabel')}
           value={appointmentType}
-          options={APPOINTMENT_TYPES.map((tp) => ({ value: tp, label: tp }))}
+          options={APPOINTMENT_TYPES.map((tp) => ({ value: tp, label: translateAppointmentType(lang, tp) }))}
           onChange={setAppointmentType}
         />
 
@@ -272,13 +272,13 @@ export function AppointmentsManager({
         />
 
         <CollapsibleSection
-          title="Advanced Clinic & Reminder Options"
-          subtitle="Hospital, purpose, notes & alert timing"
-          badgeText={`${[clinicOrHospital, purpose, notes].filter((x) => x.trim()).length} filled`}
+          title={t(lang, 'advApptDetails')}
+          subtitle={t(lang, 'advApptDetailsSub')}
+          badgeText={`${[clinicOrHospital, purpose, notes].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
         >
-          <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder="Clinic / Hospital" />
-          <LabeledInput label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="Scan / Consultation / Follow-up" />
-          <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
+          <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder={t(lang, 'clinicName')} />
+          <LabeledInput label={t(lang, 'purposeLabel')} value={purpose} onChangeText={setPurpose} placeholder={t(lang, 'purposePlaceholder')} />
+          <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder={t(lang, 'optionalNotesPlaceholder')} multiline />
           <MultiSelectDropdown
             label={t(lang, 'reminderTiming')}
             values={reminderOffsets.map(String)}
@@ -298,7 +298,7 @@ export function AppointmentsManager({
       <ConfirmDialog
         visible={Boolean(deleteTargetId)}
         title={t(lang, 'confirmDelete')}
-        message="Delete this doctor appointment?"
+        message={t(lang, 'deleteApptConfirm')}
         confirmLabel={t(lang, 'delete')}
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteTargetId(null)}

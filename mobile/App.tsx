@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Image,
   Modal,
   Platform,
   ScrollView,
@@ -31,14 +32,21 @@ import {
   getStoredLanguage,
   setStoredLanguage,
 } from './src/api/client';
-import { AlphaMomLoader, AlphaMomLogo, PillBadge, PrimaryButton } from './src/components/CommonUI';
-import { t, type Language } from './src/i18n/translations';
+import { AlphaMomLoader, AlphaMomLogo, ILLUSTRATIONS, PillBadge } from './src/components/CommonUI';
+import {
+  formatLocalizedNotification,
+  LanguageContext,
+  t,
+  translateCategoryLabel,
+  type Language,
+} from './src/i18n/translations';
 import { DateTimePrefsProvider, useDateTimePrefs } from './src/preferences/dateTimePrefs';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ChildCareScreen } from './src/screens/ChildCareScreen';
 import { DashboardScreen, type MainTab } from './src/screens/DashboardScreen';
 import { FertilityScreen } from './src/screens/FertilityScreen';
 import { MedicineScreen } from './src/screens/MedicineScreen';
+import { PharmacyContactScreen } from './src/screens/PharmacyContactScreen';
 import { PregnancyIvfScreen } from './src/screens/PregnancyIvfScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
@@ -46,7 +54,7 @@ import {
   registerNotificationResponseListener,
   triggerWebOrFallbackToast,
 } from './src/services/localNotifications';
-import { COLORS, FONT_FAMILY, PAPER_THEME } from './src/theme';
+import { COLORS, FONT_FAMILY, PAPER_THEME, SHADOWS } from './src/theme';
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -111,12 +119,18 @@ export default function App() {
       const unread = list.find((n) => n.status !== 'read');
       if (unread) {
         setLiveAlert(unread);
-        triggerWebOrFallbackToast(unread.title, unread.body);
+        const loc = formatLocalizedNotification(
+          unread,
+          lang,
+          (v) => String(v || ''),
+          (tm) => String(tm || '')
+        );
+        triggerWebOrFallbackToast(loc.title, loc.body);
       }
     } catch {
       // ignore transient network errors
     }
-  }, []);
+  }, [lang]);
 
   // Load notifications immediately and poll every 30s when signed in
   useEffect(() => {
@@ -153,6 +167,7 @@ export default function App() {
         }}
       >
         <DateTimePrefsProvider>
+          <LanguageContext.Provider value={lang}>
           {booting || (!fontsLoaded && !fontError) ? (
             <View style={styles.center}>
               <AlphaMomLoader label="AlphaMom Care" subtitle="Care for Every Little Beginning." />
@@ -188,6 +203,7 @@ export default function App() {
               setUser={setUser}
             />
           )}
+          </LanguageContext.Provider>
         </DateTimePrefsProvider>
       </PaperProvider>
     </SafeAreaProvider>
@@ -226,10 +242,11 @@ function MainAppShell({
   setUser: (u: any) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { formatDateTime } = useDateTimePrefs();
+  const { formatDate, formatTime, formatDateTime } = useDateTimePrefs();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
+  const [pharmacyOpen, setPharmacyOpen] = useState(false);
   const slideAnim = useRef(new Animated.Value(400)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -308,7 +325,7 @@ function MainAppShell({
       <StatusBar style="dark" />
       <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
         <View style={styles.headerBrand}>
-          <AlphaMomLogo size={38} />
+          <AlphaMomLogo size={42} variant="mark" />
           <View style={styles.headerTitles}>
             <Text style={styles.topTitle} numberOfLines={1}>{t(lang, 'appName')}</Text>
             <Text style={styles.topSub} numberOfLines={1}>{t(lang, 'tagline')}</Text>
@@ -330,35 +347,47 @@ function MainAppShell({
         </TouchableOpacity>
       </View>
 
-      {liveAlert ? (
-        <View style={styles.liveBanner}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.liveBannerTitle}>{liveAlert.title}</Text>
-            <Text style={styles.liveBannerBody}>{liveAlert.body}</Text>
+      {liveAlert ? (() => {
+        const locAlert = formatLocalizedNotification(liveAlert, lang, formatDate, formatTime);
+        return (
+          <View style={styles.liveBanner}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.liveBannerTitle}>{locAlert.title}</Text>
+              <Text style={styles.liveBannerBody}>{locAlert.body}</Text>
+            </View>
+            <TouchableOpacity
+              onPress={async () => {
+                try {
+                  await apiRequest(`/notifications/${liveAlert.id}/read`, { method: 'POST' });
+                } catch {
+                  // ignore
+                }
+                setLiveAlert(null);
+              }}
+              style={styles.liveClose}
+            >
+              <Text style={{ color: COLORS.deepTeal, fontWeight: '800', fontSize: 12 }}>{t(lang, 'ok')}</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            onPress={async () => {
-              try {
-                await apiRequest(`/notifications/${liveAlert.id}/read`, { method: 'POST' });
-              } catch {
-                // ignore
-              }
-              setLiveAlert(null);
-            }}
-            style={styles.liveClose}
-          >
-            <Text style={{ color: COLORS.deepTeal, fontWeight: '800', fontSize: 12 }}>OK</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
+        );
+      })() : null}
 
       <View style={{ flex: 1 }}>
-        {activeTab === 'home' ? (
+        {pharmacyOpen ? (
+          <PharmacyContactScreen lang={lang} onBack={() => setPharmacyOpen(false)} />
+        ) : activeTab === 'home' ? (
           <DashboardScreen
             lang={lang}
             user={user}
-            onNavigateTab={setActiveTab}
-            onOpenMedicineSubTab={setMedSubTab}
+            onNavigateTab={(tab) => {
+              setPharmacyOpen(false);
+              setActiveTab(tab);
+            }}
+            onOpenMedicineSubTab={(sub) => {
+              setPharmacyOpen(false);
+              setMedSubTab(sub);
+            }}
+            onOpenPharmacy={() => setPharmacyOpen(true)}
           />
         ) : activeTab === 'fertility' ? (
           <FertilityScreen lang={lang} />
@@ -374,18 +403,25 @@ function MainAppShell({
             user={user}
             onChangeLang={handleChangeLang}
             onUserUpdated={setUser}
-            onLoggedOut={() => setUser(null)}
+            onLoggedOut={() => {
+              setPharmacyOpen(false);
+              setUser(null);
+            }}
+            onOpenPharmacy={() => setPharmacyOpen(true)}
           />
         )}
       </View>
 
       <View style={[styles.bottomNav, { paddingBottom: bottomInset }]}>
         {navItems.map((item) => {
-          const active = activeTab === item.key;
+          const active = !pharmacyOpen && activeTab === item.key;
           return (
             <TouchableOpacity
               key={item.key}
-              onPress={() => setActiveTab(item.key)}
+              onPress={() => {
+                setPharmacyOpen(false);
+                setActiveTab(item.key);
+              }}
               style={styles.navBtn}
             >
               <Ionicons
@@ -428,14 +464,14 @@ function MainAppShell({
           >
             <View style={styles.drawerHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.drawerTitle}>Notifications ({notifications.length})</Text>
+                <Text style={styles.drawerTitle}>{t(lang, 'notificationsTitle')} ({notifications.length})</Text>
                 <Text style={styles.drawerSub}>
-                  {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+                  {unreadCount > 0 ? `${unreadCount} ${t(lang, 'unreadSuffix')}` : t(lang, 'allCaughtUp')}
                 </Text>
               </View>
               {unreadCount > 0 ? (
                 <TouchableOpacity onPress={markAllRead} style={styles.markAllBtn}>
-                  <Text style={styles.markAllText}>Mark all read</Text>
+                  <Text style={styles.markAllText}>{t(lang, 'markAllRead')}</Text>
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity onPress={closeDrawer} style={styles.drawerCloseBtn}>
@@ -445,11 +481,13 @@ function MainAppShell({
 
             <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
               {notifications.length === 0 ? (
-                <Text style={styles.drawerEmpty}>No notifications yet.</Text>
+                <Text style={styles.drawerEmpty}>{t(lang, 'noNotificationsYet')}</Text>
               ) : (
                 notifications.map((n) => {
                   const isUnread = n.status !== 'read';
-                  const cat = String(n.category || 'alert').toUpperCase();
+                  const rawCat = String(n.category || 'alert').toUpperCase();
+                  const catLabel = translateCategoryLabel(lang, n.category);
+                  const locN = formatLocalizedNotification(n, lang, formatDate, formatTime);
                   return (
                     <TouchableOpacity
                       key={n.id}
@@ -460,28 +498,38 @@ function MainAppShell({
                     >
                       <View style={styles.drawerItemTop}>
                         <PillBadge
-                          label={cat}
-                          tone={cat === 'MEDICINE' ? 'teal' : cat === 'VACCINATION' ? 'peach' : 'pink'}
+                          label={catLabel}
+                          tone={rawCat === 'MEDICINE' ? 'teal' : rawCat === 'VACCINATION' ? 'peach' : 'pink'}
                         />
                         <Text style={styles.drawerTime}>
                           {n.created_at ? formatDateTime(String(n.created_at)) : ''}
                         </Text>
                       </View>
-                      <Text style={styles.drawerItemTitle}>{n.title}</Text>
-                      <Text style={styles.drawerItemBody}>{n.body}</Text>
-                      {isUnread ? <Text style={styles.unreadHint}>Tap to mark as read</Text> : null}
+                      <Text style={styles.drawerItemTitle}>{locN.title}</Text>
+                      <Text style={styles.drawerItemBody}>{locN.body}</Text>
+                      {isUnread ? <Text style={styles.unreadHint}>{t(lang, 'tapToMarkRead')}</Text> : null}
                     </TouchableOpacity>
                   );
                 })
               )}
             </ScrollView>
 
-            <PrimaryButton
-              label={t(lang, 'close')}
-              tone="outline"
-              onPress={closeDrawer}
-              style={{ marginTop: 10 }}
-            />
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => {
+                closeDrawer();
+                setPharmacyOpen(true);
+              }}
+              style={styles.drawerPharmacyBtn}
+            >
+              <Image source={ILLUSTRATIONS.pharmacy} style={styles.drawerPharmacyIllus} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.drawerPharmacyLabel}>{t(lang, 'yourPharmacyTitle')}</Text>
+                <Text style={styles.drawerPharmacyTitle}>S.K. Pharma</Text>
+                <Text style={styles.drawerPharmacySub} numberOfLines={1}>{t(lang, 'yourPharmacySub')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
+            </TouchableOpacity>
           </Animated.View>
         </Animated.View>
       </Modal>
@@ -502,6 +550,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 10,
+    zIndex: 10,
+    ...SHADOWS.z20,
   },
   headerBrand: {
     flexDirection: 'row',
@@ -602,6 +652,26 @@ const styles = StyleSheet.create({
   drawerItemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
   drawerItemBody: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3, lineHeight: 18 },
   unreadHint: { fontSize: 11, color: COLORS.deepTeal, fontWeight: '700', marginTop: 5 },
+  drawerPharmacyBtn: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: '#F2FBF9',
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+  },
+  drawerPharmacyIllus: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.softAqua,
+  },
+  drawerPharmacyLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11, color: COLORS.inkMuted },
+  drawerPharmacyTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 14.5, color: COLORS.deepTeal },
+  drawerPharmacySub: { fontFamily: FONT_FAMILY.regular, fontSize: 11.5, color: COLORS.inkMuted, marginTop: 1 },
   liveBanner: {
     backgroundColor: '#E1F5F2',
     borderBottomWidth: 1,

@@ -27,7 +27,7 @@ import {
   ClockPickerModal,
   DatePickerField,
 } from '../components/DateTimePickers';
-import { t, type Language } from '../i18n/translations';
+import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { scheduleMedicineLocalNotification } from '../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
@@ -403,7 +403,7 @@ export function MedicineScreen({
           <Image source={ILLUSTRATIONS.medicine} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{t(lang, 'mod_medicines')}</Text>
-            <Text style={styles.muted}>Timely doses, refill schedule & family alerts</Text>
+            <Text style={styles.muted}>{t(lang, 'medHeaderSub')}</Text>
           </View>
         </View>
         <PrimaryButton
@@ -415,13 +415,13 @@ export function MedicineScreen({
           style={{ marginTop: 12, marginBottom: 12 }}
         />
         <SelectDropdown
-          label="Medicine View"
+          label={t(lang, 'medicineView')}
           value={subTab}
           options={[
             { value: 'today', label: t(lang, 'todaysMedicines') },
-            { value: 'list', label: 'All Medicines' },
+            { value: 'list', label: t(lang, 'allMedicinesTab') },
             { value: 'history', label: t(lang, 'quickMedicineHistory') },
-            { value: 'family', label: 'Family Alerts' },
+            { value: 'family', label: t(lang, 'familyAlertsTab') },
           ]}
           onChange={(v) => setSubTab(v as MedSubTab)}
           style={{ marginBottom: 0 }}
@@ -444,12 +444,12 @@ export function MedicineScreen({
                 <View style={styles.rowBetween}>
                   <Text style={styles.bold}>{d.medicineName}</Text>
                   <PillBadge
-                    label={d.status.toUpperCase()}
+                    label={translateStatusLabel(lang, d.status)}
                     tone={d.status === 'taken' ? 'success' : d.status === 'missed' ? 'danger' : 'teal'}
                   />
                 </View>
                 <Text style={styles.meta}>
-                  {d.quantity} ({d.form}) • {formatTime(d.scheduledTime)} • {d.foodInstructionLabel}
+                  {d.quantity} ({(MEDICINE_FORMS as readonly string[]).includes(d.form) ? t(lang, `medForm_${d.form}` as any) : d.form}) • {formatTime(d.scheduledTime)} • {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
                 </Text>
                 <View style={styles.actRow}>
                   <TouchableOpacity onPress={() => handleDoseAction(d.id, 'taken')} style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}>
@@ -476,7 +476,7 @@ export function MedicineScreen({
       {subTab === 'list' ? (
         <Card>
           <SelectDropdown
-            label="Filter Medicines"
+            label={t(lang, 'filterMedicines')}
             value={listFilter}
             options={[
               { value: 'active', label: `${t(lang, 'activeMedicines')} (${medicines.active.length})` },
@@ -493,15 +493,15 @@ export function MedicineScreen({
               <View key={m.id} style={styles.doseCard}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.bold}>{m.medicineName} ({m.strength})</Text>
-                  <PillBadge label={m.foodInstructionLabel} tone="peach" />
+                  <PillBadge label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} tone="peach" />
                 </View>
                 <Text style={styles.meta}>
-                  {m.quantityValue} {m.quantityUnit} • {m.displayForm} • {m.frequencyType.replace(/_/g, ' ')}
+                  {m.quantityValue} {m.quantityUnit} • {(MEDICINE_FORMS as readonly string[]).includes(m.displayForm) ? t(lang, `medForm_${m.displayForm}` as any) : m.displayForm} • {FREQUENCY_OPTIONS.some((fr) => fr.key === m.frequencyType) ? t(lang, `freq_${m.frequencyType}` as any) : m.frequencyType.replace(/_/g, ' ')}
                 </Text>
                 <Text style={styles.meta}>
-                  {formatDate(m.startDate)} → {formatDate(m.endDate)} • Times: {(m.reminderTimes || []).map((rt: string) => formatTime(rt)).join(', ')}
+                  {formatDate(m.startDate)} → {formatDate(m.endDate)} • {t(lang, 'reminderTimes')}: {(m.reminderTimes || []).map((rt: string) => formatTime(rt)).join(', ')}
                 </Text>
-                {m.doctorName ? <Text style={styles.meta}>Doctor: {m.doctorName}</Text> : null}
+                {m.doctorName ? <Text style={styles.meta}>{t(lang, 'doctorName')}: {m.doctorName}</Text> : null}
                 <View style={styles.actRow}>
                   <TouchableOpacity onPress={() => openEditMedicine(m)} style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}>
                     <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'edit')}</Text>
@@ -552,11 +552,11 @@ export function MedicineScreen({
                 <View style={{ flex: 1 }}>
                   <Text style={styles.bold}>{h.medicineName} • {h.quantity}</Text>
                   <Text style={styles.meta}>
-                    {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)} • {h.foodInstructionLabel}
+                    {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)} • {translateFoodInstruction(lang, h.foodInstruction, h.foodInstructionLabel)}
                   </Text>
                 </View>
                 <PillBadge
-                  label={h.status.toUpperCase()}
+                  label={translateStatusLabel(lang, h.status)}
                   tone={h.status === 'taken' ? 'success' : h.status === 'missed' ? 'danger' : 'warning'}
                 />
               </View>
@@ -574,13 +574,13 @@ export function MedicineScreen({
               <View style={{ flex: 1 }}>
                 <SectionTitle
                   title={t(lang, 'inviteFamilyMember')}
-                  subtitle="Shared only with your explicit permission; revoke anytime."
+                  subtitle={t(lang, 'familyInviteSub')}
                 />
               </View>
             </View>
             {inviteResult ? <InfoNotice text={inviteResult} tone="aqua" /> : null}
             <LabeledInput label={t(lang, 'familyMobile')} value={famMobile} onChangeText={setFamMobile} keyboardType="phone-pad" placeholder="9876543210" />
-            <LabeledInput label="Family Member Name" value={famName} onChangeText={setFamName} placeholder="e.g., Rahul Sharma" />
+            <LabeledInput label={t(lang, 'familyMemberName')} value={famName} onChangeText={setFamName} />
             <LabeledInput label={t(lang, 'relationship')} value={famRel} onChangeText={setFamRel} />
 
             <TouchableOpacity onPress={() => setFamConsent(!famConsent)} style={styles.checkRow}>
@@ -594,14 +594,14 @@ export function MedicineScreen({
               <View style={[styles.checkbox, famShareNames && styles.checkboxChecked]}>
                 {famShareNames ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
               </View>
-              <Text style={styles.checkText}>Include medicine names in alerts (optional; off = private alert only)</Text>
+              <Text style={styles.checkText}>{t(lang, 'includeMedNamesOpt')}</Text>
             </TouchableOpacity>
 
             <PrimaryButton label={t(lang, 'inviteFamilyMember')} onPress={inviteFamily} />
           </Card>
 
           <Card>
-            <SectionTitle title="Authorized Family Members" />
+            <SectionTitle title={t(lang, 'authorizedFamilyTitle')} />
             {(familyData.caregivers || []).length === 0 ? (
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
@@ -609,7 +609,7 @@ export function MedicineScreen({
                 <View key={cg.id} style={styles.doseCard}>
                   <Text style={styles.bold}>{cg.familyName} ({cg.relationship})</Text>
                   <Text style={styles.meta}>
-                    {cg.familyMobileMasked} • Status: {cg.status.toUpperCase()}
+                    {cg.familyMobileMasked} • {t(lang, 'status')}: {translateStatusLabel(lang, cg.status)}
                   </Text>
                   <PrimaryButton
                     label={t(lang, 'revokeAccess')}
@@ -627,14 +627,14 @@ export function MedicineScreen({
 
           {(familyData.monitoringPatients || []).length > 0 ? (
             <Card>
-              <SectionTitle title="Patients You Support" />
+              <SectionTitle title={t(lang, 'patientsYouSupportTitle')} />
               {familyData.monitoringPatients.map((mp: any) => (
                 <View key={mp.id} style={styles.doseCard}>
                   <Text style={styles.bold}>{mp.patientName} ({mp.relationship})</Text>
-                  <Text style={styles.meta}>Status: {mp.status}</Text>
+                  <Text style={styles.meta}>{t(lang, 'status')}: {translateStatusLabel(lang, mp.status)}</Text>
                   {mp.status === 'pending' ? (
                     <PrimaryButton
-                      label="Accept Invitation"
+                      label={t(lang, 'acceptInvitation')}
                       onPress={async () => {
                         await apiRequest(`/family/${mp.id}/accept`, { method: 'POST', body: {} });
                         loadAll();
@@ -654,7 +654,7 @@ export function MedicineScreen({
 
       {/* ADD / EDIT MEDICINE MANUAL MODAL */}
       <FormModal visible={formOpen} onRequestClose={() => setFormOpen(false)}>
-        <Text style={styles.modalTitle}>{editingId ? 'Edit Medicine' : t(lang, 'addMedicine')}</Text>
+        <Text style={styles.modalTitle}>{editingId ? t(lang, 'editMedicineTitle') : t(lang, 'addMedicine')}</Text>
               {formError ? <InfoNotice text={formError} tone="pink" /> : null}
 
               <LabeledInput
@@ -682,7 +682,7 @@ export function MedicineScreen({
               <SelectDropdown
                 label={`3. ${t(lang, 'medicineForm')} *`}
                 value={form}
-                options={MEDICINE_FORMS.map((f) => ({ value: f, label: f }))}
+                options={MEDICINE_FORMS.map((f) => ({ value: f, label: t(lang, `medForm_${f}` as any) }))}
                 onChange={(f) => {
                   setForm(f);
                   if (f === 'Tablet') {
@@ -711,7 +711,7 @@ export function MedicineScreen({
                     if (val.trim()) clearFieldError('customForm');
                   }}
                   error={fieldErrors.customForm}
-                  placeholder="Enter custom form"
+                  placeholder={t(lang, 'customForm')}
                 />
               ) : null}
 
@@ -721,7 +721,10 @@ export function MedicineScreen({
                   <SelectDropdown
                     label={`4. ${t(lang, 'quantityPerDose')} *`}
                     value={tabletChoice}
-                    options={TABLET_QUANTITIES.map((tq) => ({ value: tq, label: tq }))}
+                    options={TABLET_QUANTITIES.map((tq) => ({
+                      value: tq,
+                      label: tq === 'Custom Quantity' ? t(lang, 'customQuantity') : `${tq.split(' ')[0]} ${t(lang, 'medForm_Tablet')}`,
+                    }))}
                     onChange={(tq) => {
                       setTabletChoice(tq);
                       if (tq !== 'Custom Quantity') {
@@ -734,10 +737,10 @@ export function MedicineScreen({
                   {tabletChoice === 'Custom Quantity' ? (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <View style={{ flex: 1 }}>
-                        <LabeledInput label="Value" value={quantityValue} onChangeText={setQuantityValue} placeholder="e.g., 0.5 or 5" />
+                        <LabeledInput label={t(lang, 'quantityPerDose')} value={quantityValue} onChangeText={setQuantityValue} placeholder="0.5 / 5" />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <LabeledInput label="Unit" value={quantityUnit} onChangeText={setQuantityUnit} placeholder="Tablets" />
+                        <LabeledInput label={t(lang, 'medicineForm')} value={quantityUnit} onChangeText={setQuantityUnit} placeholder={t(lang, 'medForm_Tablet')} />
                       </View>
                     </View>
                   ) : null}
@@ -747,7 +750,21 @@ export function MedicineScreen({
                   <SelectDropdown
                     label={`4. ${t(lang, 'quantityPerDose')} *`}
                     value={(OTHER_UNITS as readonly string[]).includes(quantityUnit) ? quantityUnit : 'Custom Units'}
-                    options={OTHER_UNITS.map((u) => ({ value: u, label: u }))}
+                    options={OTHER_UNITS.map((u) => ({
+                      value: u,
+                      label:
+                        u === 'Custom Units'
+                          ? t(lang, 'customQuantity')
+                          : u === 'Drops'
+                            ? t(lang, 'medForm_Drops')
+                            : u === 'Capsules'
+                              ? t(lang, 'medForm_Capsule')
+                              : u === 'Injections'
+                                ? t(lang, 'medForm_Injection')
+                                : u === 'Sachets'
+                                  ? t(lang, 'medForm_Sachet')
+                                  : u,
+                    }))}
                     onChange={(u) => {
                       if (u !== 'Custom Units') setQuantityUnit(u);
                       else setQuantityUnit('');
@@ -755,10 +772,10 @@ export function MedicineScreen({
                   />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={{ flex: 1 }}>
-                      <LabeledInput label="Quantity" value={quantityValue} onChangeText={setQuantityValue} placeholder="e.g., 5" />
+                      <LabeledInput label={t(lang, 'quantityPerDose')} value={quantityValue} onChangeText={setQuantityValue} placeholder="5" />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <LabeledInput label="Unit" value={quantityUnit} onChangeText={setQuantityUnit} placeholder="ml / Drops / etc." />
+                      <LabeledInput label={t(lang, 'medicineForm')} value={quantityUnit} onChangeText={setQuantityUnit} placeholder="ml" />
                     </View>
                   </View>
                 </>
@@ -807,46 +824,46 @@ export function MedicineScreen({
               <SelectDropdown
                 label={`8. ${t(lang, 'reminderFrequency')} *`}
                 value={frequencyType}
-                options={FREQUENCY_OPTIONS.map((fr) => ({ value: fr.key, label: fr.label }))}
+                options={FREQUENCY_OPTIONS.map((fr) => ({ value: fr.key, label: t(lang, `freq_${fr.key}` as any) }))}
                 onChange={onSelectFrequency}
               />
 
               {['once_a_week', 'two_times_a_week', 'custom_times_per_week'].includes(frequencyType) ? (
                 <MultiSelectDropdown
-                  label="Select Days of Week"
+                  label={t(lang, 'selectDaysOfWeek')}
                   values={selectedWeekdays.map(String)}
-                  options={WEEKDAYS.map((wd, idx) => ({ value: String(idx), label: wd }))}
+                  options={WEEKDAYS.map((_, idx) => ({ value: String(idx), label: t(lang, `wd_${idx}` as any) }))}
                   onChange={(next) => setSelectedWeekdays(next.map(Number).sort((a, b) => a - b))}
                 />
               ) : null}
 
               {['custom_alternate_day_interval', 'custom_number_of_days'].includes(frequencyType) ? (
-                <LabeledInput label="Repeat Every N Days (e.g., 3, 5, 10)" value={intervalDays} onChangeText={setIntervalDays} keyboardType="numeric" />
+                <LabeledInput label={t(lang, 'repeatEveryNDays')} value={intervalDays} onChangeText={setIntervalDays} keyboardType="numeric" />
               ) : null}
 
               {frequencyType === 'custom_interval_based' ? (
                 <View style={{ marginBottom: 4 }}>
                   <SelectDropdown
-                    label="Interval Mode"
+                    label={t(lang, 'intervalModeLabel')}
                     value={customIntervalMode}
                     options={[
-                      { value: 'days', label: 'Every N Days' },
-                      { value: 'hours', label: 'Every N Hours' },
-                      { value: 'cycle', label: 'Active / Rest Days' },
+                      { value: 'days', label: t(lang, 'everyNDays') },
+                      { value: 'hours', label: t(lang, 'everyNHours') },
+                      { value: 'cycle', label: t(lang, 'activeRestDays') },
                     ]}
                     onChange={(v) => setCustomIntervalMode(v as 'days' | 'hours' | 'cycle')}
                   />
                   {customIntervalMode === 'days' ? (
-                    <LabeledInput label="Repeat Every N Days" value={intervalDays} onChangeText={setIntervalDays} keyboardType="numeric" />
+                    <LabeledInput label={t(lang, 'repeatEveryNDays')} value={intervalDays} onChangeText={setIntervalDays} keyboardType="numeric" />
                   ) : customIntervalMode === 'hours' ? (
-                    <LabeledInput label="Repeat Every N Hours (e.g., 8, 12, 36)" value={intervalHours} onChangeText={setIntervalHours} keyboardType="numeric" />
+                    <LabeledInput label={t(lang, 'repeatEveryNHours')} value={intervalHours} onChangeText={setIntervalHours} keyboardType="numeric" />
                   ) : (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <View style={{ flex: 1 }}>
-                        <LabeledInput label="Active Days (e.g., 21)" value={activeDays} onChangeText={setActiveDays} keyboardType="numeric" />
+                        <LabeledInput label={t(lang, 'activeDaysLabel')} value={activeDays} onChangeText={setActiveDays} keyboardType="numeric" />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <LabeledInput label="Rest Days (e.g., 7)" value={restDays} onChangeText={setRestDays} keyboardType="numeric" />
+                        <LabeledInput label={t(lang, 'restDaysLabel')} value={restDays} onChangeText={setRestDays} keyboardType="numeric" />
                       </View>
                     </View>
                   )}
@@ -854,12 +871,12 @@ export function MedicineScreen({
               ) : null}
 
               {['once_a_month', 'custom_times_per_month'].includes(frequencyType) ? (
-                <LabeledInput label="Day(s) of Month (comma separated, e.g., 1,15)" value={monthDaysText} onChangeText={setMonthDaysText} />
+                <LabeledInput label={t(lang, 'monthDaysLabel')} value={monthDaysText} onChangeText={setMonthDaysText} />
               ) : null}
 
               {frequencyType === 'custom_date_based' ? (
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={styles.fieldLabel}>Custom Dates (Pick on Calendar)</Text>
+                  <Text style={styles.fieldLabel}>{t(lang, 'customDatesCalendar')}</Text>
                   <View style={styles.chipWrap}>
                     {customDatesText
                       .split(',')
@@ -882,7 +899,7 @@ export function MedicineScreen({
                       ))}
                   </View>
                   <PrimaryButton
-                    label="+ Add Date (Calendar)"
+                    label={t(lang, 'addDateCalendar')}
                     tone="outline"
                     onPress={() => setCustomCalOpen(true)}
                     style={{ paddingVertical: 10 }}
@@ -916,23 +933,23 @@ export function MedicineScreen({
 
               {/* Advanced Medical & Prescription Details */}
               <CollapsibleSection
-                title="Advanced Medical Details"
-                subtitle="Brand, category, journey link, doctor & notes"
-                badgeText={`${[brandName, category, doctorName, notes].filter((x) => x.trim()).length} filled`}
+                title={t(lang, 'advMedDetails')}
+                subtitle={t(lang, 'advMedDetailsSub')}
+                badgeText={`${[brandName, category, doctorName, notes].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
               >
-                <LabeledInput label={`${t(lang, 'brandName')}`} value={brandName} onChangeText={setBrandName} placeholder="Optional" />
-                <LabeledInput label={`${t(lang, 'medicineCategory')}`} value={category} onChangeText={setCategory} placeholder="e.g., Prenatal / Hormone" />
+                <LabeledInput label={`${t(lang, 'brandName')}`} value={brandName} onChangeText={setBrandName} placeholder={t(lang, 'optional')} />
+                <LabeledInput label={`${t(lang, 'medicineCategory')}`} value={category} onChangeText={setCategory} />
                 <SelectDropdown
                   label={t(lang, 'journeyContextLabel')}
                   value={journeyContext}
                   options={[
-                    { value: 'general', label: 'General' },
-                    { value: 'pre_pregnancy', label: 'Period / Fertility' },
-                    { value: 'ivf', label: 'IVF' },
-                    { value: 'post_transfer', label: 'Post-Transfer' },
-                    { value: 'iui', label: 'IUI' },
-                    { value: 'pregnancy', label: 'Pregnancy' },
-                    { value: 'child_care', label: 'Child Care' },
+                    { value: 'general', label: t(lang, 'status_all') },
+                    { value: 'pre_pregnancy', label: t(lang, 'sub_fertility') },
+                    { value: 'ivf', label: t(lang, 'sub_ivf') },
+                    { value: 'post_transfer', label: t(lang, 'sub_transfer') },
+                    { value: 'iui', label: t(lang, 'sub_iui') },
+                    { value: 'pregnancy', label: t(lang, 'sub_pregnancy') },
+                    { value: 'child_care', label: t(lang, 'mod_children') },
                   ]}
                   onChange={setJourneyContext}
                 />
@@ -949,7 +966,7 @@ export function MedicineScreen({
       <ConfirmDialog
         visible={Boolean(deleteMedTarget)}
         title={t(lang, 'confirmDelete')}
-        message={deleteMedTarget ? `Delete ${deleteMedTarget.name} and stop all future reminders?` : ''}
+        message={deleteMedTarget ? `${t(lang, 'delete')} ${deleteMedTarget.name}?` : ''}
         confirmLabel={t(lang, 'delete')}
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteMedTarget(null)}
@@ -970,7 +987,7 @@ export function MedicineScreen({
 
       <CalendarPickerModal
         visible={customCalOpen}
-        title="Add Custom Medicine Date"
+        title={t(lang, 'customDatesCalendar')}
         onSelect={(iso) => {
           const existing = customDatesText
             .split(',')

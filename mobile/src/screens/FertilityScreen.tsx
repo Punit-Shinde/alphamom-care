@@ -459,11 +459,18 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           </View>
         </View>
         <Text style={[styles.bold, { textAlign: 'center', marginBottom: 10 }]}>
-          {MONTH_NAMES[month]} {year}
+          {(() => {
+            try {
+              const loc = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-US';
+              return new Intl.DateTimeFormat(loc, { month: 'long' }).format(new Date(year, month, 1));
+            } catch {
+              return MONTH_NAMES[month];
+            }
+          })()} {year}
         </Text>
         <View style={styles.calHeaderRow}>
-          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((wd, idx) => (
-            <Text key={idx} style={styles.calHeaderCell}>{wd}</Text>
+          {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+            <Text key={idx} style={styles.calHeaderCell}>{t(lang, `wd_${idx}` as any)}</Text>
           ))}
         </View>
         <View style={styles.calWeeksWrap}>
@@ -522,19 +529,19 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
             <View style={[styles.legendSwatch, { backgroundColor: COLORS.lightPink }]} />
-            <Text style={styles.legendTxt}>Period / Next Est.</Text>
+            <Text style={styles.legendTxt}>{t(lang, 'legendPeriodEst')}</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendSwatch, { backgroundColor: COLORS.softAqua }]} />
-            <Text style={styles.legendTxt}>Fertile Window (Est.)</Text>
+            <Text style={styles.legendTxt}>{t(lang, 'legendFertileEst')}</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendSwatch, { backgroundColor: COLORS.pastelTeal }]} />
-            <Text style={styles.legendTxt}>Ovulation (Est.)</Text>
+            <Text style={styles.legendTxt}>{t(lang, 'legendOvulationEst')}</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot]} />
-            <Text style={styles.legendTxt}>Appointment</Text>
+            <Text style={styles.legendTxt}>{t(lang, 'legendAppointment')}</Text>
           </View>
         </View>
 
@@ -543,18 +550,18 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             {visibleMonthCycles.map((vc: any) => (
               <View key={vc.id} style={styles.calEditRow}>
                 <Text style={styles.calEditText}>
-                  Period: {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : 'End date not set'}
+                  {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : t(lang, 'endDateNotSet')}
                 </Text>
                 <TouchableOpacity onPress={() => openEditPeriodModal(vc)} style={styles.smallBtn}>
                   <Text style={styles.smallBtnTxt}>
-                    {vc.endDate ? t(lang, 'edit') : 'Add End Date'}
+                    {vc.endDate ? t(lang, 'edit') : t(lang, 'addEndDate')}
                   </Text>
                 </TouchableOpacity>
               </View>
             ))}
           </View>
         ) : (
-          <Text style={styles.calTapHint}>Tap any highlighted period day to edit, or any date to log a period.</Text>
+          <Text style={styles.calTapHint}>{t(lang, 'calTapHint')}</Text>
         )}
       </Card>
     );
@@ -563,7 +570,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   if (loading && !fertility) {
     return (
       <View style={styles.center}>
-        <AlphaMomLoader label="Period & Fertility" subtitle="Loading cycle calendar..." />
+        <AlphaMomLoader label={t(lang, 'sub_fertility')} subtitle={t(lang, 'periodFertilityLoading')} />
       </View>
     );
   }
@@ -572,8 +579,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {loadFailed ? (
         <Card>
-          <InfoNotice text="Could not refresh fertility records right now." tone="warning" />
-          <PrimaryButton label="Retry" onPress={() => void loadAll(true)} />
+          <InfoNotice text={t(lang, 'couldNotRefreshFertility')} tone="warning" />
+          <PrimaryButton label={t(lang, 'retry')} onPress={() => void loadAll(true)} />
         </Card>
       ) : null}
       {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
@@ -586,9 +593,9 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             <View style={styles.heroBannerRow}>
               <Image source={ILLUSTRATIONS.period} style={styles.heroIllus} resizeMode="cover" />
               <View style={{ flex: 1 }}>
-                <Text style={styles.pageHeading}>Track Your Cycle</Text>
+                <Text style={styles.pageHeading}>{t(lang, 'trackYourCycle')}</Text>
                 <Text style={styles.muted}>
-                  Log 1–5 recent periods to unlock fertile window & ovulation estimates.
+                  {t(lang, 'logRecentPeriodsSub')}
                 </Text>
               </View>
             </View>
@@ -596,28 +603,28 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
           <Card>
             <SectionTitle
-              title="Log Last Period Cycles (Up to 5)"
-              subtitle="Select Period Start & End dates using the calendar"
+              title={t(lang, 'logLast5Cycles')}
+              subtitle={t(lang, 'selectStartEndDates')}
             />
 
             {draftCycles.map((cycle, index) => (
               <View key={index} style={styles.draftCycleBox}>
                 <View style={styles.rowBetween}>
                   <PillBadge
-                    label={index === 0 ? 'Cycle 1 (Latest)' : `Previous Cycle ${index + 1}`}
+                    label={index === 0 ? t(lang, 'cycle1Latest') : `${t(lang, 'prevCyclePrefix')} ${index + 1}`}
                     tone="teal"
                   />
                   {draftCycles.length > 1 ? (
                     <TouchableOpacity onPress={() => removeDraftCycleRow(index)} style={styles.removeBtn}>
                       <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
-                      <Text style={styles.removeBtnTxt}>Remove</Text>
+                      <Text style={styles.removeBtnTxt}>{t(lang, 'removeLabel')}</Text>
                     </TouchableOpacity>
                   ) : null}
                 </View>
 
                 <View style={{ marginTop: 10 }}>
                   <DatePickerField
-                    label="Period Start Date *"
+                    label={t(lang, 'periodStartDateReq')}
                     value={cycle.startDate}
                     error={draftErrors[`c_${index}_start`]}
                     onChange={(val) => {
@@ -626,7 +633,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                     }}
                   />
                   <DatePickerField
-                    label="Period End Date (Optional)"
+                    label={t(lang, 'periodEndDateOpt')}
                     value={cycle.endDate}
                     initialFocusDate={cycle.startDate}
                     minDate={cycle.startDate || undefined}
@@ -643,7 +650,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
             {draftCycles.length < 5 ? (
               <PrimaryButton
-                label={`+ Add Previous Cycle (${draftCycles.length}/5)`}
+                label={`${t(lang, 'addPrevCycleBtn')} (${draftCycles.length}/5)`}
                 tone="outline"
                 onPress={addDraftCycleRow}
                 style={{ marginBottom: 14 }}
@@ -651,21 +658,21 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             ) : null}
 
             <InfoNotice
-              text="Note: After 2 entries of cycle, cycle duration is auto-calculated from your logged dates."
+              text={t(lang, 'after2CyclesNote')}
               tone="aqua"
             />
             <SelectDropdown
               label={t(lang, 'irregularPeriod')}
               value={irregular ? 'irregular' : 'regular'}
               options={[
-                { value: 'regular', label: 'Regular Cycles' },
-                { value: 'irregular', label: 'Irregular Cycles' },
+                { value: 'regular', label: t(lang, 'regularCycles') },
+                { value: 'irregular', label: t(lang, 'irregularCyclesLabel') },
               ]}
               onChange={(val) => setIrregular(val === 'irregular')}
             />
 
             <PrimaryButton
-              label={savingSetup ? t(lang, 'loading') : 'Save & Show Calendar'}
+              label={savingSetup ? t(lang, 'loading') : t(lang, 'saveShowCalendar')}
               onPress={saveInitialCycles}
               disabled={savingSetup}
             />
@@ -681,7 +688,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               <Text style={styles.muted}>{t(lang, 'estimateBadge')}</Text>
             </View>
             <PrimaryButton
-              label={`+ ${t(lang, 'add')} Period`}
+              label={`+ ${t(lang, 'logPeriod')}`}
               onPress={() => openAddPeriodModal()}
               style={{ paddingVertical: 10, paddingHorizontal: 14 }}
             />
@@ -690,43 +697,43 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           {/* Visual Cycle Overview Cards */}
           <Card>
             <View style={styles.rowBetween}>
-              <SectionTitle title="Your Cycle Overview" />
+              <SectionTitle title={t(lang, 'cycleOverviewTitle')} />
               <TouchableOpacity onPress={() => setShowSettings((s) => !s)}>
                 <Text style={styles.editLink}>
-                  {showSettings ? 'Hide Settings' : 'Edit Pattern'}
+                  {showSettings ? t(lang, 'hideSettings') : t(lang, 'editPattern')}
                 </Text>
               </TouchableOpacity>
             </View>
             <View style={styles.overviewGrid}>
               <View style={[styles.overviewBox, { backgroundColor: '#FDECEF' }]}>
                 <Ionicons name="water" size={18} color={COLORS.pinkDeep} />
-                <Text style={styles.overviewVal}>{fertility?.profile?.avgCycleLength || 28} Days</Text>
-                <Text style={styles.overviewLbl}>Avg Cycle</Text>
+                <Text style={styles.overviewVal}>{fertility?.profile?.avgCycleLength || 28} {t(lang, 'daysShort')}</Text>
+                <Text style={styles.overviewLbl}>{t(lang, 'avgCycleShort')}</Text>
               </View>
               <View style={[styles.overviewBox, { backgroundColor: COLORS.softAqua }]}>
                 <Ionicons name="calendar-outline" size={18} color={COLORS.deepTeal} />
-                <Text style={styles.overviewVal}>{periodHistory.length} Logged</Text>
-                <Text style={styles.overviewLbl}>Cycle Entries</Text>
+                <Text style={styles.overviewVal}>{periodHistory.length} {t(lang, 'loggedWord')}</Text>
+                <Text style={styles.overviewLbl}>{t(lang, 'loggedShort')}</Text>
               </View>
               <View style={[styles.overviewBox, { backgroundColor: PALETTE.success.lighter }]}>
                 <Ionicons name="repeat" size={18} color={PALETTE.success.dark} />
-                <Text style={styles.overviewVal}>{irregular ? 'Irregular' : 'Regular'}</Text>
-                <Text style={styles.overviewLbl}>Cycle Pattern</Text>
+                <Text style={styles.overviewVal}>{irregular ? t(lang, 'irregularShort') : t(lang, 'regularShort')}</Text>
+                <Text style={styles.overviewLbl}>{t(lang, 'cyclePatternShort')}</Text>
               </View>
             </View>
 
             {showSettings ? (
               <View style={styles.settingsBox}>
                 <InfoNotice
-                  text="After 2 entries of cycle, cycle duration is auto-calculated from your logged dates."
+                  text={t(lang, 'after2CyclesNote')}
                   tone="aqua"
                 />
                 <SelectDropdown
                   label={t(lang, 'irregularPeriod')}
                   value={irregular ? 'irregular' : 'regular'}
                   options={[
-                    { value: 'regular', label: 'Regular Cycles' },
-                    { value: 'irregular', label: 'Irregular Cycles' },
+                    { value: 'regular', label: t(lang, 'regularCycles') },
+                    { value: 'irregular', label: t(lang, 'irregularCyclesLabel') },
                   ]}
                   onChange={(val) => setIrregular(val === 'irregular')}
                 />
@@ -740,8 +747,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           {fertility?.estimates ? (
             <Card>
               <View style={styles.rowBetween}>
-                <SectionTitle title="Fertility Window" subtitle="Estimated dates (not medical advice)" />
-                <PillBadge label="Estimates Only" tone="pink" />
+                <SectionTitle title={t(lang, 'fertilityWindowTitle')} subtitle={t(lang, 'estimatesNotMedical')} />
+                <PillBadge label={t(lang, 'estimatesOnlyLabel')} tone="pink" />
               </View>
               <View style={styles.windowGrid}>
                 <View style={[styles.windowTile, { backgroundColor: COLORS.lavender }]}>
@@ -763,14 +770,14 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                   <Text style={styles.windowDate}>{formatDate(fertility.estimates.expectedNextPeriodDate)}</Text>
                 </View>
               </View>
-              <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
+              <Text style={styles.smallDisclaimer}>{t(lang, 'estimatesNotMedical')}</Text>
             </Card>
           ) : null}
 
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['pre_pregnancy']}
-            title="Cycle & Fertility Medicine Reminders"
+            title={`${t(lang, 'sub_fertility')} • ${t(lang, 'mod_medicines')}`}
           />
           <AppointmentsManager lang={lang} defaultType="Gynecologist" onChanged={loadAll} />
         </>
@@ -779,11 +786,11 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       {/* ADD / EDIT PERIOD START OR END MODAL */}
       <FormModal visible={periodModalOpen} onRequestClose={() => setPeriodModalOpen(false)}>
         <Text style={styles.modalTitle}>
-          {editingCycleId ? 'Update Period Entry' : t(lang, 'logPeriod')}
+          {editingCycleId ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
         </Text>
         {modalError ? <InfoNotice text={modalError} tone="pink" /> : null}
         <DatePickerField
-          label="Period Start Date *"
+          label={t(lang, 'periodStartDateReq')}
           value={periodStart}
           error={modalFieldErrors.periodStart}
           onChange={(val) => {
@@ -795,7 +802,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           }}
         />
         <DatePickerField
-          label="Period End Date (Optional)"
+          label={t(lang, 'periodEndDateOpt')}
           value={periodEnd}
           initialFocusDate={periodStart}
           minDate={periodStart || undefined}
@@ -807,15 +814,14 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           optional
         />
         <CollapsibleSection
-          title="Advanced Cycle Details"
-          subtitle="Symptoms or flow notes (optional)"
-          badgeText={periodNotes.trim() ? '1 filled' : undefined}
+          title={t(lang, 'advCycleDetails')}
+          subtitle={t(lang, 'advCycleDetailsSub')}
+          badgeText={periodNotes.trim() ? `1 ${t(lang, 'filledSuffix')}` : undefined}
         >
           <LabeledInput
             label={t(lang, 'notes')}
             value={periodNotes}
             onChangeText={setPeriodNotes}
-            placeholder="Flow / irregular cycle notes"
             multiline
           />
         </CollapsibleSection>
@@ -837,7 +843,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             }}
             style={styles.modalDeleteLink}
           >
-            <Text style={styles.modalDeleteTxt}>Remove mistaken entry</Text>
+            <Text style={styles.modalDeleteTxt}>{t(lang, 'removeMistakenEntry')}</Text>
           </TouchableOpacity>
         ) : null}
       </FormModal>
@@ -845,7 +851,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       <ConfirmDialog
         visible={Boolean(deleteTargetId)}
         title={t(lang, 'confirmDelete')}
-        message="Delete this logged period entry?"
+        message={t(lang, 'deletePeriodConfirm')}
         confirmLabel={t(lang, 'delete')}
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteTargetId(null)}
@@ -872,7 +878,7 @@ const styles = StyleSheet.create({
     borderRadius: RADII.lg,
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
-    ...SHADOWS.z1,
+    ...SHADOWS.z12,
   },
   topThumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.lavender },
   pageHeading: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },

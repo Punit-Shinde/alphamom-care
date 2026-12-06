@@ -26,11 +26,10 @@ import {
   Surface,
   TextInput as PaperTextInput,
 } from 'react-native-paper';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { AlphaMomBrandSvg } from './AlphaMomBrandSvg';
+import { t, translateFoodInstruction, useLanguage } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, TYPOGRAPHY } from '../theme';
-
-const APP_ICON_ASSET = require('../../assets/icon.png');
 
 export const ILLUSTRATIONS = {
   heroMotherBaby: require('../../assets/illustrations/hero-mother-baby.jpg'),
@@ -40,12 +39,33 @@ export const ILLUSTRATIONS = {
   childCare: require('../../assets/illustrations/module-childcare.jpg'),
   doctorAvatar: require('../../assets/illustrations/doctor-avatar.jpg'),
   familyCare: require('../../assets/illustrations/family-care.jpg'),
+  pharmacy: require('../../assets/illustrations/module-pharmacy.jpg'),
 } as const;
 
 /**
- * AlphaMom Care Brand Logo using the generated app icon asset.
+ * AlphaMom Care Brand Logo rendered via crisp vector SVG.
  */
-export function AlphaMomLogo({ size = 54 }: { size?: number }) {
+export function AlphaMomLogo({
+  size = 54,
+  variant = 'badge',
+}: {
+  size?: number;
+  variant?: 'badge' | 'mark';
+}) {
+  if (variant === 'mark') {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <AlphaMomBrandSvg size={size} withBackground={false} zoomed={false} />
+      </View>
+    );
+  }
   return (
     <View
       style={{
@@ -55,16 +75,7 @@ export function AlphaMomLogo({ size = 54 }: { size?: number }) {
         overflow: 'hidden',
       }}
     >
-      <Image
-        source={APP_ICON_ASSET}
-        style={{
-          width: size,
-          height: size,
-          transform: [{ scale: 1.38 }],
-        }}
-        resizeMode="cover"
-        accessibilityLabel="AlphaMom Care Logo"
-      />
+      <AlphaMomBrandSvg size={size} withBackground zoomed />
     </View>
   );
 }
@@ -132,34 +143,10 @@ export function AlphaMomLoader({
 }
 
 /**
- * Custom AlphaMom Care Brand Emblem (Warm botanical lotus cradle & mother-baby heart curve).
+ * AlphaMom Care Brand Emblem (transparent teal lotus cradle & mother-baby heart mark).
  */
 export function AlphaMomEmblem({ size = 48 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Defs>
-        <LinearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#7FD1CE" />
-          <Stop offset="1" stopColor="#FFD6BA" />
-        </LinearGradient>
-        <LinearGradient id="petalGrad" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" />
-          <Stop offset="1" stopColor="#FBE2E6" />
-        </LinearGradient>
-      </Defs>
-      <Circle cx="50" cy="50" r="46" fill="url(#bgGrad)" />
-      <Path
-        d="M22 60 C22 77, 42 84, 50 84 C58 84, 78 77, 78 60 C68 68, 57 70, 50 70 C43 70, 32 68, 22 60 Z"
-        fill="#FFFFFF"
-        opacity="0.92"
-      />
-      <Path
-        d="M50 66 C34 55, 28 42, 36 33 C41 28, 48 31, 50 37 C52 31, 59 28, 64 33 C72 42, 66 55, 50 66 Z"
-        fill="url(#petalGrad)"
-      />
-      <Circle cx="50" cy="24" r="6" fill="#FFFFFF" />
-    </Svg>
-  );
+  return <AlphaMomBrandSvg size={size} withBackground={false} zoomed />;
 }
 
 export function Card({
@@ -195,6 +182,7 @@ export function JourneyMedicinesCard({
   title: string;
 }) {
   const { formatTime } = useDateTimePrefs();
+  const lang = useLanguage();
   const filtered = medicines.filter(
     (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
   );
@@ -204,11 +192,11 @@ export function JourneyMedicinesCard({
         <Image source={ILLUSTRATIONS.medicine} style={styles.miniIllus} resizeMode="cover" />
         <View style={{ flex: 1 }}>
           <Text style={styles.sectionTitle}>{title}</Text>
-          <Text style={styles.sectionSubtitle}>Managed in Medicine Reminder module</Text>
+          <Text style={styles.sectionSubtitle}>{t(lang, 'managedInMedModule')}</Text>
         </View>
       </View>
       {filtered.length === 0 ? (
-        <Text style={styles.sectionSubtitle}>No active medicines in this phase yet.</Text>
+        <Text style={styles.sectionSubtitle}>{t(lang, 'noActiveMedPhase')}</Text>
       ) : (
         filtered.map((m) => (
           <View key={m.id} style={styles.journeyMedRow}>
@@ -216,7 +204,7 @@ export function JourneyMedicinesCard({
               {m.medicineName} {m.strength ? `(${m.strength})` : ''}
             </Text>
             <Text style={styles.sectionSubtitle}>
-              {m.quantityValue} {m.quantityUnit} • {m.foodInstructionLabel} • Times:{' '}
+              {m.quantityValue} {m.quantityUnit} • {translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} •{' '}
               {(m.reminderTimes || []).map((tm: string) => formatTime(tm)).join(', ')}
             </Text>
           </View>
@@ -429,6 +417,7 @@ export function SelectDropdown({
   error?: string;
   style?: ViewStyle;
 }) {
+  const lang = useLanguage();
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
 
@@ -515,6 +504,7 @@ export function MultiSelectDropdown({
   error?: string;
   style?: ViewStyle;
 }) {
+  const lang = useLanguage();
   const [open, setOpen] = useState(false);
   const selectedLabels = options
     .filter((o) => values.includes(o.value))
@@ -583,7 +573,7 @@ export function MultiSelectDropdown({
                 );
               })}
             </ScrollView>
-            <PrimaryButton label="Done" onPress={() => setOpen(false)} style={{ marginTop: 10 }} />
+            <PrimaryButton label={t(lang, 'done')} onPress={() => setOpen(false)} style={{ marginTop: 10 }} />
           </View>
         </TouchableOpacity>
       </Modal>
@@ -871,7 +861,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
-    ...SHADOWS.card,
+    ...SHADOWS.z12,
   },
   journeyCardHead: {
     flexDirection: 'row',

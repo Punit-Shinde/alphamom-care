@@ -23,7 +23,7 @@ import {
   SelectDropdown,
 } from '../components/CommonUI';
 import { DatePickerField, TimePickerField } from '../components/DateTimePickers';
-import { t, type Language } from '../i18n/translations';
+import { t, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 
@@ -305,12 +305,12 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <Image source={ILLUSTRATIONS.pregnancy} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{t(lang, 'mod_pregnancy')}</Text>
-            <Text style={styles.muted}>Weekly growth, IVF milestones & prenatal visits</Text>
+            <Text style={styles.muted}>{t(lang, 'pregHeaderSub')}</Text>
           </View>
         </View>
         <View style={{ marginTop: 12 }}>
           <SelectDropdown
-            label="Care Tracker Section"
+            label={t(lang, 'careTrackerSection')}
             value={sub}
             options={[
               { value: 'pregnancy', label: t(lang, 'sub_pregnancy') },
@@ -331,58 +331,58 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
         <>
           <Card>
             <SectionTitle
-              title={editingIvfId ? 'Edit IVF Cycle' : t(lang, 'sub_ivf')}
-              subtitle="Enter core cycle details; expand advanced for lab & stimulation logs"
+              title={editingIvfId ? t(lang, 'updateIvfRecord') : t(lang, 'sub_ivf')}
+              subtitle={t(lang, 'ivfFormSub')}
             />
-            <DatePickerField label="IVF Treatment Start Date" value={ivfStart} onChange={setIvfStart} />
-            <LabeledInput label="Fertility Clinic Details" value={ivfClinic} onChangeText={setIvfClinic} placeholder="Clinic Name & City" />
+            <DatePickerField label={t(lang, 'ivfStartDate')} value={ivfStart} onChange={setIvfStart} />
+            <LabeledInput label={t(lang, 'fertilityClinicDetails')} value={ivfClinic} onChangeText={setIvfClinic} placeholder={t(lang, 'clinicName')} />
             <LabeledInput label={t(lang, 'doctorName')} value={ivfDoctor} onChangeText={setIvfDoctor} />
-            <DatePickerField label="Egg Retrieval Date" value={eggRetrievalDate} initialFocusDate={stimStart || ivfStart} minDate={ivfStart || undefined} onChange={setEggRetrievalDate} optional />
+            <DatePickerField label={t(lang, 'eggRetrievalDate')} value={eggRetrievalDate} initialFocusDate={stimStart || ivfStart} minDate={ivfStart || undefined} onChange={setEggRetrievalDate} optional />
 
             <CollapsibleSection
-              title="Advanced Medical & Lab Details"
-              subtitle="Stimulation, follicles, labs, retrieval & freezing"
-              badgeText={`${[stimStart, stimNotes, follicleNote, scanBloodNote, eggsRetrieved, fertUpdates, embryoDevNote, embryosFrozen, freezingDetails].filter((x) => x.trim()).length} filled`}
+              title={t(lang, 'advIvfTitle')}
+              subtitle={t(lang, 'advIvfSub')}
+              badgeText={`${[stimStart, stimNotes, follicleNote, scanBloodNote, eggsRetrieved, fertUpdates, embryoDevNote, embryosFrozen, freezingDetails].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
             >
-              <DatePickerField label="Ovarian Stimulation Start Date" value={stimStart} initialFocusDate={ivfStart} minDate={ivfStart || undefined} onChange={setStimStart} optional />
-              <LabeledInput label="Stimulation Phase Details" value={stimNotes} onChangeText={setStimNotes} placeholder="Protocol / dosage notes" />
-              <LabeledInput label="Add Follicle Monitoring Record" value={follicleNote} onChangeText={setFollicleNote} placeholder="e.g., Right 6 follicles, Left 5 follicles" />
-              <LabeledInput label="Add Ultrasound & Blood Test Record" value={scanBloodNote} onChangeText={setScanBloodNote} placeholder="e.g., E2, LH, Endometrium 9mm" />
-              <LabeledInput label="Eggs Retrieved Count" value={eggsRetrieved} onChangeText={setEggsRetrieved} keyboardType="numeric" />
-              <LabeledInput label="Fertilization Updates" value={fertUpdates} onChangeText={setFertUpdates} placeholder="e.g., 8 mature eggs fertilized" />
-              <LabeledInput label="Add Embryo Development Record" value={embryoDevNote} onChangeText={setEmbryoDevNote} placeholder="e.g., 4 Day-5 blastocysts" />
-              <LabeledInput label="Embryos Frozen Count" value={embryosFrozen} onChangeText={setEmbryosFrozen} keyboardType="numeric" />
-              <LabeledInput label="Embryo Freezing Details" value={freezingDetails} onChangeText={setFreezingDetails} placeholder="Straw / vitrification notes" />
+              <DatePickerField label={t(lang, 'stimStartDate')} value={stimStart} initialFocusDate={ivfStart} minDate={ivfStart || undefined} onChange={setStimStart} optional />
+              <LabeledInput label={t(lang, 'stimPhaseDetails')} value={stimNotes} onChangeText={setStimNotes} />
+              <LabeledInput label={t(lang, 'follicleMonitoring')} value={follicleNote} onChangeText={setFollicleNote} />
+              <LabeledInput label={t(lang, 'scanBloodRecord')} value={scanBloodNote} onChangeText={setScanBloodNote} />
+              <LabeledInput label={t(lang, 'eggsRetrievedCount')} value={eggsRetrieved} onChangeText={setEggsRetrieved} keyboardType="numeric" />
+              <LabeledInput label={t(lang, 'fertilizationUpdates')} value={fertUpdates} onChangeText={setFertUpdates} />
+              <LabeledInput label={t(lang, 'embryoDevRecord')} value={embryoDevNote} onChangeText={setEmbryoDevNote} />
+              <LabeledInput label={t(lang, 'embryosFrozenCount')} value={embryosFrozen} onChangeText={setEmbryosFrozen} keyboardType="numeric" />
+              <LabeledInput label={t(lang, 'embryoFreezingDetails')} value={freezingDetails} onChangeText={setFreezingDetails} />
             </CollapsibleSection>
 
-            <PrimaryButton label={editingIvfId ? 'Update IVF Record' : 'Save IVF Cycle'} onPress={saveIvfCycle} />
+            <PrimaryButton label={editingIvfId ? t(lang, 'updateIvfRecord') : t(lang, 'saveIvfCycle')} onPress={saveIvfCycle} />
           </Card>
 
           <Card>
-            <SectionTitle title="IVF Treatment History & Timeline" />
+            <SectionTitle title={t(lang, 'ivfHistoryTitle')} />
             {ivfCycles.length === 0 ? (
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
               ivfCycles.map((c) => (
                 <View key={c.id} style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>Start: {formatDate(c.startDate)} • {c.clinicName || 'Clinic'}</Text>
+                    <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
                     <TouchableOpacity onPress={() => loadIvfForEdit(c)}>
                       <Text style={styles.editLink}>{t(lang, 'edit')}</Text>
                     </TouchableOpacity>
                   </View>
-                  <Text style={styles.muted}>Dr. {c.doctorName || '—'} • Frozen: {c.embryosFrozen ?? '—'}</Text>
+                  <Text style={styles.muted}>Dr. {c.doctorName || '—'} • {t(lang, 'embryosFrozenCount')}: {c.embryosFrozen ?? '—'}</Text>
                   {(c.follicleRecords || []).map((fr: any, i: number) => (
-                    <Text key={`f-${i}`} style={styles.muted}>• Follicles ({formatDate(fr.date)}): {fr.summary}</Text>
+                    <Text key={`f-${i}`} style={styles.muted}>• {t(lang, 'follicleMonitoring')} ({formatDate(fr.date)}): {fr.summary}</Text>
                   ))}
                   {(c.ultrasoundBloodRecords || []).map((ur: any, i: number) => (
-                    <Text key={`u-${i}`} style={styles.muted}>• Scan/Lab ({formatDate(ur.date)}): {ur.result}</Text>
+                    <Text key={`u-${i}`} style={styles.muted}>• {t(lang, 'scanBloodRecord')} ({formatDate(ur.date)}): {ur.result}</Text>
                   ))}
                   <View style={{ marginTop: 8 }}>
                     {(c.timeline || []).map((step: any) => (
                       <View key={step.key} style={styles.stepRow}>
                         <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
-                        <Text style={styles.stepLabel}>{step.label}: {step.date ? formatDate(step.date) : 'Pending'}</Text>
+                        <Text style={styles.stepLabel}>{step.label}: {step.date ? formatDate(step.date) : t(lang, 'pendingLabel')}</Text>
                       </View>
                     ))}
                   </View>
@@ -394,7 +394,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['ivf', 'post_transfer']}
-            title="IVF Injections & Post-Transfer Medicines"
+            title={t(lang, 'ivfMedsTitle')}
           />
           <AppointmentsManager lang={lang} defaultType="IVF Specialist" onChanged={loadAll} />
         </>
@@ -405,12 +405,12 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
         <>
           {latestTransferCycle ? (
             <Card style={{ backgroundColor: '#F3FBFA' }}>
-              <SectionTitle title={t(lang, 'transferTimeline')} subtitle={`Clinic: ${latestTransferCycle.clinicName || '—'}`} />
+              <SectionTitle title={t(lang, 'transferTimeline')} subtitle={`${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName || '—'}`} />
               {(latestTransferCycle.timeline || []).map((step: any) => (
                 <View key={step.key} style={styles.stepRow}>
                   <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
                   <Text style={styles.stepLabel}>
-                    {step.label}: {step.date ? formatDate(step.date) : 'Pending'} {step.detail ? `(${step.detail})` : ''}
+                    {step.label}: {step.date ? formatDate(step.date) : t(lang, 'pendingLabel')} {step.detail ? `(${step.detail})` : ''}
                   </Text>
                 </View>
               ))}
@@ -418,9 +418,9 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           ) : null}
 
           <Card>
-            <SectionTitle title={t(lang, 'sub_transfer')} subtitle="Day 3 or Day 5 Fresh / Frozen Embryo Transfer" />
+            <SectionTitle title={t(lang, 'sub_transfer')} subtitle={`${t(lang, 'day3Embryo')} / ${t(lang, 'day5Embryo')}`} />
             <SelectDropdown
-              label="Transfer Type"
+              label={t(lang, 'transferTypeLabel')}
               value={transferType}
               options={[
                 { value: 'fresh', label: t(lang, 'freshTransfer') },
@@ -429,7 +429,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               onChange={(v) => setTransferType(v as 'fresh' | 'frozen')}
             />
             <SelectDropdown
-              label="Embryo Age Selection"
+              label={t(lang, 'embryoAgeLabel')}
               value={embryoAge}
               options={[
                 { value: 'day3', label: t(lang, 'day3Embryo') },
@@ -437,16 +437,16 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               ]}
               onChange={(v) => setEmbryoAge(v as 'day3' | 'day5')}
             />
-            <DatePickerField label="Embryo Transfer Date" value={transferDate} initialFocusDate={eggRetrievalDate || ivfStart} onChange={setTransferDate} optional />
-            <DatePickerField label={`${t(lang, 'betaHcgReminder')} Date`} value={betaHcgDate} initialFocusDate={transferDate || ivfStart} minDate={transferDate || undefined} onChange={setBetaHcgDate} optional />
+            <DatePickerField label={t(lang, 'embryoTransferDate')} value={transferDate} initialFocusDate={eggRetrievalDate || ivfStart} onChange={setTransferDate} optional />
+            <DatePickerField label={`${t(lang, 'betaHcgReminder')} (${t(lang, 'date')})`} value={betaHcgDate} initialFocusDate={transferDate || ivfStart} minDate={transferDate || undefined} onChange={setBetaHcgDate} optional />
 
             <CollapsibleSection
-              title="Advanced Transfer & Lab Details"
-              subtitle="Embryo grade, clinic notes & Beta-hCG result"
-              badgeText={`${[transferDetails, betaHcgResult].filter((x) => x.trim()).length} filled`}
+              title={t(lang, 'advTransferTitle')}
+              subtitle={t(lang, 'advTransferSub')}
+              badgeText={`${[transferDetails, betaHcgResult].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
             >
-              <LabeledInput label="Embryo Transfer Details" value={transferDetails} onChangeText={setTransferDetails} placeholder="Grade, number transferred, clinic notes" />
-              <LabeledInput label="Pregnancy Test / Beta-hCG Result" value={betaHcgResult} onChangeText={setBetaHcgResult} placeholder="e.g., Beta-hCG 245 mIU/mL (Positive)" />
+              <LabeledInput label={t(lang, 'embryoTransferDetails')} value={transferDetails} onChangeText={setTransferDetails} />
+              <LabeledInput label={t(lang, 'betaHcgResult')} value={betaHcgResult} onChangeText={setBetaHcgResult} />
             </CollapsibleSection>
 
             <PrimaryButton label={t(lang, 'save')} onPress={saveIvfCycle} />
@@ -455,7 +455,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['post_transfer', 'ivf']}
-            title="Post-Transfer Medicine Schedule"
+            title={t(lang, 'postTransferMedsTitle')}
           />
           <AppointmentsManager lang={lang} defaultType="Embryo Transfer" onChanged={loadAll} />
         </>
@@ -465,37 +465,37 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
       {sub === 'iui' ? (
         <>
           <Card>
-            <SectionTitle title={editingIuiId ? 'Edit IUI Cycle' : t(lang, 'sub_iui')} />
-            <DatePickerField label="IUI Treatment Start Date" value={iuiStart} onChange={setIuiStart} />
+            <SectionTitle title={editingIuiId ? t(lang, 'updateIuiCycle') : t(lang, 'sub_iui')} />
+            <DatePickerField label={t(lang, 'iuiStartDate')} value={iuiStart} onChange={setIuiStart} />
             <LabeledInput label={t(lang, 'clinicName')} value={iuiClinic} onChangeText={setIuiClinic} />
             <LabeledInput label={t(lang, 'doctorName')} value={iuiDoctor} onChangeText={setIuiDoctor} />
-            <DatePickerField label="IUI Procedure Date" value={iuiProcDate} initialFocusDate={triggerDate || iuiStart} minDate={iuiStart || undefined} onChange={setIuiProcDate} optional />
-            <DatePickerField label="Pregnancy Test Reminder Date" value={iuiTestDate} initialFocusDate={iuiProcDate || iuiStart} minDate={iuiProcDate || iuiStart || undefined} onChange={setIuiTestDate} optional />
+            <DatePickerField label={t(lang, 'iuiProcedureDate')} value={iuiProcDate} initialFocusDate={triggerDate || iuiStart} minDate={iuiStart || undefined} onChange={setIuiProcDate} optional />
+            <DatePickerField label={t(lang, 'pregTestRemDate')} value={iuiTestDate} initialFocusDate={iuiProcDate || iuiStart} minDate={iuiProcDate || iuiStart || undefined} onChange={setIuiTestDate} optional />
 
             <CollapsibleSection
-              title="Advanced Monitoring & Trigger Details"
-              subtitle="Follicle scan, LH surge, trigger shot & test outcome"
-              badgeText={`${[iuiFollicle, iuiOvulation, triggerDate, iuiTestResult].filter((x) => x.trim()).length} filled`}
+              title={t(lang, 'advIuiTitle')}
+              subtitle={t(lang, 'advIuiSub')}
+              badgeText={`${[iuiFollicle, iuiOvulation, triggerDate, iuiTestResult].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
             >
-              <LabeledInput label="Add Follicle Monitoring" value={iuiFollicle} onChangeText={setIuiFollicle} placeholder="e.g., Dominant follicle 18mm" />
-              <LabeledInput label="Add Ovulation Monitoring" value={iuiOvulation} onChangeText={setIuiOvulation} placeholder="LH surge / scan note" />
-              <DatePickerField label={`${t(lang, 'triggerInjection')} Date`} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} onChange={setTriggerDate} optional />
-              <TimePickerField label="Trigger Injection Time" value={triggerTime} onChange={setTriggerTime} />
-              <LabeledInput label="Pregnancy Test Result" value={iuiTestResult} onChangeText={setIuiTestResult} placeholder="Pending / Positive / Negative" />
+              <LabeledInput label={t(lang, 'follicleMonitoring')} value={iuiFollicle} onChangeText={setIuiFollicle} />
+              <LabeledInput label={t(lang, 'ovulationMonitoring')} value={iuiOvulation} onChangeText={setIuiOvulation} />
+              <DatePickerField label={t(lang, 'triggerInjectionDate')} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} onChange={setTriggerDate} optional />
+              <TimePickerField label={t(lang, 'triggerInjectionTime')} value={triggerTime} onChange={setTriggerTime} />
+              <LabeledInput label={t(lang, 'pregTestResult')} value={iuiTestResult} onChangeText={setIuiTestResult} />
             </CollapsibleSection>
 
-            <PrimaryButton label={editingIuiId ? 'Update IUI Cycle' : 'Save IUI Cycle'} onPress={saveIuiCycle} />
+            <PrimaryButton label={editingIuiId ? t(lang, 'updateIuiCycle') : t(lang, 'saveIuiCycle')} onPress={saveIuiCycle} />
           </Card>
 
           <Card>
-            <SectionTitle title="IUI Treatment History" />
+            <SectionTitle title={t(lang, 'iuiHistoryTitle')} />
             {iuiCycles.length === 0 ? (
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
               iuiCycles.map((c) => (
                 <View key={c.id} style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>Start: {formatDate(c.startDate)} • {c.clinicName || 'Clinic'}</Text>
+                    <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
                     <TouchableOpacity onPress={() => loadIuiForEdit(c)}>
                       <Text style={styles.editLink}>{t(lang, 'edit')}</Text>
                     </TouchableOpacity>
@@ -503,7 +503,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                   {(c.timeline || []).map((step: any) => (
                     <View key={step.key} style={styles.stepRow}>
                       <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
-                      <Text style={styles.stepLabel}>{step.label}: {step.date ? formatDateTime(step.date) : 'Pending'}</Text>
+                      <Text style={styles.stepLabel}>{step.label}: {step.date ? formatDateTime(step.date) : t(lang, 'pendingLabel')}</Text>
                     </View>
                   ))}
                 </View>
@@ -514,7 +514,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['iui']}
-            title="Post-IUI Medicine Reminders"
+            title={t(lang, 'postIuiMedsTitle')}
           />
           <AppointmentsManager lang={lang} defaultType="IUI Treatment" onChanged={loadAll} />
         </>
@@ -524,33 +524,33 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
       {sub === 'pregnancy' ? (
         <>
           <InfoNotice
-            text="All pregnancy dates, weeks, EDD, and weekly baby growth notes are general informational estimates. Always follow your obstetrician."
+            text={t(lang, 'pregDisclaimerNotice')}
             tone="pink"
           />
           {pregData?.activePregnancy ? (
             <>
               <Card style={{ backgroundColor: '#FFF6F8' }}>
                 <View style={styles.rowBetween}>
-                  <PillBadge label={`Trimester ${pregData.activePregnancy.progress.trimester}`} tone="pink" />
+                  <PillBadge label={`${pregData.activePregnancy.progress.trimester}`} tone="pink" />
                   <Text style={styles.bold}>{t(lang, 'eddLabel')}: {formatDate(pregData.activePregnancy.eddDate)}</Text>
                 </View>
                 <Text style={styles.bigPregTitle}>
-                  Week {pregData.activePregnancy.progress.gestationalWeek}, Day {pregData.activePregnancy.progress.gestationalDay}
+                  {t(lang, 'weekLabel')} {pregData.activePregnancy.progress.gestationalWeek}, {t(lang, 'dayLabel')} {pregData.activePregnancy.progress.gestationalDay}
                 </Text>
                 <View style={styles.progressTrack}>
                   <View style={[styles.progressFill, { width: `${pregData.activePregnancy.progress.progressPercent}%` }]} />
                 </View>
                 <Text style={styles.muted}>
-                  Baby size guide: {pregData.activePregnancy.progress.weeklyInfo.babySizeComparison} • {pregData.activePregnancy.progress.weeklyInfo.summary}
+                  {t(lang, 'babySizeGuide')}: {pregData.activePregnancy.progress.weeklyInfo.babySizeComparison} • {pregData.activePregnancy.progress.weeklyInfo.summary}
                 </Text>
                 <Text style={[styles.bold, { marginTop: 6, color: COLORS.pinkDeep }]}>
-                  Milestone: {pregData.activePregnancy.progress.weeklyInfo.milestone}
+                  {t(lang, 'milestonePrefix')}: {pregData.activePregnancy.progress.weeklyInfo.milestone}
                 </Text>
               </Card>
 
               {/* Visual 40-Week Pregnancy Timeline */}
               <Card>
-                <SectionTitle title={t(lang, 'weeklyTimelineTitle')} subtitle="Informational guide across trimesters 1–3" />
+                <SectionTitle title={t(lang, 'weeklyTimelineTitle')} subtitle={t(lang, 'weeklyTimelineSub')} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     {(pregData.activePregnancy.progress.weeklyTimeline || []).map((wt: any) => {
@@ -563,7 +563,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                             isCurrent && { backgroundColor: '#FFF0F3', borderColor: COLORS.pinkDeep },
                           ]}
                         >
-                          <PillBadge label={`Week ${wt.week} • T${wt.trimester}`} tone={isCurrent ? 'pink' : 'teal'} />
+                          <PillBadge label={`${t(lang, 'weekLabel')} ${wt.week} • T${wt.trimester}`} tone={isCurrent ? 'pink' : 'teal'} />
                           <Text style={[styles.bold, { marginTop: 6 }]}>{wt.babySizeComparison}</Text>
                           <Text style={styles.muted}>{wt.milestone}</Text>
                         </View>
@@ -576,9 +576,9 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               {/* Pregnancy Milestones */}
               <Card>
                 <SectionTitle title={t(lang, 'pregnancyMilestonesTitle')} />
-                <LabeledInput label="Milestone Title" value={milestoneTitle} onChangeText={setMilestoneTitle} placeholder="e.g., First fetal movements felt" />
+                <LabeledInput label={t(lang, 'milestoneTitleLabel')} value={milestoneTitle} onChangeText={setMilestoneTitle} />
                 <LabeledInput label={t(lang, 'notes')} value={milestoneNotes} onChangeText={setMilestoneNotes} />
-                <PrimaryButton label="Save Milestone" onPress={addMilestoneLog} />
+                <PrimaryButton label={t(lang, 'saveMilestone')} onPress={addMilestoneLog} />
                 {(pregData.activePregnancy.milestones || []).map((m: any, idx: number) => (
                   <View key={idx} style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(m.date)} — {m.title}</Text>
@@ -588,24 +588,24 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               </Card>
 
               <Card>
-                <SectionTitle title="Mother's Health Record" />
-                <LabeledInput label="Weight (kg)" value={motherWeight} onChangeText={setMotherWeight} keyboardType="numeric" />
-                <LabeledInput label="Blood Pressure (e.g., 118/76)" value={motherBp} onChangeText={setMotherBp} />
-                <LabeledInput label="Blood Sugar (mg/dL)" value={motherSugar} onChangeText={setMotherSugar} />
-                <PrimaryButton label="Log Health Record" onPress={addMotherHealthLog} />
+                <SectionTitle title={t(lang, 'motherHealthTitle')} />
+                <LabeledInput label={t(lang, 'weightKgLabel')} value={motherWeight} onChangeText={setMotherWeight} keyboardType="numeric" />
+                <LabeledInput label={t(lang, 'bloodPressureLabel')} value={motherBp} onChangeText={setMotherBp} />
+                <LabeledInput label={t(lang, 'bloodSugarLabel')} value={motherSugar} onChangeText={setMotherSugar} />
+                <PrimaryButton label={t(lang, 'logHealthRecord')} onPress={addMotherHealthLog} />
                 {(pregData.activePregnancy.motherHealthRecords || []).map((r: any, idx: number) => (
                   <View key={idx} style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(r.date)}</Text>
-                    <Text style={styles.muted}>Wt: {r.weightKg || '—'} kg • BP: {r.bloodPressure || '—'} • Sugar: {r.bloodSugar || '—'}</Text>
+                    <Text style={styles.muted}>{t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}: {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}</Text>
                   </View>
                 ))}
               </Card>
 
               <Card>
-                <SectionTitle title="Ultrasound & Scan Records" />
-                <LabeledInput label="Scan Type (e.g., Dating, NT, TIFFA)" value={scanType} onChangeText={setScanType} />
-                <LabeledInput label="Findings / Notes" value={scanFindings} onChangeText={setScanFindings} multiline />
-                <PrimaryButton label="Save Scan Record" onPress={addUltrasoundLog} />
+                <SectionTitle title={t(lang, 'ultrasoundScansTitle')} />
+                <LabeledInput label={t(lang, 'scanTypeLabel')} value={scanType} onChangeText={setScanType} />
+                <LabeledInput label={t(lang, 'scanFindingsLabel')} value={scanFindings} onChangeText={setScanFindings} multiline />
+                <PrimaryButton label={t(lang, 'saveScanRecord')} onPress={addUltrasoundLog} />
                 {(pregData.activePregnancy.ultrasoundRecords || []).map((u: any, idx: number) => (
                   <View key={idx} style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(u.date)} — {u.scanType}</Text>
@@ -619,7 +619,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <Card>
             <SectionTitle title={t(lang, 'activatePregnancyMode')} />
             <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} />
-            <DatePickerField label="Pregnancy Confirmation / Start Date" value={pregStart} initialFocusDate={pregLmp} minDate={pregLmp || undefined} onChange={setPregStart} />
+            <DatePickerField label={t(lang, 'pregConfirmStartDate')} value={pregStart} initialFocusDate={pregLmp} minDate={pregLmp || undefined} onChange={setPregStart} />
             <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} />
           </Card>
 
@@ -629,10 +629,10 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               {pregData.history.map((hp: any) => (
                 <View key={hp.id} style={styles.listRow}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>LMP: {formatDate(hp.lmpDate)} • EDD: {formatDate(hp.eddDate)}</Text>
-                    <PillBadge label={hp.isActive ? 'ACTIVE' : hp.status.toUpperCase()} tone={hp.isActive ? 'pink' : 'teal'} />
+                    <Text style={styles.bold}>{t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}</Text>
+                    <PillBadge label={hp.isActive ? t(lang, 'activeBadge') : translateStatusLabel(lang, hp.status)} tone={hp.isActive ? 'pink' : 'teal'} />
                   </View>
-                  <Text style={styles.muted}>Week {hp.progress.gestationalWeek}, Day {hp.progress.gestationalDay}</Text>
+                  <Text style={styles.muted}>{t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}</Text>
                 </View>
               ))}
             </Card>
@@ -641,7 +641,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['pregnancy']}
-            title="Pregnancy Medicine Reminders"
+            title={t(lang, 'pregMedRemindersTitle')}
           />
           <AppointmentsManager lang={lang} defaultType="Pregnancy Checkups" onChanged={loadAll} />
         </>

@@ -1,4 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  formatLocalizedNotification,
+  type Language,
+} from '../i18n/translations';
 import { addDays, diffDays, getNowIstTime, getTodayIstDate, makeId } from './dateUtils';
 import {
   buildIuiTimeline,
@@ -157,6 +161,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   };
 
   const activeMeds = new Map(ud.medicines.filter((m) => m.status === 'active').map((m) => [m.id, m]));
+  const userLang: Language = ud.user?.language === 'hi' || ud.user?.language === 'mr' ? ud.user.language : 'en';
+  const idFmt = (v?: string | null) => String(v || '');
 
   for (const dose of ud.medicineDoses) {
     const med = activeMeds.get(dose.medicineId);
@@ -167,13 +173,24 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
       const dedupe = `med:${dose.id}:due`;
       if (!existingKeys.has(dedupe)) {
         existingKeys.add(dedupe);
+        const meta = {
+          kind: 'medicine_due',
+          medicineName: med.medicineName,
+          quantity: `${med.quantityValue} ${med.quantityUnit}`,
+          displayForm: med.displayForm,
+          scheduledTime: dose.scheduledTime,
+          foodInstruction: med.foodInstruction,
+          foodInstructionLabel: med.foodInstructionLabel,
+        };
+        const loc = formatLocalizedNotification({ meta }, userLang, idFmt, idFmt);
         ud.notifications.unshift({
           id: makeId(),
           category: 'medicine',
           ref_id: med.id,
           dedupeKey: dedupe,
-          title: `Medicine Reminder: ${med.medicineName}`,
-          body: `${med.quantityValue} ${med.quantityUnit} (${med.displayForm}) • ${dose.scheduledTime} • ${med.foodInstructionLabel}`,
+          title: loc.title,
+          body: loc.body,
+          meta,
           status: 'sent',
           created_at: nowIso,
         });
@@ -186,13 +203,22 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
         const fKey = `med:${dose.id}:followup`;
         if (!existingKeys.has(fKey)) {
           existingKeys.add(fKey);
+          const meta = {
+            kind: 'medicine_followup',
+            medicineName: med.medicineName,
+            scheduledTime: dose.scheduledTime,
+            foodInstruction: med.foodInstruction,
+            foodInstructionLabel: med.foodInstructionLabel,
+          };
+          const loc = formatLocalizedNotification({ meta }, userLang, idFmt, idFmt);
           ud.notifications.unshift({
             id: makeId(),
             category: 'medicine',
             ref_id: med.id,
             dedupeKey: fKey,
-            title: `Unconfirmed Dose: ${med.medicineName}`,
-            body: `Scheduled at ${dose.scheduledTime} (${med.foodInstructionLabel}). Tap Taken, Snooze, or Skip. Never double dose.`,
+            title: loc.title,
+            body: loc.body,
+            meta,
             status: 'sent',
             created_at: nowIso,
           });
@@ -213,14 +239,23 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
       const dedupe = `appt:${appt.id}:d${daysUntil}`;
       if (!existingKeys.has(dedupe)) {
         existingKeys.add(dedupe);
-        const label = daysUntil === 0 ? 'Today' : `In ${daysUntil} day${daysUntil > 1 ? 's' : ''}`;
+        const meta = {
+          kind: 'appointment',
+          daysUntil,
+          doctorName: appt.doctorName,
+          appointmentType: appt.appointmentType,
+          appointmentDate: appt.appointmentDate,
+          appointmentTime: appt.appointmentTime,
+        };
+        const loc = formatLocalizedNotification({ meta }, userLang, idFmt, idFmt);
         ud.notifications.unshift({
           id: makeId(),
           category: 'appointment',
           ref_id: appt.id,
           dedupeKey: dedupe,
-          title: `Doctor Appointment (${label}): Dr. ${appt.doctorName}`,
-          body: `${appt.appointmentType} on ${appt.appointmentDate} at ${appt.appointmentTime}`,
+          title: loc.title,
+          body: loc.body,
+          meta,
           status: 'sent',
           created_at: nowIso,
         });
@@ -242,18 +277,22 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
       const dedupe = `vax:${v.id}:${kind}:${nowDate}`;
       if (!existingKeys.has(dedupe)) {
         existingKeys.add(dedupe);
+        const meta = {
+          kind: 'vaccination',
+          vaxKind: kind,
+          vaccineName: v.vaccineName,
+          childName: childNames.get(v.childId) || 'Child',
+          recommendedDate: v.recommendedDate,
+        };
+        const loc = formatLocalizedNotification({ meta }, userLang, idFmt, idFmt);
         ud.notifications.unshift({
           id: makeId(),
           category: 'vaccination',
           ref_id: v.id,
           dedupeKey: dedupe,
-          title:
-            kind === 'missed'
-              ? `Missed Vaccination Alert: ${v.vaccineName}`
-              : kind === 'due'
-              ? `Vaccination Due Today: ${v.vaccineName}`
-              : `Upcoming Vaccination: ${v.vaccineName}`,
-          body: `Child: ${childNames.get(v.childId) || 'Child'} • Recommended: ${v.recommendedDate}`,
+          title: loc.title,
+          body: loc.body,
+          meta,
           status: 'sent',
           created_at: nowIso,
         });
@@ -447,18 +486,21 @@ async function executeOfflineRequest<T = any>(
       }
       return count;
     };
+    if (body.fertilityProfile && (!ud.fertilityProfile || !ud.fertilityProfile.lmpDate)) {
+      ud.fertilityProfile = { ...body.fertilityProfile, updatedAt: now };
+    }
     const restoredCounts = {
       periodCycles: mergeById(ud.periodCycles, body.periodCycles),
       medicines: mergeById(ud.medicines, body.medicines),
       children: mergeById(ud.children, body.children),
       appointments: mergeById(ud.appointments, body.appointments),
+      pregnancies: mergeById(ud.pregnancies, body.pregnancies),
+      ivfCycles: mergeById(ud.ivfCycles, body.ivfCycles),
+      iuiCycles: mergeById(ud.iuiCycles, body.iuiCycles),
     };
     mergeById(ud.medicineDoses, body.medicineDoses);
     mergeById(ud.vaccineRecords, body.vaccineRecords);
     mergeById(ud.growthRecords, body.growthRecords);
-    mergeById(ud.ivfCycles, body.ivfCycles);
-    mergeById(ud.iuiCycles, body.iuiCycles);
-    mergeById(ud.pregnancies, body.pregnancies);
     await saveDb(db);
     return { ok: true, restoredCounts } as T;
   }

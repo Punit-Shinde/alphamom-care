@@ -18,7 +18,7 @@ import {
   PillBadge,
   SectionTitle,
 } from '../components/CommonUI';
-import { t, type Language } from '../i18n/translations';
+import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { scheduleMedicineLocalNotification, triggerWebOrFallbackToast } from '../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
@@ -30,11 +30,13 @@ export function DashboardScreen({
   user,
   onNavigateTab,
   onOpenMedicineSubTab,
+  onOpenPharmacy,
 }: {
   lang: Language;
   user: any;
   onNavigateTab: (tab: MainTab) => void;
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
+  onOpenPharmacy: () => void;
 }) {
   const [data, setData] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -138,13 +140,13 @@ export function DashboardScreen({
 
       {data?.ivfSummary ? (
         <Card style={{ backgroundColor: '#F3FBFA' }}>
-          <PillBadge label="Active IVF / Transfer Cycle" tone="info" />
+          <PillBadge label={t(lang, 'sub_ivf')} tone="info" />
           <Text style={styles.bigMetric}>
-            Clinic: {data.ivfSummary.clinic_name || 'Not set'} • Start: {formatDate(data.ivfSummary.start_date)}
+            {t(lang, 'clinicName')}: {data.ivfSummary.clinic_name || t(lang, 'pendingLabel')} • {t(lang, 'startDate')}: {formatDate(data.ivfSummary.start_date)}
           </Text>
           {data.ivfSummary.embryo_transfer_date ? (
             <Text style={styles.muted}>
-              Transfer: {formatDate(data.ivfSummary.embryo_transfer_date)} ({data.ivfSummary.embryo_age}) • Beta-hCG: {data.ivfSummary.beta_hcg_date ? formatDate(data.ivfSummary.beta_hcg_date) : 'TBD'}
+              {t(lang, 'sub_transfer')}: {formatDate(data.ivfSummary.embryo_transfer_date)} ({data.ivfSummary.embryo_age}) • {t(lang, 'betaHcgReminder')}: {data.ivfSummary.beta_hcg_date ? formatDate(data.ivfSummary.beta_hcg_date) : t(lang, 'pendingLabel')}
             </Text>
           ) : null}
         </Card>
@@ -152,9 +154,9 @@ export function DashboardScreen({
 
       {data?.iuiSummary ? (
         <Card style={{ backgroundColor: '#F3FBFA' }}>
-          <PillBadge label="Active IUI Cycle" tone="info" />
+          <PillBadge label={t(lang, 'sub_iui')} tone="info" />
           <Text style={styles.bigMetric}>
-            Start: {formatDate(data.iuiSummary.start_date)} • Procedure: {data.iuiSummary.iui_procedure_date ? formatDate(data.iuiSummary.iui_procedure_date) : 'Planned'}
+            {t(lang, 'startDate')}: {formatDate(data.iuiSummary.start_date)} • {t(lang, 'iuiProcedureDate')}: {data.iuiSummary.iui_procedure_date ? formatDate(data.iuiSummary.iui_procedure_date) : t(lang, 'pendingLabel')}
           </Text>
         </Card>
       ) : null}
@@ -196,7 +198,7 @@ export function DashboardScreen({
           <Text style={styles.moduleDesc}>{t(lang, 'mod_fertility_desc')}</Text>
         </View>
         <View style={[styles.openPill, { backgroundColor: COLORS.lavenderDeep }]}>
-          <Text style={styles.openPillTxt}>Open →</Text>
+          <Text style={styles.openPillTxt}>{t(lang, 'openBtn')} →</Text>
         </View>
       </TouchableOpacity>
 
@@ -210,7 +212,7 @@ export function DashboardScreen({
           <Image source={ILLUSTRATIONS.pregnancy} style={styles.tileIllus} resizeMode="cover" />
           <Text style={styles.tileTitle} numberOfLines={2}>{t(lang, 'mod_pregnancy')}</Text>
           <View style={[styles.openPillSmall, { backgroundColor: COLORS.pinkDeep }]}>
-            <Text style={styles.openPillTxt}>Open →</Text>
+            <Text style={styles.openPillTxt}>{t(lang, 'openBtn')} →</Text>
           </View>
         </TouchableOpacity>
 
@@ -222,7 +224,7 @@ export function DashboardScreen({
           <Image source={ILLUSTRATIONS.medicine} style={styles.tileIllus} resizeMode="cover" />
           <Text style={styles.tileTitle} numberOfLines={2}>{t(lang, 'mod_medicines')}</Text>
           <View style={[styles.openPillSmall, { backgroundColor: COLORS.deepTeal }]}>
-            <Text style={styles.openPillTxt}>Open →</Text>
+            <Text style={styles.openPillTxt}>{t(lang, 'openBtn')} →</Text>
           </View>
         </TouchableOpacity>
 
@@ -234,10 +236,26 @@ export function DashboardScreen({
           <Image source={ILLUSTRATIONS.childCare} style={styles.tileIllus} resizeMode="cover" />
           <Text style={styles.tileTitle} numberOfLines={2}>{t(lang, 'mod_children')}</Text>
           <View style={[styles.openPillSmall, { backgroundColor: COLORS.peachDeep }]}>
-            <Text style={styles.openPillTxt}>Open →</Text>
+            <Text style={styles.openPillTxt}>{t(lang, 'openBtn')} →</Text>
           </View>
         </TouchableOpacity>
       </View>
+
+      {/* Pharmacy Partner Banner inside Core Modules */}
+      <TouchableOpacity
+        activeOpacity={0.86}
+        style={[styles.featuredModule, { backgroundColor: '#F2FBF9', borderColor: COLORS.aquaBorder }]}
+        onPress={onOpenPharmacy}
+      >
+        <Image source={ILLUSTRATIONS.pharmacy} style={styles.featuredIllus} resizeMode="cover" />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.moduleTitle}>{t(lang, 'yourPharmacyTitle')} • S.K. Pharma</Text>
+          <Text style={styles.moduleDesc}>{t(lang, 'yourPharmacySub')}</Text>
+        </View>
+        <View style={[styles.openPill, { backgroundColor: COLORS.deepTeal }]}>
+          <Text style={styles.openPillTxt}>{t(lang, 'openBtn')} →</Text>
+        </View>
+      </TouchableOpacity>
 
       {/* Visual Medicine Status Counters */}
       <View style={styles.statsRow}>
@@ -302,7 +320,7 @@ export function DashboardScreen({
           <Image source={ILLUSTRATIONS.medicine} style={styles.smallThumb} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>{t(lang, 'todaysMedicines')}</Text>
-            <Text style={styles.muted}>Tap Taken, Snooze, or Skip</Text>
+            <Text style={styles.muted}>{t(lang, 'tapTakenSnoozeSkip')}</Text>
           </View>
         </View>
         {(data?.todaysMedicines || []).length === 0 ? (
@@ -315,7 +333,7 @@ export function DashboardScreen({
                   {d.medicineName} • {d.quantity} ({d.form})
                 </Text>
                 <Text style={styles.doseMeta}>
-                  {formatTime(d.scheduledTime)} • {d.foodInstructionLabel} • Status: {d.status.toUpperCase()}
+                  {formatTime(d.scheduledTime)} • {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)} • {t(lang, 'status')}: {translateStatusLabel(lang, d.status)}
                 </Text>
               </View>
               {d.status === 'pending' || d.status === 'snoozed' ? (
@@ -342,7 +360,7 @@ export function DashboardScreen({
           <Image source={ILLUSTRATIONS.childCare} style={styles.smallThumb} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>{t(lang, 'upcomingVaccinations')}</Text>
-            <Text style={styles.muted}>MoHFW & Pediatric Schedule</Text>
+            <Text style={styles.muted}>{t(lang, 'mohfwScheduleSub')}</Text>
           </View>
         </View>
         {(data?.upcomingVaccinations || []).length === 0 ? (
@@ -353,11 +371,11 @@ export function DashboardScreen({
               <View style={{ flex: 1 }}>
                 <Text style={styles.doseTitle}>{v.vaccineName} ({v.childName})</Text>
                 <Text style={styles.doseMeta}>
-                  Due: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel}) • {v.sourceType === 'government' ? 'Gov NIS' : 'Custom'}
+                  {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel}) • {v.sourceType === 'government' ? t(lang, 'badgeGovNis') : t(lang, 'badgeCustom')}
                 </Text>
               </View>
               <PillBadge
-                label={v.status.toUpperCase()}
+                label={translateStatusLabel(lang, v.status)}
                 tone={v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
               />
             </View>
@@ -378,8 +396,8 @@ export function DashboardScreen({
           <Ionicons name="shield-checkmark" size={20} color={PALETTE.success.dark} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.privacyTitle}>Your Data is Safe</Text>
-          <Text style={styles.muted}>100% On-Device Encrypted & DPDP Compliant</Text>
+          <Text style={styles.privacyTitle}>{t(lang, 'yourDataSafe')}</Text>
+          <Text style={styles.muted}>{t(lang, 'onDeviceSafeSub')}</Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={PALETTE.grey[500]} />
       </TouchableOpacity>
@@ -397,7 +415,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     borderWidth: 1,
     borderColor: COLORS.lightPink,
-    ...SHADOWS.card,
+    ...SHADOWS.z12,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroIllus: {
@@ -438,7 +456,7 @@ const styles = StyleSheet.create({
     padding: 13,
     borderWidth: 1,
     marginBottom: 10,
-    ...SHADOWS.z4,
+    ...SHADOWS.z12,
   },
   featuredIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF' },
   moduleTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink },
@@ -453,7 +471,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderWidth: 1,
     alignItems: 'center',
-    ...SHADOWS.z4,
+    ...SHADOWS.z12,
   },
   tileIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF', marginBottom: 8 },
   tileTitle: {
@@ -518,7 +536,7 @@ const styles = StyleSheet.create({
     padding: 13,
     borderWidth: 1,
     borderColor: PALETTE.success.lighter,
-    ...SHADOWS.z1,
+    ...SHADOWS.z12,
   },
   privacyIconBox: {
     width: 36,

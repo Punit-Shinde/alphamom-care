@@ -25,7 +25,7 @@
     "android": {
       "package": "com.alphamomcare.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E1F5F2",
+        "backgroundColor": "#D8EFEC",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -48,7 +48,7 @@
         "expo-notifications",
         {
           "icon": "./assets/icon.png",
-          "color": "#5BB5B5"
+          "color": "#2B8E97"
         }
       ],
       [
@@ -59,7 +59,8 @@
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-sharing"
     ],
     "extra": {
       "eas": {
