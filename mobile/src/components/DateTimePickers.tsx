@@ -10,8 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { COLORS, RADII, SHADOW } from '../theme';
-import { PrimaryButton } from './CommonUI';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
+import { OutlinedPickerField, PrimaryButton } from './CommonUI';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -94,6 +94,13 @@ export function CalendarPickerModal({
   for (let d = 1; d <= daysInMonth; d++) {
     cells.push({ day: d, iso: toIsoDate(viewYear, viewMonth, d) });
   }
+  while (cells.length % 7 !== 0) {
+    cells.push({ day: null, iso: null });
+  }
+  const weekRows: Array<Array<{ day: number | null; iso: string | null }>> = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    weekRows.push(cells.slice(i, i + 7));
+  }
 
   const currentYear = new Date().getFullYear();
   const years = useMemo(() => {
@@ -171,42 +178,49 @@ export function CalendarPickerModal({
                 ))}
               </View>
               <View style={styles.dayGrid}>
-                {cells.map((cell, idx) => {
-                  if (!cell.day || !cell.iso) {
-                    return <View key={`e-${idx}`} style={styles.dayCell} />;
-                  }
-                  const selected = cell.iso === value;
-                  const isToday = cell.iso === todayIso;
-                  const isAnchor = Boolean(initialFocusDate && cell.iso === initialFocusDate && !selected);
-                  const disabled = Boolean(minDate && cell.iso < minDate);
-                  return (
-                    <TouchableOpacity
-                      key={cell.iso}
-                      disabled={disabled}
-                      onPress={() => {
-                        onSelect(cell.iso!);
-                        onClose();
-                      }}
-                      style={[
-                        styles.dayCell,
-                        isAnchor && { backgroundColor: COLORS.softAqua },
-                        isToday && !selected && styles.dayCellToday,
-                        selected && styles.dayCellSelected,
-                        disabled && { opacity: 0.35 },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.dayTxt,
-                          (isToday || isAnchor) && !selected && { color: COLORS.deepTeal, fontWeight: '800' },
-                          selected && styles.dayTxtSelected,
-                        ]}
-                      >
-                        {cell.day}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+                {weekRows.map((row, rIdx) => (
+                  <View key={`row-${rIdx}`} style={styles.dayWeekRow}>
+                    {row.map((cell, cIdx) => {
+                      if (!cell.day || !cell.iso) {
+                        return <View key={`e-${rIdx}-${cIdx}`} style={styles.dayCellSlot} />;
+                      }
+                      const selected = cell.iso === value;
+                      const isToday = cell.iso === todayIso;
+                      const isAnchor = Boolean(initialFocusDate && cell.iso === initialFocusDate && !selected);
+                      const disabled = Boolean(minDate && cell.iso < minDate);
+                      return (
+                        <TouchableOpacity
+                          key={cell.iso}
+                          disabled={disabled}
+                          onPress={() => {
+                            onSelect(cell.iso!);
+                            onClose();
+                          }}
+                          style={[styles.dayCellSlot, disabled && { opacity: 0.35 }]}
+                        >
+                          <View
+                            style={[
+                              styles.dayBadge,
+                              isAnchor && { backgroundColor: COLORS.softAqua },
+                              isToday && !selected && styles.dayCellToday,
+                              selected && styles.dayCellSelected,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.dayTxt,
+                                (isToday || isAnchor) && !selected && { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.bold },
+                                selected && styles.dayTxtSelected,
+                              ]}
+                            >
+                              {cell.day}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ))}
               </View>
             </>
           )}
@@ -253,7 +267,6 @@ export function DatePickerField({
   onChange,
   initialFocusDate,
   minDate,
-  placeholder,
   optional,
   error,
   style,
@@ -268,37 +281,22 @@ export function DatePickerField({
   error?: string;
   style?: ViewStyle;
 }) {
-  const { dateFormat, formatDate } = useDateTimePrefs();
+  const { formatDate } = useDateTimePrefs();
   const [open, setOpen] = useState(false);
 
   const display = value ? formatDate(value) : '';
-  const fallbackPlaceholder = placeholder || dateFormat;
 
   return (
-    <View style={[{ marginBottom: 12 }, style]}>
-      <Text style={[styles.fieldLabel, error ? styles.fieldLabelError : null]}>{label}</Text>
-      <TouchableOpacity
-        activeOpacity={0.75}
+    <>
+      <OutlinedPickerField
+        label={label}
+        value={display}
+        icon="calendar-outline"
+        error={error}
         onPress={() => setOpen(true)}
-        style={[styles.pickerBox, error ? styles.pickerBoxError : null]}
-      >
-        <Text style={[styles.pickerText, !display && styles.placeholderText]}>
-          {display || fallbackPlaceholder}
-        </Text>
-        <View style={styles.iconRow}>
-          {optional && value ? (
-            <TouchableOpacity
-              onPress={() => onChange('')}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ marginRight: 6 }}
-            >
-              <Ionicons name="close-circle" size={18} color={COLORS.inkMuted} />
-            </TouchableOpacity>
-          ) : null}
-          <Ionicons name="calendar-outline" size={20} color={error ? COLORS.danger : COLORS.deepTeal} />
-        </View>
-      </TouchableOpacity>
-      {error ? <Text style={styles.fieldErrorText}>{error}</Text> : null}
+        onClear={optional && value ? () => onChange('') : undefined}
+        style={style}
+      />
 
       <CalendarPickerModal
         visible={open}
@@ -310,7 +308,7 @@ export function DatePickerField({
         onSelect={onChange}
         onClose={() => setOpen(false)}
       />
-    </View>
+    </>
   );
 }
 
@@ -617,7 +615,6 @@ export function TimePickerField({
   label,
   value,
   onChange,
-  placeholder,
   error,
   style,
 }: {
@@ -628,26 +625,21 @@ export function TimePickerField({
   error?: string;
   style?: ViewStyle;
 }) {
-  const { timeFormat, formatTime } = useDateTimePrefs();
+  const { formatTime } = useDateTimePrefs();
   const [open, setOpen] = useState(false);
 
   const display = value ? formatTime(value) : '';
-  const fallbackPlaceholder = placeholder || (timeFormat === '12h' ? '09:00 AM' : '09:00');
 
   return (
-    <View style={[{ marginBottom: 12 }, style]}>
-      <Text style={[styles.fieldLabel, error ? styles.fieldLabelError : null]}>{label}</Text>
-      <TouchableOpacity
-        activeOpacity={0.75}
+    <>
+      <OutlinedPickerField
+        label={label}
+        value={display}
+        icon="time-outline"
+        error={error}
         onPress={() => setOpen(true)}
-        style={[styles.pickerBox, error ? styles.pickerBoxError : null]}
-      >
-        <Text style={[styles.pickerText, !display && styles.placeholderText]}>
-          {display || fallbackPlaceholder}
-        </Text>
-        <Ionicons name="time-outline" size={20} color={error ? COLORS.danger : COLORS.deepTeal} />
-      </TouchableOpacity>
-      {error ? <Text style={styles.fieldErrorText}>{error}</Text> : null}
+        style={style}
+      />
 
       <ClockPickerModal
         visible={open}
@@ -656,7 +648,7 @@ export function TimePickerField({
         onSelect={onChange}
         onClose={() => setOpen(false)}
       />
-    </View>
+    </>
   );
 }
 
@@ -707,7 +699,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(30,52,59,0.52)',
+    backgroundColor: 'rgba(20,26,33,0.52)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 18,
@@ -719,8 +711,8 @@ const styles = StyleSheet.create({
     borderRadius: RADII.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOW,
+    borderColor: PALETTE.grey[200],
+    ...SHADOWS.dialog,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -798,13 +790,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.inkMuted,
   },
-  dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dayCell: {
-    width: '14.28%',
-    aspectRatio: 1,
+  dayGrid: { gap: 4 },
+  dayWeekRow: { flexDirection: 'row', alignItems: 'center' },
+  dayCellSlot: {
+    flex: 1,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 999,
+  },
+  dayBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dayCellToday: {
     borderWidth: 1.5,
@@ -814,13 +813,17 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.deepTeal,
   },
   dayTxt: {
+    fontFamily: FONT_FAMILY.semiBold,
     fontSize: 13.5,
-    fontWeight: '600',
+    lineHeight: 18,
     color: COLORS.ink,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   dayTxtSelected: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontFamily: FONT_FAMILY.bold,
   },
   modalActions: {
     flexDirection: 'row',

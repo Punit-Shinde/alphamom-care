@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,8 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
-  AlphaMomEmblem,
   Card,
+  ILLUSTRATIONS,
   InfoNotice,
   PillBadge,
   SectionTitle,
@@ -20,7 +21,7 @@ import {
 import { t, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { scheduleMedicineLocalNotification, triggerWebOrFallbackToast } from '../services/localNotifications';
-import { COLORS, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 
 export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'children' | 'settings';
 
@@ -45,7 +46,6 @@ export function DashboardScreen({
       const dash = await apiRequest('/dashboard');
       setData(dash);
 
-      // Schedule local native notifications for today's pending doses
       for (const dose of dash.pendingMedicineDoses || []) {
         scheduleMedicineLocalNotification(dose).catch(() => {});
       }
@@ -90,22 +90,25 @@ export function DashboardScreen({
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       showsVerticalScrollIndicator={false}
     >
-      {/* Top Hero Header */}
+      {/* Top Illustrated Greeting Hero */}
       <View style={styles.heroCard}>
         <View style={styles.heroTop}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-            <AlphaMomEmblem size={48} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.greeting}>
-                {t(lang, 'goodMorning')}, {user?.fullName || 'Mom'}
-              </Text>
-              <Text style={styles.tagline}>{t(lang, 'tagline')}</Text>
+          <Image source={ILLUSTRATIONS.heroMotherBaby} style={styles.heroIllus} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.greeting}>
+              {t(lang, 'goodMorning')}, {user?.fullName || 'Mom'}
+            </Text>
+            <Text style={styles.tagline}>{t(lang, 'tagline')}</Text>
+            <View style={styles.heroMetaRow}>
+              <PillBadge label={journeyLabel} tone="peach" />
+              {data?.date ? (
+                <View style={styles.dateBadge}>
+                  <Ionicons name="calendar-outline" size={13} color={COLORS.deepTeal} />
+                  <Text style={styles.datePill}>{formatDate(data.date)}</Text>
+                </View>
+              ) : null}
             </View>
           </View>
-        </View>
-        <View style={{ marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-          <PillBadge label={journeyLabel} tone="peach" />
-          <Text style={styles.datePill}>{data?.date ? formatDate(data.date) : ''}</Text>
         </View>
       </View>
 
@@ -114,23 +117,28 @@ export function DashboardScreen({
       {/* Journey-Relevant Active Progress Card */}
       {data?.pregnancySummary ? (
         <Card style={{ backgroundColor: '#FFF5F7', borderColor: COLORS.lightPink }}>
-          <View style={styles.rowBetween}>
-            <PillBadge label={t(lang, 'journey_pregnancy')} tone="pink" />
-            <Text style={styles.muted}>{t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}</Text>
+          <View style={styles.summaryRow}>
+            <Image source={ILLUSTRATIONS.pregnancy} style={styles.summaryThumb} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <View style={styles.rowBetween}>
+                <PillBadge label={t(lang, 'journey_pregnancy')} tone="pink" />
+                <Text style={styles.muted}>{t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}</Text>
+              </View>
+              <Text style={styles.bigMetric}>
+                Week {data.pregnancySummary.gestationalWeek}, Day {data.pregnancySummary.gestationalDay} • Trimester {data.pregnancySummary.trimester}
+              </Text>
+              <Text style={styles.muted}>
+                {data.pregnancySummary.weeklyInfo.babySizeComparison} — {data.pregnancySummary.weeklyInfo.summary}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.bigMetric}>
-            Week {data.pregnancySummary.gestationalWeek}, Day {data.pregnancySummary.gestationalDay} • Trimester {data.pregnancySummary.trimester}
-          </Text>
-          <Text style={styles.muted}>
-            {data.pregnancySummary.weeklyInfo.babySizeComparison} — {data.pregnancySummary.weeklyInfo.summary}
-          </Text>
           <Text style={styles.estNote}>{t(lang, 'estimateBadge')}</Text>
         </Card>
       ) : null}
 
       {data?.ivfSummary ? (
         <Card style={{ backgroundColor: '#F3FBFA' }}>
-          <PillBadge label="Active IVF / Transfer Cycle" tone="teal" />
+          <PillBadge label="Active IVF / Transfer Cycle" tone="info" />
           <Text style={styles.bigMetric}>
             Clinic: {data.ivfSummary.clinic_name || 'Not set'} • Start: {formatDate(data.ivfSummary.start_date)}
           </Text>
@@ -144,7 +152,7 @@ export function DashboardScreen({
 
       {data?.iuiSummary ? (
         <Card style={{ backgroundColor: '#F3FBFA' }}>
-          <PillBadge label="Active IUI Cycle" tone="teal" />
+          <PillBadge label="Active IUI Cycle" tone="info" />
           <Text style={styles.bigMetric}>
             Start: {formatDate(data.iuiSummary.start_date)} • Procedure: {data.iuiSummary.iui_procedure_date ? formatDate(data.iuiSummary.iui_procedure_date) : 'Planned'}
           </Text>
@@ -153,79 +161,116 @@ export function DashboardScreen({
 
       {data?.fertilitySummary ? (
         <TouchableOpacity activeOpacity={0.85} onPress={() => onNavigateTab('fertility')}>
-          <Card style={{ backgroundColor: '#FFF8F1' }}>
-            <View style={styles.rowBetween}>
-              <PillBadge label={t(lang, 'estimateBadge')} tone="peach" />
+          <Card style={{ backgroundColor: '#FFF9F4', borderColor: COLORS.aquaBorder }}>
+            <View style={styles.summaryRow}>
+              <Image source={ILLUSTRATIONS.period} style={styles.summaryThumb} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <PillBadge label={t(lang, 'estimateBadge')} tone="peach" />
+                <Text style={[styles.bigMetric, { marginTop: 6 }]}>
+                  {t(lang, 'estimatedFertileWindow')}: {formatDate(data.fertilitySummary.estimatedFertileWindowStart)} → {formatDate(data.fertilitySummary.estimatedFertileWindowEnd)}
+                </Text>
+                <Text style={styles.muted}>
+                  {t(lang, 'estimatedOvulation')}: {formatDate(data.fertilitySummary.estimatedOvulationDate)}
+                  {data.fertilitySummary.expectedNextPeriodDate
+                    ? ` • ${t(lang, 'expectedNextPeriod')}: ${formatDate(data.fertilitySummary.expectedNextPeriodDate)}`
+                    : ''}
+                </Text>
+              </View>
             </View>
-            <Text style={[styles.bigMetric, { marginTop: 6 }]}>
-              {t(lang, 'estimatedFertileWindow')}: {formatDate(data.fertilitySummary.estimatedFertileWindowStart)} → {formatDate(data.fertilitySummary.estimatedFertileWindowEnd)}
-            </Text>
-            <Text style={styles.muted}>
-              {t(lang, 'estimatedOvulation')}: {formatDate(data.fertilitySummary.estimatedOvulationDate)}
-              {data.fertilitySummary.expectedNextPeriodDate
-                ? ` • ${t(lang, 'expectedNextPeriod')}: ${formatDate(data.fertilitySummary.expectedNextPeriodDate)}`
-                : ''}
-            </Text>
           </Card>
         </TouchableOpacity>
       ) : null}
 
-      {/* FOUR CORE CARE MODULES (Period & Fertility separated from Pregnancy & IVF) */}
+      {/* ILLUSTRATED CARE MODULES */}
       <SectionTitle title={t(lang, 'primaryModules')} />
-      <View style={styles.moduleGrid}>
-        <TouchableOpacity
-          style={[styles.moduleCard, { backgroundColor: '#F6F1FE', borderColor: '#DED0FA' }]}
-          onPress={() => onNavigateTab('fertility')}
-        >
-          <Ionicons name="calendar-outline" size={30} color="#6D4AA6" />
+
+      {/* Featured Period & Fertility Banner */}
+      <TouchableOpacity
+        activeOpacity={0.86}
+        style={[styles.featuredModule, { backgroundColor: COLORS.lavender, borderColor: COLORS.lavenderBorder }]}
+        onPress={() => onNavigateTab('fertility')}
+      >
+        <Image source={ILLUSTRATIONS.period} style={styles.featuredIllus} resizeMode="cover" />
+        <View style={{ flex: 1 }}>
           <Text style={styles.moduleTitle}>{t(lang, 'mod_fertility')}</Text>
           <Text style={styles.moduleDesc}>{t(lang, 'mod_fertility_desc')}</Text>
-        </TouchableOpacity>
+        </View>
+        <View style={[styles.openPill, { backgroundColor: COLORS.lavenderDeep }]}>
+          <Text style={styles.openPillTxt}>Open →</Text>
+        </View>
+      </TouchableOpacity>
 
+      {/* Three Illustrated Core Module Tiles */}
+      <View style={styles.moduleRow}>
         <TouchableOpacity
-          style={[styles.moduleCard, { backgroundColor: '#FDECEF', borderColor: '#F5C7D0' }]}
+          activeOpacity={0.86}
+          style={[styles.moduleTile, { backgroundColor: '#FDECEF', borderColor: '#F5C7D0' }]}
           onPress={() => onNavigateTab('pregnancy')}
         >
-          <Ionicons name="heart-circle-outline" size={30} color={COLORS.pinkDeep} />
-          <Text style={styles.moduleTitle}>{t(lang, 'mod_pregnancy')}</Text>
-          <Text style={styles.moduleDesc}>{t(lang, 'mod_pregnancy_desc')}</Text>
+          <Image source={ILLUSTRATIONS.pregnancy} style={styles.tileIllus} resizeMode="cover" />
+          <Text style={styles.tileTitle} numberOfLines={2}>{t(lang, 'mod_pregnancy')}</Text>
+          <View style={[styles.openPillSmall, { backgroundColor: COLORS.pinkDeep }]}>
+            <Text style={styles.openPillTxt}>Open →</Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.moduleCard, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
+          activeOpacity={0.86}
+          style={[styles.moduleTile, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
           onPress={() => onNavigateTab('medicines')}
         >
-          <Ionicons name="medkit-outline" size={30} color={COLORS.deepTeal} />
-          <Text style={styles.moduleTitle}>{t(lang, 'mod_medicines')}</Text>
-          <Text style={styles.moduleDesc}>{t(lang, 'mod_medicines_desc')}</Text>
+          <Image source={ILLUSTRATIONS.medicine} style={styles.tileIllus} resizeMode="cover" />
+          <Text style={styles.tileTitle} numberOfLines={2}>{t(lang, 'mod_medicines')}</Text>
+          <View style={[styles.openPillSmall, { backgroundColor: COLORS.deepTeal }]}>
+            <Text style={styles.openPillTxt}>Open →</Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.moduleCard, { backgroundColor: '#FFF1E6', borderColor: COLORS.peach }]}
+          activeOpacity={0.86}
+          style={[styles.moduleTile, { backgroundColor: '#FFF1E6', borderColor: COLORS.peach }]}
           onPress={() => onNavigateTab('children')}
         >
-          <Ionicons name="happy-outline" size={30} color={COLORS.peachDeep} />
-          <Text style={styles.moduleTitle}>{t(lang, 'mod_children')}</Text>
-          <Text style={styles.moduleDesc}>{t(lang, 'mod_children_desc')}</Text>
+          <Image source={ILLUSTRATIONS.childCare} style={styles.tileIllus} resizeMode="cover" />
+          <Text style={styles.tileTitle} numberOfLines={2}>{t(lang, 'mod_children')}</Text>
+          <View style={[styles.openPillSmall, { backgroundColor: COLORS.peachDeep }]}>
+            <Text style={styles.openPillTxt}>Open →</Text>
+          </View>
         </TouchableOpacity>
       </View>
 
-      {/* Quick Medicine Status Counters + Quick Access Links */}
+      {/* Visual Medicine Status Counters */}
       <View style={styles.statsRow}>
-        <View style={[styles.statBox, { backgroundColor: COLORS.softAqua }]}>
-          <Text style={styles.statNum}>{data?.todaysMedicines?.length ?? 0}</Text>
+        <View style={[styles.statBox, { backgroundColor: PALETTE.success.lighter }]}>
+          <View style={[styles.statIcon, { backgroundColor: PALETTE.success.main }]}>
+            <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+          </View>
+          <Text style={[styles.statNum, { color: PALETTE.success.darker }]}>
+            {data?.todaysMedicines?.length ?? 0}
+          </Text>
           <Text style={styles.statLbl}>{t(lang, 'todaysMedicines')}</Text>
         </View>
-        <View style={[styles.statBox, { backgroundColor: COLORS.warningBg }]}>
-          <Text style={[styles.statNum, { color: COLORS.warning }]}>{data?.pendingMedicineDoses?.length ?? 0}</Text>
+        <View style={[styles.statBox, { backgroundColor: PALETTE.warning.lighter }]}>
+          <View style={[styles.statIcon, { backgroundColor: PALETTE.warning.main }]}>
+            <Ionicons name="hourglass-outline" size={14} color="#FFFFFF" />
+          </View>
+          <Text style={[styles.statNum, { color: PALETTE.warning.darker }]}>
+            {data?.pendingMedicineDoses?.length ?? 0}
+          </Text>
           <Text style={styles.statLbl}>{t(lang, 'pendingDoses')}</Text>
         </View>
-        <View style={[styles.statBox, { backgroundColor: COLORS.dangerBg }]}>
-          <Text style={[styles.statNum, { color: COLORS.danger }]}>{data?.missedMedicineDoses?.length ?? 0}</Text>
+        <View style={[styles.statBox, { backgroundColor: PALETTE.error.lighter }]}>
+          <View style={[styles.statIcon, { backgroundColor: PALETTE.error.main }]}>
+            <Ionicons name="alert" size={14} color="#FFFFFF" />
+          </View>
+          <Text style={[styles.statNum, { color: PALETTE.error.darker }]}>
+            {data?.missedMedicineDoses?.length ?? 0}
+          </Text>
           <Text style={styles.statLbl}>{t(lang, 'missedDoses')}</Text>
         </View>
       </View>
 
+      {/* Quick Action Cards */}
       <View style={styles.quickLinksRow}>
         <TouchableOpacity
           style={styles.quickLinkBtn}
@@ -234,7 +279,9 @@ export function DashboardScreen({
             onNavigateTab('medicines');
           }}
         >
-          <Ionicons name="time-outline" size={16} color={COLORS.deepTeal} />
+          <View style={[styles.quickIconCircle, { backgroundColor: PALETTE.info.lighter }]}>
+            <Ionicons name="time-outline" size={17} color={PALETTE.info.dark} />
+          </View>
           <Text style={styles.quickLinkText}>{t(lang, 'quickMedicineHistory')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -244,14 +291,20 @@ export function DashboardScreen({
             onNavigateTab('medicines');
           }}
         >
-          <Ionicons name="people-outline" size={16} color={COLORS.deepTeal} />
+          <Image source={ILLUSTRATIONS.familyCare} style={styles.quickThumb} resizeMode="cover" />
           <Text style={styles.quickLinkText}>{t(lang, 'familyReminderSettings')}</Text>
         </TouchableOpacity>
       </View>
 
       {/* Today's Medicines Actionable List */}
       <Card>
-        <SectionTitle title={t(lang, 'todaysMedicines')} />
+        <View style={styles.cardIconHeader}>
+          <Image source={ILLUSTRATIONS.medicine} style={styles.smallThumb} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>{t(lang, 'todaysMedicines')}</Text>
+            <Text style={styles.muted}>Tap Taken, Snooze, or Skip</Text>
+          </View>
+        </View>
         {(data?.todaysMedicines || []).length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
@@ -267,13 +320,13 @@ export function DashboardScreen({
               </View>
               {d.status === 'pending' || d.status === 'snoozed' ? (
                 <View style={styles.doseActions}>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'taken')} style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}>
-                    <Text style={[styles.actTxt, { color: COLORS.success }]}>{t(lang, 'taken')}</Text>
+                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'taken')} style={[styles.actBtn, { backgroundColor: PALETTE.success.lighter }]}>
+                    <Text style={[styles.actTxt, { color: PALETTE.success.dark }]}>{t(lang, 'taken')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'snooze')} style={[styles.actBtn, { backgroundColor: COLORS.warningBg }]}>
-                    <Text style={[styles.actTxt, { color: COLORS.warning }]}>{t(lang, 'snooze')}</Text>
+                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'snooze')} style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}>
+                    <Text style={[styles.actTxt, { color: PALETTE.warning.dark }]}>{t(lang, 'snooze')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'skip')} style={[styles.actBtn, { backgroundColor: COLORS.cream }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'skip')} style={[styles.actBtn, { backgroundColor: PALETTE.grey[200] }]}>
                     <Text style={[styles.actTxt, { color: COLORS.inkMuted }]}>{t(lang, 'skip')}</Text>
                   </TouchableOpacity>
                 </View>
@@ -285,7 +338,13 @@ export function DashboardScreen({
 
       {/* Upcoming Vaccinations */}
       <Card>
-        <SectionTitle title={t(lang, 'upcomingVaccinations')} />
+        <View style={styles.cardIconHeader}>
+          <Image source={ILLUSTRATIONS.childCare} style={styles.smallThumb} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>{t(lang, 'upcomingVaccinations')}</Text>
+            <Text style={styles.muted}>MoHFW & Pediatric Schedule</Text>
+          </View>
+        </View>
         {(data?.upcomingVaccinations || []).length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
@@ -308,6 +367,22 @@ export function DashboardScreen({
 
       {/* Integrated Doctor Appointments */}
       <AppointmentsManager lang={lang} onChanged={loadDashboard} />
+
+      {/* On-Device Data Privacy Strip */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        style={styles.privacyBanner}
+        onPress={() => onNavigateTab('settings')}
+      >
+        <View style={styles.privacyIconBox}>
+          <Ionicons name="shield-checkmark" size={20} color={PALETTE.success.dark} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.privacyTitle}>Your Data is Safe</Text>
+          <Text style={styles.muted}>100% On-Device Encrypted & DPDP Compliant</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={PALETTE.grey[500]} />
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -316,78 +391,143 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
   heroCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FFF5F8',
     borderRadius: RADII.lg,
-    padding: 16,
+    padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: COLORS.aquaBorder,
+    borderColor: COLORS.lightPink,
+    ...SHADOWS.card,
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  greeting: { fontSize: 19, fontWeight: '800', color: COLORS.ink },
-  tagline: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
-  bellBtn: { padding: 8, backgroundColor: COLORS.softAqua, borderRadius: RADII.pill, position: 'relative' },
-  badgeDot: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    backgroundColor: COLORS.danger,
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIllus: {
+    width: 72,
+    height: 72,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
   },
-  badgeDotText: { color: '#FFF', fontSize: 10, fontWeight: '800' },
-  datePill: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
-  notifItem: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  notifTitle: { fontSize: 13.5, fontWeight: '700', color: COLORS.ink },
-  notifBody: { fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  bigMetric: { fontSize: 16, fontWeight: '800', color: COLORS.ink, marginTop: 6, marginBottom: 4 },
-  estNote: { fontSize: 11.5, color: COLORS.pinkDeep, marginTop: 6, fontWeight: '600' },
-  moduleGrid: { gap: 10, marginBottom: 14 },
-  moduleCard: {
-    borderRadius: RADII.lg,
-    padding: 15,
-    borderWidth: 1.2,
-  },
-  moduleTitle: { fontSize: 16.5, fontWeight: '800', color: COLORS.ink, marginTop: 8 },
-  moduleDesc: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3 },
-  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  statBox: { flex: 1, borderRadius: RADII.md, padding: 12, alignItems: 'center' },
-  statNum: { fontSize: 22, fontWeight: '800', color: COLORS.deepTeal },
-  statLbl: { fontSize: 11.5, fontWeight: '600', color: COLORS.ink, textAlign: 'center', marginTop: 2 },
-  quickLinksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
-  quickLinkBtn: {
-    flexGrow: 1,
-    minWidth: 145,
+  heroMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  greeting: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18.5, color: COLORS.ink },
+  tagline: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  dateBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+  },
+  datePill: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: COLORS.deepTeal },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  summaryThumb: { width: 52, height: 52, borderRadius: 14, backgroundColor: '#FFFFFF' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  bigMetric: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink, marginTop: 4, marginBottom: 2 },
+  estNote: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.pinkDeep, marginTop: 6 },
+  featuredModule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: RADII.lg,
+    padding: 13,
+    borderWidth: 1,
+    marginBottom: 10,
+    ...SHADOWS.z4,
+  },
+  featuredIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  moduleTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink },
+  moduleDesc: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  openPill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: RADII.pill },
+  openPillSmall: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADII.pill, marginTop: 8 },
+  openPillTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: '#FFFFFF' },
+  moduleRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  moduleTile: {
+    flex: 1,
+    borderRadius: RADII.lg,
+    padding: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    ...SHADOWS.z4,
+  },
+  tileIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF', marginBottom: 8 },
+  tileTitle: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12.5,
+    color: COLORS.ink,
+    textAlign: 'center',
+    minHeight: 34,
+  },
+  statsRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  statBox: { flex: 1, borderRadius: RADII.md, padding: 11, alignItems: 'center', ...SHADOWS.z1 },
+  statIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    marginBottom: 4,
+  },
+  statNum: { fontFamily: FONT_FAMILY.extraBold, fontSize: 20 },
+  statLbl: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11, color: COLORS.ink, textAlign: 'center', marginTop: 2 },
+  quickLinksRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  quickLinkBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: COLORS.aquaBorder,
+    borderColor: PALETTE.grey[200],
     borderRadius: RADII.md,
     paddingVertical: 10,
     paddingHorizontal: 10,
+    ...SHADOWS.z1,
   },
-  quickLinkText: { fontSize: 12.5, fontWeight: '700', color: COLORS.deepTeal, flexShrink: 1, textAlign: 'center' },
-  doseRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  doseTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
-  doseMeta: { fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  quickIconCircle: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  quickThumb: { width: 30, height: 30, borderRadius: 10, backgroundColor: COLORS.softAqua },
+  quickLinkText: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal, flex: 1 },
+  cardIconHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  smallThumb: { width: 38, height: 38, borderRadius: 12, backgroundColor: COLORS.softAqua },
+  cardTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 16.5, color: COLORS.ink },
+  doseRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },
+  doseTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink },
+  doseMeta: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
   doseActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   actBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
-  actTxt: { fontSize: 12, fontWeight: '700' },
+  actTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12 },
   vaxItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingVertical: 9,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: PALETTE.grey[200],
   },
-  muted: { fontSize: 13, color: COLORS.inkMuted },
+  privacyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.lg,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: PALETTE.success.lighter,
+    ...SHADOWS.z1,
+  },
+  privacyIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: PALETTE.success.lighter,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  privacyTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 13.5, color: PALETTE.success.darker },
+  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted },
 });

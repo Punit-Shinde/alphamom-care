@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -8,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
   type ScrollViewProps,
@@ -28,9 +28,19 @@ import {
 } from 'react-native-paper';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { COLORS, RADII, SHADOW } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, TYPOGRAPHY } from '../theme';
 
 const APP_ICON_ASSET = require('../../assets/icon.png');
+
+export const ILLUSTRATIONS = {
+  heroMotherBaby: require('../../assets/illustrations/hero-mother-baby.jpg'),
+  period: require('../../assets/illustrations/module-period.jpg'),
+  pregnancy: require('../../assets/illustrations/module-pregnancy.jpg'),
+  medicine: require('../../assets/illustrations/module-medicine.jpg'),
+  childCare: require('../../assets/illustrations/module-childcare.jpg'),
+  doctorAvatar: require('../../assets/illustrations/doctor-avatar.jpg'),
+  familyCare: require('../../assets/illustrations/family-care.jpg'),
+} as const;
 
 /**
  * AlphaMom Care Brand Logo using the generated app icon asset.
@@ -55,6 +65,68 @@ export function AlphaMomLogo({ size = 54 }: { size?: number }) {
         resizeMode="cover"
         accessibilityLabel="AlphaMom Care Logo"
       />
+    </View>
+  );
+}
+
+/**
+ * Animated logo loading indicator replacing generic ActivityIndicator spinners.
+ */
+export function AlphaMomLoader({
+  label = 'AlphaMom Care',
+  subtitle,
+  size = 78,
+}: {
+  label?: string;
+  subtitle?: string;
+  size?: number;
+}) {
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 950,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 950,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  const logoScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.06] });
+  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.24] });
+  const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0.16] });
+
+  return (
+    <View style={styles.loaderWrap} accessibilityRole="progressbar" accessibilityLabel={label}>
+      <View style={styles.loaderStage}>
+        <Animated.View
+          style={[
+            styles.loaderHalo,
+            {
+              width: size + 28,
+              height: size + 28,
+              borderRadius: Math.round((size + 28) * 0.34),
+              transform: [{ scale: ringScale }],
+              opacity: ringOpacity,
+            },
+          ]}
+        />
+        <Animated.View style={[styles.loaderLogoBox, { transform: [{ scale: logoScale }] }]}>
+          <AlphaMomLogo size={size} />
+        </Animated.View>
+      </View>
+      <Text style={styles.loaderTitle}>{label}</Text>
+      {subtitle ? <Text style={styles.loaderSub}>{subtitle}</Text> : null}
     </View>
   );
 }
@@ -128,20 +200,19 @@ export function JourneyMedicinesCard({
   );
   return (
     <Card>
-      <SectionTitle title={title} subtitle="Managed in Medicine Reminder module" />
+      <View style={styles.journeyCardHead}>
+        <Image source={ILLUSTRATIONS.medicine} style={styles.miniIllus} resizeMode="cover" />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.sectionTitle}>{title}</Text>
+          <Text style={styles.sectionSubtitle}>Managed in Medicine Reminder module</Text>
+        </View>
+      </View>
       {filtered.length === 0 ? (
         <Text style={styles.sectionSubtitle}>No active medicines in this phase yet.</Text>
       ) : (
         filtered.map((m) => (
-          <View
-            key={m.id}
-            style={{
-              paddingVertical: 8,
-              borderBottomWidth: 1,
-              borderBottomColor: COLORS.border,
-            }}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.ink }}>
+          <View key={m.id} style={styles.journeyMedRow}>
+            <Text style={styles.journeyMedTitle}>
               {m.medicineName} {m.strength ? `(${m.strength})` : ''}
             </Text>
             <Text style={styles.sectionSubtitle}>
@@ -160,15 +231,16 @@ export function PillBadge({
   tone = 'teal',
 }: {
   label: string;
-  tone?: 'teal' | 'peach' | 'pink' | 'success' | 'warning' | 'danger';
+  tone?: 'teal' | 'peach' | 'pink' | 'success' | 'warning' | 'danger' | 'info';
 }) {
   const map = {
     teal: { bg: COLORS.softAqua, fg: COLORS.deepTeal },
     peach: { bg: COLORS.peach, fg: COLORS.peachDeep },
     pink: { bg: COLORS.lightPink, fg: COLORS.pinkDeep },
-    success: { bg: COLORS.successBg, fg: COLORS.success },
-    warning: { bg: COLORS.warningBg, fg: COLORS.warning },
-    danger: { bg: COLORS.dangerBg, fg: COLORS.danger },
+    info: { bg: PALETTE.info.lighter, fg: PALETTE.info.dark },
+    success: { bg: PALETTE.success.lighter, fg: PALETTE.success.dark },
+    warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.dark },
+    danger: { bg: PALETTE.error.lighter, fg: PALETTE.error.dark },
   }[tone];
 
   return (
@@ -235,7 +307,7 @@ export function PrimaryButton({
       : tone === 'peach'
       ? COLORS.peachDeep
       : tone === 'danger'
-      ? COLORS.danger
+      ? PALETTE.error.dark
       : 'transparent';
   const textColor = tone === 'outline' ? COLORS.deepTeal : '#FFFFFF';
   const borderColor = tone === 'outline' ? COLORS.pastelTeal : bg;
@@ -264,21 +336,88 @@ export function PrimaryButton({
   );
 }
 
+/**
+ * Shared Paper outlined field trigger for Dropdowns, Date pickers, and Time pickers
+ * so labels float cleanly on the top border identically to LabeledInput.
+ */
+export function OutlinedPickerField({
+  label,
+  value,
+  icon,
+  error,
+  onPress,
+  onClear,
+  style,
+}: {
+  label: string;
+  value: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  error?: string;
+  onPress: () => void;
+  onClear?: () => void;
+  style?: ViewStyle;
+}) {
+  const hasClear = Boolean(onClear && value);
+  return (
+    <View style={[{ marginBottom: 12 }, style]}>
+      <View style={{ position: 'relative' }}>
+        <TouchableOpacity activeOpacity={0.78} onPress={onPress}>
+          <View pointerEvents="none">
+            <PaperTextInput
+              mode="outlined"
+              label={label}
+              value={value}
+              editable={false}
+              error={Boolean(error)}
+              outlineColor={COLORS.aquaBorder}
+              activeOutlineColor={error ? PALETTE.error.dark : COLORS.deepTeal}
+              textColor={COLORS.ink}
+              outlineStyle={[styles.paperOutline, error ? styles.inputErrorOutline : null]}
+              style={[styles.paperInput, error ? styles.paperInputError : null]}
+              contentStyle={hasClear ? { paddingRight: 32 } : undefined}
+              right={
+                <PaperTextInput.Icon
+                  icon={icon}
+                  color={error ? PALETTE.error.dark : COLORS.deepTeal}
+                />
+              }
+            />
+          </View>
+        </TouchableOpacity>
+        {hasClear ? (
+          <TouchableOpacity
+            onPress={onClear}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={styles.pickerClearBtn}
+            accessibilityLabel={`Clear ${label}`}
+          >
+            <Ionicons name="close-circle" size={18} color={PALETTE.grey[500]} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {error ? (
+        <HelperText type="error" visible padding="none" style={styles.inputErrorText}>
+          {error}
+        </HelperText>
+      ) : null}
+    </View>
+  );
+}
+
 export type SelectOption = {
   value: string;
   label: string;
 };
 
 /**
- * Clean single-select dropdown menu rendered in a modal list so long option sets
- * (frequencies, appointment types, journeys) stay compact inside forms.
+ * Clean single-select dropdown rendered with a Paper outlined floating label trigger
+ * and elevated Minimals modal list.
  */
 export function SelectDropdown({
   label,
   value,
   options,
   onChange,
-  placeholder = 'Select an option',
   error,
   style,
 }: {
@@ -294,26 +433,15 @@ export function SelectDropdown({
   const selected = options.find((o) => o.value === value);
 
   return (
-    <View style={[{ marginBottom: 12 }, style]}>
-      <Text style={[styles.inputLabel, error ? styles.inputLabelError : null]}>{label}</Text>
-      <TouchableOpacity
-        activeOpacity={0.75}
+    <>
+      <OutlinedPickerField
+        label={label}
+        value={selected ? selected.label : ''}
+        icon="chevron-down"
+        error={error}
         onPress={() => setOpen(true)}
-        style={[styles.selectBox, error ? styles.inputError : null]}
-      >
-        <Text
-          style={[styles.selectText, !selected && { color: COLORS.inkMuted, fontWeight: '400' }]}
-          numberOfLines={1}
-        >
-          {selected ? selected.label : placeholder}
-        </Text>
-        <Ionicons
-          name="chevron-down"
-          size={19}
-          color={error ? COLORS.danger : COLORS.deepTeal}
-        />
-      </TouchableOpacity>
-      {error ? <Text style={styles.inputErrorText}>{error}</Text> : null}
+        style={style}
+      />
 
       <Modal
         visible={open}
@@ -364,6 +492,150 @@ export function SelectDropdown({
           </View>
         </TouchableOpacity>
       </Modal>
+    </>
+  );
+}
+
+/**
+ * Clean multi-select dropdown rendered with a Paper outlined floating label trigger
+ * and interactive checkbox modal list.
+ */
+export function MultiSelectDropdown({
+  label,
+  values,
+  options,
+  onChange,
+  error,
+  style,
+}: {
+  label: string;
+  values: string[];
+  options: SelectOption[];
+  onChange: (next: string[]) => void;
+  error?: string;
+  style?: ViewStyle;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedLabels = options
+    .filter((o) => values.includes(o.value))
+    .map((o) => o.label)
+    .join(', ');
+
+  const toggleVal = (val: string) => {
+    if (values.includes(val)) {
+      onChange(values.filter((v) => v !== val));
+    } else {
+      onChange([...values, val]);
+    }
+  };
+
+  return (
+    <>
+      <OutlinedPickerField
+        label={label}
+        value={selectedLabels}
+        icon="chevron-down"
+        error={error}
+        onPress={() => setOpen(true)}
+        style={style}
+      />
+
+      <Modal
+        visible={open}
+        animationType="fade"
+        transparent
+        statusBarTranslucent
+        onRequestClose={() => setOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setOpen(false)}
+          style={styles.selectOverlay}
+        >
+          <View style={styles.selectModalCard} onStartShouldSetResponder={() => true}>
+            <View style={styles.selectHeader}>
+              <Text style={styles.selectModalTitle} numberOfLines={2}>{label}</Text>
+              <TouchableOpacity onPress={() => setOpen(false)} style={{ padding: 4 }}>
+                <Ionicons name="close" size={20} color={COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+              {options.map((opt) => {
+                const checked = values.includes(opt.value);
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => toggleVal(opt.value)}
+                    style={[styles.selectOptionRow, checked && styles.selectOptionRowActive]}
+                  >
+                    <View style={[styles.multiBox, checked && styles.multiBoxChecked]}>
+                      {checked ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.selectOptionText,
+                        checked && styles.selectOptionTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <PrimaryButton label="Done" onPress={() => setOpen(false)} style={{ marginTop: 10 }} />
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </>
+  );
+}
+
+/**
+ * Collapsible container for optional or advanced medical form fields.
+ * Starts collapsed by default so primary forms stay clean and unintimidating.
+ */
+export function CollapsibleSection({
+  title = 'Advanced Medical Details',
+  subtitle,
+  badgeText,
+  defaultExpanded = false,
+  children,
+}: {
+  title?: string;
+  subtitle?: string;
+  badgeText?: string;
+  defaultExpanded?: boolean;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+
+  return (
+    <View style={styles.collapsibleWrap}>
+      <TouchableOpacity
+        activeOpacity={0.78}
+        onPress={() => setExpanded((e) => !e)}
+        style={[styles.collapsibleHeader, expanded && styles.collapsibleHeaderOpen]}
+      >
+        <View style={styles.collapsibleIconBox}>
+          <Ionicons name="options-outline" size={17} color={COLORS.deepTeal} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.collapsibleTitle}>{title}</Text>
+          {subtitle ? <Text style={styles.collapsibleSub}>{subtitle}</Text> : null}
+        </View>
+        {badgeText ? (
+          <View style={styles.collapsibleBadge}>
+            <Text style={styles.collapsibleBadgeTxt}>{badgeText}</Text>
+          </View>
+        ) : null}
+        <Ionicons
+          name={expanded ? 'chevron-up' : 'chevron-down'}
+          size={19}
+          color={COLORS.deepTeal}
+        />
+      </TouchableOpacity>
+      {expanded ? <View style={styles.collapsibleBody}>{children}</View> : null}
     </View>
   );
 }
@@ -381,9 +653,9 @@ export function LabeledInput({
         label={label}
         error={Boolean(error)}
         outlineColor={COLORS.aquaBorder}
-        activeOutlineColor={error ? COLORS.danger : COLORS.deepTeal}
+        activeOutlineColor={error ? PALETTE.error.dark : COLORS.deepTeal}
         textColor={COLORS.ink}
-        placeholderTextColor={COLORS.inkMuted}
+        placeholderTextColor={PALETTE.grey[500]}
         outlineStyle={[
           styles.paperOutline,
           error ? styles.inputErrorOutline : null,
@@ -408,10 +680,10 @@ export function InfoNotice({
   tone?: 'aqua' | 'peach' | 'pink' | 'warning';
 }) {
   const map = {
-    aqua: { bg: COLORS.softAqua, fg: COLORS.deepTeal, icon: 'information-circle-outline' as const },
+    aqua: { bg: PALETTE.info.lighter, fg: PALETTE.info.darker, icon: 'information-circle-outline' as const },
     peach: { bg: '#FFF2E8', fg: COLORS.peachDeep, icon: 'sparkles-outline' as const },
-    pink: { bg: COLORS.lightPink, fg: COLORS.pinkDeep, icon: 'heart-circle-outline' as const },
-    warning: { bg: COLORS.warningBg, fg: COLORS.warning, icon: 'warning-outline' as const },
+    pink: { bg: PALETTE.error.lighter, fg: PALETTE.error.dark, icon: 'heart-circle-outline' as const },
+    warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.darker, icon: 'warning-outline' as const },
   }[tone];
 
   return (
@@ -557,6 +829,38 @@ export function ConfirmDialog({
 }
 
 const styles = StyleSheet.create({
+  loaderWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  loaderStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  loaderHalo: {
+    position: 'absolute',
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 2,
+    borderColor: PALETTE.info.light,
+  },
+  loaderLogoBox: {
+    padding: 4,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    ...SHADOWS.card,
+  },
+  loaderTitle: {
+    ...TYPOGRAPHY.h5,
+    color: COLORS.deepTeal,
+    marginTop: 6,
+  },
+  loaderSub: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.inkMuted,
+    marginTop: 3,
+  },
   card: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.lg,
@@ -566,16 +870,41 @@ const styles = StyleSheet.create({
     maxWidth: 520,
     alignSelf: 'center',
     borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOW,
+    borderColor: PALETTE.grey[200],
+    ...SHADOWS.card,
+  },
+  journeyCardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
+  },
+  miniIllus: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.softAqua,
+  },
+  journeyMedRow: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
+  },
+  journeyMedTitle: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 14,
+    color: COLORS.ink,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 17.5,
+    lineHeight: 24,
     color: COLORS.ink,
   },
   sectionSubtitle: {
+    fontFamily: FONT_FAMILY.regular,
     fontSize: 13,
+    lineHeight: 19,
     color: COLORS.inkMuted,
     marginTop: 2,
   },
@@ -584,8 +913,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   badgeText: {
+    fontFamily: FONT_FAMILY.semiBold,
     fontSize: 12,
-    fontWeight: '600',
     marginVertical: 2,
     marginHorizontal: 6,
   },
@@ -598,25 +927,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   buttonText: {
-    fontSize: 15,
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 14.5,
     lineHeight: 20,
-    fontWeight: '700',
     marginVertical: 0,
     marginHorizontal: 0,
     letterSpacing: 0,
   },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.ink,
-    marginBottom: 5,
-  },
-  inputLabelError: {
-    color: COLORS.danger,
-  },
   paperInput: {
-    backgroundColor: '#FCFDFD',
+    backgroundColor: PALETTE.grey[50],
     fontSize: 15,
+    fontFamily: FONT_FAMILY.regular,
   },
   paperInputError: {
     backgroundColor: '#FFF9FA',
@@ -628,38 +949,25 @@ const styles = StyleSheet.create({
   inputErrorOutline: {
     borderWidth: 1.5,
   },
-  inputError: {
-    borderColor: COLORS.danger,
-    borderWidth: 1.5,
-    backgroundColor: '#FFF9FA',
-  },
   inputErrorText: {
+    fontFamily: FONT_FAMILY.semiBold,
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.danger,
+    color: PALETTE.error.dark,
     marginTop: 4,
   },
-  selectBox: {
-    backgroundColor: '#FCFDFD',
-    borderWidth: 1.2,
-    borderColor: COLORS.aquaBorder,
-    borderRadius: RADII.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    flexDirection: 'row',
+  pickerClearBtn: {
+    position: 'absolute',
+    right: 40,
+    top: 6,
+    height: 50,
+    justifyContent: 'center',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  selectText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.ink,
+    paddingHorizontal: 4,
+    zIndex: 3,
   },
   selectOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(30,52,59,0.52)',
+    backgroundColor: 'rgba(20,26,33,0.52)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 18,
@@ -671,8 +979,8 @@ const styles = StyleSheet.create({
     borderRadius: RADII.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOW,
+    borderColor: PALETTE.grey[200],
+    ...SHADOWS.dropdown,
   },
   selectHeader: {
     flexDirection: 'row',
@@ -681,13 +989,13 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     marginBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: PALETTE.grey[200],
     gap: 8,
   },
   selectModalTitle: {
     flex: 1,
+    fontFamily: FONT_FAMILY.bold,
     fontSize: 16,
-    fontWeight: '800',
     color: COLORS.deepTeal,
   },
   selectOptionRow: {
@@ -698,20 +1006,92 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: RADII.sm,
     marginBottom: 4,
-    gap: 8,
+    gap: 10,
   },
   selectOptionRowActive: {
     backgroundColor: COLORS.softAqua,
   },
   selectOptionText: {
     flex: 1,
+    fontFamily: FONT_FAMILY.semiBold,
     fontSize: 14.5,
-    fontWeight: '600',
     color: COLORS.ink,
   },
   selectOptionTextActive: {
     color: COLORS.deepTeal,
-    fontWeight: '800',
+    fontFamily: FONT_FAMILY.bold,
+  },
+  multiBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: COLORS.pastelTeal,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  multiBoxChecked: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
+  },
+  collapsibleWrap: {
+    marginBottom: 12,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[300],
+    backgroundColor: PALETTE.grey[100],
+    overflow: 'hidden',
+  },
+  collapsibleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 10,
+  },
+  collapsibleHeaderOpen: {
+    backgroundColor: COLORS.softAqua,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.aquaBorder,
+  },
+  collapsibleIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOWS.z1,
+  },
+  collapsibleTitle: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 13.5,
+    color: COLORS.deepTeal,
+  },
+  collapsibleSub: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 11.5,
+    color: COLORS.inkMuted,
+  },
+  collapsibleBadge: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+  },
+  collapsibleBadgeTxt: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 11,
+    color: COLORS.deepTeal,
+  },
+  collapsibleBody: {
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 2,
+    backgroundColor: '#FFFFFF',
   },
   notice: {
     borderRadius: RADII.md,
@@ -722,9 +1102,9 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   noticeText: {
+    fontFamily: FONT_FAMILY.regular,
     fontSize: 13,
     lineHeight: 19,
-    fontWeight: '500',
   },
   confirmCard: {
     maxWidth: 400,
@@ -732,13 +1112,15 @@ const styles = StyleSheet.create({
     width: '92%',
     backgroundColor: '#FFFFFF',
     borderRadius: RADII.lg,
+    ...SHADOWS.dialog,
   },
   confirmTitle: {
+    fontFamily: FONT_FAMILY.bold,
     fontSize: 18,
-    fontWeight: '800',
     color: COLORS.ink,
   },
   confirmMessage: {
+    fontFamily: FONT_FAMILY.regular,
     fontSize: 14,
     lineHeight: 20,
     color: COLORS.inkMuted,
@@ -751,7 +1133,7 @@ const styles = StyleSheet.create({
   },
   formModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(30,52,59,0.5)',
+    backgroundColor: 'rgba(20,26,33,0.52)',
     paddingHorizontal: 14,
     paddingTop: 32,
   },
@@ -763,5 +1145,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
+    ...SHADOWS.dialog,
   },
 });

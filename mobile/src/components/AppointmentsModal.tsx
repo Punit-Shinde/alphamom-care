@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -8,8 +9,20 @@ import {
 import { apiRequest } from '../api/client';
 import { t, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { COLORS, RADII } from '../theme';
-import { Card, ConfirmDialog, FormModal, LabeledInput, PillBadge, PrimaryButton, SectionTitle, SelectDropdown } from './CommonUI';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import {
+  Card,
+  CollapsibleSection,
+  ConfirmDialog,
+  FormModal,
+  ILLUSTRATIONS,
+  LabeledInput,
+  MultiSelectDropdown,
+  PillBadge,
+  PrimaryButton,
+  SectionTitle,
+  SelectDropdown,
+} from './CommonUI';
 import { DatePickerField, TimePickerField } from './DateTimePickers';
 
 const APPOINTMENT_TYPES = [
@@ -115,12 +128,6 @@ export function AppointmentsManager({
     setModalOpen(true);
   };
 
-  const toggleOffset = (off: number) => {
-    setReminderOffsets((prev) =>
-      prev.includes(off) ? prev.filter((x) => x !== off) : [...prev, off]
-    );
-  };
-
   const saveAppointment = async () => {
     setError('');
     const errs: Record<string, string> = {};
@@ -179,6 +186,7 @@ export function AppointmentsManager({
   return (
     <Card>
       <View style={styles.headerRow}>
+        <Image source={ILLUSTRATIONS.doctorAvatar} style={styles.docIllus} resizeMode="cover" />
         <View style={{ flex: 1 }}>
           <SectionTitle title={t(lang, 'appointmentsTitle')} />
         </View>
@@ -244,7 +252,6 @@ export function AppointmentsManager({
           error={fieldErrors.doctorName}
           placeholder="e.g., Dr. Deshmukh"
         />
-        <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder="Clinic / Hospital" />
         <DatePickerField
           label={`${t(lang, 'date')} *`}
           value={appointmentDate}
@@ -263,26 +270,25 @@ export function AppointmentsManager({
             if (val) setFieldErrors((p) => ({ ...p, appointmentTime: '' }));
           }}
         />
-        <LabeledInput label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="Scan / Consultation / Follow-up" />
-        <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
 
-        <Text style={styles.label}>{t(lang, 'reminderTiming')}</Text>
-        <View style={styles.chipWrap}>
-          {REMINDER_OPTIONS.map((opt) => {
-            const selected = reminderOffsets.includes(opt.offset);
-            return (
-              <TouchableOpacity
-                key={opt.offset}
-                onPress={() => toggleOffset(opt.offset)}
-                style={[styles.chip, selected && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                  {selected ? '✓ ' : ''}{t(lang, opt.key)}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <CollapsibleSection
+          title="Advanced Clinic & Reminder Options"
+          subtitle="Hospital, purpose, notes & alert timing"
+          badgeText={`${[clinicOrHospital, purpose, notes].filter((x) => x.trim()).length} filled`}
+        >
+          <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder="Clinic / Hospital" />
+          <LabeledInput label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="Scan / Consultation / Follow-up" />
+          <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
+          <MultiSelectDropdown
+            label={t(lang, 'reminderTiming')}
+            values={reminderOffsets.map(String)}
+            options={REMINDER_OPTIONS.map((opt) => ({
+              value: String(opt.offset),
+              label: t(lang, opt.key),
+            }))}
+            onChange={(next) => setReminderOffsets(next.map(Number))}
+          />
+        </CollapsibleSection>
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
@@ -303,40 +309,26 @@ export function AppointmentsManager({
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  emptyText: { color: COLORS.inkMuted, fontSize: 13 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  docIllus: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.softAqua },
+  emptyText: { fontFamily: FONT_FAMILY.regular, color: COLORS.inkMuted, fontSize: 13 },
   apptCard: {
-    backgroundColor: COLORS.cream,
+    backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.grey[200],
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
-  dateText: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
-  docText: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
-  metaText: { fontSize: 13, color: COLORS.inkMuted, marginTop: 2 },
-  remText: { fontSize: 12, color: COLORS.deepTeal, marginTop: 6, fontWeight: '600' },
+  dateText: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  docText: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink },
+  metaText: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: COLORS.inkMuted, marginTop: 2 },
+  remText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.deepTeal, marginTop: 6 },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
   smallBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
   delBtn: { backgroundColor: COLORS.dangerBg },
-  smallBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(30,52,59,0.45)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 18, maxHeight: '90%' },
-  modalTitle: { fontSize: 19, fontWeight: '800', color: COLORS.ink, marginBottom: 12 },
-  errText: { color: COLORS.danger, marginBottom: 10, fontWeight: '600' },
-  label: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.cream,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
-  chipText: { fontSize: 12, color: COLORS.inkMuted, fontWeight: '600' },
-  chipTextActive: { color: COLORS.deepTeal, fontWeight: '700' },
+  smallBtnText: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 19, color: COLORS.ink, marginBottom: 12 },
+  errText: { fontFamily: FONT_FAMILY.semiBold, color: COLORS.danger, marginBottom: 10 },
 });

@@ -23,7 +23,7 @@ import {
   useKeyboardHeight,
 } from '../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../i18n/translations';
-import { COLORS, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 
 const AUTH_BG_ASSET = require('../../assets/auth-bg.png');
 
@@ -182,31 +182,15 @@ export function AuthScreen({
             </View>
 
             <Card>
-          <View style={styles.modeTabs}>
-            <TouchableOpacity
-              onPress={() => {
-                setMode('login');
-                setSessionId(null);
-                setError('');
-              }}
-              style={[styles.modeTab, mode === 'login' && styles.modeTabActive]}
-            >
-              <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
-                {t(lang, 'loginTab')}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => {
-                setMode('register');
-                setSessionId(null);
-                setError('');
-              }}
-              style={[styles.modeTab, mode === 'register' && styles.modeTabActive]}
-            >
-              <Text style={[styles.modeTabText, mode === 'register' && styles.modeTabTextActive]}>
-                {t(lang, 'registerTab')}
-              </Text>
-            </TouchableOpacity>
+          <View style={styles.authHeaderRow}>
+            <Text style={styles.authHeading}>
+              {mode === 'login' ? t(lang, 'loginTab') : t(lang, 'registerTab')}
+            </Text>
+            <Text style={styles.authSub}>
+              {mode === 'login'
+                ? 'Sign in securely with your mobile number'
+                : 'Create your private maternal & child care space'}
+            </Text>
           </View>
 
           {error ? <InfoNotice text={error} tone="pink" /> : null}
@@ -291,31 +275,44 @@ export function AuthScreen({
           )}
 
           <TouchableOpacity
+            onPress={() => {
+              setMode(mode === 'login' ? 'register' : 'login');
+              setSessionId(null);
+              setError('');
+            }}
+            style={styles.switchFooter}
+          >
+            <Text style={styles.switchFooterMuted}>
+              {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+              <Text style={styles.switchFooterLink}>
+                {mode === 'login' ? 'Click here to create' : 'Click here to login'}
+              </Text>
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             onPress={() => setShowServerCfg(!showServerCfg)}
-            style={{ marginTop: 16, alignItems: 'center' }}
+            style={{ marginTop: 12, alignItems: 'center' }}
           >
             <Text style={styles.linkText}>
               {appMode === 'offline' ? 'Mode: 100% Offline On-Device (Tap to configure)' : 'Mode: Remote Server (Tap to configure)'}
             </Text>
           </TouchableOpacity>
           {showServerCfg ? (
-            <View style={{ marginTop: 10 }}>
-              <View style={styles.langRow}>
-                {(['offline', 'server'] as AppMode[]).map((m) => (
-                  <TouchableOpacity
-                    key={m}
-                    onPress={async () => {
-                      await setAppMode(m);
-                      setModeState(m);
-                    }}
-                    style={[styles.langChip, appMode === m && styles.langChipActive]}
-                  >
-                    <Text style={[styles.langText, appMode === m && styles.langTextActive]}>
-                      {m === 'offline' ? '100% Offline (No PC Needed)' : 'Remote / PC Server'}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+            <View style={{ marginTop: 12 }}>
+              <SelectDropdown
+                label="Storage Mode"
+                value={appMode}
+                options={[
+                  { value: 'offline', label: '100% Offline (No PC Needed)' },
+                  { value: 'server', label: 'Remote / PC Server' },
+                ]}
+                onChange={async (val) => {
+                  const m = val as AppMode;
+                  await setAppMode(m);
+                  setModeState(m);
+                }}
+              />
               {appMode === 'server' ? (
                 <>
                   <LabeledInput
@@ -429,21 +426,14 @@ const styles = StyleSheet.create({
   },
   centerWrap: { width: '100%', maxWidth: 460, alignSelf: 'center' },
   brandHeader: { alignItems: 'center', marginBottom: 18 },
-  brandTitle: { fontSize: 26, fontWeight: '800', color: COLORS.deepTeal, marginTop: 10 },
-  brandTagline: { fontSize: 14, color: COLORS.inkMuted, marginTop: 3 },
-  label: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6 },
-  langRow: { flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' },
-  langChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.cream,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  langChipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
-  langText: { fontSize: 12, fontWeight: '600', color: COLORS.inkMuted },
-  langTextActive: { color: COLORS.deepTeal, fontWeight: '700' },
+  brandTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 26, color: COLORS.deepTeal, marginTop: 10 },
+  brandTagline: { fontFamily: FONT_FAMILY.regular, fontSize: 14, color: COLORS.inkMuted, marginTop: 3 },
+  authHeaderRow: { marginBottom: 14 },
+  authHeading: { fontFamily: FONT_FAMILY.bold, fontSize: 20, color: PALETTE.text.primary },
+  authSub: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.text.secondary, marginTop: 2 },
+  switchFooter: { marginTop: 16, alignItems: 'center', paddingVertical: 4 },
+  switchFooterMuted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.text.secondary, textAlign: 'center' },
+  switchFooterLink: { fontFamily: FONT_FAMILY.bold, color: COLORS.deepTeal, textDecorationLine: 'underline' },
   langFab: {
     position: 'absolute',
     right: 16,
@@ -474,11 +464,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
-    shadowColor: '#2B6E70',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    elevation: 8,
+    ...SHADOWS.dropdown,
   },
   langPopoverTitle: { fontSize: 12, fontWeight: '700', color: COLORS.inkMuted, marginBottom: 6, paddingHorizontal: 6 },
   langOption: {
@@ -491,30 +477,7 @@ const styles = StyleSheet.create({
   },
   langOptionActive: { backgroundColor: COLORS.softAqua },
   langOptionText: { fontSize: 13.5, fontWeight: '600', color: COLORS.ink },
-  langOptionTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
-  modeTabs: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.cream,
-    borderRadius: RADII.md,
-    padding: 4,
-    marginBottom: 14,
-  },
-  modeTab: { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: RADII.sm },
-  modeTabActive: { backgroundColor: '#FFFFFF' },
-  modeTabText: { fontSize: 14, fontWeight: '600', color: COLORS.inkMuted },
-  modeTabTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  chip: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.cream,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: { backgroundColor: COLORS.peach, borderColor: COLORS.peachDeep },
-  chipText: { fontSize: 12, color: COLORS.inkMuted, fontWeight: '600' },
-  chipTextActive: { color: COLORS.peachDeep, fontWeight: '700' },
+  langOptionTextActive: { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.extraBold },
   checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
   checkbox: {
     width: 22,

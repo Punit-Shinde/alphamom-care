@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -8,11 +9,14 @@ import {
 import { apiRequest } from '../api/client';
 import {
   Card,
+  CollapsibleSection,
   ConfirmDialog,
   FormModal,
+  ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
   LabeledInput,
+  MultiSelectDropdown,
   PillBadge,
   PrimaryButton,
   SectionTitle,
@@ -26,7 +30,7 @@ import {
 import { t, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { scheduleMedicineLocalNotification } from '../services/localNotifications';
-import { COLORS, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
 const MEDICINE_FORMS = [
   'Tablet',
@@ -394,36 +398,37 @@ export function MedicineScreen({
 
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Card style={styles.heroCard}>
+        <View style={styles.heroRow}>
+          <Image source={ILLUSTRATIONS.medicine} style={styles.heroIllus} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroTitle}>{t(lang, 'mod_medicines')}</Text>
+            <Text style={styles.muted}>Timely doses, refill schedule & family alerts</Text>
+          </View>
+        </View>
+        <PrimaryButton
+          label={`+ ${t(lang, 'addMedicine')}`}
+          onPress={() => {
+            resetForm();
+            setFormOpen(true);
+          }}
+          style={{ marginTop: 12, marginBottom: 12 }}
+        />
+        <SelectDropdown
+          label="Medicine View"
+          value={subTab}
+          options={[
+            { value: 'today', label: t(lang, 'todaysMedicines') },
+            { value: 'list', label: 'All Medicines' },
+            { value: 'history', label: t(lang, 'quickMedicineHistory') },
+            { value: 'family', label: 'Family Alerts' },
+          ]}
+          onChange={(v) => setSubTab(v as MedSubTab)}
+          style={{ marginBottom: 0 }}
+        />
+      </Card>
+
       <InfoNotice text={t(lang, 'manualMedicineNotice')} tone="aqua" />
-
-      <PrimaryButton
-        label={`+ ${t(lang, 'addMedicine')}`}
-        onPress={() => {
-          resetForm();
-          setFormOpen(true);
-        }}
-        style={{ marginBottom: 14 }}
-      />
-
-      {/* Sub-navigation */}
-      <View style={styles.tabBar}>
-        {(
-          [
-            { k: 'today', l: t(lang, 'todaysMedicines') },
-            { k: 'list', l: 'All Medicines' },
-            { k: 'history', l: t(lang, 'quickMedicineHistory') },
-            { k: 'family', l: 'Family Alerts' },
-          ] as Array<{ k: MedSubTab; l: string }>
-        ).map((tb) => (
-          <TouchableOpacity
-            key={tb.k}
-            onPress={() => setSubTab(tb.k)}
-            style={[styles.tabPill, subTab === tb.k && styles.tabPillActive]}
-          >
-            <Text style={[styles.tabText, subTab === tb.k && styles.tabTextActive]}>{tb.l}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
 
       {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
 
@@ -470,23 +475,16 @@ export function MedicineScreen({
       {/* MEDICINES LIST (ACTIVE / PAUSED / COMPLETED) */}
       {subTab === 'list' ? (
         <Card>
-          <View style={styles.filterRow}>
-            {(
-              [
-                { k: 'active', l: `${t(lang, 'activeMedicines')} (${medicines.active.length})` },
-                { k: 'paused', l: `${t(lang, 'pausedMedicines')} (${medicines.paused.length})` },
-                { k: 'completed', l: `${t(lang, 'completedMedicines')} (${medicines.completedOrDiscontinued.length})` },
-              ] as const
-            ).map((f) => (
-              <TouchableOpacity
-                key={f.k}
-                onPress={() => setListFilter(f.k)}
-                style={[styles.filterChip, listFilter === f.k && styles.filterChipActive]}
-              >
-                <Text style={[styles.filterText, listFilter === f.k && styles.filterTextActive]}>{f.l}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <SelectDropdown
+            label="Filter Medicines"
+            value={listFilter}
+            options={[
+              { value: 'active', label: `${t(lang, 'activeMedicines')} (${medicines.active.length})` },
+              { value: 'paused', label: `${t(lang, 'pausedMedicines')} (${medicines.paused.length})` },
+              { value: 'completed', label: `${t(lang, 'completedMedicines')} (${medicines.completedOrDiscontinued.length})` },
+            ]}
+            onChange={(v) => setListFilter(v as 'active' | 'paused' | 'completed')}
+          />
 
           {displayedList.length === 0 ? (
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
@@ -571,10 +569,15 @@ export function MedicineScreen({
       {subTab === 'family' ? (
         <>
           <Card>
-            <SectionTitle
-              title={t(lang, 'inviteFamilyMember')}
-              subtitle="Only shared with explicit patient permission; revoke access anytime."
-            />
+            <View style={styles.familyHeroRow}>
+              <Image source={ILLUSTRATIONS.familyCare} style={styles.familyIllus} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <SectionTitle
+                  title={t(lang, 'inviteFamilyMember')}
+                  subtitle="Shared only with your explicit permission; revoke anytime."
+                />
+              </View>
+            </View>
             {inviteResult ? <InfoNotice text={inviteResult} tone="aqua" /> : null}
             <LabeledInput label={t(lang, 'familyMobile')} value={famMobile} onChangeText={setFamMobile} keyboardType="phone-pad" placeholder="9876543210" />
             <LabeledInput label="Family Member Name" value={famName} onChangeText={setFamName} placeholder="e.g., Rahul Sharma" />
@@ -664,10 +667,8 @@ export function MedicineScreen({
                 error={fieldErrors.medicineName}
                 placeholder="e.g., Folic Acid"
               />
-              <LabeledInput label={`2. ${t(lang, 'brandName')}`} value={brandName} onChangeText={setBrandName} placeholder="Optional" />
-              <LabeledInput label={`3. ${t(lang, 'medicineCategory')}`} value={category} onChangeText={setCategory} placeholder="e.g., Prenatal / Hormone" />
               <LabeledInput
-                label={`4. ${t(lang, 'medicineStrength')} *`}
+                label={`2. ${t(lang, 'medicineStrength')} *`}
                 value={strength}
                 onChangeText={(val) => {
                   setStrength(val);
@@ -677,9 +678,9 @@ export function MedicineScreen({
                 placeholder="e.g., 5 mg / 200 mg"
               />
 
-              {/* 5. Medicine Form */}
+              {/* 3. Medicine Form */}
               <SelectDropdown
-                label={`5. ${t(lang, 'medicineForm')} *`}
+                label={`3. ${t(lang, 'medicineForm')} *`}
                 value={form}
                 options={MEDICINE_FORMS.map((f) => ({ value: f, label: f }))}
                 onChange={(f) => {
@@ -714,11 +715,11 @@ export function MedicineScreen({
                 />
               ) : null}
 
-              {/* 6. Quantity per Dose */}
+              {/* 4. Quantity per Dose */}
               {form === 'Tablet' ? (
                 <>
                   <SelectDropdown
-                    label={`6. ${t(lang, 'quantityPerDose')} *`}
+                    label={`4. ${t(lang, 'quantityPerDose')} *`}
                     value={tabletChoice}
                     options={TABLET_QUANTITIES.map((tq) => ({ value: tq, label: tq }))}
                     onChange={(tq) => {
@@ -744,7 +745,7 @@ export function MedicineScreen({
               ) : (
                 <>
                   <SelectDropdown
-                    label={`6. ${t(lang, 'quantityPerDose')} *`}
+                    label={`4. ${t(lang, 'quantityPerDose')} *`}
                     value={(OTHER_UNITS as readonly string[]).includes(quantityUnit) ? quantityUnit : 'Custom Units'}
                     options={OTHER_UNITS.map((u) => ({ value: u, label: u }))}
                     onChange={(u) => {
@@ -763,9 +764,9 @@ export function MedicineScreen({
                 </>
               )}
 
-              {/* 7 & 8. Start and End Dates */}
+              {/* 5 & 6. Start and End Dates */}
               <DatePickerField
-                label={`7. ${t(lang, 'startDate')} *`}
+                label={`5. ${t(lang, 'startDate')} *`}
                 value={startDate}
                 error={fieldErrors.startDate}
                 onChange={(val) => {
@@ -775,7 +776,7 @@ export function MedicineScreen({
                 }}
               />
               <DatePickerField
-                label={`8. ${t(lang, 'endDate')} *`}
+                label={`6. ${t(lang, 'endDate')} *`}
                 value={endDate}
                 initialFocusDate={startDate}
                 minDate={startDate || undefined}
@@ -786,74 +787,37 @@ export function MedicineScreen({
                 }}
               />
 
-              {/* 9. FOOD INSTRUCTION – ONE-TAP SELECTION (NO PRE-SELECTION!) */}
-              <Text style={[styles.fieldLabel, fieldErrors.foodInstruction ? { color: COLORS.danger } : null]}>
-                9. {t(lang, 'foodInstruction')} *
-              </Text>
-              <View style={[styles.foodCol, fieldErrors.foodInstruction ? { marginBottom: 6 } : null]}>
-                {(
-                  [
-                    { k: 'before_food', l: t(lang, 'beforeFood') },
-                    { k: 'after_food', l: t(lang, 'afterFood') },
-                    { k: 'no_instruction', l: t(lang, 'noFoodInstruction') },
-                  ] as const
-                ).map((opt) => {
-                  const selected = foodInstruction === opt.k;
-                  return (
-                    <TouchableOpacity
-                      key={opt.k}
-                      onPress={() => {
-                        setFoodInstruction(opt.k);
-                        clearFieldError('foodInstruction');
-                      }}
-                      style={[
-                        styles.foodBtn,
-                        fieldErrors.foodInstruction && !selected ? styles.foodBtnError : null,
-                        selected && styles.foodBtnSelected,
-                      ]}
-                    >
-                      <Text style={[styles.foodBtnText, selected && styles.foodBtnTextSelected]}>
-                        {selected ? '● ' : '○ '}
-                        {opt.l}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              {fieldErrors.foodInstruction ? (
-                <Text style={styles.fieldErrorText}>{fieldErrors.foodInstruction}</Text>
-              ) : null}
-
-              {/* 10. Reminder Frequency (15 predefined options; NO Every 15 Days) */}
+              {/* 7. FOOD INSTRUCTION DROPDOWN (NO PRE-SELECTION) */}
               <SelectDropdown
-                label={`10. ${t(lang, 'reminderFrequency')} *`}
+                label={`7. ${t(lang, 'foodInstruction')} *`}
+                value={foodInstruction || ''}
+                options={[
+                  { value: 'before_food', label: t(lang, 'beforeFood') },
+                  { value: 'after_food', label: t(lang, 'afterFood') },
+                  { value: 'no_instruction', label: t(lang, 'noFoodInstruction') },
+                ]}
+                onChange={(val) => {
+                  setFoodInstruction(val as 'before_food' | 'after_food' | 'no_instruction');
+                  clearFieldError('foodInstruction');
+                }}
+                error={fieldErrors.foodInstruction}
+              />
+
+              {/* 8. Reminder Frequency */}
+              <SelectDropdown
+                label={`8. ${t(lang, 'reminderFrequency')} *`}
                 value={frequencyType}
                 options={FREQUENCY_OPTIONS.map((fr) => ({ value: fr.key, label: fr.label }))}
                 onChange={onSelectFrequency}
               />
 
               {['once_a_week', 'two_times_a_week', 'custom_times_per_week'].includes(frequencyType) ? (
-                <View style={{ marginBottom: 10 }}>
-                  <Text style={styles.fieldLabel}>Select Days of Week</Text>
-                  <View style={styles.chipWrap}>
-                    {WEEKDAYS.map((wd, idx) => {
-                      const active = selectedWeekdays.includes(idx);
-                      return (
-                        <TouchableOpacity
-                          key={wd}
-                          onPress={() =>
-                            setSelectedWeekdays((prev) =>
-                              prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx]
-                            )
-                          }
-                          style={[styles.chip, active && styles.chipActive]}
-                        >
-                          <Text style={[styles.chipText, active && styles.chipTextActive]}>{wd}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
+                <MultiSelectDropdown
+                  label="Select Days of Week"
+                  values={selectedWeekdays.map(String)}
+                  options={WEEKDAYS.map((wd, idx) => ({ value: String(idx), label: wd }))}
+                  onChange={(next) => setSelectedWeekdays(next.map(Number).sort((a, b) => a - b))}
+                />
               ) : null}
 
               {['custom_alternate_day_interval', 'custom_number_of_days'].includes(frequencyType) ? (
@@ -861,25 +825,17 @@ export function MedicineScreen({
               ) : null}
 
               {frequencyType === 'custom_interval_based' ? (
-                <View style={{ marginBottom: 10 }}>
-                  <Text style={styles.fieldLabel}>Interval Mode</Text>
-                  <View style={styles.chipWrap}>
-                    {(
-                      [
-                        { k: 'days', l: 'Every N Days' },
-                        { k: 'hours', l: 'Every N Hours' },
-                        { k: 'cycle', l: 'Active / Rest Days' },
-                      ] as const
-                    ).map((im) => (
-                      <TouchableOpacity
-                        key={im.k}
-                        onPress={() => setCustomIntervalMode(im.k)}
-                        style={[styles.chip, customIntervalMode === im.k && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, customIntervalMode === im.k && styles.chipTextActive]}>{im.l}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
+                <View style={{ marginBottom: 4 }}>
+                  <SelectDropdown
+                    label="Interval Mode"
+                    value={customIntervalMode}
+                    options={[
+                      { value: 'days', label: 'Every N Days' },
+                      { value: 'hours', label: 'Every N Hours' },
+                      { value: 'cycle', label: 'Active / Rest Days' },
+                    ]}
+                    onChange={(v) => setCustomIntervalMode(v as 'days' | 'hours' | 'cycle')}
+                  />
                   {customIntervalMode === 'days' ? (
                     <LabeledInput label="Repeat Every N Days" value={intervalDays} onChangeText={setIntervalDays} keyboardType="numeric" />
                   ) : customIntervalMode === 'hours' ? (
@@ -934,8 +890,8 @@ export function MedicineScreen({
                 </View>
               ) : null}
 
-              {/* 11. Reminder Times */}
-              <Text style={styles.fieldLabel}>11. {t(lang, 'reminderTimes')} *</Text>
+              {/* 9. Reminder Times */}
+              <Text style={styles.fieldLabel}>9. {t(lang, 'reminderTimes')} *</Text>
               <View style={styles.chipWrap}>
                 {reminderTimes.map((rt, i) => (
                   <TouchableOpacity
@@ -958,23 +914,31 @@ export function MedicineScreen({
                 style={{ marginBottom: 12, paddingVertical: 10 }}
               />
 
-              {/* 12 & 13 */}
-              <SelectDropdown
-                label={t(lang, 'journeyContextLabel')}
-                value={journeyContext}
-                options={[
-                  { value: 'general', label: 'General' },
-                  { value: 'pre_pregnancy', label: 'Period / Fertility' },
-                  { value: 'ivf', label: 'IVF' },
-                  { value: 'post_transfer', label: 'Post-Transfer' },
-                  { value: 'iui', label: 'IUI' },
-                  { value: 'pregnancy', label: 'Pregnancy' },
-                  { value: 'child_care', label: 'Child Care' },
-                ]}
-                onChange={setJourneyContext}
-              />
-              <LabeledInput label={`12. ${t(lang, 'doctorName')} (${t(lang, 'optional')})`} value={doctorName} onChangeText={setDoctorName} />
-              <LabeledInput label={`13. ${t(lang, 'notes')}`} value={notes} onChangeText={setNotes} multiline />
+              {/* Advanced Medical & Prescription Details */}
+              <CollapsibleSection
+                title="Advanced Medical Details"
+                subtitle="Brand, category, journey link, doctor & notes"
+                badgeText={`${[brandName, category, doctorName, notes].filter((x) => x.trim()).length} filled`}
+              >
+                <LabeledInput label={`${t(lang, 'brandName')}`} value={brandName} onChangeText={setBrandName} placeholder="Optional" />
+                <LabeledInput label={`${t(lang, 'medicineCategory')}`} value={category} onChangeText={setCategory} placeholder="e.g., Prenatal / Hormone" />
+                <SelectDropdown
+                  label={t(lang, 'journeyContextLabel')}
+                  value={journeyContext}
+                  options={[
+                    { value: 'general', label: 'General' },
+                    { value: 'pre_pregnancy', label: 'Period / Fertility' },
+                    { value: 'ivf', label: 'IVF' },
+                    { value: 'post_transfer', label: 'Post-Transfer' },
+                    { value: 'iui', label: 'IUI' },
+                    { value: 'pregnancy', label: 'Pregnancy' },
+                    { value: 'child_care', label: 'Child Care' },
+                  ]}
+                  onChange={setJourneyContext}
+                />
+                <LabeledInput label={`${t(lang, 'doctorName')} (${t(lang, 'optional')})`} value={doctorName} onChangeText={setDoctorName} />
+                <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} multiline />
+              </CollapsibleSection>
 
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
                 <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
@@ -1025,58 +989,38 @@ export function MedicineScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
-  tabBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  tabPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADII.pill,
-    backgroundColor: '#FFF',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  tabPillActive: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
-  tabText: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkMuted },
-  tabTextActive: { color: '#FFF' },
+  heroCard: { backgroundColor: '#F2FBF9', borderColor: COLORS.aquaBorder },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
+  familyHeroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
+  familyIllus: { width: 52, height: 52, borderRadius: 14, backgroundColor: COLORS.softAqua },
   doseCard: {
-    backgroundColor: COLORS.cream,
+    backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.grey[200],
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  bold: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flexShrink: 1 },
-  meta: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3 },
+  bold: { fontFamily: FONT_FAMILY.bold, fontSize: 14.5, color: COLORS.ink, flexShrink: 1 },
+  meta: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3 },
   actRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   actBtn: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: RADII.sm },
-  actTxt: { fontSize: 12, fontWeight: '700' },
-  safetyFootnote: { fontSize: 12, color: COLORS.warning, fontWeight: '600', marginTop: 6 },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  filterChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADII.pill, backgroundColor: COLORS.cream },
-  filterChipActive: { backgroundColor: COLORS.softAqua },
-  filterText: { fontSize: 12, fontWeight: '600', color: COLORS.inkMuted },
-  filterTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
-  histRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  actTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12 },
+  safetyFootnote: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.warning, marginTop: 6 },
+  histRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },
   checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.pastelTeal, alignItems: 'center', justifyContent: 'center' },
   checkboxChecked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
-  checkText: { flex: 1, fontSize: 12.5, color: COLORS.ink },
-  muted: { fontSize: 13, color: COLORS.inkMuted },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(30,52,59,0.5)', justifyContent: 'center', padding: 14 },
-  modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 16, maxHeight: '92%' },
-  modalTitle: { fontSize: 19, fontWeight: '800', color: COLORS.ink, marginBottom: 12 },
-  fieldLabel: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6, marginTop: 4 },
+  checkText: { flex: 1, fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.ink },
+  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: COLORS.inkMuted },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 19, color: COLORS.ink, marginBottom: 12 },
+  fieldLabel: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink, marginBottom: 6, marginTop: 4 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: RADII.pill, backgroundColor: COLORS.cream, borderWidth: 1, borderColor: COLORS.border },
+  chip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: RADII.pill, backgroundColor: PALETTE.grey[50], borderWidth: 1, borderColor: COLORS.border },
   chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
-  chipText: { fontSize: 12, fontWeight: '600', color: COLORS.inkMuted },
-  chipTextActive: { fontSize: 12, fontWeight: '800', color: COLORS.deepTeal },
-  foodCol: { gap: 8, marginBottom: 14 },
-  foodBtn: { padding: 12, borderRadius: RADII.md, borderWidth: 1.5, borderColor: COLORS.aquaBorder, backgroundColor: '#FCFDFD' },
-  foodBtnError: { borderColor: COLORS.danger, backgroundColor: '#FFF9FA' },
-  foodBtnSelected: { backgroundColor: COLORS.peach, borderColor: COLORS.peachDeep },
-  foodBtnText: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
-  foodBtnTextSelected: { color: COLORS.peachDeep },
-  fieldErrorText: { fontSize: 12, fontWeight: '600', color: COLORS.danger, marginBottom: 12 },
+  chipText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.inkMuted },
+  chipTextActive: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
 });

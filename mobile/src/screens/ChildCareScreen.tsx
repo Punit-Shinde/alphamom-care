@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Image,
   Keyboard,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,19 +12,22 @@ import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
+  CollapsibleSection,
   ConfirmDialog,
   FormModal,
+  ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
   LabeledInput,
   PillBadge,
   PrimaryButton,
   SectionTitle,
+  SelectDropdown,
 } from '../components/CommonUI';
 import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { COLORS, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
 export function ChildCareScreen({ lang }: { lang: Language }) {
   const { formatDate } = useDateTimePrefs();
@@ -425,29 +428,28 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Multiple Child Profile Switcher */}
-      <Card>
-        <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-          <SectionTitle title="Child Profiles" />
+      <Card style={styles.heroCard}>
+        <View style={[styles.rowBetween, { marginBottom: 10 }]}>
+          <Image source={ILLUSTRATIONS.childCare} style={styles.heroIllus} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroTitle}>Child Profiles</Text>
+            <Text style={styles.muted}>Vaccinations & WHO growth charts</Text>
+          </View>
           <PrimaryButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />
         </View>
         {children.length === 0 ? (
           <Text style={styles.muted}>Add a child profile to unlock MoHFW/Maharashtra vaccination & WHO growth tracking.</Text>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {children.map((ch) => (
-                <TouchableOpacity
-                  key={ch.id}
-                  onPress={() => setSelectedChildId(ch.id)}
-                  style={[styles.childChip, selectedChildId === ch.id && styles.childChipActive]}
-                >
-                  <Text style={[styles.childChipText, selectedChildId === ch.id && styles.childChipTextActive]}>
-                    {ch.name} ({formatDate(ch.dob)})
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </ScrollView>
+          <SelectDropdown
+            label="Selected Child Profile"
+            value={selectedChildId || ''}
+            options={children.map((ch) => ({
+              value: ch.id,
+              label: `${ch.name} (${formatDate(ch.dob)})`,
+            }))}
+            onChange={setSelectedChildId}
+            style={{ marginBottom: 4 }}
+          />
         )}
 
         {selectedChild ? (
@@ -470,55 +472,53 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
       {selectedChild ? (
         <>
-          {/* Module Sub-Tabs */}
-          <View style={styles.tabRow}>
-            {(
-              [
-                { k: 'vaccines', l: 'Vaccinations' },
-                { k: 'growth', l: 'Growth & Milestones' },
-                { k: 'appointments', l: 'Pediatric Visits' },
-              ] as const
-            ).map((tb) => (
-              <TouchableOpacity
-                key={tb.k}
-                onPress={() => setSubTab(tb.k)}
-                style={[styles.tabPill, subTab === tb.k && styles.tabPillActive]}
-              >
-                <Text style={[styles.tabText, subTab === tb.k && styles.tabTextActive]}>{tb.l}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          {/* Module Section & View Dropdowns */}
+          <Card>
+            <SelectDropdown
+              label="Child Care Section"
+              value={subTab}
+              options={[
+                { value: 'vaccines', label: 'Vaccinations' },
+                { value: 'growth', label: 'Growth & Milestones' },
+                { value: 'appointments', label: 'Pediatric Visits' },
+              ]}
+              onChange={(v) => setSubTab(v as 'vaccines' | 'growth' | 'appointments')}
+              style={subTab === 'vaccines' ? undefined : { marginBottom: 0 }}
+            />
+            {subTab === 'vaccines' ? (
+              <>
+                <SelectDropdown
+                  label="Vaccination View"
+                  value={vaxViewMode}
+                  options={[
+                    { value: 'list', label: t(lang, 'separatedListView') },
+                    { value: 'calendar', label: t(lang, 'calendarTimelineView') },
+                  ]}
+                  onChange={(v) => setVaxViewMode(v as 'list' | 'calendar')}
+                />
+                <SelectDropdown
+                  label="Filter Vaccines by Status"
+                  value={statusFilter}
+                  options={[
+                    { value: 'all', label: 'ALL' },
+                    { value: 'upcoming', label: 'UPCOMING' },
+                    { value: 'due', label: 'DUE' },
+                    { value: 'completed', label: 'COMPLETED' },
+                    { value: 'missed', label: 'MISSED' },
+                    { value: 'catchup', label: 'CATCH-UP' },
+                  ]}
+                  onChange={(v) =>
+                    setStatusFilter(v as 'all' | 'upcoming' | 'due' | 'completed' | 'missed' | 'catchup')
+                  }
+                  style={{ marginBottom: 0 }}
+                />
+              </>
+            ) : null}
+          </Card>
 
           {/* VACCINATIONS TAB */}
           {subTab === 'vaccines' ? (
             <>
-              <View style={styles.tabRow}>
-                {(['list', 'calendar'] as const).map((vm) => (
-                  <TouchableOpacity
-                    key={vm}
-                    onPress={() => setVaxViewMode(vm)}
-                    style={[styles.tabPill, vaxViewMode === vm && styles.tabPillActive]}
-                  >
-                    <Text style={[styles.tabText, vaxViewMode === vm && styles.tabTextActive]}>
-                      {vm === 'list' ? t(lang, 'separatedListView') : t(lang, 'calendarTimelineView')}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <View style={styles.filterRow}>
-                {(['all', 'upcoming', 'due', 'completed', 'missed', 'catchup'] as const).map((st) => (
-                  <TouchableOpacity
-                    key={st}
-                    onPress={() => setStatusFilter(st)}
-                    style={[styles.filterChip, statusFilter === st && styles.filterChipActive]}
-                  >
-                    <Text style={[styles.filterText, statusFilter === st && styles.filterTextActive]}>
-                      {st.toUpperCase()}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
 
               {vaxViewMode === 'calendar' ? renderChronologicalCalendarView() : null}
 
@@ -669,19 +669,15 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   onPress={() => setGrowthOpen(true)}
                   style={{ marginBottom: 12, paddingVertical: 10 }}
                 />
-                <View style={styles.tabRow}>
-                  {(['weight', 'height'] as const).map((gm) => (
-                    <TouchableOpacity
-                      key={gm}
-                      onPress={() => setGrowthChartMode(gm)}
-                      style={[styles.tabPill, growthChartMode === gm && styles.tabPillActive]}
-                    >
-                      <Text style={[styles.tabText, growthChartMode === gm && styles.tabTextActive]}>
-                        {gm === 'weight' ? t(lang, 'weightChartTab') : t(lang, 'heightChartTab')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                <SelectDropdown
+                  label="WHO Growth Chart Metric"
+                  value={growthChartMode}
+                  options={[
+                    { value: 'weight', label: t(lang, 'weightChartTab') },
+                    { value: 'height', label: t(lang, 'heightChartTab') },
+                  ]}
+                  onChange={(v) => setGrowthChartMode(v as 'weight' | 'height')}
+                />
                 {renderWhoChart(growthChartMode)}
                 {(growthData?.records || []).map((r: any) => (
                   <View key={r.id} style={styles.vaxCard}>
@@ -733,46 +729,54 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             if (val) setChildErrors((p) => ({ ...p, cDob: '' }));
           }}
         />
-        <Text style={styles.fieldLabel}>{t(lang, 'gender')}</Text>
-        <View style={styles.chipRow}>
-          {(['female', 'male', 'other'] as const).map((g) => (
-            <TouchableOpacity key={g} onPress={() => setCGender(g)} style={[styles.chip, cGender === g && styles.chipActive]}>
-              <Text style={[styles.chipText, cGender === g && styles.chipTextActive]}>{g}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <LabeledInput
-          label={t(lang, 'birthWeight')}
-          value={cWeight}
-          error={childErrors.cWeight}
-          onChangeText={(val) => {
-            setCWeight(val);
-            setChildErrors((p) => ({ ...p, cWeight: '' }));
-          }}
-          keyboardType="decimal-pad"
-          placeholder="e.g., 3.2"
+        <SelectDropdown
+          label={t(lang, 'gender')}
+          value={cGender}
+          options={[
+            { value: 'female', label: 'Female' },
+            { value: 'male', label: 'Male' },
+            { value: 'other', label: 'Other' },
+          ]}
+          onChange={(v) => setCGender(v as 'female' | 'male' | 'other')}
         />
-        <LabeledInput
-          label={t(lang, 'birthHeight')}
-          value={cHeight}
-          error={childErrors.cHeight}
-          onChangeText={(val) => {
-            setCHeight(val);
-            setChildErrors((p) => ({ ...p, cHeight: '' }));
-          }}
-          keyboardType="decimal-pad"
-          placeholder="e.g., 50"
-        />
-        <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
-        <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
-        <LabeledInput label="Hospital Details" value={cHosp} onChangeText={setCHosp} />
-        <LabeledInput label="Medical History (Optional)" value={cHist} onChangeText={setCHist} multiline />
-        <TouchableOpacity onPress={() => setCJeEndemic(!cJeEndemic)} style={styles.checkRow}>
-          <View style={[styles.checkbox, cJeEndemic && styles.checkboxChecked]}>
-            {cJeEndemic ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
-          </View>
-          <Text style={{ flex: 1, fontSize: 12.5, color: COLORS.ink }}>{t(lang, 'jeEndemicDistrict')} (includes JE-1 & JE-2)</Text>
-        </TouchableOpacity>
+        <CollapsibleSection
+          title="Advanced Birth & Medical Details"
+          subtitle="Birth measurements, blood group, doctor & JE district"
+          badgeText={`${[cWeight, cHeight, cBlood, cPed, cHosp, cHist].filter((x) => x.trim()).length + (cJeEndemic ? 1 : 0)} filled`}
+        >
+          <LabeledInput
+            label={t(lang, 'birthWeight')}
+            value={cWeight}
+            error={childErrors.cWeight}
+            onChangeText={(val) => {
+              setCWeight(val);
+              setChildErrors((p) => ({ ...p, cWeight: '' }));
+            }}
+            keyboardType="decimal-pad"
+            placeholder="e.g., 3.2"
+          />
+          <LabeledInput
+            label={t(lang, 'birthHeight')}
+            value={cHeight}
+            error={childErrors.cHeight}
+            onChangeText={(val) => {
+              setCHeight(val);
+              setChildErrors((p) => ({ ...p, cHeight: '' }));
+            }}
+            keyboardType="decimal-pad"
+            placeholder="e.g., 50"
+          />
+          <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
+          <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
+          <LabeledInput label="Hospital Details" value={cHosp} onChangeText={setCHosp} />
+          <LabeledInput label="Medical History (Optional)" value={cHist} onChangeText={setCHist} multiline />
+          <TouchableOpacity onPress={() => setCJeEndemic(!cJeEndemic)} style={styles.checkRow}>
+            <View style={[styles.checkbox, cJeEndemic && styles.checkboxChecked]}>
+              {cJeEndemic ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
+            </View>
+            <Text style={{ flex: 1, fontSize: 12.5, color: COLORS.ink }}>{t(lang, 'jeEndemicDistrict')} (includes JE-1 & JE-2)</Text>
+          </TouchableOpacity>
+        </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setChildModalOpen(false)} style={{ flex: 1 }} />
           <PrimaryButton
@@ -798,7 +802,6 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           }}
           placeholder="e.g., Influenza / Typhoid / Chickenpox"
         />
-        <LabeledInput label="Brand Name (Optional)" value={vBrand} onChangeText={setVBrand} />
         <LabeledInput label="Recommended Dose Number *" value={vDose} onChangeText={setVDose} />
         <DatePickerField
           label="Recommended Vaccination Date *"
@@ -810,10 +813,17 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           }}
         />
         <LabeledInput label="Child's Age at Vaccination *" value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
-        <DatePickerField label="Reminder Date" value={vRemDate} initialFocusDate={vDate} onChange={setVRemDate} optional />
-        <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />
-        <LabeledInput label="Doctor Name (Optional)" value={vDoc} onChangeText={setVDoc} />
-        <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />
+        <CollapsibleSection
+          title="Advanced Clinic & Reminder Details"
+          subtitle="Brand, reminder date, hospital, doctor & notes"
+          badgeText={`${[vBrand, vClinic, vDoc, vNotes].filter((x) => x.trim()).length} filled`}
+        >
+          <LabeledInput label="Brand Name (Optional)" value={vBrand} onChangeText={setVBrand} />
+          <DatePickerField label="Reminder Date" value={vRemDate} initialFocusDate={vDate} onChange={setVRemDate} optional />
+          <LabeledInput label="Hospital or Clinic (Optional)" value={vClinic} onChangeText={setVClinic} />
+          <LabeledInput label="Doctor Name (Optional)" value={vDoc} onChangeText={setVDoc} />
+          <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />
+        </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCustomVaxOpen(false)} style={{ flex: 1 }} />
           <PrimaryButton
@@ -829,8 +839,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       <FormModal visible={Boolean(completeModalVax)} animationType="fade" onRequestClose={() => setCompleteModalVax(null)}>
         <Text style={styles.modalTitle}>{t(lang, 'markCompleted')}: {completeModalVax?.vaccineName}</Text>
         <DatePickerField label={t(lang, 'actualDate')} value={actualDate} onChange={setActualDate} />
-        <LabeledInput label="Vaccination Centre / Hospital" value={compClinic} onChangeText={setCompClinic} />
-        <LabeledInput label={t(lang, 'doctorName')} value={compDoc} onChangeText={setCompDoc} />
+        <CollapsibleSection
+          title="Additional Clinic Details"
+          subtitle="Vaccination centre & doctor (optional)"
+          badgeText={`${[compClinic, compDoc].filter((x) => x.trim()).length} filled`}
+        >
+          <LabeledInput label="Vaccination Centre / Hospital" value={compClinic} onChangeText={setCompClinic} />
+          <LabeledInput label={t(lang, 'doctorName')} value={compDoc} onChangeText={setCompDoc} />
+        </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCompleteModalVax(null)} style={{ flex: 1 }} />
           <PrimaryButton label={t(lang, 'save')} onPress={submitCompleteVaccine} style={{ flex: 1 }} />
@@ -843,7 +859,12 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         <DatePickerField label={t(lang, 'date')} value={gDate} onChange={setGDate} />
         <LabeledInput label="Weight (kg)" value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
         <LabeledInput label="Height (cm)" value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
-        <LabeledInput label={t(lang, 'notes')} value={gNotes} onChangeText={setGNotes} />
+        <CollapsibleSection
+          title="Additional Notes"
+          badgeText={gNotes.trim() ? '1 filled' : undefined}
+        >
+          <LabeledInput label={t(lang, 'notes')} value={gNotes} onChangeText={setGNotes} multiline />
+        </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setGrowthOpen(false)} style={{ flex: 1 }} />
           <PrimaryButton label={t(lang, 'save')} onPress={saveGrowth} style={{ flex: 1 }} />
@@ -866,62 +887,47 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
+  heroCard: { backgroundColor: '#FFF7EF', borderColor: COLORS.peach },
+  heroIllus: { width: 52, height: 52, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
-  muted: { fontSize: 13, color: COLORS.inkMuted },
-  bold: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flexShrink: 1 },
-  meta: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3 },
-  childChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.cream,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  childChipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
-  childChipText: { fontSize: 12.5, fontWeight: '600', color: COLORS.inkMuted },
-  childChipTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
-  profileSummary: { flexDirection: 'row', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
-  editBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
-  editBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
-  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  tabPill: {
-    flexGrow: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: RADII.pill,
-    backgroundColor: '#FFF',
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: COLORS.inkMuted },
+  bold: { fontFamily: FONT_FAMILY.bold, fontSize: 14.5, color: COLORS.ink, flexShrink: 1 },
+  meta: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3 },
+  profileSummary: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    marginTop: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.grey[200],
   },
-  tabPillActive: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
-  tabText: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkMuted, textAlign: 'center' },
-  tabTextActive: { color: '#FFF' },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  filterChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADII.pill, backgroundColor: '#FFF', borderWidth: 1, borderColor: COLORS.border },
-  filterChipActive: { backgroundColor: COLORS.peach, borderColor: COLORS.peachDeep },
-  filterText: { fontSize: 11, fontWeight: '700', color: COLORS.inkMuted },
-  filterTextActive: { color: COLORS.peachDeep },
-  vaxCard: { backgroundColor: COLORS.cream, borderRadius: RADII.md, padding: 11, marginBottom: 9, borderWidth: 1, borderColor: COLORS.border },
-  completeBtn: { backgroundColor: COLORS.successBg, paddingHorizontal: 11, paddingVertical: 6, borderRadius: RADII.sm, alignSelf: 'flex-start', marginTop: 7 },
-  completeBtnText: { color: COLORS.success, fontWeight: '700', fontSize: 12 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(30,52,59,0.5)', justifyContent: 'center', padding: 14 },
-  modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 16, maxHeight: '90%' },
-  modalTitle: { fontSize: 18, fontWeight: '800', color: COLORS.ink, marginBottom: 12 },
-  fieldLabel: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: RADII.pill, backgroundColor: COLORS.cream, borderWidth: 1, borderColor: COLORS.border },
-  chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
-  chipText: { fontSize: 12, fontWeight: '600', color: COLORS.inkMuted },
-  chipTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
+  editBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
+  editBtnText: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  vaxCard: {
+    backgroundColor: PALETTE.grey[50],
+    borderRadius: RADII.md,
+    padding: 11,
+    marginBottom: 9,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+  },
+  completeBtn: {
+    backgroundColor: PALETTE.success.lighter,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: RADII.sm,
+    alignSelf: 'flex-start',
+    marginTop: 7,
+  },
+  completeBtnText: { fontFamily: FONT_FAMILY.bold, color: PALETTE.success.dark, fontSize: 12 },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink, marginBottom: 12 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.pastelTeal, alignItems: 'center', justifyContent: 'center' },
   checkboxChecked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },

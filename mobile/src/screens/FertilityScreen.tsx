@@ -1,18 +1,21 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { apiRequest } from '../api/client';
+import { apiRequest, getAuthToken } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
+  AlphaMomLoader,
   Card,
+  CollapsibleSection,
   ConfirmDialog,
   FormModal,
+  ILLUSTRATIONS,
   InfoNotice,
   JourneyMedicinesCard,
   KeyboardAwareScrollView,
@@ -20,12 +23,13 @@ import {
   PillBadge,
   PrimaryButton,
   SectionTitle,
+  SelectDropdown,
 } from '../components/CommonUI';
 import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
 import { addDays } from '../offline/dateUtils';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { COLORS, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -34,19 +38,21 @@ const MONTH_NAMES = [
 
 type DraftCycle = { startDate: string; endDate: string };
 
+let sessionFertilityCache: { token: string | null; fertility: any; medicines: any[]; appointments: any[] } | null = null;
+
 /**
  * Dedicated Period & Fertility Tracker screen:
- * - When no periods are logged yet, shows an initial form to log 1–5 previous cycles
- *   (start & end dates) before revealing the calendar.
- * - Once at least one period exists, shows cycle estimates, the calendar, period history,
- *   and an "+ Add Period" button/modal for logging new period start/end dates.
+ * - Caches loaded fertility data per session token so revisiting the tab renders immediately.
+ * - Uses settled requests + timeout guard so slow secondary requests never trap the screen in loading.
  */
 export function FertilityScreen({ lang }: { lang: Language }) {
   const { formatDate } = useDateTimePrefs();
-  const [loading, setLoading] = useState(true);
-  const [fertility, setFertility] = useState<any>(null);
-  const [appointments, setAppointments] = useState<any[]>([]);
-  const [medicines, setMedicines] = useState<any[]>([]);
+  const mountedRef = useRef(true);
+  const [loading, setLoading] = useState(!sessionFertilityCache?.fertility);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [fertility, setFertility] = useState<any>(sessionFertilityCache?.fertility ?? null);
+  const [appointments, setAppointments] = useState<any[]>(sessionFertilityCache?.appointments ?? []);
+  const [medicines, setMedicines] = useState<any[]>(sessionFertilityCache?.medicines ?? []);
   const [calMonth, setCalMonth] = useState(() => {
     const d = new Date();
     return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
@@ -56,7 +62,9 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const [draftCycles, setDraftCycles] = useState<DraftCycle[]>([
     { startDate: new Date().toISOString().slice(0, 10), endDate: '' },
   ]);
-  const [irregular, setIrregular] = useState(false);
+  const [irregular, setIrregular] = useState(
+    Boolean(sessionFertilityCache?.fertility?.profile?.irregularCycles)
+  );
   const [savingSetup, setSavingSetup] = useState(false);
 
   // Add / Edit Period Modal (when calendar is unlocked)
@@ -73,28 +81,84 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const [msg, setMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const loadAll = useCallback(async () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const loadAll = useCallback(async (showSpinner = false) => {
+    const token = await getAuthToken().catch(() => null);
+    if (sessionFertilityCache && sessionFertilityCache.token !== token) {
+      sessionFertilityCache = null;
+      if (mountedRef.current) {
+        setFertility(null);
+        setLoading(true);
+      }
+    } else if (showSpinner && mountedRef.current) {
+      setLoading(true);
+    }
+    if (mountedRef.current) setLoadFailed(false);
+
+    // Failsafe guarantee: never remain stuck in full-screen loading past 6 seconds
+    const safetyTimer = setTimeout(() => {
+      if (mountedRef.current) setLoading(false);
+    }, 6000);
+
     try {
-      const [fRes, mRes, aRes] = await Promise.all([
+      const [fSettled, mSettled, aSettled] = await Promise.allSettled([
         apiRequest('/fertility'),
         apiRequest<{ active: any[] }>('/medicines'),
         apiRequest<{ appointments: any[] }>('/appointments'),
       ]);
-      setFertility(fRes);
-      if (fRes.profile?.irregularCycles !== undefined) {
-        setIrregular(Boolean(fRes.profile.irregularCycles));
+      if (!mountedRef.current) return;
+
+      let nextFertility = fertility;
+      let nextMeds = medicines;
+      let nextAppts = appointments;
+
+      if (fSettled.status === 'fulfilled') {
+        nextFertility = fSettled.value;
+        setFertility(fSettled.value);
+        if (fSettled.value?.profile?.irregularCycles !== undefined) {
+          setIrregular(Boolean(fSettled.value.profile.irregularCycles));
+        }
+      } else if (!sessionFertilityCache?.fertility) {
+        setLoadFailed(true);
       }
-      setMedicines(mRes.active || []);
-      setAppointments(aRes.appointments || []);
+
+      if (mSettled.status === 'fulfilled') {
+        nextMeds = mSettled.value.active || [];
+        setMedicines(nextMeds);
+      }
+      if (aSettled.status === 'fulfilled') {
+        nextAppts = aSettled.value.appointments || [];
+        setAppointments(nextAppts);
+      }
+
+      if (fSettled.status === 'fulfilled') {
+        sessionFertilityCache = {
+          token,
+          fertility: nextFertility,
+          medicines: nextMeds,
+          appointments: nextAppts,
+        };
+      }
     } catch {
-      // handled cleanly
+      if (mountedRef.current && !sessionFertilityCache?.fertility) {
+        setLoadFailed(true);
+      }
     } finally {
-      setLoading(false);
+      clearTimeout(safetyTimer);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
   }, [loadAll]);
 
   const periodHistory: any[] = fertility?.periodHistory || [];
@@ -145,7 +209,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     try {
       const chronological = [...filled].sort((a, b) => a.startDate.localeCompare(b.startDate));
 
-      // Compute average cycle duration from consecutive start dates if 2+ cycles were logged
       let computedAvg = 28;
       if (chronological.length >= 2) {
         const gaps: number[] = [];
@@ -293,6 +356,13 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       const dd = String(d).padStart(2, '0');
       cells.push({ day: d, dateStr: `${year}-${mm}-${dd}` });
     }
+    while (cells.length % 7 !== 0) {
+      cells.push({ day: null, dateStr: null });
+    }
+    const weekRows: Array<Array<{ day: number | null; dateStr: string | null }>> = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      weekRows.push(cells.slice(i, i + 7));
+    }
 
     const est = fertility?.estimates;
     const apptDates = new Set(appointments.map((a) => a.appointmentDate));
@@ -301,7 +371,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     const fertOffsetStart = isIrreg ? -6 : -5;
     const fertOffsetEnd = isIrreg ? 2 : 1;
 
-    // Build ovulation & fertile windows for EVERY logged cycle (past months + current + upcoming)
     const chronological = [...periodHistory]
       .filter((c) => typeof c.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -320,7 +389,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
       });
     }
 
-    // Project 2 upcoming cycles after the latest period for future calendar browsing
     if (chronological.length > 0) {
       let anchorStart = chronological[chronological.length - 1].startDate;
       for (let p = 0; p < 2; p++) {
@@ -376,7 +444,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               }
               style={styles.calNavBtn}
             >
-              <Text style={styles.calNavTxt}>‹</Text>
+              <Ionicons name="chevron-back" size={18} color={COLORS.deepTeal} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() =>
@@ -386,11 +454,11 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               }
               style={styles.calNavBtn}
             >
-              <Text style={styles.calNavTxt}>›</Text>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={[styles.bold, { textAlign: 'center', marginBottom: 8 }]}>
+        <Text style={[styles.bold, { textAlign: 'center', marginBottom: 10 }]}>
           {MONTH_NAMES[month]} {year}
         </Text>
         <View style={styles.calHeaderRow}>
@@ -398,49 +466,58 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             <Text key={idx} style={styles.calHeaderCell}>{wd}</Text>
           ))}
         </View>
-        <View style={styles.calGrid}>
-          {cells.map((cell, idx) => {
-            if (!cell.day || !cell.dateStr) {
-              return <View key={idx} style={styles.calCell} />;
-            }
-            const ds = cell.dateStr;
-            const loggedCycle = findLoggedCycleForDay(ds);
-            const period = isPeriodDay(ds);
-            const ovulation = isOvulationDay(ds);
-            const fertile = isFertileDay(ds);
-            const hasAppt = apptDates.has(ds);
+        <View style={styles.calWeeksWrap}>
+          {weekRows.map((row, rIdx) => (
+            <View key={`w-${rIdx}`} style={styles.calWeekRow}>
+              {row.map((cell, cIdx) => {
+                if (!cell.day || !cell.dateStr) {
+                  return <View key={`e-${rIdx}-${cIdx}`} style={styles.calCellSlot} />;
+                }
+                const ds = cell.dateStr;
+                const loggedCycle = findLoggedCycleForDay(ds);
+                const period = isPeriodDay(ds);
+                const ovulation = isOvulationDay(ds);
+                const fertile = isFertileDay(ds);
+                const hasAppt = apptDates.has(ds);
 
-            return (
-              <TouchableOpacity
-                key={ds}
-                activeOpacity={0.7}
-                onPress={() => {
-                  if (loggedCycle) {
-                    openEditPeriodModal(loggedCycle);
-                  } else {
-                    openAddPeriodModal(ds);
-                  }
-                }}
-                style={[
-                  styles.calCell,
-                  fertile && { backgroundColor: COLORS.softAqua },
-                  period && { backgroundColor: COLORS.lightPink },
-                  ovulation && { backgroundColor: COLORS.pastelTeal },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.calDayTxt,
-                    ovulation && { color: '#FFFFFF', fontWeight: '800' },
-                    period && { color: COLORS.pinkDeep, fontWeight: '800' },
-                  ]}
-                >
-                  {cell.day}
-                </Text>
-                {hasAppt ? <View style={styles.calApptDot} /> : null}
-              </TouchableOpacity>
-            );
-          })}
+                return (
+                  <TouchableOpacity
+                    key={ds}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      if (loggedCycle) {
+                        openEditPeriodModal(loggedCycle);
+                      } else {
+                        openAddPeriodModal(ds);
+                      }
+                    }}
+                    style={styles.calCellSlot}
+                  >
+                    <View
+                      style={[
+                        styles.calDayCircle,
+                        fertile && { backgroundColor: COLORS.softAqua },
+                        period && { backgroundColor: COLORS.lightPink },
+                        ovulation && { backgroundColor: COLORS.pastelTeal },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.calDayTxt,
+                          ovulation && { color: '#FFFFFF', fontFamily: FONT_FAMILY.extraBold },
+                          period && { color: COLORS.pinkDeep, fontFamily: FONT_FAMILY.extraBold },
+                          fertile && !period && !ovulation && { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.bold },
+                        ]}
+                      >
+                        {cell.day}
+                      </Text>
+                    </View>
+                    {hasAppt ? <View style={styles.calApptDot} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ))}
         </View>
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
@@ -456,7 +533,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             <Text style={styles.legendTxt}>Ovulation (Est.)</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.calApptDot, { position: 'relative', bottom: 0 }]} />
+            <View style={[styles.legendDot]} />
             <Text style={styles.legendTxt}>Appointment</Text>
           </View>
         </View>
@@ -483,26 +560,40 @@ export function FertilityScreen({ lang }: { lang: Language }) {
     );
   };
 
-  if (loading) {
+  if (loading && !fertility) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.deepTeal} />
+        <AlphaMomLoader label="Period & Fertility" subtitle="Loading cycle calendar..." />
       </View>
     );
   }
 
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {loadFailed ? (
+        <Card>
+          <InfoNotice text="Could not refresh fertility records right now." tone="warning" />
+          <PrimaryButton label="Retry" onPress={() => void loadAll(true)} />
+        </Card>
+      ) : null}
       {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
       {errorMsg ? <InfoNotice text={errorMsg} tone="pink" /> : null}
 
       {!hasPeriods ? (
         /* INITIAL SETUP VIEW: Shown when zero period entries exist yet */
         <>
-          <InfoNotice
-            text="Log your recent periods (up to 5 previous cycles) to view your Period & Fertility Calendar and cycle predictions."
-            tone="peach"
-          />
+          <Card style={styles.heroBannerCard}>
+            <View style={styles.heroBannerRow}>
+              <Image source={ILLUSTRATIONS.period} style={styles.heroIllus} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pageHeading}>Track Your Cycle</Text>
+                <Text style={styles.muted}>
+                  Log 1–5 recent periods to unlock fertile window & ovulation estimates.
+                </Text>
+              </View>
+            </View>
+          </Card>
+
           <Card>
             <SectionTitle
               title="Log Last Period Cycles (Up to 5)"
@@ -563,10 +654,15 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               text="Note: After 2 entries of cycle, cycle duration is auto-calculated from your logged dates."
               tone="aqua"
             />
-            <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
-              <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
-              <PillBadge label={irregular ? t(lang, 'yes') : t(lang, 'no')} tone={irregular ? 'warning' : 'teal'} />
-            </TouchableOpacity>
+            <SelectDropdown
+              label={t(lang, 'irregularPeriod')}
+              value={irregular ? 'irregular' : 'regular'}
+              options={[
+                { value: 'regular', label: 'Regular Cycles' },
+                { value: 'irregular', label: 'Irregular Cycles' },
+              ]}
+              onChange={(val) => setIrregular(val === 'irregular')}
+            />
 
             <PrimaryButton
               label={savingSetup ? t(lang, 'loading') : 'Save & Show Calendar'}
@@ -579,6 +675,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         /* CALENDAR + PERIOD HISTORY VIEW: Unlocked once 1+ period records exist */
         <>
           <View style={styles.topActionRow}>
+            <Image source={ILLUSTRATIONS.period} style={styles.topThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={styles.pageHeading}>{t(lang, 'sub_fertility')}</Text>
               <Text style={styles.muted}>{t(lang, 'estimateBadge')}</Text>
@@ -590,48 +687,83 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             />
           </View>
 
+          {/* Visual Cycle Overview Cards */}
+          <Card>
+            <View style={styles.rowBetween}>
+              <SectionTitle title="Your Cycle Overview" />
+              <TouchableOpacity onPress={() => setShowSettings((s) => !s)}>
+                <Text style={styles.editLink}>
+                  {showSettings ? 'Hide Settings' : 'Edit Pattern'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.overviewGrid}>
+              <View style={[styles.overviewBox, { backgroundColor: '#FDECEF' }]}>
+                <Ionicons name="water" size={18} color={COLORS.pinkDeep} />
+                <Text style={styles.overviewVal}>{fertility?.profile?.avgCycleLength || 28} Days</Text>
+                <Text style={styles.overviewLbl}>Avg Cycle</Text>
+              </View>
+              <View style={[styles.overviewBox, { backgroundColor: COLORS.softAqua }]}>
+                <Ionicons name="calendar-outline" size={18} color={COLORS.deepTeal} />
+                <Text style={styles.overviewVal}>{periodHistory.length} Logged</Text>
+                <Text style={styles.overviewLbl}>Cycle Entries</Text>
+              </View>
+              <View style={[styles.overviewBox, { backgroundColor: PALETTE.success.lighter }]}>
+                <Ionicons name="repeat" size={18} color={PALETTE.success.dark} />
+                <Text style={styles.overviewVal}>{irregular ? 'Irregular' : 'Regular'}</Text>
+                <Text style={styles.overviewLbl}>Cycle Pattern</Text>
+              </View>
+            </View>
+
+            {showSettings ? (
+              <View style={styles.settingsBox}>
+                <InfoNotice
+                  text="After 2 entries of cycle, cycle duration is auto-calculated from your logged dates."
+                  tone="aqua"
+                />
+                <SelectDropdown
+                  label={t(lang, 'irregularPeriod')}
+                  value={irregular ? 'irregular' : 'regular'}
+                  options={[
+                    { value: 'regular', label: 'Regular Cycles' },
+                    { value: 'irregular', label: 'Irregular Cycles' },
+                  ]}
+                  onChange={(val) => setIrregular(val === 'irregular')}
+                />
+                <PrimaryButton label={t(lang, 'save')} onPress={saveCycleSettings} />
+              </View>
+            ) : null}
+          </Card>
+
           {renderCycleCalendar()}
 
           {fertility?.estimates ? (
             <Card>
               <View style={styles.rowBetween}>
-                <PillBadge label={t(lang, 'estimateBadge')} tone="pink" />
-                <TouchableOpacity onPress={() => setShowSettings((s) => !s)}>
-                  <Text style={styles.editLink}>
-                    {showSettings ? 'Hide Cycle Settings' : 'Cycle Settings'}
-                  </Text>
-                </TouchableOpacity>
+                <SectionTitle title="Fertility Window" subtitle="Estimated dates (not medical advice)" />
+                <PillBadge label="Estimates Only" tone="pink" />
               </View>
-              <Text style={styles.estLine}>
-                {t(lang, 'expectedNextPeriod')}: {formatDate(fertility.estimates.expectedNextPeriodDate)}
-              </Text>
-              <Text style={styles.estLine}>
-                {t(lang, 'estimatedOvulation')}: {formatDate(fertility.estimates.estimatedOvulationDate)}
-              </Text>
-              <Text style={styles.estLine}>
-                {t(lang, 'estimatedFertileWindow')}: {formatDate(fertility.estimates.estimatedFertileWindowStart)} → {formatDate(fertility.estimates.estimatedFertileWindowEnd)}
-              </Text>
-              <Text style={styles.muted}>
-                Cycle Duration: {fertility?.profile?.avgCycleLength || 28} days •{' '}
-                {periodHistory.length >= 2
-                  ? 'Auto-calculated from your cycle entries'
-                  : 'Note: Auto-calculated after 2 entries of cycle'}
-              </Text>
-              <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
-
-              {showSettings ? (
-                <View style={styles.settingsBox}>
-                  <InfoNotice
-                    text="Note: After 2 entries of cycle, cycle duration is auto-calculated from your logged dates."
-                    tone="aqua"
-                  />
-                  <TouchableOpacity onPress={() => setIrregular(!irregular)} style={styles.toggleRow}>
-                    <Text style={styles.bold}>{t(lang, 'irregularPeriod')}</Text>
-                    <PillBadge label={irregular ? t(lang, 'yes') : t(lang, 'no')} tone={irregular ? 'warning' : 'teal'} />
-                  </TouchableOpacity>
-                  <PrimaryButton label={t(lang, 'save')} onPress={saveCycleSettings} />
+              <View style={styles.windowGrid}>
+                <View style={[styles.windowTile, { backgroundColor: COLORS.lavender }]}>
+                  <Ionicons name="flower-outline" size={18} color={COLORS.lavenderDeep} />
+                  <Text style={styles.windowLabel}>{t(lang, 'estimatedOvulation')}</Text>
+                  <Text style={styles.windowDate}>{formatDate(fertility.estimates.estimatedOvulationDate)}</Text>
                 </View>
-              ) : null}
+                <View style={[styles.windowTile, { backgroundColor: PALETTE.success.lighter }]}>
+                  <Ionicons name="leaf-outline" size={18} color={PALETTE.success.dark} />
+                  <Text style={styles.windowLabel}>{t(lang, 'estimatedFertileWindow')}</Text>
+                  <Text style={styles.windowDate}>
+                    {formatDate(fertility.estimates.estimatedFertileWindowStart)} →{' '}
+                    {formatDate(fertility.estimates.estimatedFertileWindowEnd)}
+                  </Text>
+                </View>
+                <View style={[styles.windowTile, { backgroundColor: '#FDECEF' }]}>
+                  <Ionicons name="calendar-clear-outline" size={18} color={COLORS.pinkDeep} />
+                  <Text style={styles.windowLabel}>{t(lang, 'expectedNextPeriod')}</Text>
+                  <Text style={styles.windowDate}>{formatDate(fertility.estimates.expectedNextPeriodDate)}</Text>
+                </View>
+              </View>
+              <Text style={styles.smallDisclaimer}>{fertility.estimates.estimateDisclaimer}</Text>
             </Card>
           ) : null}
 
@@ -674,12 +806,19 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           }}
           optional
         />
-        <LabeledInput
-          label={t(lang, 'notes')}
-          value={periodNotes}
-          onChangeText={setPeriodNotes}
-          placeholder="Flow / irregular cycle notes"
-        />
+        <CollapsibleSection
+          title="Advanced Cycle Details"
+          subtitle="Symptoms or flow notes (optional)"
+          badgeText={periodNotes.trim() ? '1 filled' : undefined}
+        >
+          <LabeledInput
+            label={t(lang, 'notes')}
+            value={periodNotes}
+            onChangeText={setPeriodNotes}
+            placeholder="Flow / irregular cycle notes"
+            multiline
+          />
+        </CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
           <PrimaryButton
             label={t(lang, 'cancel')}
@@ -720,21 +859,45 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.cream },
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
+  heroBannerCard: { backgroundColor: COLORS.lavender, borderColor: COLORS.lavenderBorder },
+  heroBannerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIllus: { width: 64, height: 64, borderRadius: 16, backgroundColor: '#FFFFFF' },
   topActionRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 14,
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+    ...SHADOWS.z1,
   },
-  pageHeading: { fontSize: 19, fontWeight: '800', color: COLORS.ink },
+  topThumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.lavender },
+  pageHeading: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
+  overviewGrid: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  overviewBox: { flex: 1, borderRadius: RADII.md, padding: 10, alignItems: 'center', gap: 3 },
+  overviewVal: { fontFamily: FONT_FAMILY.extraBold, fontSize: 14.5, color: COLORS.ink },
+  overviewLbl: { fontFamily: FONT_FAMILY.regular, fontSize: 11, color: COLORS.inkMuted, textAlign: 'center' },
+  windowGrid: { gap: 8, marginTop: 6 },
+  windowTile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: RADII.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  windowLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: COLORS.inkMuted, flex: 1 },
+  windowDate: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink },
   draftCycleBox: {
-    backgroundColor: COLORS.cream,
+    backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.grey[200],
   },
   removeBtn: {
     flexDirection: 'row',
@@ -743,59 +906,71 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  removeBtnTxt: { fontSize: 12, fontWeight: '700', color: COLORS.danger },
-  toggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    marginBottom: 8,
-  },
+  removeBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.danger },
   settingsBox: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: PALETTE.grey[200],
   },
-  estLine: { fontSize: 13.5, fontWeight: '700', color: COLORS.ink, marginTop: 8 },
-  smallDisclaimer: { fontSize: 11.5, color: COLORS.inkMuted, marginTop: 8, lineHeight: 16 },
-  editLink: { color: COLORS.deepTeal, fontWeight: '700', fontSize: 13 },
-  listRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  rowActions: { flexDirection: 'row', gap: 6 },
+  smallDisclaimer: { fontFamily: FONT_FAMILY.regular, fontSize: 11.5, color: COLORS.inkMuted, marginTop: 8, lineHeight: 16 },
+  editLink: { fontFamily: FONT_FAMILY.bold, color: COLORS.deepTeal, fontSize: 13 },
   smallBtn: {
     backgroundColor: COLORS.softAqua,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADII.sm,
   },
-  smallBtnTxt: { fontSize: 12, fontWeight: '700', color: COLORS.deepTeal },
-  bold: { fontSize: 14, fontWeight: '700', color: COLORS.ink, flexShrink: 1 },
-  muted: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
+  smallBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  bold: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink, flexShrink: 1 },
+  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  calNavBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
-  calNavTxt: { fontSize: 16, fontWeight: '800', color: COLORS.deepTeal },
-  calHeaderRow: { flexDirection: 'row', marginBottom: 4 },
-  calHeaderCell: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: COLORS.inkMuted },
-  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calCell: {
-    width: '14.28%',
-    aspectRatio: 1,
+  calNavBtn: {
+    backgroundColor: COLORS.softAqua,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+  },
+  calHeaderRow: { flexDirection: 'row', marginBottom: 6 },
+  calHeaderCell: { flex: 1, textAlign: 'center', fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.inkMuted },
+  calWeeksWrap: { gap: 4 },
+  calWeekRow: { flexDirection: 'row', alignItems: 'center' },
+  calCellSlot: {
+    flex: 1,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
   },
-  calDayTxt: { fontSize: 12.5, fontWeight: '600', color: COLORS.ink },
-  calApptDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.peachDeep, position: 'absolute', bottom: 4 },
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 },
+  calDayCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calDayTxt: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 13,
+    lineHeight: 17,
+    color: COLORS.ink,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+  },
+  calApptDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: COLORS.peachDeep, position: 'absolute', bottom: 1 },
+  legendDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.peachDeep },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendSwatch: { width: 12, height: 12, borderRadius: 3 },
-  legendTxt: { fontSize: 11.5, color: COLORS.inkMuted },
+  legendSwatch: { width: 12, height: 12, borderRadius: 4 },
+  legendTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 11.5, color: COLORS.inkMuted },
   calEditBar: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: PALETTE.grey[200],
     gap: 8,
   },
   calEditRow: {
@@ -806,25 +981,26 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   calEditText: {
+    fontFamily: FONT_FAMILY.bold,
     fontSize: 12.5,
-    fontWeight: '700',
     color: COLORS.ink,
     flex: 1,
   },
   calTapHint: {
+    fontFamily: FONT_FAMILY.regular,
     fontSize: 11.5,
     color: COLORS.inkMuted,
     marginTop: 10,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800', color: COLORS.deepTeal, marginBottom: 12 },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 12 },
   modalDeleteLink: {
     marginTop: 14,
     alignItems: 'center',
     paddingVertical: 6,
   },
   modalDeleteTxt: {
+    fontFamily: FONT_FAMILY.bold,
     fontSize: 12.5,
-    fontWeight: '700',
     color: COLORS.danger,
   },
 });

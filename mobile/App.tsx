@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Modal,
   Platform,
@@ -16,6 +15,13 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import {
+  PublicSans_400Regular,
+  PublicSans_600SemiBold,
+  PublicSans_700Bold,
+  PublicSans_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/public-sans';
 import { Ionicons } from '@expo/vector-icons';
 import { PaperProvider } from 'react-native-paper';
 import {
@@ -25,7 +31,7 @@ import {
   getStoredLanguage,
   setStoredLanguage,
 } from './src/api/client';
-import { AlphaMomLogo, PillBadge, PrimaryButton } from './src/components/CommonUI';
+import { AlphaMomLoader, AlphaMomLogo, PillBadge, PrimaryButton } from './src/components/CommonUI';
 import { t, type Language } from './src/i18n/translations';
 import { DateTimePrefsProvider, useDateTimePrefs } from './src/preferences/dateTimePrefs';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -40,9 +46,15 @@ import {
   registerNotificationResponseListener,
   triggerWebOrFallbackToast,
 } from './src/services/localNotifications';
-import { COLORS, PAPER_THEME } from './src/theme';
+import { COLORS, FONT_FAMILY, PAPER_THEME } from './src/theme';
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    PublicSans_400Regular,
+    PublicSans_600SemiBold,
+    PublicSans_700Bold,
+    PublicSans_800ExtraBold,
+  });
   const [booting, setBooting] = useState(true);
   const [lang, setLang] = useState<Language>('en');
   const [user, setUser] = useState<any>(null);
@@ -141,12 +153,9 @@ export default function App() {
         }}
       >
         <DateTimePrefsProvider>
-          {booting ? (
+          {booting || (!fontsLoaded && !fontError) ? (
             <View style={styles.center}>
-              <ActivityIndicator size="large" color={COLORS.deepTeal} />
-              <Text style={{ marginTop: 10, color: COLORS.deepTeal, fontWeight: '700' }}>
-                AlphaMom Care
-              </Text>
+              <AlphaMomLoader label="AlphaMom Care" subtitle="Care for Every Little Beginning." />
             </View>
           ) : !user ? (
             <>
@@ -504,8 +513,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
-  topTitle: { fontSize: 17.5, fontWeight: '800', color: COLORS.deepTeal },
-  topSub: { fontSize: 11.5, color: COLORS.inkMuted, fontWeight: '600', marginTop: 1 },
+  topTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17.5, color: COLORS.deepTeal },
+  topSub: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.inkMuted, marginTop: 1 },
   bellBtn: {
     padding: 8,
     backgroundColor: COLORS.softAqua,
@@ -541,8 +550,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 1,
   },
-  navText: { fontSize: 10, fontWeight: '600', color: COLORS.inkMuted, textAlign: 'center' },
-  navTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
+  navText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 10, color: COLORS.inkMuted, textAlign: 'center' },
+  navTextActive: { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.extraBold },
   drawerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(30,52,59,0.45)',

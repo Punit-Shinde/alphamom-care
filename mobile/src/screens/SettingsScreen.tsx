@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, type AppMode } from '../api/client';
@@ -13,6 +13,7 @@ import {
   Card,
   ConfirmDialog,
   FormModal,
+  ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
   LabeledInput,
@@ -26,7 +27,7 @@ import {
   type DateFormatPref,
   type TimeFormatPref,
 } from '../preferences/dateTimePrefs';
-import { COLORS, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
 const JOURNEYS = [
   'planning',
@@ -138,7 +139,12 @@ export function SettingsScreen({
       {statusMsg ? <InfoNotice text={statusMsg} tone="aqua" /> : null}
 
       <Card>
-        <SectionTitle title={t(lang, 'editProfile')} subtitle={`Mobile: ${user?.mobileMasked || ''}`} />
+        <View style={styles.profileBanner}>
+          <Image source={ILLUSTRATIONS.heroMotherBaby} style={styles.profileIllus} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <SectionTitle title={t(lang, 'editProfile')} subtitle={`Mobile: ${user?.mobileMasked || ''}`} />
+          </View>
+        </View>
         <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
         <LabeledInput label="Email (Optional)" value={email} onChangeText={setEmail} keyboardType="email-address" />
 
@@ -153,17 +159,13 @@ export function SettingsScreen({
 
       <Card>
         <SectionTitle title={t(lang, 'selectLanguage')} />
-        <View style={styles.chipWrap}>
-          {(['en', 'hi', 'mr'] as Language[]).map((l) => (
-            <TouchableOpacity
-              key={l}
-              onPress={() => handleLanguageChange(l)}
-              style={[styles.chip, lang === l && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, lang === l && styles.chipTextActive]}>{LANGUAGE_LABELS[l]}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SelectDropdown
+          label={t(lang, 'selectLanguage')}
+          value={lang}
+          options={(['en', 'hi', 'mr'] as Language[]).map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
+          onChange={(val) => handleLanguageChange(val as Language)}
+          style={{ marginBottom: 0 }}
+        />
       </Card>
 
       <Card>
@@ -171,56 +173,43 @@ export function SettingsScreen({
           title={t(lang, 'dateTimePrefsTitle')}
           subtitle={`Preview: ${formatDate('2026-12-05')} • ${formatTime('14:30')}`}
         />
-        <Text style={styles.label}>{t(lang, 'dateFormatLabel')}</Text>
-        <View style={styles.chipWrap}>
-          {(
-            [
-              { k: 'DD-MM-YYYY', l: 'DD-MM-YYYY' },
-              { k: 'MM-DD-YYYY', l: 'MM-DD-YYYY' },
-              { k: 'YYYY-MM-DD', l: 'YYYY-MM-DD' },
-            ] as Array<{ k: DateFormatPref; l: string }>
-          ).map((opt) => (
-            <TouchableOpacity
-              key={opt.k}
-              onPress={async () => {
-                await setDateFormat(opt.k);
-                setStatusMsg(`Date format updated to ${opt.l}`);
-              }}
-              style={[styles.chip, dateFormat === opt.k && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, dateFormat === opt.k && styles.chipTextActive]}>
-                {opt.l}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={styles.label}>{t(lang, 'timeFormatLabel')}</Text>
-        <View style={styles.chipWrap}>
-          {(
-            [
-              { k: '12h', l: t(lang, 'timeFormat12h') },
-              { k: '24h', l: t(lang, 'timeFormat24h') },
-            ] as Array<{ k: TimeFormatPref; l: string }>
-          ).map((opt) => (
-            <TouchableOpacity
-              key={opt.k}
-              onPress={async () => {
-                await setTimeFormat(opt.k);
-                setStatusMsg(`Time format updated to ${opt.l}`);
-              }}
-              style={[styles.chip, timeFormat === opt.k && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, timeFormat === opt.k && styles.chipTextActive]}>
-                {opt.l}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SelectDropdown
+          label={t(lang, 'dateFormatLabel')}
+          value={dateFormat}
+          options={[
+            { value: 'DD-MM-YYYY', label: 'DD-MM-YYYY' },
+            { value: 'MM-DD-YYYY', label: 'MM-DD-YYYY' },
+            { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
+          ]}
+          onChange={async (val) => {
+            const fmt = val as DateFormatPref;
+            await setDateFormat(fmt);
+            setStatusMsg(`Date format updated to ${fmt}`);
+          }}
+        />
+        <SelectDropdown
+          label={t(lang, 'timeFormatLabel')}
+          value={timeFormat}
+          options={[
+            { value: '12h', label: t(lang, 'timeFormat12h') },
+            { value: '24h', label: t(lang, 'timeFormat24h') },
+          ]}
+          onChange={async (val) => {
+            const fmt = val as TimeFormatPref;
+            await setTimeFormat(fmt);
+            setStatusMsg(`Time format updated to ${fmt === '12h' ? t(lang, 'timeFormat12h') : t(lang, 'timeFormat24h')}`);
+          }}
+          style={{ marginBottom: 0 }}
+        />
       </Card>
 
       <Card>
-        <SectionTitle title="Privacy, DPDP Compliance & Backup" />
+        <View style={styles.profileBanner}>
+          <Image source={ILLUSTRATIONS.familyCare} style={styles.profileIllus} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <SectionTitle title="Privacy, DPDP Compliance & Backup" />
+          </View>
+        </View>
         <InfoNotice
           text="Your sensitive fertility, pregnancy, medicine, and child records are encrypted at rest and controlled under India's Digital Personal Data Protection (DPDP) Act."
           tone="aqua"
@@ -232,27 +221,25 @@ export function SettingsScreen({
 
       <Card>
         <SectionTitle title="Storage & Server Mode" subtitle="Works 100% offline on your phone without a PC" />
-        <View style={styles.chipWrap}>
-          {(['offline', 'server'] as AppMode[]).map((m) => (
-            <TouchableOpacity
-              key={m}
-              onPress={async () => {
-                await setAppMode(m);
-                setModeState(m);
-                setStatusMsg(
-                  m === 'offline'
-                    ? 'Switched to 100% Offline Standalone Mode.'
-                    : 'Switched to Remote Server Mode.'
-                );
-              }}
-              style={[styles.chip, appMode === m && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, appMode === m && styles.chipTextActive]}>
-                {m === 'offline' ? '100% Offline (On-Device)' : 'Remote / PC Server'}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SelectDropdown
+          label="App Storage Mode"
+          value={appMode}
+          options={[
+            { value: 'offline', label: '100% Offline (On-Device)' },
+            { value: 'server', label: 'Remote / PC Server' },
+          ]}
+          onChange={async (val) => {
+            const m = val as AppMode;
+            await setAppMode(m);
+            setModeState(m);
+            setStatusMsg(
+              m === 'offline'
+                ? 'Switched to 100% Offline Standalone Mode.'
+                : 'Switched to Remote Server Mode.'
+            );
+          }}
+          style={appMode === 'offline' ? { marginBottom: 0 } : undefined}
+        />
         {appMode === 'server' ? (
           <>
             <LabeledInput
@@ -354,14 +341,10 @@ export function SettingsScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
-  label: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: RADII.pill, backgroundColor: COLORS.cream, borderWidth: 1, borderColor: COLORS.border },
-  chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
-  chipText: { fontSize: 12.5, fontWeight: '600', color: COLORS.inkMuted },
-  chipTextActive: { color: COLORS.deepTeal, fontWeight: '800' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(30,52,59,0.5)', justifyContent: 'center', padding: 16 },
+  profileBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
+  profileIllus: { width: 52, height: 52, borderRadius: 16, backgroundColor: COLORS.softAqua },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(20,26,33,0.5)', justifyContent: 'center', padding: 16 },
   modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 18 },
-  modalTitle: { fontSize: 17, fontWeight: '800', color: COLORS.deepTeal, marginBottom: 10 },
-  disclaimerText: { fontSize: 13, lineHeight: 20, color: COLORS.ink },
+  modalTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 17, color: COLORS.deepTeal, marginBottom: 10 },
+  disclaimerText: { fontFamily: FONT_FAMILY.regular, fontSize: 13, lineHeight: 20, color: PALETTE.text.primary },
 });

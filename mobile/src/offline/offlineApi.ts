@@ -294,7 +294,22 @@ function formatVaccine(v: any) {
   return { ...v, status, isCatchUp };
 }
 
+let dbOpQueue: Promise<any> = Promise.resolve();
+
+function serializeDbOp<R>(fn: () => Promise<R>): Promise<R> {
+  const run = dbOpQueue.then(fn, fn);
+  dbOpQueue = run.catch(() => undefined);
+  return run;
+}
+
 export async function handleOfflineRequest<T = any>(
+  rawPath: string,
+  options: { method?: string; body?: any; token?: string | null } = {}
+): Promise<T> {
+  return serializeDbOp(() => executeOfflineRequest<T>(rawPath, options));
+}
+
+async function executeOfflineRequest<T = any>(
   rawPath: string,
   options: { method?: string; body?: any; token?: string | null } = {}
 ): Promise<T> {
@@ -459,8 +474,10 @@ export async function handleOfflineRequest<T = any>(
     return { ok: true } as T;
   }
 
-function computeAutoCycleLength(cycles: Array<{ startDate: string }>): number {
-  const ordered = [...cycles].sort((a, b) => a.startDate.localeCompare(b.startDate));
+function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
+  const ordered = [...cycles]
+    .filter((c) => typeof c?.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
+    .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
   const gaps: number[] = [];
   for (let i = 1; i < ordered.length; i++) {
     const prevMs = new Date(`${ordered[i - 1].startDate}T00:00:00Z`).getTime();
@@ -473,8 +490,14 @@ function computeAutoCycleLength(cycles: Array<{ startDate: string }>): number {
 
   // Fertility
   if (pathname === '/fertility' && method === 'GET') {
-    const sortedCycles = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate));
-    const lmp = ud.fertilityProfile?.lmpDate || sortedCycles[0]?.startDate || null;
+    const sortedCycles = [...ud.periodCycles]
+      .filter((c) => typeof c?.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
+      .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
+    const profileLmp =
+      typeof ud.fertilityProfile?.lmpDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ud.fertilityProfile.lmpDate)
+        ? ud.fertilityProfile.lmpDate
+        : null;
+    const lmp = profileLmp || sortedCycles[0]?.startDate || null;
     const avgLen = sortedCycles.length >= 2
       ? computeAutoCycleLength(sortedCycles)
       : ud.fertilityProfile?.avgCycleLength || 28;

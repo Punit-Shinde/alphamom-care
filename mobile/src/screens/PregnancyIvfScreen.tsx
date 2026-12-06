@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +11,8 @@ import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
+  CollapsibleSection,
+  ILLUSTRATIONS,
   InfoNotice,
   JourneyMedicinesCard,
   KeyboardAwareScrollView,
@@ -17,11 +20,12 @@ import {
   PillBadge,
   PrimaryButton,
   SectionTitle,
+  SelectDropdown,
 } from '../components/CommonUI';
 import { DatePickerField, TimePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { COLORS, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 
 type SubSection = 'pregnancy' | 'ivf' | 'transfer' | 'iui';
 
@@ -295,27 +299,30 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
 
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Sub-navigation pills */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {(
-            [
-              { k: 'pregnancy', l: t(lang, 'sub_pregnancy') },
-              { k: 'ivf', l: t(lang, 'sub_ivf') },
-              { k: 'transfer', l: t(lang, 'sub_transfer') },
-              { k: 'iui', l: t(lang, 'sub_iui') },
-            ] as Array<{ k: SubSection; l: string }>
-          ).map((item) => (
-            <TouchableOpacity
-              key={item.k}
-              onPress={() => setSub(item.k)}
-              style={[styles.subPill, sub === item.k && styles.subPillActive]}
-            >
-              <Text style={[styles.subPillText, sub === item.k && styles.subPillTextActive]}>{item.l}</Text>
-            </TouchableOpacity>
-          ))}
+      {/* Visual Hero Header & Section Dropdown */}
+      <Card style={styles.heroCard}>
+        <View style={styles.heroRow}>
+          <Image source={ILLUSTRATIONS.pregnancy} style={styles.heroIllus} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroTitle}>{t(lang, 'mod_pregnancy')}</Text>
+            <Text style={styles.muted}>Weekly growth, IVF milestones & prenatal visits</Text>
+          </View>
         </View>
-      </ScrollView>
+        <View style={{ marginTop: 12 }}>
+          <SelectDropdown
+            label="Care Tracker Section"
+            value={sub}
+            options={[
+              { value: 'pregnancy', label: t(lang, 'sub_pregnancy') },
+              { value: 'ivf', label: t(lang, 'sub_ivf') },
+              { value: 'transfer', label: t(lang, 'sub_transfer') },
+              { value: 'iui', label: t(lang, 'sub_iui') },
+            ]}
+            onChange={(v) => setSub(v as SubSection)}
+            style={{ marginBottom: 0 }}
+          />
+        </View>
+      </Card>
 
       {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
 
@@ -325,21 +332,29 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <Card>
             <SectionTitle
               title={editingIvfId ? 'Edit IVF Cycle' : t(lang, 'sub_ivf')}
-              subtitle="Manually add, edit, and append monitoring records"
+              subtitle="Enter core cycle details; expand advanced for lab & stimulation logs"
             />
             <DatePickerField label="IVF Treatment Start Date" value={ivfStart} onChange={setIvfStart} />
             <LabeledInput label="Fertility Clinic Details" value={ivfClinic} onChangeText={setIvfClinic} placeholder="Clinic Name & City" />
             <LabeledInput label={t(lang, 'doctorName')} value={ivfDoctor} onChangeText={setIvfDoctor} />
-            <DatePickerField label="Ovarian Stimulation Start Date" value={stimStart} initialFocusDate={ivfStart} minDate={ivfStart || undefined} onChange={setStimStart} optional />
-            <LabeledInput label="Stimulation Phase Details" value={stimNotes} onChangeText={setStimNotes} placeholder="Protocol / dosage notes" />
-            <LabeledInput label="Add Follicle Monitoring Record" value={follicleNote} onChangeText={setFollicleNote} placeholder="e.g., Right 6 follicles, Left 5 follicles" />
-            <LabeledInput label="Add Ultrasound & Blood Test Record" value={scanBloodNote} onChangeText={setScanBloodNote} placeholder="e.g., E2, LH, Endometrium 9mm" />
             <DatePickerField label="Egg Retrieval Date" value={eggRetrievalDate} initialFocusDate={stimStart || ivfStart} minDate={ivfStart || undefined} onChange={setEggRetrievalDate} optional />
-            <LabeledInput label="Eggs Retrieved Count" value={eggsRetrieved} onChangeText={setEggsRetrieved} keyboardType="numeric" />
-            <LabeledInput label="Fertilization Updates" value={fertUpdates} onChangeText={setFertUpdates} placeholder="e.g., 8 mature eggs fertilized" />
-            <LabeledInput label="Add Embryo Development Record" value={embryoDevNote} onChangeText={setEmbryoDevNote} placeholder="e.g., 4 Day-5 blastocysts" />
-            <LabeledInput label="Embryos Frozen Count" value={embryosFrozen} onChangeText={setEmbryosFrozen} keyboardType="numeric" />
-            <LabeledInput label="Embryo Freezing Details" value={freezingDetails} onChangeText={setFreezingDetails} placeholder="Straw / vitrification notes" />
+
+            <CollapsibleSection
+              title="Advanced Medical & Lab Details"
+              subtitle="Stimulation, follicles, labs, retrieval & freezing"
+              badgeText={`${[stimStart, stimNotes, follicleNote, scanBloodNote, eggsRetrieved, fertUpdates, embryoDevNote, embryosFrozen, freezingDetails].filter((x) => x.trim()).length} filled`}
+            >
+              <DatePickerField label="Ovarian Stimulation Start Date" value={stimStart} initialFocusDate={ivfStart} minDate={ivfStart || undefined} onChange={setStimStart} optional />
+              <LabeledInput label="Stimulation Phase Details" value={stimNotes} onChangeText={setStimNotes} placeholder="Protocol / dosage notes" />
+              <LabeledInput label="Add Follicle Monitoring Record" value={follicleNote} onChangeText={setFollicleNote} placeholder="e.g., Right 6 follicles, Left 5 follicles" />
+              <LabeledInput label="Add Ultrasound & Blood Test Record" value={scanBloodNote} onChangeText={setScanBloodNote} placeholder="e.g., E2, LH, Endometrium 9mm" />
+              <LabeledInput label="Eggs Retrieved Count" value={eggsRetrieved} onChangeText={setEggsRetrieved} keyboardType="numeric" />
+              <LabeledInput label="Fertilization Updates" value={fertUpdates} onChangeText={setFertUpdates} placeholder="e.g., 8 mature eggs fertilized" />
+              <LabeledInput label="Add Embryo Development Record" value={embryoDevNote} onChangeText={setEmbryoDevNote} placeholder="e.g., 4 Day-5 blastocysts" />
+              <LabeledInput label="Embryos Frozen Count" value={embryosFrozen} onChangeText={setEmbryosFrozen} keyboardType="numeric" />
+              <LabeledInput label="Embryo Freezing Details" value={freezingDetails} onChangeText={setFreezingDetails} placeholder="Straw / vitrification notes" />
+            </CollapsibleSection>
+
             <PrimaryButton label={editingIvfId ? 'Update IVF Record' : 'Save IVF Cycle'} onPress={saveIvfCycle} />
           </Card>
 
@@ -404,40 +419,36 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
 
           <Card>
             <SectionTitle title={t(lang, 'sub_transfer')} subtitle="Day 3 or Day 5 Fresh / Frozen Embryo Transfer" />
-            <Text style={styles.fieldLabel}>Transfer Type</Text>
-            <View style={styles.chipRow}>
-              {(['fresh', 'frozen'] as const).map((tp) => (
-                <TouchableOpacity
-                  key={tp}
-                  onPress={() => setTransferType(tp)}
-                  style={[styles.subPill, transferType === tp && styles.subPillActive]}
-                >
-                  <Text style={[styles.subPillText, transferType === tp && styles.subPillTextActive]}>
-                    {tp === 'fresh' ? t(lang, 'freshTransfer') : t(lang, 'frozenTransfer')}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.fieldLabel}>Embryo Age Selection</Text>
-            <View style={styles.chipRow}>
-              {(['day3', 'day5'] as const).map((age) => (
-                <TouchableOpacity
-                  key={age}
-                  onPress={() => setEmbryoAge(age)}
-                  style={[styles.subPill, embryoAge === age && styles.subPillActive]}
-                >
-                  <Text style={[styles.subPillText, embryoAge === age && styles.subPillTextActive]}>
-                    {age === 'day3' ? t(lang, 'day3Embryo') : t(lang, 'day5Embryo')}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
+            <SelectDropdown
+              label="Transfer Type"
+              value={transferType}
+              options={[
+                { value: 'fresh', label: t(lang, 'freshTransfer') },
+                { value: 'frozen', label: t(lang, 'frozenTransfer') },
+              ]}
+              onChange={(v) => setTransferType(v as 'fresh' | 'frozen')}
+            />
+            <SelectDropdown
+              label="Embryo Age Selection"
+              value={embryoAge}
+              options={[
+                { value: 'day3', label: t(lang, 'day3Embryo') },
+                { value: 'day5', label: t(lang, 'day5Embryo') },
+              ]}
+              onChange={(v) => setEmbryoAge(v as 'day3' | 'day5')}
+            />
             <DatePickerField label="Embryo Transfer Date" value={transferDate} initialFocusDate={eggRetrievalDate || ivfStart} onChange={setTransferDate} optional />
-            <LabeledInput label="Embryo Transfer Details" value={transferDetails} onChangeText={setTransferDetails} placeholder="Grade, number transferred, clinic notes" />
-            <DatePickerField label={`${t(lang, 'betaHcgReminder')} Date`} value={betaHcgDate} initialFocusDate={transferDate || ivfStart} minDate={transferDate || undefined} onChange={setBetaHcgDate} placeholder="Auto-calculated if blank" optional />
-            <LabeledInput label="Pregnancy Test / Beta-hCG Result" value={betaHcgResult} onChangeText={setBetaHcgResult} placeholder="e.g., Beta-hCG 245 mIU/mL (Positive)" />
+            <DatePickerField label={`${t(lang, 'betaHcgReminder')} Date`} value={betaHcgDate} initialFocusDate={transferDate || ivfStart} minDate={transferDate || undefined} onChange={setBetaHcgDate} optional />
+
+            <CollapsibleSection
+              title="Advanced Transfer & Lab Details"
+              subtitle="Embryo grade, clinic notes & Beta-hCG result"
+              badgeText={`${[transferDetails, betaHcgResult].filter((x) => x.trim()).length} filled`}
+            >
+              <LabeledInput label="Embryo Transfer Details" value={transferDetails} onChangeText={setTransferDetails} placeholder="Grade, number transferred, clinic notes" />
+              <LabeledInput label="Pregnancy Test / Beta-hCG Result" value={betaHcgResult} onChangeText={setBetaHcgResult} placeholder="e.g., Beta-hCG 245 mIU/mL (Positive)" />
+            </CollapsibleSection>
+
             <PrimaryButton label={t(lang, 'save')} onPress={saveIvfCycle} />
           </Card>
 
@@ -458,13 +469,21 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             <DatePickerField label="IUI Treatment Start Date" value={iuiStart} onChange={setIuiStart} />
             <LabeledInput label={t(lang, 'clinicName')} value={iuiClinic} onChangeText={setIuiClinic} />
             <LabeledInput label={t(lang, 'doctorName')} value={iuiDoctor} onChangeText={setIuiDoctor} />
-            <LabeledInput label="Add Follicle Monitoring" value={iuiFollicle} onChangeText={setIuiFollicle} placeholder="e.g., Dominant follicle 18mm" />
-            <LabeledInput label="Add Ovulation Monitoring" value={iuiOvulation} onChangeText={setIuiOvulation} placeholder="LH surge / scan note" />
-            <DatePickerField label={`${t(lang, 'triggerInjection')} Date`} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} onChange={setTriggerDate} optional />
-            <TimePickerField label="Trigger Injection Time" value={triggerTime} onChange={setTriggerTime} />
             <DatePickerField label="IUI Procedure Date" value={iuiProcDate} initialFocusDate={triggerDate || iuiStart} minDate={iuiStart || undefined} onChange={setIuiProcDate} optional />
             <DatePickerField label="Pregnancy Test Reminder Date" value={iuiTestDate} initialFocusDate={iuiProcDate || iuiStart} minDate={iuiProcDate || iuiStart || undefined} onChange={setIuiTestDate} optional />
-            <LabeledInput label="Pregnancy Test Result" value={iuiTestResult} onChangeText={setIuiTestResult} placeholder="Pending / Positive / Negative" />
+
+            <CollapsibleSection
+              title="Advanced Monitoring & Trigger Details"
+              subtitle="Follicle scan, LH surge, trigger shot & test outcome"
+              badgeText={`${[iuiFollicle, iuiOvulation, triggerDate, iuiTestResult].filter((x) => x.trim()).length} filled`}
+            >
+              <LabeledInput label="Add Follicle Monitoring" value={iuiFollicle} onChangeText={setIuiFollicle} placeholder="e.g., Dominant follicle 18mm" />
+              <LabeledInput label="Add Ovulation Monitoring" value={iuiOvulation} onChangeText={setIuiOvulation} placeholder="LH surge / scan note" />
+              <DatePickerField label={`${t(lang, 'triggerInjection')} Date`} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} onChange={setTriggerDate} optional />
+              <TimePickerField label="Trigger Injection Time" value={triggerTime} onChange={setTriggerTime} />
+              <LabeledInput label="Pregnancy Test Result" value={iuiTestResult} onChangeText={setIuiTestResult} placeholder="Pending / Positive / Negative" />
+            </CollapsibleSection>
+
             <PrimaryButton label={editingIuiId ? 'Update IUI Cycle' : 'Save IUI Cycle'} onPress={saveIuiCycle} />
           </Card>
 
@@ -634,44 +653,36 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
-  subPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: RADII.pill,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  subPillActive: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
-  subPillText: { fontSize: 13, fontWeight: '700', color: COLORS.inkMuted },
-  subPillTextActive: { color: '#FFFFFF' },
-  listRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  bold: { fontSize: 14, fontWeight: '700', color: COLORS.ink, flexShrink: 1 },
-  muted: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
+  heroCard: { backgroundColor: '#FFF5F7', borderColor: COLORS.lightPink },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIllus: { width: 56, height: 56, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
+  listRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },
+  bold: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink, flexShrink: 1 },
+  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
   timelineCard: {
-    backgroundColor: COLORS.cream,
+    backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.grey[200],
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  editLink: { color: COLORS.deepTeal, fontWeight: '700', fontSize: 13 },
+  editLink: { fontFamily: FONT_FAMILY.bold, color: COLORS.deepTeal, fontSize: 13 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
   stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.pastelTeal },
-  stepLabel: { fontSize: 12.5, color: COLORS.ink, flexShrink: 1 },
-  fieldLabel: { fontSize: 13, fontWeight: '700', color: COLORS.ink, marginBottom: 6, marginTop: 4 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
-  bigPregTitle: { fontSize: 22, fontWeight: '800', color: COLORS.deepTeal, marginVertical: 8 },
+  stepLabel: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.ink, flexShrink: 1 },
+  bigPregTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 22, color: COLORS.deepTeal, marginVertical: 8 },
   progressTrack: { height: 10, backgroundColor: COLORS.lightPink, borderRadius: 5, overflow: 'hidden', marginBottom: 10 },
   progressFill: { height: '100%', backgroundColor: COLORS.pinkDeep },
   weekPillCard: {
     width: 170,
-    backgroundColor: COLORS.cream,
+    backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,
     padding: 12,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: PALETTE.grey[200],
+    ...SHADOWS.z1,
   },
 });
