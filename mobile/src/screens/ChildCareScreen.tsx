@@ -29,6 +29,8 @@ import { DatePickerField } from '../components/DateTimePickers';
 import { t, translateGenderLabel, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { currentMonthFirst, newestFirst, pendingVaccinesFirst } from '../utils/listOrder';
+import { getTodayIstDate } from '../offline/dateUtils';
 
 export function ChildCareScreen({ lang }: { lang: Language }) {
   const { formatDate } = useDateTimePrefs();
@@ -45,7 +47,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const [childModalOpen, setChildModalOpen] = useState(false);
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
   const [cName, setCName] = useState('');
-  const [cDob, setCDob] = useState(new Date().toISOString().slice(0, 10));
+  const [cDob, setCDob] = useState(getTodayIstDate());
   const [cGender, setCGender] = useState<'female' | 'male' | 'other' | ''>('');
   const [cWeight, setCWeight] = useState('');
   const [cHeight, setCHeight] = useState('');
@@ -61,22 +63,22 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const [vName, setVName] = useState('');
   const [vBrand, setVBrand] = useState('');
   const [vDose, setVDose] = useState('Dose 1');
-  const [vDate, setVDate] = useState(new Date().toISOString().slice(0, 10));
+  const [vDate, setVDate] = useState(getTodayIstDate());
   const [vAge, setVAge] = useState('');
-  const [vRemDate, setVRemDate] = useState(new Date().toISOString().slice(0, 10));
+  const [vRemDate, setVRemDate] = useState(getTodayIstDate());
   const [vClinic, setVClinic] = useState('');
   const [vDoc, setVDoc] = useState('');
   const [vNotes, setVNotes] = useState('');
 
   // Complete Vaccine Modal
   const [completeModalVax, setCompleteModalVax] = useState<any>(null);
-  const [actualDate, setActualDate] = useState(new Date().toISOString().slice(0, 10));
+  const [actualDate, setActualDate] = useState(getTodayIstDate());
   const [compClinic, setCompClinic] = useState('');
   const [compDoc, setCompDoc] = useState('');
 
   // Growth Measurement Modal
   const [growthOpen, setGrowthOpen] = useState(false);
-  const [gDate, setGDate] = useState(new Date().toISOString().slice(0, 10));
+  const [gDate, setGDate] = useState(getTodayIstDate());
   const [gWeight, setGWeight] = useState('');
   const [gHeight, setGHeight] = useState('');
   const [gNotes, setGNotes] = useState('');
@@ -126,7 +128,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const openNewChild = () => {
     setEditingChildId(null);
     setCName('');
-    setCDob(new Date().toISOString().slice(0, 10));
+    setCDob(getTodayIstDate());
     setCGender('');
     setCWeight('');
     setCHeight('');
@@ -330,8 +332,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         {combined.length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
-          <CollapsibleList items={Array.from(byMonth.entries())} limit={3} renderItem={([ym, items]) => (
-            <View key={ym} style={{ marginBottom: 12 }}>
+          <CollapsibleList key={selectedChildId ?? ''} items={currentMonthFirst(Array.from(byMonth.entries()))} limit={3} renderItem={([ym, items]) => (
+            <View style={{ marginBottom: 12 }}>
               <Text style={[styles.bold, { color: COLORS.deepTeal, marginBottom: 6 }]}>{ym}</Text>
               {items.map((v: any) => (
                 <View key={v.id} style={styles.vaxCard}>
@@ -535,8 +537,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   />
                 ) : null}
 
-                <CollapsibleList items={filterList(vaxData?.governmentSchedule || [])} limit={5} renderItem={(v: any) => (
-                  <View key={v.id} style={styles.vaxCard}>
+                <CollapsibleList key={selectedChildId ?? ''} items={pendingVaccinesFirst(filterList(vaxData?.governmentSchedule || []))} limit={5} renderItem={(v: any) => (
+                  <View style={styles.vaxCard}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.bold}>{v.vaccineName}</Text>
                       <PillBadge
@@ -552,7 +554,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                       <TouchableOpacity
                         onPress={() => {
                           setCompleteModalVax(v);
-                          setActualDate(new Date().toISOString().slice(0, 10));
+                          setActualDate(getTodayIstDate());
                           setCompClinic(selectedChild.hospitalName || '');
                           setCompDoc(selectedChild.pediatricianName || '');
                         }}
@@ -583,9 +585,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                     setVName('');
                     setVBrand('');
                     setVDose('Dose 1');
-                    setVDate(new Date().toISOString().slice(0, 10));
+                    setVDate(getTodayIstDate());
                     setVAge('');
-                    setVRemDate(new Date().toISOString().slice(0, 10));
+                    setVRemDate(getTodayIstDate());
                     setVClinic(selectedChild.hospitalName || '');
                     setVDoc(selectedChild.pediatricianName || '');
                     setVNotes('');
@@ -599,8 +601,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                 {filterList(vaxData?.customVaccines || []).length === 0 ? (
                   <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
                 ) : (
-                  <CollapsibleList items={filterList(vaxData?.customVaccines || [])} limit={4} renderItem={(v: any) => (
-                    <View key={v.id} style={[styles.vaxCard, { borderColor: COLORS.peach }]}>
+                  <CollapsibleList key={selectedChildId ?? ''} items={pendingVaccinesFirst(filterList(vaxData?.customVaccines || []))} limit={4} renderItem={(v: any) => (
+                    <View style={[styles.vaxCard, { borderColor: COLORS.peach }]}>
                       <View style={styles.rowBetween}>
                         <Text style={styles.bold}>{v.vaccineName} ({v.doseNumber})</Text>
                         <PillBadge
@@ -617,7 +619,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                           <TouchableOpacity
                             onPress={() => {
                               setCompleteModalVax(v);
-                              setActualDate(new Date().toISOString().slice(0, 10));
+                              setActualDate(getTodayIstDate());
                               setCompClinic(v.hospitalOrClinic || '');
                               setCompDoc(v.doctorName || '');
                             }}
@@ -680,8 +682,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   onChange={(v) => setGrowthChartMode(v as 'weight' | 'height')}
                 />
                 {renderWhoChart(growthChartMode)}
-                <CollapsibleList items={(growthData?.records || [])} limit={3} renderItem={(r: any) => (
-                  <View key={r.id} style={styles.vaxCard}>
+                <CollapsibleList key={selectedChildId ?? ''} items={newestFirst(growthData?.records || [])} limit={3} renderItem={(r: any) => (
+                  <View style={styles.vaxCard}>
                     <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
                     <Text style={styles.meta}>
                       {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
@@ -693,7 +695,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               <Card>
                 <SectionTitle title={t(lang, 'devMilestonesTitle')} />
                 <CollapsibleList items={(growthData?.developmentalMilestonesInfo || [])} limit={3} renderItem={(m: any) => (
-                  <View key={m.ageRange} style={styles.vaxCard}>
+                  <View style={styles.vaxCard}>
                     <Text style={styles.bold}>{m.ageRange}</Text>
                     <Text style={styles.meta}>{m.items.join(' • ')}</Text>
                   </View>
@@ -888,7 +890,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
   heroCard: { backgroundColor: '#FFF7EF', borderColor: COLORS.peach },
   heroIllus: { width: 52, height: 52, borderRadius: 15, backgroundColor: '#FFFFFF' },

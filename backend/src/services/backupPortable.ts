@@ -1,8 +1,16 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
-import { getTodayIstDate } from './dateUtils.js';
-import { syncMedicineDoses } from './medicineScheduler.js';
+import { APPOINTMENT_TYPES } from '../routes/appointmentRoutes.js';
+import { decryptText, encryptJson, encryptText } from '../security.js';
+import { formatDateOnly, parseDateOnly } from './dateUtils.js';
+import {
+  ALLOWED_FOOD_INSTRUCTIONS,
+  ALLOWED_FREQUENCY_TYPES,
+  syncMedicineDoses,
+  validateFrequencyAndTimes,
+  type FrequencyConfig,
+  type FrequencyType,
+} from './medicineScheduler.js';
 
 /**
  * Portable backup format: camelCase keys and plaintext values, the same shape the offline
@@ -36,7 +44,7 @@ function decryptAny(val: string): unknown {
   return text;
 }
 
-export function rowToPortable(row: Record<string, unknown> | undefined | null): Record<string, unknown> | null {
+function rowToPortable(row: Record<string, unknown> | undefined | null): Record<string, unknown> | null {
   if (!row) return null;
   const out: Record<string, unknown> = {};
   for (const [col, val] of Object.entries(row)) {
@@ -55,7 +63,7 @@ export function rowToPortable(row: Record<string, unknown> | undefined | null): 
         try {
           out[key] = JSON.parse(val);
         } catch {
-          out[key] = decryptJson<unknown>(val, null);
+          out[key] = null;
         }
       }
     } else if (BOOLEAN_COLUMNS.has(col)) {
@@ -98,6 +106,77 @@ function readColumn(raw: Record<string, unknown>, col: string): unknown {
   return v;
 }
 
+function isValidDate(v: unknown): boolean {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  try {
+    return formatDateOnly(parseDateOnly(v)) === v;
+  } catch {
+    return false;
+  }
+}
+
+function isValidTime(v: unknown): boolean {
+  if (typeof v !== 'string' || !/^\d{2}:\d{2}$/.test(v)) return false;
+  const [h, m] = v.split(':').map(Number);
+  return h <= 23 && m <= 59;
+}
+
+function parseJsonColumn(v: unknown): unknown {
+  if (typeof v !== 'string') throw new Error('JSON column is not a string');
+  return JSON.parse(v);
+}
+
+/**
+ * Rejects a restored row that would later break the app or the reminder tick for everyone
+ * (bad dates, times or JSON, invalid schedules). Throws to skip the row.
+ */
+function validateRow(table: string, row: Record<string, unknown>): void {
+  for (const [col, v] of Object.entries(row)) {
+    if (v === null) continue;
+    if ((col.endsWith('_date') || col === 'dob') && !isValidDate(v)) throw new Error(`Invalid ${col}`);
+    if (col.endsWith('_time') && !isValidTime(v)) throw new Error(`Invalid ${col}`);
+    if (col.endsWith('_json')) parseJsonColumn(v);
+    if (col.endsWith('_encrypted')) {
+      // Legacy rows carry ciphertext: keep it only if this server can read it
+      try {
+        if (decryptText(String(v)) === null) row[col] = null;
+      } catch {
+        row[col] = null;
+      }
+    }
+  }
+
+  if (table === 'medicines') {
+    if (!ALLOWED_FREQUENCY_TYPES.includes(row.frequency_type as FrequencyType)) throw new Error('Invalid frequency');
+    if (!ALLOWED_FOOD_INSTRUCTIONS.includes(row.food_instruction as (typeof ALLOWED_FOOD_INSTRUCTIONS)[number])) {
+      throw new Error('Invalid food instruction');
+    }
+    const config = parseJsonColumn(row.frequency_config_json ?? '{}');
+    const times = parseJsonColumn(row.reminder_times_json ?? '[]');
+    if (!config || typeof config !== 'object' || !Array.isArray(times)) throw new Error('Invalid schedule');
+    validateFrequencyAndTimes({
+      startDate: String(row.start_date),
+      endDate: String(row.end_date),
+      frequencyType: row.frequency_type as FrequencyType,
+      frequencyConfig: config as FrequencyConfig,
+      reminderTimes: times as string[],
+    });
+  }
+  if (table === 'appointments') {
+    if (!APPOINTMENT_TYPES.includes(row.appointment_type as (typeof APPOINTMENT_TYPES)[number])) {
+      throw new Error('Invalid appointment type');
+    }
+    const offsets = parseJsonColumn(row.reminder_offsets_json ?? '[5,4,3,0]');
+    if (!Array.isArray(offsets) || offsets.some((o) => !Number.isInteger(o) || o < 0 || o > 30)) {
+      throw new Error('Invalid reminder offsets');
+    }
+  }
+  if (table === 'medicine_doses' && !['taken', 'skipped', 'missed'].includes(String(row.status))) {
+    // Pending doses are regenerated from the schedule; restoring old ones would mark them all missed
+    throw new Error('Only dose history is restored');
+  }
+}
+
 function insertPortableRow(
   db: DatabaseSync,
   table: string,
@@ -106,8 +185,7 @@ function insertPortableRow(
   forced: Record<string, unknown>
 ): number {
   const now = new Date().toISOString();
-  const names: string[] = [];
-  const values: unknown[] = [];
+  const row: Record<string, unknown> = {};
   for (const c of columns) {
     let v: unknown;
     if (Object.prototype.hasOwnProperty.call(forced, c.name)) v = forced[c.name];
@@ -117,13 +195,14 @@ function insertPortableRow(
     if (c.pk && c.name === 'id' && (v === undefined || v === null || v === '')) v = crypto.randomUUID();
     if (v === undefined) continue;
     if (v === null && c.notnull && c.dflt_value !== null) continue; // let the column default apply
-    names.push(c.name);
-    values.push(v);
+    row[c.name] = v;
   }
+  validateRow(table, row);
+  const names = Object.keys(row);
   const placeholders = names.map(() => '?').join(', ');
   const info = db
     .prepare(`INSERT OR IGNORE INTO ${table} (${names.join(', ')}) VALUES (${placeholders})`)
-    .run(...(values as Array<string | number | null>));
+    .run(...(Object.values(row) as Array<string | number | null>));
   return Number(info.changes);
 }
 
@@ -207,7 +286,12 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
     counts.periodCycles = restoreTable(db, 'period_cycles', b.periodCycles, userOnly);
     counts.ivfCycles = restoreTable(db, 'ivf_cycles', b.ivfCycles, userOnly);
     counts.iuiCycles = restoreTable(db, 'iui_cycles', b.iuiCycles, userOnly);
-    counts.pregnancies = restoreTable(db, 'pregnancies', b.pregnancies, userOnly);
+    // Only one pregnancy may be active: a restored one becomes history if the account already has one
+    const hasActivePregnancy = () =>
+      !!db.prepare('SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1').get(uid);
+    counts.pregnancies = restoreTable(db, 'pregnancies', b.pregnancies, () =>
+      hasActivePregnancy() ? { user_id: uid, is_active: 0 } : userOnly()
+    );
     counts.children = restoreTable(db, 'children', b.children, userOnly);
     counts.medicines = restoreTable(db, 'medicines', b.medicines, userOnly, (raw) => {
       if (typeof raw.id === 'string') restoredMedicineIds.push(raw.id);
@@ -230,17 +314,8 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
     });
 
     // Restored medicines need their future doses generated, or they never remind
-    const today = getTodayIstDate();
     for (const id of restoredMedicineIds) {
-      const med = db.prepare('SELECT start_date FROM medicines WHERE id = ? AND user_id = ?').get(id, uid) as
-        | { start_date: string }
-        | undefined;
-      if (!med) continue;
-      try {
-        syncMedicineDoses(db, id, med.start_date > today ? med.start_date : today);
-      } catch {
-        // Invalid schedule in the backup: keep the medicine, skip dose generation
-      }
+      syncMedicineDoses(db, id);
     }
     db.exec('COMMIT');
   } catch (err) {

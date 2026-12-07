@@ -29,8 +29,10 @@ import { PaperProvider } from 'react-native-paper';
 import {
   apiRequest,
   clearAuthToken,
-  isAuthError,
   getAuthToken,
+  getCachedUser,
+  isAuthError,
+  setCachedUser,
   getStoredLanguage,
   setStoredLanguage,
 } from './src/api/client';
@@ -49,15 +51,14 @@ import { DashboardScreen, type MainTab } from './src/screens/DashboardScreen';
 import { FertilityScreen } from './src/screens/FertilityScreen';
 import { MedicineScreen } from './src/screens/MedicineScreen';
 import { PharmacyContactScreen } from './src/screens/PharmacyContactScreen';
+import { PHARMACY_INFO } from './src/constants/pharmacy';
 import { PregnancyIvfScreen } from './src/screens/PregnancyIvfScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   initializeNotifications,
-  registerNotificationResponseListener,
   triggerWebOrFallbackToast,
 } from './src/services/localNotifications';
 import { COLORS, FONT_FAMILY, PAPER_THEME, SHADOWS } from './src/theme';
-
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -68,7 +69,11 @@ export default function App() {
   });
   const [booting, setBooting] = useState(true);
   const [lang, setLang] = useState<Language>('en');
-  const [user, setUser] = useState<any>(null);
+  const [user, setUserState] = useState<any>(null);
+  const setUser = useCallback((u: any) => {
+    setUserState(u);
+    void setCachedUser(u);
+  }, []);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [medSubTab, setMedSubTab] = useState<'today' | 'list' | 'history' | 'family'>('today');
   const [liveAlert, setLiveAlert] = useState<any>(null);
@@ -92,9 +97,13 @@ export default function App() {
               await setStoredLanguage(res.user.language);
             }
           } catch (err) {
-            // Only a rejected token ends the session; a network error or timeout keeps it
+            // Only a rejected token ends the session; on a network error or timeout the app
+            // opens with the last loaded profile
             if (isAuthError(err)) {
               await clearAuthToken();
+              await setCachedUser(null);
+            } else {
+              setUserState(await getCachedUser());
             }
           }
         }
@@ -102,18 +111,6 @@ export default function App() {
         setBooting(false);
       }
     })();
-
-    const removeListener = registerNotificationResponseListener(async (doseId, action) => {
-      try {
-        await apiRequest(`/medicines/doses/${doseId}/action`, {
-          method: 'POST',
-          body: { action, snoozeMinutes: 15 },
-        });
-      } catch {
-        // ignore if offline or logged out
-      }
-    });
-    return removeListener;
   }, []);
 
   const refreshNotifications = useCallback(async () => {
@@ -401,7 +398,7 @@ function MainAppShell({
         ) : activeTab === 'pregnancy' ? (
           <PregnancyIvfScreen lang={lang} />
         ) : activeTab === 'medicines' ? (
-          <MedicineScreen lang={lang} initialSubTab={medSubTab} />
+          <MedicineScreen lang={lang} initialSubTab={medSubTab} onOpenPharmacy={() => setPharmacyOpen(true)} />
         ) : activeTab === 'children' ? (
           <ChildCareScreen lang={lang} />
         ) : (
@@ -537,7 +534,7 @@ function MainAppShell({
               <Image source={ILLUSTRATIONS.pharmacy} style={styles.drawerPharmacyIllus} resizeMode="cover" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.drawerPharmacyLabel}>{t(lang, 'yourPharmacyTitle')}</Text>
-                <Text style={styles.drawerPharmacyTitle}>S.K. Pharma</Text>
+                <Text style={styles.drawerPharmacyTitle}>{PHARMACY_INFO.storeName}</Text>
                 <Text style={styles.drawerPharmacySub} numberOfLines={1}>{t(lang, 'yourPharmacySub')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
@@ -550,8 +547,8 @@ function MainAppShell({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.appBg },
   topHeader: {
     paddingHorizontal: 16,
     paddingBottom: 10,
@@ -711,13 +708,6 @@ function notificationIllustration(category?: string) {
       return ILLUSTRATIONS.childCare;
     case 'appointment':
       return ILLUSTRATIONS.doctorAvatar;
-    case 'family':
-      return ILLUSTRATIONS.familyCare;
-    case 'pregnancy':
-      return ILLUSTRATIONS.pregnancy;
-    case 'fertility':
-    case 'period':
-      return ILLUSTRATIONS.period;
     default:
       return ILLUSTRATIONS.heroMotherBaby;
   }

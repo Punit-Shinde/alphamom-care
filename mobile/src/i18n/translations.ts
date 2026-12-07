@@ -20,6 +20,7 @@ const en = {
   loading: 'Loading...',
   save: 'Save',
   cancel: 'Cancel',
+  actionFailed: 'Something went wrong. Please try again.',
   edit: 'Edit',
   delete: 'Delete',
   confirmDelete: 'Confirm Delete',
@@ -52,7 +53,6 @@ const en = {
   allCaughtUp: 'All caught up',
   showAllItems: 'Show all',
   showLessItems: 'Show less',
-  scrollForMore: 'Scroll inside for more',
   loadDemoData: 'Load sample data (last 6 months)',
   loadDemoDataConfirm: 'This adds sample periods, medicines with dose history, a child with growth and vaccines, and appointments covering the last 6 months. It adds a new set each time you use it.',
   loadDemoDataBtn: 'Load',
@@ -108,9 +108,11 @@ const en = {
   selectLanguage: 'Select Language',
   selectJourney: 'Select Your Current Journey',
   dpdpConsentLabel: 'I explicitly consent to AlphaMom Care storing and processing my personal & sensitive health data in accordance with India’s Digital Personal Data Protection (DPDP) Act.',
-  disclaimerAcceptLabel: 'I have read and accept the AlphaMom Care Important Medical Disclaimer.',
-  medicalDisclaimerTitle: 'ALFAMOM CARE – IMPORTANT MEDICAL DISCLAIMER',
-  viewDisclaimer: 'View Medical Disclaimer',
+  disclaimerAcceptLabel: 'I have read and accept the AlphaMom Care Terms and Conditions.',
+  medicalDisclaimerTitle: 'ALFAMOM CARE – TERMS AND CONDITIONS',
+  viewDisclaimer: 'View Terms and Conditions',
+  acceptAndSendOtp: 'Accept & Send OTP',
+  scrollToAcceptTerms: 'Read to the end and tick both boxes to continue.',
   devOtpNotice: 'Test / Demo OTP (SMS Gateway Offline Mode):',
 
   // Journeys
@@ -524,7 +526,10 @@ const en = {
   locationMapTitle: 'Location on Map',
   tapMapToOpenHint: 'Tap map to open in Google Maps',
   openInMapsTitle: 'Open in Google Maps',
-  openInMapsConfirm: 'Open S.K. Pharma, Ramdaspeth, Nagpur location in Google Maps?',
+  openInMapsConfirm: 'Open Saksham Medical, Deonagar, Nagpur location in Google Maps?',
+  messageBtn: 'Message',
+  whatsappBtn: 'WhatsApp',
+  whatsappGreeting: 'Hello Saksham Medical, I would like to order medicines.',
   openMapsBtn: 'Open Maps',
   callNowBtn: 'Call Now',
 };
@@ -536,6 +541,7 @@ const hi: typeof en = {
   loading: 'लोड हो रहा है...',
   save: 'सहेजें',
   cancel: 'रद्द करें',
+  actionFailed: 'कुछ गलत हो गया। कृपया फिर से कोशिश करें।',
   edit: 'संपादित करें',
   delete: 'हटाएं',
   confirmDelete: 'हटाने की पुष्टि करें',
@@ -567,7 +573,6 @@ const hi: typeof en = {
   allCaughtUp: 'सभी सूचनाएँ पढ़ी जा चुकी हैं',
   showAllItems: 'सभी देखें',
   showLessItems: 'कम दिखाएँ',
-  scrollForMore: 'और देखने के लिए अंदर स्क्रॉल करें',
   loadDemoData: 'नमूना डेटा लोड करें (पिछले 6 महीने)',
   loadDemoDataConfirm: 'इससे पिछले 6 महीनों के नमूना पीरियड, दवाइयाँ और खुराक इतिहास, बच्चे की ग्रोथ व टीके, और अपॉइंटमेंट जुड़ेंगे। हर बार उपयोग करने पर नया सेट जुड़ता है।',
   loadDemoDataBtn: 'लोड करें',
@@ -622,9 +627,11 @@ const hi: typeof en = {
   selectLanguage: 'भाषा चुनें',
   selectJourney: 'अपनी वर्तमान यात्रा चुनें',
   dpdpConsentLabel: 'मैं भारत के डिजिटल व्यक्तिगत डेटा संरक्षण (DPDP) अधिनियम के अनुसार अपने व्यक्तिगत और स्वास्थ्य डेटा को संग्रहीत करने की स्पष्ट सहमति देती/देता हूँ।',
-  disclaimerAcceptLabel: 'मैंने AlphaMom Care का महत्वपूर्ण चिकित्सा अस्वीकरण पढ़ और स्वीकार कर लिया है।',
-  medicalDisclaimerTitle: 'ALFAMOM CARE – महत्वपूर्ण चिकित्सा अस्वीकरण',
-  viewDisclaimer: 'चिकित्सा अस्वीकरण देखें',
+  disclaimerAcceptLabel: 'मैंने AlphaMom Care के नियम और शर्तें पढ़ और स्वीकार कर ली हैं।',
+  medicalDisclaimerTitle: 'ALFAMOM CARE – नियम और शर्तें',
+  viewDisclaimer: 'नियम और शर्तें देखें',
+  acceptAndSendOtp: 'स्वीकार करें और OTP भेजें',
+  scrollToAcceptTerms: 'आगे बढ़ने के लिए अंत तक पढ़ें और दोनों बॉक्स चुनें।',
   devOtpNotice: 'टेस्ट / डेमो OTP (ऑफ़लाइन SMS मोड):',
 
   journey_planning: 'पीरियड और प्रजनन ट्रैकिंग',
@@ -1026,7 +1033,10 @@ const hi: typeof en = {
   locationMapTitle: 'मैप पर स्थान',
   tapMapToOpenHint: 'Google Maps में खोलने के लिए मैप पर टैप करें',
   openInMapsTitle: 'Google Maps में खोलें',
-  openInMapsConfirm: 'क्या S.K. Pharma, रामदासपेठ, नागपुर का स्थान Google Maps में खोलें?',
+  openInMapsConfirm: 'क्या Saksham Medical, देवनगर, नागपुर का स्थान Google Maps में खोलें?',
+  messageBtn: 'संदेश भेजें',
+  whatsappBtn: 'WhatsApp',
+  whatsappGreeting: 'नमस्ते Saksham Medical, मुझे दवाइयाँ मँगवानी हैं।',
   openMapsBtn: 'मैप्स खोलें',
   callNowBtn: 'अभी कॉल करें',
 };
@@ -1038,6 +1048,7 @@ const mr: typeof en = {
   loading: 'लोड होत आहे...',
   save: 'जतन करा',
   cancel: 'रद्द करा',
+  actionFailed: 'काहीतरी चुकले. कृपया पुन्हा प्रयत्न करा.',
   edit: 'संपादित करा',
   delete: 'हटवा',
   confirmDelete: 'हटवण्याची पुष्टी करा',
@@ -1069,7 +1080,6 @@ const mr: typeof en = {
   allCaughtUp: 'सर्व सूचना वाचल्या आहेत',
   showAllItems: 'सर्व पहा',
   showLessItems: 'कमी दाखवा',
-  scrollForMore: 'अधिक पाहण्यासाठी आत स्क्रोल करा',
   loadDemoData: 'नमुना डेटा लोड करा (मागील 6 महिने)',
   loadDemoDataConfirm: 'यामुळे मागील 6 महिन्यांचे नमुना पाळी, औषधे व डोस इतिहास, बाळाची वाढ व लसी, आणि अपॉइंटमेंट जोडले जातील. प्रत्येक वेळी वापरल्यावर नवीन संच जोडला जातो.',
   loadDemoDataBtn: 'लोड करा',
@@ -1124,9 +1134,11 @@ const mr: typeof en = {
   selectLanguage: 'भाषा निवडा',
   selectJourney: 'तुमचा सध्याचा प्रवास निवडा',
   dpdpConsentLabel: 'भारताच्या डिजिटल वैयक्तिक डेटा संरक्षण (DPDP) कायद्यानुसार माझा वैयक्तिक आणि आरोग्य डेटा साठवण्यास माझी स्पष्ट संमती आहे.',
-  disclaimerAcceptLabel: 'मी AlphaMom Care चा महत्त्वाचा वैद्यकीय अस्वीकरण वाचला आणि स्वीकारला आहे.',
-  medicalDisclaimerTitle: 'ALFAMOM CARE – महत्त्वाचा वैद्यकीय अस्वीकरण',
-  viewDisclaimer: 'वैद्यकीय अस्वीकरण पहा',
+  disclaimerAcceptLabel: 'मी AlphaMom Care च्या अटी व शर्ती वाचल्या आणि स्वीकारल्या आहेत.',
+  medicalDisclaimerTitle: 'ALFAMOM CARE – अटी व शर्ती',
+  viewDisclaimer: 'अटी व शर्ती पहा',
+  acceptAndSendOtp: 'स्वीकारा आणि OTP पाठवा',
+  scrollToAcceptTerms: 'पुढे जाण्यासाठी शेवटपर्यंत वाचा आणि दोन्ही बॉक्स निवडा.',
   devOtpNotice: 'टेस्ट / डेमो OTP (ऑफलाइन SMS मोड):',
 
   journey_planning: 'मासिक पाळी आणि प्रजनन ट्रॅकिंग',
@@ -1528,7 +1540,10 @@ const mr: typeof en = {
   locationMapTitle: 'नकाशावरील स्थान',
   tapMapToOpenHint: 'Google Maps मध्ये उघडण्यासाठी नकाशावर टॅप करा',
   openInMapsTitle: 'Google Maps मध्ये उघडा',
-  openInMapsConfirm: 'S.K. Pharma, रामदासपेठ, नागपूर यांचे स्थान Google Maps मध्ये उघडायचे का?',
+  openInMapsConfirm: 'Saksham Medical, देवनगर, नागपूर यांचे स्थान Google Maps मध्ये उघडायचे का?',
+  messageBtn: 'संदेश पाठवा',
+  whatsappBtn: 'WhatsApp',
+  whatsappGreeting: 'नमस्कार Saksham Medical, मला औषधे मागवायची आहेत.',
   openMapsBtn: 'नकाशा उघडा',
   callNowBtn: 'आत्ता कॉल करा',
 };
@@ -1536,7 +1551,8 @@ const mr: typeof en = {
 export const TRANSLATIONS: Record<Language, typeof en> = { en, hi, mr };
 
 export function t(lang: Language, key: keyof typeof en): string {
-  return TRANSLATIONS[lang]?.[key] || en[key] || String(key);
+  // ?? keeps intentionally empty translations (e.g. hi/mr notifInDaysPrefix) instead of falling back to English
+  return TRANSLATIONS[lang]?.[key] ?? en[key] ?? String(key);
 }
 
 export function translateFoodInstruction(

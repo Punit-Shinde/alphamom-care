@@ -166,10 +166,10 @@ export function createDashboardRouter(db: DatabaseSync) {
     return res.json({ ok: true });
   });
 
-  router.post('/notifications/tick', (req: AuthenticatedRequest, res) => {
-    const nowDate = typeof req.body?.nowDate === 'string' ? req.body.nowDate : undefined;
-    const nowTime = typeof req.body?.nowTime === 'string' ? req.body.nowTime : undefined;
-    const summary = runNotificationTick(db, nowDate, nowTime);
+  // Always runs at the real current time: a caller-supplied date would let any user mark every
+  // user's future doses as missed.
+  router.post('/notifications/tick', (_req: AuthenticatedRequest, res) => {
+    const summary = runNotificationTick(db);
     return res.json({ summary });
   });
 

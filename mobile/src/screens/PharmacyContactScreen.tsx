@@ -21,23 +21,13 @@ import {
   PrimaryButton,
   SectionTitle,
 } from '../components/CommonUI';
+import { PHARMACY_INFO } from '../constants/pharmacy';
 import { t, type Language } from '../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
-const PHARMACY_INFO = {
-  storeName: 'S.K. Pharma',
-  contactPerson: 'Rajesh Deshmukh (Registered Pharmacist)',
-  phoneDisplay: '+91 712 245 8910',
-  phoneDial: '+917122458910',
-  email: 'care@skpharmanagpur.in',
-  address: 'Shop No. 12, Central Avenue, Ramdaspeth, Nagpur, Maharashtra 440010',
-  lat: 21.1355,
-  lng: 79.076,
-};
-
 /**
- * Contact page for the user's linked pharmacy (S.K. Pharma, Nagpur, Maharashtra),
- * supporting one-tap dialing and confirmation-prompted Google Maps opening.
+ * Contact page for the user's linked pharmacy: one-tap call, WhatsApp and email,
+ * and Google Maps after a confirmation.
  */
 export function PharmacyContactScreen({
   lang,
@@ -65,6 +55,15 @@ export function PharmacyContactScreen({
     }
   };
 
+  const openWhatsApp = async () => {
+    const text = encodeURIComponent(t(lang, 'whatsappGreeting'));
+    try {
+      await Linking.openURL(`https://wa.me/${PHARMACY_INFO.whatsappNumber}?text=${text}`);
+    } catch {
+      Alert.alert(PHARMACY_INFO.storeName, PHARMACY_INFO.phoneDisplay);
+    }
+  };
+
   const openEmail = async () => {
     const url = `mailto:${PHARMACY_INFO.email}`;
     try {
@@ -76,9 +75,9 @@ export function PharmacyContactScreen({
 
   const openGoogleMaps = async () => {
     setMapPromptOpen(false);
-    const label = encodeURIComponent(`${PHARMACY_INFO.storeName}, Ramdaspeth, Nagpur, Maharashtra 440010`);
-    const geoUrl = `geo:${PHARMACY_INFO.lat},${PHARMACY_INFO.lng}?q=${PHARMACY_INFO.lat},${PHARMACY_INFO.lng}(${label})`;
-    const webMapsUrl = `https://www.google.com/maps/search/?api=1&query=${PHARMACY_INFO.lat},${PHARMACY_INFO.lng}`;
+    const query = encodeURIComponent(`${PHARMACY_INFO.storeName}, ${PHARMACY_INFO.address}`);
+    const geoUrl = `geo:0,0?q=${query}`;
+    const webMapsUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
 
     try {
       if (Platform.OS === 'android') {
@@ -121,7 +120,6 @@ export function PharmacyContactScreen({
           <View style={{ flex: 1 }}>
             <Text style={styles.detailLabel}>{t(lang, 'pharmacyContactNameLabel')}</Text>
             <Text style={styles.detailValue}>{PHARMACY_INFO.storeName}</Text>
-            <Text style={styles.detailSubValue}>{PHARMACY_INFO.contactPerson}</Text>
           </View>
         </View>
 
@@ -136,6 +134,20 @@ export function PharmacyContactScreen({
           </View>
           <View style={styles.actionPill}>
             <Text style={styles.actionPillText}>{t(lang, 'callNowBtn')}</Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* WhatsApp chat with a ready greeting */}
+        <TouchableOpacity onPress={openWhatsApp} activeOpacity={0.75} style={styles.detailRow}>
+          <View style={[styles.iconBox, { backgroundColor: '#E7F8EE' }]}>
+            <Ionicons name="logo-whatsapp" size={19} color="#1DA851" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.detailLabel}>WhatsApp</Text>
+            <Text style={[styles.detailValue, styles.linkValue]}>{PHARMACY_INFO.phoneDisplay}</Text>
+          </View>
+          <View style={[styles.actionPill, { backgroundColor: '#E7F8EE' }]}>
+            <Text style={[styles.actionPillText, { color: '#168A42' }]}>{t(lang, 'messageBtn')}</Text>
           </View>
         </TouchableOpacity>
 
@@ -195,16 +207,13 @@ export function PharmacyContactScreen({
 
             {/* Road Labels */}
             <SvgText x="32" y="90" fill="#4E6B6E" fontSize="9.5" fontWeight="700">
-              Central Avenue
+              Khamla Road
             </SvgText>
             <SvgText x="134" y="164" fill="#4E6B6E" fontSize="9" fontWeight="700">
-              Ramdaspeth, Nagpur
-            </SvgText>
-            <SvgText x="268" y="50" fill="#5D7D80" fontSize="8.5" fontWeight="600">
-              Dhantoli
+              Deonagar, Nagpur
             </SvgText>
 
-            {/* Location Pin for S.K. Pharma */}
+            {/* Location Pin for the pharmacy */}
             <Circle cx="186" cy="86" r="22" fill="#2B6E70" opacity="0.16" />
             <Path
               d="M 186 42 C 173 42, 163 52, 163 64 C 163 79, 186 98, 186 98 C 186 98, 209 79, 209 64 C 209 52, 199 42, 186 42 Z"
@@ -213,9 +222,9 @@ export function PharmacyContactScreen({
             <Circle cx="186" cy="64" r="8" fill="#FFFFFF" />
 
             {/* Pin Label Bubble */}
-            <Rect x="135" y="104" width="102" height="24" rx="12" fill="#FFFFFF" stroke="#B7E4DF" strokeWidth="1.5" />
+            <Rect x="128" y="104" width="116" height="24" rx="12" fill="#FFFFFF" stroke="#B7E4DF" strokeWidth="1.5" />
             <SvgText x="186" y="119.5" textAnchor="middle" fill="#1F6E75" fontSize="10.5" fontWeight="800">
-              S.K. Pharma
+              {PHARMACY_INFO.storeName}
             </SvgText>
           </Svg>
 
@@ -223,7 +232,7 @@ export function PharmacyContactScreen({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
               <Ionicons name="navigate-circle" size={18} color={COLORS.deepTeal} />
               <Text style={styles.mapFooterText} numberOfLines={1}>
-                Ramdaspeth, Nagpur, Maharashtra 440010
+                {PHARMACY_INFO.area}
               </Text>
             </View>
             <Text style={styles.mapFooterLink}>{t(lang, 'openMapsBtn')}</Text>
@@ -237,12 +246,17 @@ export function PharmacyContactScreen({
             style={{ flex: 1 }}
           />
           <PrimaryButton
-            label={t(lang, 'openMapsBtn')}
-            tone="outline"
-            onPress={() => setMapPromptOpen(true)}
+            label={t(lang, 'whatsappBtn')}
+            onPress={openWhatsApp}
             style={{ flex: 1 }}
           />
         </View>
+        <PrimaryButton
+          label={t(lang, 'openMapsBtn')}
+          tone="outline"
+          onPress={() => setMapPromptOpen(true)}
+          style={{ marginTop: 10 }}
+        />
       </Card>
 
       <ConfirmDialog
@@ -259,7 +273,7 @@ export function PharmacyContactScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
   heroCard: { backgroundColor: '#F2FBF9', borderColor: COLORS.aquaBorder },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

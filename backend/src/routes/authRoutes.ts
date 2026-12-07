@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { config } from '../config.js';
@@ -10,7 +10,6 @@ import {
   createRateLimiter,
   decryptJson,
   decryptText,
-  encryptJson,
   encryptText,
   generateOtp,
   hashMobile,
@@ -86,7 +85,7 @@ export function createAuthRouter(db: DatabaseSync) {
          VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
       ).run(sessionId, mHash, hash, salt, parsed.purpose, expiresAt, now.toISOString());
 
-      // Pluggable SMS provider hook: in local/offline mode without SMS gateway keys, devOtp is returned only when EXPOSE_DEV_OTP=true
+      // No SMS gateway is integrated yet: the 'console' provider only logs the OTP (refused in production)
       if (config.smsProvider === 'console') {
         console.log(`[AlphaMom Care OTP] Mobile ${maskMobile(normalized)} -> OTP: ${otp}`);
       }
@@ -140,7 +139,7 @@ export function createAuthRouter(db: DatabaseSync) {
       if (!user) {
         if (!parsed.acceptDpdpConsent || !parsed.acceptDisclaimer) {
           return res.status(400).json({
-            error: 'Explicit DPDP data consent and Medical Disclaimer acceptance are required to register.',
+            error: 'Explicit DPDP data consent and Terms and Conditions acceptance are required to register.',
           });
         }
         const userId = crypto.randomUUID();
@@ -261,18 +260,25 @@ export function createAuthRouter(db: DatabaseSync) {
     return res.json(backup);
   });
 
-  router.post('/account/restore', authMiddleware, (req: AuthenticatedRequest, res) => {
-    try {
-      const b = req.body as Record<string, any>;
-      if (!b || typeof b !== 'object' || !b.schemaVersion) {
-        return res.status(400).json({ error: 'Invalid backup JSON format.' });
+  const restoreLimiter = createRateLimiter(5, 10 * 60 * 1000);
+  router.post(
+    '/account/restore',
+    authMiddleware,
+    restoreLimiter,
+    express.json({ limit: '10mb' }),
+    (req: AuthenticatedRequest, res) => {
+      try {
+        const b = req.body as Record<string, any>;
+        if (!b || typeof b !== 'object' || !b.schemaVersion) {
+          return res.status(400).json({ error: 'Invalid backup JSON format.' });
+        }
+        const restoredCounts = restorePortableBackup(db, req.userId!, b);
+        return res.json({ ok: true, restoredCounts });
+      } catch (err) {
+        return res.status(400).json({ error: err instanceof Error ? err.message : 'Restore failed' });
       }
-      const restoredCounts = restorePortableBackup(db, req.userId!, b);
-      return res.json({ ok: true, restoredCounts });
-    } catch (err) {
-      return res.status(400).json({ error: err instanceof Error ? err.message : 'Restore failed' });
     }
-  });
+  );
 
   router.delete('/account', authMiddleware, (req: AuthenticatedRequest, res) => {
     const uid = req.userId!;

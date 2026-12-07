@@ -173,8 +173,8 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
   it('7-9. Tests medicine notifications at scheduled times, pause & resume, deletion cancelling future reminders, and Taken/Snooze/Skip/Missed actions', async () => {
     const { token, user } = await registerUser(baseUrl, '9876543210', 'Priya Deshmukh');
 
-    // Create medicine starting today
-    const today = getTodayIstDate();
+    // Create medicine starting tomorrow (doses whose time already passed today are never created)
+    const today = addDays(getTodayIstDate(), 1);
     const medRes = await api(baseUrl, '/medicines', {
       method: 'POST',
       token,
@@ -465,22 +465,29 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     const last = db.prepare('SELECT MAX(scheduled_date) AS d FROM medicine_doses WHERE medicine_id = ?').get(medId) as { d: string };
     assert.ok(last.d > addDays(today, 30));
 
-    const dose = db
-      .prepare('SELECT id FROM medicine_doses WHERE medicine_id = ? AND scheduled_date = ?')
-      .get(medId, today) as { id: string };
+    // A dose whose time already passed today (its reminder went out before the edit)
+    const doseId = 'passed-dose';
+    db.prepare(
+      `INSERT INTO medicine_doses (id, medicine_id, user_id, scheduled_date, scheduled_time, scheduled_at, status, created_at, updated_at)
+       SELECT ?, id, user_id, ?, '00:00', ?, 'pending', ?, ? FROM medicines WHERE id = ?`
+    ).run(doseId, today, `${today}T00:00:00+05:30`, today, today, medId);
 
-    // Editing must not re-create (and re-send) today's dose that already went out
+    // Editing something else keeps it (same id, so its reminder is not sent again)
     await api(baseUrl, `/medicines/${medId}`, { method: 'PUT', token, body: { doctorName: 'Dr. New' } });
-    const sameDose = db
-      .prepare('SELECT id FROM medicine_doses WHERE medicine_id = ? AND scheduled_date = ?')
-      .get(medId, today) as { id: string };
-    assert.equal(sameDose.id, dose.id);
+    assert.ok(db.prepare('SELECT id FROM medicine_doses WHERE id = ?').get(doseId));
 
     // Snooze: once snooze_until passes, a second reminder is sent
     const past = new Date(Date.now() - 60_000).toISOString();
-    db.prepare(`UPDATE medicine_doses SET status = 'snoozed', snooze_until = ? WHERE id = ?`).run(past, dose.id);
+    db.prepare(`UPDATE medicine_doses SET status = 'snoozed', snooze_until = ? WHERE id = ?`).run(past, doseId);
     const tick = runNotificationTick(db, today, '00:20');
     assert.equal(tick.queuedMedicines, 1);
+
+    // Moving the time to later today drops the old passed dose instead of leaving two doses today
+    await api(baseUrl, `/medicines/${medId}`, { method: 'PUT', token, body: { reminderTimes: ['23:59'] } });
+    const todays = db
+      .prepare('SELECT scheduled_time FROM medicine_doses WHERE medicine_id = ? AND scheduled_date = ?')
+      .all(medId, today) as Array<{ scheduled_time: string }>;
+    assert.deepEqual(todays.map((d) => d.scheduled_time), ['23:59']);
   });
 
   it('Review fixes: appointment child ownership, delete scoping, cross-format restore', async () => {
@@ -543,7 +550,7 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
             status: 'active',
           },
         ],
-        appointments: [{ id: 'ap-1', appointmentType: 'Other', doctorName: 'X', appointmentDate: today, appointmentTime: '10:00', childId }],
+        appointments: [{ id: 'ap-1', appointmentType: 'Other Doctor Appointments', doctorName: 'X', appointmentDate: today, appointmentTime: '10:00', childId }],
         vaccineRecords: [{ id: 'vx-1', childId, sourceType: 'custom', vaccineName: 'X', recommendedDate: today }],
       },
     });
@@ -560,6 +567,23 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     assert.equal(appt.child_id, null);
     const doses = db.prepare('SELECT COUNT(*) AS c FROM medicine_doses WHERE medicine_id = ?').get('med-1') as { c: number };
     assert.ok(doses.c > 0);
+
+    // Malformed rows are skipped and cannot break the reminder tick for everyone
+    const badRestore = await api(baseUrl, '/account/restore', {
+      method: 'POST',
+      token: attacker.token,
+      body: {
+        schemaVersion: '2.0',
+        children: [{ id: 'ch-bad', name: 'Bad', dob: 'oops' }],
+        appointments: [{ id: 'ap-bad', appointmentType: 'Other Doctor Appointments', doctorName: 'X', appointmentDate: today, appointmentTime: '10:00', reminderOffsets: 'garbage' }],
+        medicineDoses: [{ id: 'd-old', medicineId: 'med-1', scheduledDate: addDays(today, -5), scheduledTime: '08:00', scheduledAt: 'x', status: 'pending' }],
+      },
+    });
+    assert.equal(badRestore.status, 200);
+    assert.equal(badRestore.data.restoredCounts.children, 0);
+    assert.equal(badRestore.data.restoredCounts.appointments, 0);
+    assert.equal(badRestore.data.restoredCounts.medicineDoses, 0);
+    assert.doesNotThrow(() => runNotificationTick(db));
 
     // Round trip: the server backup is portable and decrypted
     const backup = await api(baseUrl, '/account/backup', { token: attacker.token });

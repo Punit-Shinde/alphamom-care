@@ -10,7 +10,7 @@ import {
   maskMobile,
   normalizeIndianMobile,
 } from '../security.js';
-import { getTodayIstDate } from '../services/dateUtils.js';
+import { getNowIstTime, getTodayIstDate } from '../services/dateUtils.js';
 import {
   ALLOWED_FOOD_INSTRUCTIONS,
   ALLOWED_FREQUENCY_TYPES,
@@ -144,7 +144,7 @@ export function createMedicineRouter(db: DatabaseSync) {
         now
       );
 
-      syncMedicineDoses(db, id, p.startDate);
+      syncMedicineDoses(db, id);
 
       const created = db.prepare('SELECT * FROM medicines WHERE id = ?').get(id) as Record<string, unknown>;
       const upcomingDoses = getUpcomingDoses(db, id);
@@ -217,8 +217,7 @@ export function createMedicineRouter(db: DatabaseSync) {
         req.userId!
       );
 
-      const syncFrom = startDate > getTodayIstDate() ? startDate : getTodayIstDate();
-      syncMedicineDoses(db, String(req.params.id), syncFrom);
+      syncMedicineDoses(db, String(req.params.id));
 
       const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
       return res.json({ medicine: formatMedicineRow(updated), upcomingDoses: getUpcomingDoses(db, String(req.params.id)) });
@@ -233,7 +232,7 @@ export function createMedicineRouter(db: DatabaseSync) {
 
     const now = new Date().toISOString();
     db.prepare(`UPDATE medicines SET status = 'paused', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
-    syncMedicineDoses(db, String(req.params.id), getTodayIstDate());
+    syncMedicineDoses(db, String(req.params.id));
 
     const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
     return res.json({ medicine: formatMedicineRow(updated) });
@@ -245,8 +244,7 @@ export function createMedicineRouter(db: DatabaseSync) {
 
     const now = new Date().toISOString();
     db.prepare(`UPDATE medicines SET status = 'active', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
-    const fromDate = String(med.start_date) > getTodayIstDate() ? String(med.start_date) : getTodayIstDate();
-    syncMedicineDoses(db, String(req.params.id), fromDate);
+    syncMedicineDoses(db, String(req.params.id));
 
     const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
     return res.json({ medicine: formatMedicineRow(updated), upcomingDoses: getUpcomingDoses(db, String(req.params.id)) });
@@ -258,7 +256,7 @@ export function createMedicineRouter(db: DatabaseSync) {
 
     const now = new Date().toISOString();
     db.prepare(`UPDATE medicines SET status = 'discontinued', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
-    syncMedicineDoses(db, String(req.params.id), getTodayIstDate());
+    syncMedicineDoses(db, String(req.params.id));
 
     const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
     return res.json({ medicine: formatMedicineRow(updated) });
@@ -304,7 +302,7 @@ export function createMedicineRouter(db: DatabaseSync) {
                 m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context
          FROM medicine_doses d
          JOIN medicines m ON m.id = d.medicine_id
-         WHERE d.user_id = ?
+         WHERE d.user_id = ? AND d.status IN ('taken', 'skipped', 'missed')
          ORDER BY d.scheduled_date DESC, d.scheduled_time DESC
          LIMIT ?`
       )
@@ -620,11 +618,13 @@ function formatDoseRow(row: Record<string, unknown>) {
 
 /** Next pending doses of a medicine (raw rows), used by the app to schedule on-device reminders. */
 function getUpcomingDoses(db: DatabaseSync, medicineId: string) {
+  const today = getTodayIstDate();
   return db
     .prepare(
       `SELECT * FROM medicine_doses
-       WHERE medicine_id = ? AND status = 'pending' AND scheduled_date >= ?
+       WHERE medicine_id = ? AND status = 'pending'
+         AND (scheduled_date > ? OR (scheduled_date = ? AND scheduled_time > ?))
        ORDER BY scheduled_date ASC, scheduled_time ASC LIMIT 20`
     )
-    .all(medicineId, getTodayIstDate());
+    .all(medicineId, today, today, getNowIstTime());
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Image,
   Keyboard,
@@ -27,6 +28,7 @@ import {
   TextInput as PaperTextInput,
 } from 'react-native-paper';
 import { AlphaMomBrandSvg } from './AlphaMomBrandSvg';
+import { PHARMACY_INFO } from '../constants/pharmacy';
 import { t, translateFoodInstruction, useLanguage } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, TYPOGRAPHY } from '../theme';
@@ -121,7 +123,7 @@ export function AlphaMomLoader({
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0.16] });
 
   return (
-    <View style={styles.loaderWrap} accessibilityRole="progressbar" accessibilityLabel={label}>
+    <View style={styles.loaderWrap} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
       <View style={styles.loaderStage}>
         <Animated.View
           style={[
@@ -287,11 +289,23 @@ export function PrimaryButton({
   style,
 }: {
   label: string;
-  onPress: () => void;
+  onPress: () => void | Promise<unknown>;
   disabled?: boolean;
   tone?: 'teal' | 'peach' | 'danger' | 'outline';
   style?: ViewStyle;
 }) {
+  const lang = useLanguage();
+  const [busy, setBusy] = useState(false);
+  const handlePress = async () => {
+    setBusy(true);
+    try {
+      await onPress();
+    } catch (err: any) {
+      Alert.alert(t(lang, 'actionFailed'), err?.message || '');
+    } finally {
+      setBusy(false);
+    }
+  };
   const bg =
     tone === 'teal'
       ? COLORS.deepTeal
@@ -311,12 +325,13 @@ export function PrimaryButton({
       compact={hasCustomPadding}
       buttonColor={tone === 'outline' ? 'transparent' : bg}
       textColor={textColor}
-      disabled={disabled}
-      onPress={onPress}
+      disabled={disabled || busy}
+      loading={busy}
+      onPress={handlePress}
       style={[
         styles.button,
         tone === 'outline' && { borderColor, borderWidth: 1.5 },
-        disabled && { opacity: 0.6 },
+        (disabled || busy) && { opacity: 0.6 },
         outerStyle,
       ]}
       contentStyle={[styles.buttonContent, paddingStyle]}
@@ -633,90 +648,35 @@ export function CollapsibleSection({
   );
 }
 
-const SCROLL_PEEK_PX = 44;
-const FALLBACK_ITEM_HEIGHT = 96;
-
 /**
- * Keeps long lists from pushing the next section far down the page.
- * - mode 'expand' (default): first `limit` items, then a "Show all (n)" / "Show less" button.
- *   Use for short lists the user acts on (today's doses, appointments, medicines).
- * - mode 'scroll': fixed height of about `limit` items plus a peek of the next, scrolling inside.
- *   Use for long reference or history lists the user scans (vaccines, dose history, records).
+ * Shows the first `limit` items with a "Show all (n)" / "Show less" button, so long lists do not
+ * push the next section far down the page. Pass items with the most relevant ones first.
  */
 export function CollapsibleList<T>({
   items,
   limit = 3,
-  mode = 'expand',
   renderItem,
-  keyExtractor,
 }: {
   items: T[];
   limit?: number;
-  mode?: 'expand' | 'scroll';
   renderItem: (item: T, index: number) => React.ReactNode;
-  keyExtractor?: (item: T, index: number) => string;
 }) {
   const lang = useLanguage();
   const [expanded, setExpanded] = useState(false);
-  const [itemHeights, setItemHeights] = useState<Record<number, number>>({});
-  const hiddenCount = Math.max(0, items.length - limit);
-  const keyOf = (item: T, i: number) => (keyExtractor ? keyExtractor(item, i) : String((item as any)?.id ?? i));
-
-  if (mode === 'scroll') {
-    if (hiddenCount === 0) {
-      return (
-        <>
-          {items.map((item, i) => (
-            <React.Fragment key={keyOf(item, i)}>{renderItem(item, i)}</React.Fragment>
-          ))}
-        </>
-      );
-    }
-    // Height of the first `limit` items as measured, plus a peek of the next one so it is clear the list scrolls
-    let visibleHeight = 0;
-    for (let i = 0; i < limit; i++) visibleHeight += itemHeights[i] ?? FALLBACK_ITEM_HEIGHT;
-    return (
-      <View>
-        <ScrollView
-          style={[styles.scrollList, { maxHeight: visibleHeight + SCROLL_PEEK_PX }]}
-          nestedScrollEnabled
-          persistentScrollbar
-          showsVerticalScrollIndicator
-        >
-          {items.map((item, i) => (
-            <View
-              key={keyOf(item, i)}
-              onLayout={
-                i < limit
-                  ? (e) => {
-                      const h = Math.round(e.nativeEvent.layout.height);
-                      setItemHeights((prev) => (prev[i] === h ? prev : { ...prev, [i]: h }));
-                    }
-                  : undefined
-              }
-            >
-              {renderItem(item, i)}
-            </View>
-          ))}
-        </ScrollView>
-        <View style={styles.scrollHint}>
-          <Ionicons name="swap-vertical" size={13} color={COLORS.inkMuted} />
-          <Text style={styles.scrollHintTxt}>
-            {t(lang, 'scrollForMore')} ({items.length})
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
   const visible = expanded ? items : items.slice(0, limit);
   return (
     <>
       {visible.map((item, i) => (
-        <React.Fragment key={keyOf(item, i)}>{renderItem(item, i)}</React.Fragment>
+        <React.Fragment key={String((item as any)?.id ?? i)}>{renderItem(item, i)}</React.Fragment>
       ))}
-      {hiddenCount > 0 ? (
-        <TouchableOpacity activeOpacity={0.78} onPress={() => setExpanded((e) => !e)} style={styles.showMoreBtn}>
+      {items.length > limit ? (
+        <TouchableOpacity
+          activeOpacity={0.78}
+          onPress={() => setExpanded((e) => !e)}
+          style={styles.showMoreBtn}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+        >
           <Text style={styles.showMoreTxt}>
             {expanded ? t(lang, 'showLessItems') : `${t(lang, 'showAllItems')} (${items.length})`}
           </Text>
@@ -767,10 +727,10 @@ export function InfoNotice({
   tone?: 'aqua' | 'peach' | 'pink' | 'warning';
 }) {
   const map = {
-    aqua: { bg: PALETTE.info.lighter, fg: PALETTE.info.darker, icon: 'information-circle-outline' as const },
+    aqua: { bg: PALETTE.info.lightest, fg: PALETTE.info.darker, icon: 'information-circle-outline' as const },
     peach: { bg: '#FFF8F2', fg: COLORS.peachDeep, icon: 'sparkles-outline' as const },
-    pink: { bg: PALETTE.error.lighter, fg: PALETTE.error.dark, icon: 'heart-circle-outline' as const },
-    warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.darker, icon: 'warning-outline' as const },
+    pink: { bg: PALETTE.error.lightest, fg: PALETTE.error.dark, icon: 'heart-circle-outline' as const },
+    warning: { bg: PALETTE.warning.lightest, fg: PALETTE.warning.darker, icon: 'warning-outline' as const },
   }[tone];
 
   return (
@@ -880,6 +840,23 @@ export function FormModal({
   );
 }
 
+/** Partner pharmacy banner, shown on the Dashboard and the Medicines page. */
+export function PharmacyCard({ onPress }: { onPress: () => void }) {
+  const lang = useLanguage();
+  return (
+    <TouchableOpacity activeOpacity={0.86} style={styles.pharmacyCard} onPress={onPress}>
+      <Image source={ILLUSTRATIONS.pharmacy} style={styles.pharmacyIllus} resizeMode="cover" />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.pharmacyTitle}>{t(lang, 'yourPharmacyTitle')} • {PHARMACY_INFO.storeName}</Text>
+        <Text style={styles.pharmacyDesc}>{t(lang, 'yourPharmacySub')}</Text>
+      </View>
+      <View style={styles.pharmacyPill}>
+        <Text style={styles.pharmacyPillTxt}>{t(lang, 'openBtn')} →</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 export function ConfirmDialog({
   visible,
   title,
@@ -896,7 +873,7 @@ export function ConfirmDialog({
   confirmLabel: string;
   cancelLabel: string;
   tone?: 'danger' | 'teal';
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<unknown>;
   onCancel: () => void;
 }) {
   return (
@@ -916,6 +893,23 @@ export function ConfirmDialog({
 }
 
 const styles = StyleSheet.create({
+  pharmacyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: RADII.lg,
+    padding: 13,
+    borderWidth: 1,
+    marginBottom: 10,
+    backgroundColor: '#F2FBF9',
+    borderColor: COLORS.aquaBorder,
+    ...SHADOWS.z12,
+  },
+  pharmacyIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  pharmacyTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink },
+  pharmacyDesc: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  pharmacyPill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: RADII.pill, backgroundColor: COLORS.deepTeal },
+  pharmacyPillTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: '#FFFFFF' },
   showMoreBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -927,15 +921,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.softAqua,
   },
   showMoreTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
-  scrollList: {
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 6,
-    paddingTop: 6,
-  },
-  scrollHint: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 6 },
-  scrollHintTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.inkMuted },
   loaderWrap: {
     alignItems: 'center',
     justifyContent: 'center',

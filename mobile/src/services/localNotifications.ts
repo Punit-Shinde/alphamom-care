@@ -1,6 +1,9 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
+const MEDICINE_ALARM_CHANNEL = 'medicine-alarm';
+const ALARM_SOUND = 'dose_alarm.wav';
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -30,6 +33,20 @@ export async function initializeNotifications(): Promise<boolean> {
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#5BB5B5',
     });
+    await Notifications.setNotificationChannelAsync(MEDICINE_ALARM_CHANNEL, {
+      name: 'Medicine alarms',
+      description: 'Rings like an alarm when a dose is due',
+      importance: Notifications.AndroidImportance.MAX,
+      sound: ALARM_SOUND,
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.ALARM,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
+      vibrationPattern: [0, 800, 400, 800, 400, 800],
+      bypassDnd: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      lightColor: '#5BB5B5',
+    });
   }
 
   await Notifications.setNotificationCategoryAsync('MEDICINE_DOSE', [
@@ -56,26 +73,46 @@ export async function scheduleMedicineLocalNotification(dose: {
   scheduledDate: string;
   scheduledTime: string;
   foodInstructionLabel: string;
-}): Promise<void> {
+}, at?: Date): Promise<void> {
   if (Platform.OS === 'web') return;
 
-  const triggerDate = new Date(`${dose.scheduledDate}T${dose.scheduledTime}:00+05:30`);
+  const triggerDate = at ?? new Date(`${dose.scheduledDate}T${dose.scheduledTime}:00+05:30`);
   if (isNaN(triggerDate.getTime()) || triggerDate.getTime() <= Date.now()) {
     return;
   }
 
-  await Notifications.scheduleNotificationAsync({
-    identifier: `dose-${dose.id}`,
-    content: {
+  await scheduleMedicineAlarm(
+    `dose-${dose.id}`,
+    {
       title: `Medicine: ${dose.medicineName}`,
       body: `${dose.quantity} (${dose.form}) • ${dose.scheduledTime} • ${dose.foodInstructionLabel}`,
-      categoryIdentifier: 'MEDICINE_DOSE',
       data: { doseId: dose.id, medicineId: dose.medicineId ?? null, type: 'medicine' },
+    },
+    triggerDate
+  );
+}
+
+/** Schedules a dose alarm: alarm sound and volume, stays in the tray until handled, with Taken / Snooze / Skip. */
+export async function scheduleMedicineAlarm(
+  identifier: string,
+  content: { title: string | null; body: string | null; data: Record<string, unknown> },
+  date: Date
+): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    identifier,
+    content: {
+      ...content,
+      categoryIdentifier: 'MEDICINE_DOSE',
+      sound: ALARM_SOUND,
+      sticky: true,
+      autoDismiss: false,
+      priority: Notifications.AndroidNotificationPriority.MAX,
+      interruptionLevel: 'timeSensitive',
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: triggerDate,
-      channelId: Platform.OS === 'android' ? 'alphamom-reminders' : undefined,
+      date,
+      channelId: Platform.OS === 'android' ? MEDICINE_ALARM_CHANNEL : undefined,
     },
   });
 }
@@ -101,6 +138,25 @@ export async function scheduleUpcomingMedicineDoses(medicine: any, upcomingDoses
   }
 }
 
+/** Cancels the phone reminder of one dose (marked taken, skipped or missed in the app). */
+export async function cancelDoseLocalNotification(doseId: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await Notifications.cancelScheduledNotificationAsync(`dose-${doseId}`);
+}
+
+/** Updates the phone reminders after a dose action: cancel on taken/skip/missed, ring again after a snooze. */
+export async function applyDoseActionToLocalNotification(
+  dose: Parameters<typeof scheduleMedicineLocalNotification>[0],
+  action: 'taken' | 'snooze' | 'skip' | 'missed',
+  snoozeMinutes = 15
+): Promise<void> {
+  if (action === 'snooze') {
+    await scheduleMedicineLocalNotification(dose, new Date(Date.now() + snoozeMinutes * 60_000));
+  } else {
+    await cancelDoseLocalNotification(dose.id);
+  }
+}
+
 /** Cancels every scheduled phone reminder for one medicine (pause, delete, edit). */
 export async function cancelMedicineLocalNotifications(medicineId: string): Promise<void> {
   if (Platform.OS === 'web') return;
@@ -123,21 +179,6 @@ export async function cancelAllScheduledMedicineNotifications(): Promise<void> {
       await Notifications.cancelScheduledNotificationAsync(req.identifier);
     }
   }
-}
-
-export function registerNotificationResponseListener(
-  onMedicineAction: (doseId: string, action: 'taken' | 'snooze' | 'skip') => void | Promise<void>
-): () => void {
-  if (Platform.OS === 'web') return () => {};
-  const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-    const data = response.notification.request.content.data as { doseId?: string; type?: string } | undefined;
-    if (!data?.doseId || data.type !== 'medicine') return;
-    const actionId = response.actionIdentifier;
-    if (actionId === 'TAKEN') void onMedicineAction(data.doseId, 'taken');
-    else if (actionId === 'SNOOZE') void onMedicineAction(data.doseId, 'snooze');
-    else if (actionId === 'SKIP') void onMedicineAction(data.doseId, 'skip');
-  });
-  return () => sub.remove();
 }
 
 export function triggerWebOrFallbackToast(title: string, body: string): void {

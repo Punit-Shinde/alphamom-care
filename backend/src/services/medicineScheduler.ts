@@ -257,7 +257,7 @@ export function generateScheduledOccurrences(
   return occurrences;
 }
 
-export const DOSE_HORIZON_DAYS = 60;
+const DOSE_HORIZON_DAYS = 60;
 const DOSE_TOP_UP_THRESHOLD_DAYS = 30;
 
 function readScheduleInput(med: Record<string, unknown>): MedicineScheduleInput {
@@ -270,7 +270,10 @@ function readScheduleInput(med: Record<string, unknown>): MedicineScheduleInput 
   };
 }
 
-function insertDoses(db: DatabaseSync, med: Record<string, unknown>, occurrences: ScheduledOccurrence[]): void {
+/** Inserts doses that are still ahead of now; a dose whose time already passed today is never created overdue. */
+function insertUpcomingDoses(db: DatabaseSync, med: Record<string, unknown>, occurrences: ScheduledOccurrence[]): void {
+  const today = getTodayIstDate();
+  const nowTime = getNowIstTime();
   const now = new Date().toISOString();
   const insertStmt = db.prepare(`
     INSERT OR IGNORE INTO medicine_doses (
@@ -279,6 +282,7 @@ function insertDoses(db: DatabaseSync, med: Record<string, unknown>, occurrences
     ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
   `);
   for (const occ of occurrences) {
+    if (occ.scheduledDate < today || (occ.scheduledDate === today && occ.scheduledTime <= nowTime)) continue;
     insertStmt.run(
       crypto.randomUUID(),
       String(med.id),
@@ -292,34 +296,44 @@ function insertDoses(db: DatabaseSync, med: Record<string, unknown>, occurrences
   }
 }
 
-export function syncMedicineDoses(
-  db: DatabaseSync,
-  medicineId: string,
-  fromDate = getTodayIstDate()
-): void {
+/**
+ * Rebuilds a medicine's pending doses from now on after a create, edit, pause, resume or restore.
+ * Today's doses whose time already passed keep their row (their reminder already went out) only if
+ * that time is still on the schedule, so an edited time never leaves a second dose for the same day.
+ */
+export function syncMedicineDoses(db: DatabaseSync, medicineId: string): void {
   const med = db
     .prepare('SELECT * FROM medicines WHERE id = ?')
     .get(medicineId) as Record<string, unknown> | undefined;
   if (!med) return;
 
-  // Remove only not-yet-due pending/snoozed doses. Doses whose time already passed keep their
-  // row (and id), so reminders that already went out are not sent again after an edit.
   const today = getTodayIstDate();
   const nowTime = getNowIstTime();
   db.prepare(
     `DELETE FROM medicine_doses
      WHERE medicine_id = ?
-       AND scheduled_date >= ?
        AND status IN ('pending', 'snoozed')
-       AND (scheduled_date > ? OR scheduled_time > ?)`
-  ).run(medicineId, fromDate, today, nowTime);
+       AND (scheduled_date > ? OR (scheduled_date = ? AND scheduled_time > ?))`
+  ).run(medicineId, today, today, nowTime);
 
   if (med.status !== 'active') {
     return;
   }
 
-  const occurrences = generateScheduledOccurrences(readScheduleInput(med), fromDate, DOSE_HORIZON_DAYS);
-  insertDoses(db, med, occurrences);
+  const occurrences = generateScheduledOccurrences(readScheduleInput(med), today, DOSE_HORIZON_DAYS);
+  const todaysTimes = new Set(occurrences.filter((o) => o.scheduledDate === today).map((o) => o.scheduledTime));
+  const passedToday = db
+    .prepare(
+      `SELECT id, scheduled_time FROM medicine_doses
+       WHERE medicine_id = ? AND scheduled_date = ? AND status IN ('pending', 'snoozed')`
+    )
+    .all(medicineId, today) as Array<{ id: string; scheduled_time: string }>;
+  const deleteDose = db.prepare('DELETE FROM medicine_doses WHERE id = ?');
+  for (const d of passedToday) {
+    if (!todaysTimes.has(d.scheduled_time)) deleteDose.run(d.id);
+  }
+
+  insertUpcomingDoses(db, med, occurrences);
 }
 
 /**
@@ -338,14 +352,17 @@ export function topUpMedicineDoses(db: DatabaseSync, today = getTodayIstDate()):
 
   let toppedUp = 0;
   for (const med of meds) {
-    const last = med.last_dose_date ? String(med.last_dose_date) : null;
-    if (last && last >= threshold) continue;
-    if (last && last >= String(med.end_date)) continue;
-    const candidate = last ? addDays(last, 1) : today;
-    const from = candidate > today ? candidate : today;
     try {
-      const occurrences = generateScheduledOccurrences(readScheduleInput(med), from, DOSE_HORIZON_DAYS);
-      insertDoses(db, med, occurrences);
+      const last = med.last_dose_date ? String(med.last_dose_date) : null;
+      if (last && (last >= threshold || last >= String(med.end_date))) continue;
+      const input = readScheduleInput(med);
+      if (last && input.frequencyType === 'custom_date_based') {
+        // Nothing left to generate once the last custom date has a dose
+        const lastCustom = [...(input.frequencyConfig.customDates || [])].sort().pop();
+        if (!lastCustom || last >= lastCustom) continue;
+      }
+      const candidate = last ? addDays(last, 1) : today;
+      insertUpcomingDoses(db, med, generateScheduledOccurrences(input, candidate > today ? candidate : today, DOSE_HORIZON_DAYS));
       toppedUp += 1;
     } catch (err) {
       console.error('[Dose top-up]', String(med.id), err);

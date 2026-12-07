@@ -93,10 +93,8 @@ export function CalendarPickerModal({
     }
   }, [visible, value, initialFocusDate, minDate]);
 
-  const todayIso = useMemo(() => {
-    const d = new Date();
-    return toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
-  }, []);
+  const now = new Date();
+  const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
 
   const firstDay = new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();

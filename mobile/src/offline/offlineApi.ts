@@ -101,27 +101,30 @@ function createEmptyUserData(user: any): OfflineUserData {
   };
 }
 
-function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string, fromDate = getTodayIstDate()) {
+/**
+ * Rebuilds a medicine's pending doses from now on (mirrors the server's syncMedicineDoses).
+ * Today's doses whose time already passed are kept only if that time is still on the schedule,
+ * so an edited time never leaves a second dose for the same day.
+ */
+function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string) {
   const med = ud.medicines.find((m) => m.id === medicineId);
   if (!med) return;
 
-  // Remove only not-yet-due pending/snoozed doses; doses whose time already passed keep their id,
-  // so reminders that already went out are not repeated after an edit.
   const today = getTodayIstDate();
   const nowTime = getNowIstTime();
+  const isOpen = (d: any) => d.medicineId === medicineId && (d.status === 'pending' || d.status === 'snoozed');
   ud.medicineDoses = ud.medicineDoses.filter(
-    (d) =>
-      !(
-        d.medicineId === medicineId &&
-        d.scheduledDate >= fromDate &&
-        (d.status === 'pending' || d.status === 'snoozed') &&
-        (d.scheduledDate > today || d.scheduledTime > nowTime)
-      )
+    (d) => !(isOpen(d) && (d.scheduledDate > today || (d.scheduledDate === today && d.scheduledTime > nowTime)))
   );
 
   if (med.status !== 'active') return;
 
-  insertDosesLocal(ud, med, fromDate);
+  const occs = generateScheduleLocal(med, today);
+  const todaysTimes = new Set(occs.filter((o) => o.scheduledDate === today).map((o) => o.scheduledTime));
+  ud.medicineDoses = ud.medicineDoses.filter(
+    (d) => !(isOpen(d) && d.scheduledDate === today && !todaysTimes.has(d.scheduledTime))
+  );
+  insertUpcomingDosesLocal(ud, med, occs);
 }
 
 const DOSE_HORIZON_DAYS = 60;
@@ -139,18 +142,22 @@ function topUpMedicineDosesLocal(ud: OfflineUserData, today = getTodayIstDate())
     if (med.status !== 'active' || !med.endDate || med.endDate < today) continue;
     const last = lastByMed.get(med.id);
     if (last && (last >= threshold || last >= med.endDate)) continue;
+    if (last && med.frequencyType === 'custom_date_based') {
+      // Nothing left to generate once the last custom date has a dose
+      const lastCustom = [...(med.frequencyConfig?.customDates || [])].sort().pop();
+      if (!lastCustom || last >= lastCustom) continue;
+    }
     const candidate = last ? addDays(last, 1) : today;
     try {
-      insertDosesLocal(ud, med, candidate > today ? candidate : today);
+      insertUpcomingDosesLocal(ud, med, generateScheduleLocal(med, candidate > today ? candidate : today));
     } catch {
       // invalid schedule: skip
     }
   }
 }
 
-function insertDosesLocal(ud: OfflineUserData, med: any, fromDate: string) {
-  const medicineId = med.id;
-  const occs = generateScheduledOccurrences(
+function generateScheduleLocal(med: any, fromDate: string) {
+  return generateScheduledOccurrences(
     {
       startDate: med.startDate,
       endDate: med.endDate,
@@ -161,17 +168,23 @@ function insertDosesLocal(ud: OfflineUserData, med: any, fromDate: string) {
     fromDate,
     DOSE_HORIZON_DAYS
   );
+}
+
+/** Adds doses still ahead of now; a dose whose time already passed today is never created overdue. */
+function insertUpcomingDosesLocal(ud: OfflineUserData, med: any, occs: ReturnType<typeof generateScheduleLocal>) {
+  const today = getTodayIstDate();
+  const nowTime = getNowIstTime();
   const now = new Date().toISOString();
   const existingKeys = new Set(
-    ud.medicineDoses.filter((d) => d.medicineId === medicineId).map((d) => `${d.scheduledDate}|${d.scheduledTime}`)
+    ud.medicineDoses.filter((d) => d.medicineId === med.id).map((d) => `${d.scheduledDate}|${d.scheduledTime}`)
   );
-
   for (const occ of occs) {
+    if (occ.scheduledDate < today || (occ.scheduledDate === today && occ.scheduledTime <= nowTime)) continue;
     const key = `${occ.scheduledDate}|${occ.scheduledTime}`;
     if (existingKeys.has(key)) continue;
     ud.medicineDoses.push({
       id: makeId(),
-      medicineId,
+      medicineId: med.id,
       scheduledDate: occ.scheduledDate,
       scheduledTime: occ.scheduledTime,
       scheduledAt: occ.scheduledAt,
@@ -188,8 +201,14 @@ function insertDosesLocal(ud: OfflineUserData, med: any, fromDate: string) {
 /** Next pending doses of a medicine, used by the app to schedule on-device reminders. */
 function upcomingDosesLocal(ud: OfflineUserData, medicineId: string) {
   const today = getTodayIstDate();
+  const nowTime = getNowIstTime();
   return ud.medicineDoses
-    .filter((d) => d.medicineId === medicineId && d.status === 'pending' && d.scheduledDate >= today)
+    .filter(
+      (d) =>
+        d.medicineId === medicineId &&
+        d.status === 'pending' &&
+        (d.scheduledDate > today || (d.scheduledDate === today && d.scheduledTime > nowTime))
+    )
     .sort((a, b) => `${a.scheduledDate}${a.scheduledTime}`.localeCompare(`${b.scheduledDate}${b.scheduledTime}`))
     .slice(0, 20)
     .map((d) => ({ ...d, scheduled_date: d.scheduledDate, scheduled_time: d.scheduledTime }));
@@ -240,8 +259,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   topUpMedicineDosesLocal(ud, nowDate);
 
   const activeMeds = new Map(ud.medicines.filter((m) => m.status === 'active').map((m) => [m.id, m]));
+  // A snoozed dose reminds once its snooze ends (within a 60 minute grace) and is marked missed after it
   const snoozeGraceIso = new Date(Date.parse(nowIso) - 60 * 60_000).toISOString();
-  const yesterday = addDays(nowDate, -1);
   const userLang: Language = ud.user?.language === 'hi' || ud.user?.language === 'mr' ? ud.user.language : 'en';
   const idFmt = (v?: string | null) => String(v || '');
 
@@ -252,7 +271,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
     const dueToday =
       dose.scheduledDate === nowDate && dose.scheduledTime <= nowTime && (dose.status === 'pending' || dose.status === 'snoozed');
     const snoozeEnded =
-      dose.status === 'snoozed' && !!dose.snoozeUntil && dose.snoozeUntil <= nowIso && dose.scheduledDate >= yesterday;
+      dose.status === 'snoozed' && !!dose.snoozeUntil && dose.snoozeUntil <= nowIso && dose.snoozeUntil > snoozeGraceIso;
     if (dueToday || snoozeEnded) {
       if (dose.status === 'snoozed' && dose.snoozeUntil && dose.snoozeUntil > nowIso) continue;
       // A snoozed dose gets its own reminder per snooze, so it is not swallowed by the earlier :due entry
@@ -313,7 +332,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
           summary.followUpAlerts += 1;
         }
       }
-    } else if (
+    }
+    if (
       dose.scheduledDate < nowDate &&
       (dose.status === 'pending' || (dose.status === 'snoozed' && (!dose.snoozeUntil || dose.snoozeUntil <= snoozeGraceIso)))
     ) {
@@ -497,7 +517,7 @@ async function executeOfflineRequest<T = any>(
     const now = new Date().toISOString();
     if (!userId) {
       if (!body.acceptDpdpConsent || !body.acceptDisclaimer) {
-        throw new Error('Explicit DPDP data consent and Medical Disclaimer acceptance are required to register.');
+        throw new Error('Explicit DPDP data consent and Terms and Conditions acceptance are required to register.');
       }
       userId = makeId();
       const user = {
@@ -597,15 +617,20 @@ async function executeOfflineRequest<T = any>(
       pregnancies: mergeById(ud.pregnancies, body.pregnancies),
       ivfCycles: mergeById(ud.ivfCycles, body.ivfCycles),
       iuiCycles: mergeById(ud.iuiCycles, body.iuiCycles),
-      medicineDoses: mergeById(ud.medicineDoses, body.medicineDoses),
+      // Only dose history is restored: pending doses are regenerated, old ones would all turn missed
+      medicineDoses: mergeById(
+        ud.medicineDoses,
+        Array.isArray(body.medicineDoses)
+          ? body.medicineDoses.filter((d: any) => ['taken', 'skipped', 'missed'].includes(d?.status))
+          : []
+      ),
       vaccineRecords: mergeById(ud.vaccineRecords, body.vaccineRecords),
       growthRecords: mergeById(ud.growthRecords, body.growthRecords),
     };
     // Restored medicines need their future doses generated, or they never remind
-    const today = getTodayIstDate();
     for (const m of restoredMedicines) {
       try {
-        syncMedicineDosesLocal(ud, m.id, m.startDate > today ? m.startDate : today);
+        syncMedicineDosesLocal(ud, m.id);
       } catch {
         // invalid schedule in backup: keep the medicine, skip doses
       }
@@ -879,7 +904,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       updatedAt: now,
     };
     ud.medicines.unshift(med);
-    syncMedicineDosesLocal(ud, med.id, med.startDate);
+    syncMedicineDosesLocal(ud, med.id);
     await saveDb(db);
     return { medicine: med, upcomingDoses: upcomingDosesLocal(ud, med.id) } as T;
   }
@@ -897,7 +922,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
   if (pathname === '/medicines/history' && method === 'GET') {
     const medMap = new Map(ud.medicines.map((m) => [m.id, m]));
     const history = ud.medicineDoses
-      .filter((d) => medMap.has(d.medicineId))
+      .filter((d) => medMap.has(d.medicineId) && ['taken', 'skipped', 'missed'].includes(d.status))
       .sort((a, b) => `${b.scheduledDate}${b.scheduledTime}`.localeCompare(`${a.scheduledDate}${a.scheduledTime}`))
       .slice(0, 100)
       .map((d) => formatDose(d, medMap.get(d.medicineId)));
@@ -933,8 +958,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     next.displayForm = next.form === 'Other' && next.customForm ? next.customForm : next.form;
     next.foodInstructionLabel = formatFoodInstructionLabel(next.foodInstruction);
     ud.medicines[idx] = next;
-    const syncFrom = next.startDate > getTodayIstDate() ? next.startDate : getTodayIstDate();
-    syncMedicineDosesLocal(ud, id, syncFrom);
+    syncMedicineDosesLocal(ud, id);
     await saveDb(db);
     return { medicine: next, upcomingDoses: upcomingDosesLocal(ud, id) } as T;
   }
@@ -944,7 +968,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const med = ud.medicines.find((m) => m.id === id);
     if (!med) throw new Error('Medicine not found');
     med.status = 'paused';
-    syncMedicineDosesLocal(ud, id, getTodayIstDate());
+    syncMedicineDosesLocal(ud, id);
     await saveDb(db);
     return { medicine: med } as T;
   }
@@ -954,8 +978,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const med = ud.medicines.find((m) => m.id === id);
     if (!med) throw new Error('Medicine not found');
     med.status = 'active';
-    const fromDate = med.startDate > getTodayIstDate() ? med.startDate : getTodayIstDate();
-    syncMedicineDosesLocal(ud, id, fromDate);
+    syncMedicineDosesLocal(ud, id);
     await saveDb(db);
     return { medicine: med, upcomingDoses: upcomingDosesLocal(ud, id) } as T;
   }

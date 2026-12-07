@@ -1,18 +1,18 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { handleOfflineRequest } from '../offline/offlineApi';
 import { ApiError } from './errors';
 
-export { ApiError, isAuthError } from './errors';
+export { isAuthError } from './errors';
 
 const TOKEN_KEY = 'alphamom_auth_token';
 const LANG_KEY = 'alphamom_language';
 const API_URL_KEY = 'alphamom_api_url';
 const APP_MODE_KEY = 'alphamom_app_mode';
+const CACHED_USER_KEY = 'alphamom_cached_user';
 
 export type AppMode = 'offline' | 'server';
-
-
 
 export async function getAppMode(): Promise<AppMode> {
   const custom = await getStoredValue(APP_MODE_KEY);
@@ -94,6 +94,25 @@ export async function setAuthToken(token: string): Promise<void> {
 
 export async function clearAuthToken(): Promise<void> {
   return removeStoredValue(TOKEN_KEY);
+}
+
+/** Last loaded profile, so a signed-in user can open the app while the server is unreachable. */
+export async function getCachedUser(): Promise<any | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CACHED_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedUser(user: any | null): Promise<void> {
+  try {
+    if (user) await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+    else await AsyncStorage.removeItem(CACHED_USER_KEY);
+  } catch {
+    // cache is best effort
+  }
 }
 
 export async function getApiBaseUrl(): Promise<string> {

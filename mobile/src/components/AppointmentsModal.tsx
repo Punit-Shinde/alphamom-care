@@ -25,6 +25,8 @@ import {
   SelectDropdown,
 } from './CommonUI';
 import { DatePickerField, TimePickerField } from './DateTimePickers';
+import { upcomingAppointmentsFirst } from '../utils/listOrder';
+import { getTodayIstDate } from '../offline/dateUtils';
 
 const APPOINTMENT_TYPES = [
   'Gynecologist',
@@ -74,10 +76,11 @@ export function AppointmentsManager({
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingChildId, setEditingChildId] = useState<string | null>(null);
   const [appointmentType, setAppointmentType] = useState<string>(defaultType);
   const [doctorName, setDoctorName] = useState('');
   const [clinicOrHospital, setClinicOrHospital] = useState('');
-  const [appointmentDate, setAppointmentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [appointmentDate, setAppointmentDate] = useState(getTodayIstDate());
   const [appointmentTime, setAppointmentTime] = useState('10:30');
   const [purpose, setPurpose] = useState('');
   const [notes, setNotes] = useState('');
@@ -102,10 +105,11 @@ export function AppointmentsManager({
 
   const resetForm = () => {
     setEditingId(null);
+    setEditingChildId(null);
     setAppointmentType(defaultType);
     setDoctorName('');
     setClinicOrHospital('');
-    setAppointmentDate(new Date().toISOString().slice(0, 10));
+    setAppointmentDate(getTodayIstDate());
     setAppointmentTime('10:30');
     setPurpose('');
     setNotes('');
@@ -116,6 +120,7 @@ export function AppointmentsManager({
 
   const openEdit = (item: AppointmentItem) => {
     setEditingId(item.id);
+    setEditingChildId(item.childId);
     setAppointmentType(item.appointmentType);
     setDoctorName(item.doctorName);
     setClinicOrHospital(item.clinicOrHospital);
@@ -148,7 +153,7 @@ export function AppointmentsManager({
     setFieldErrors({});
     try {
       const payload = {
-        childId,
+        childId: childId ?? editingChildId,
         appointmentType,
         doctorName: doctorName.trim(),
         clinicOrHospital: clinicOrHospital.trim(),
@@ -204,8 +209,8 @@ export function AppointmentsManager({
       {appointments.length === 0 ? (
         <Text style={styles.emptyText}>{t(lang, 'noItemsYet')}</Text>
       ) : (
-        <CollapsibleList items={appointments} limit={3} renderItem={(a) => (
-          <View key={a.id} style={styles.apptCard}>
+        <CollapsibleList items={upcomingAppointmentsFirst(appointments)} limit={3} renderItem={(a) => (
+          <View style={styles.apptCard}>
             <View style={styles.rowBetween}>
               <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="pink" />
               <Text style={styles.dateText}>

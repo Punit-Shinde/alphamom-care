@@ -12,6 +12,17 @@ export interface NotificationTickResult {
   vaccinationAlerts: number;
 }
 
+/** Runs fn for every row; one bad row is logged and skipped instead of stopping the tick for every user. */
+function eachSafely<T>(rows: T[], label: string, fn: (row: T) => void): void {
+  for (const row of rows) {
+    try {
+      fn(row);
+    } catch (err) {
+      console.error(`[Notification tick] ${label}`, err);
+    }
+  }
+}
+
 export function runNotificationTick(
   db: DatabaseSync,
   nowDate = getTodayIstDate(),
@@ -28,9 +39,17 @@ export function runNotificationTick(
   };
 
   // 0. Keep a rolling dose horizon so long courses never run out of doses
-  topUpMedicineDoses(db, nowDate);
+  try {
+    topUpMedicineDoses(db, nowDate);
+  } catch (err) {
+    console.error('[Notification tick] dose top-up', err);
+  }
 
-  // 1. Due medicine doses for today at or before nowTime, plus snoozed doses whose snooze has ended
+  // A snoozed dose gets a 60 minute grace after its snooze ends: its reminder fires inside that window,
+  // and it is only marked missed after it, so a late-night snooze is not marked missed at midnight.
+  const snoozeGraceIso = new Date(Date.parse(nowIso) - 60 * 60_000).toISOString();
+
+  // 1. Due medicine doses for today at or before nowTime, plus snoozed doses whose snooze just ended
   const dueDoses = db
     .prepare(
       `SELECT d.*, m.medicine_name, m.quantity_value, m.quantity_unit, m.form, m.custom_form, m.food_instruction, m.status AS med_status
@@ -39,10 +58,10 @@ export function runNotificationTick(
        WHERE m.status = 'active'
          AND (
            (d.scheduled_date = ? AND d.scheduled_time <= ? AND d.status IN ('pending', 'snoozed'))
-           OR (d.status = 'snoozed' AND d.snooze_until IS NOT NULL AND d.snooze_until <= ? AND d.scheduled_date >= ?)
+           OR (d.status = 'snoozed' AND d.snooze_until <= ? AND d.snooze_until > ?)
          )`
     )
-    .all(nowDate, nowTime, nowIso, addDays(nowDate, -1)) as Array<Record<string, unknown>>;
+    .all(nowDate, nowTime, nowIso, snoozeGraceIso) as Array<Record<string, unknown>>;
 
   const insertNotif = db.prepare(`
     INSERT OR IGNORE INTO notification_logs (
@@ -50,9 +69,9 @@ export function runNotificationTick(
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?)
   `);
 
-  for (const dose of dueDoses) {
+  eachSafely(dueDoses, 'due dose', (dose) => {
     if (dose.status === 'snoozed' && dose.snooze_until && String(dose.snooze_until) > nowIso) {
-      continue;
+      return;
     }
     const formLabel = dose.form === 'Other' && dose.custom_form ? String(dose.custom_form) : String(dose.form);
     const foodLabel = formatFoodInstructionLabel(String(dose.food_instruction) as FoodInstruction);
@@ -121,12 +140,9 @@ export function runNotificationTick(
         );
       }
     }
-  }
+  });
 
   // 2. Mark past days' pending/snoozed doses as missed (for active medicines).
-  // A snoozed dose gets a 60 minute grace after its snooze ends, so a late-night snooze is not
-  // marked missed at midnight before its reminder has fired.
-  const snoozeGraceIso = new Date(Date.parse(nowIso) - 60 * 60_000).toISOString();
   const pastPending = db
     .prepare(
       `SELECT d.id, d.user_id, d.medicine_id, d.scheduled_date, d.scheduled_time, m.medicine_name
@@ -141,7 +157,7 @@ export function runNotificationTick(
     )
     .all(nowDate, snoozeGraceIso) as Array<Record<string, unknown>>;
 
-  for (const pd of pastPending) {
+  eachSafely(pastPending, 'missed dose', (pd) => {
     db.prepare(`UPDATE medicine_doses SET status = 'missed', updated_at = ? WHERE id = ?`).run(nowIso, String(pd.id));
     result.missedMarked += 1;
     result.familyAlertsCreated += dispatchFamilyAlertIfAuthorized(
@@ -152,14 +168,14 @@ export function runNotificationTick(
       'missed_dose',
       `Missed medicine dose on ${String(pd.scheduled_date)} at ${String(pd.scheduled_time)}: ${String(pd.medicine_name)}. Do not double dose.`
     );
-  }
+  });
 
   // 3. Appointment reminders (5, 4, 3, 0 days before)
   const appointments = db
     .prepare(`SELECT * FROM appointments WHERE status = 'scheduled' AND appointment_date >= ?`)
     .all(nowDate) as Array<Record<string, unknown>>;
 
-  for (const appt of appointments) {
+  eachSafely(appointments, 'appointment', (appt) => {
     const daysUntil = diffDays(nowDate, String(appt.appointment_date));
     const offsets = JSON.parse(String(appt.reminder_offsets_json || '[5,4,3,0]')) as number[];
     if (offsets.includes(daysUntil)) {
@@ -180,7 +196,7 @@ export function runNotificationTick(
       );
       if (info.changes > 0) result.appointmentAlerts += 1;
     }
-  }
+  });
 
   // 4. Vaccination reminders (upcoming in 7 days, due today, or missed)
   const vaccines = db
@@ -192,7 +208,7 @@ export function runNotificationTick(
     )
     .all() as Array<Record<string, unknown>>;
 
-  for (const v of vaccines) {
+  eachSafely(vaccines, 'vaccination', (v) => {
     const targetDate = String(v.reminder_date || v.recommended_date);
     const daysUntil = diffDays(nowDate, targetDate);
     let kind: string | null = null;
@@ -224,7 +240,7 @@ export function runNotificationTick(
       );
       if (info.changes > 0) result.vaccinationAlerts += 1;
     }
-  }
+  });
 
   return result;
 }

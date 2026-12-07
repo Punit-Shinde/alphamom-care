@@ -20,6 +20,9 @@
         "UIBackgroundModes": [
           "remote-notification"
         ]
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
       }
     },
     "android": {
@@ -48,7 +51,10 @@
         "expo-notifications",
         {
           "icon": "./assets/icon.png",
-          "color": "#2B8E97"
+          "color": "#2B8E97",
+          "sounds": [
+            "./assets/sounds/dose_alarm.wav"
+          ]
         }
       ],
       [

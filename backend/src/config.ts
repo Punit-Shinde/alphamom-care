@@ -15,6 +15,9 @@ if (isProduction) {
   if (process.env.EXPOSE_DEV_OTP === 'true') {
     throw new Error('EXPOSE_DEV_OTP=true is not allowed in production.');
   }
+  // Only the 'console' provider exists (it logs the OTP to the server log), so OTP login cannot
+  // work in production until a real SMS gateway is integrated.
+  throw new Error('No SMS gateway is integrated: OTP login cannot run in production yet.');
 }
 
 export const config = {

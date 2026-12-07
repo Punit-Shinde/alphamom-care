@@ -4,30 +4,35 @@ import { configureFonts, MD3LightTheme, type MD3Theme } from 'react-native-paper
  * Minimals-inspired Info, Success, Warning, Error & Grey neutral palette
  * harmoniously paired with AlphaMom Care's warm maternal palette.
  */
+// `lightest` is for large surfaces (alerts, stat tiles); `lighter` for buttons, badges and borders.
 export const PALETTE = {
   info: {
-    lighter: '#E9FBF9',
+    lightest: '#E9FBF9',
+    lighter: '#CAFDF5',
     light: '#61F3F3',
     main: '#00B8D9',
     dark: '#006C9C',
     darker: '#003768',
   },
   success: {
-    lighter: '#EBFAEC',
+    lightest: '#EBFAEC',
+    lighter: '#D3FCD2',
     light: '#77ED8B',
     main: '#22C55E',
     dark: '#118D57',
     darker: '#065E49',
   },
   warning: {
-    lighter: '#FFF9E6',
+    lightest: '#FFF9E6',
+    lighter: '#FFF5CC',
     light: '#FFD666',
     main: '#FFAB00',
     dark: '#B76E00',
     darker: '#7A4100',
   },
   error: {
-    lighter: '#FFF1EC',
+    lightest: '#FFF1EC',
+    lighter: '#FFE9D5',
     light: '#FFAC82',
     main: '#FF5630',
     dark: '#B71D18',
@@ -64,7 +69,8 @@ export const COLORS = {
   lavender: '#F8F4FE',
   lavenderBorder: '#DDD0F8',
   lavenderDeep: '#6D4AA6',
-  cream: '#F4F8FC', // app background: very light blue
+  cream: '#FFF9F4',
+  appBg: '#F4F8FC',
   cardBg: '#FFFFFF',
   ink: PALETTE.grey[800],
   inkMuted: PALETTE.grey[600],
@@ -198,7 +204,7 @@ export const PAPER_THEME: MD3Theme = {
     onSecondaryContainer: COLORS.peachDeep,
     tertiary: COLORS.pinkDeep,
     tertiaryContainer: COLORS.lightPink,
-    background: COLORS.cream,
+    background: COLORS.appBg,
     surface: COLORS.cardBg,
     surfaceVariant: PALETTE.grey[100],
     onSurface: COLORS.ink,

@@ -1,4 +1,4 @@
-export const MEDICAL_DISCLAIMER_TITLE = 'ALFAMOM CARE – IMPORTANT MEDICAL DISCLAIMER';
+export const MEDICAL_DISCLAIMER_TITLE = 'ALFAMOM CARE – TERMS AND CONDITIONS';
 
 export const MEDICAL_DISCLAIMER_TEXT = `AlfaMom Care is an informational and healthcare management application designed to help users track pregnancy, IVF and IUI journeys, manage medicine reminders, maintain child care records and organize vaccination schedules.
 

@@ -1,120 +1,198 @@
 import { apiRequest } from '../api/client';
-import { addDays, getTodayIstDate } from '../offline/dateUtils';
+import { addDays, getNowIstTime, getTodayIstDate, makeId } from '../offline/dateUtils';
+import { generateScheduledOccurrences, type FrequencyType } from '../offline/domainEngines';
+
+type DemoMedicine = {
+  medicineName: string;
+  brandName: string;
+  category: string;
+  strength: string;
+  form: string;
+  customForm?: string;
+  quantityValue: string;
+  quantityUnit: string;
+  foodInstruction: 'before_food' | 'after_food' | 'no_instruction';
+  frequencyType: FrequencyType;
+  frequencyConfig?: Record<string, unknown>;
+  reminderTimes: string[];
+  journeyContext: string;
+  start: number;
+  end: number;
+  doctorName: string;
+  notes?: string;
+  pause?: boolean;
+};
 
 /**
- * Fills the signed-in account with sample data covering the last 6 months, through the normal API,
- * so it works the same in offline and server mode. Each call adds a new set of records.
+ * Fills the signed-in account with sample data of every kind the app tracks, dated around today,
+ * through the normal API so it works the same in offline and server mode. Each call adds a new set.
  */
 export async function loadDemoData(onProgress?: (step: string) => void): Promise<void> {
   const today = getTodayIstDate();
   const step = (s: string) => onProgress?.(s);
+  const d = (offset: number) => addDays(today, offset);
 
-  // 1. Period cycles: six cycles going back about 6 months
+  // Activating pregnancy mode switches the journey: put the user's choice back at the end
+  const profile = await apiRequest<{ user: any }>('/account/profile');
+  const originalJourney = profile.user?.activeJourney;
+
+  // 1. Period cycles and fertility profile
   step('Period cycles');
-  const cycleLengths = [29, 28, 31, 27, 30, 28];
-  let start = addDays(today, -9);
-  for (let i = 0; i < cycleLengths.length; i++) {
+  const cycles = [
+    { length: 29, notes: 'Mild cramps on day 1' },
+    { length: 28, notes: '' },
+    { length: 34, notes: 'Late cycle after travel', irregular: true },
+    { length: 27, notes: '' },
+    { length: 30, notes: 'Heavy flow on day 2' },
+    { length: 28, notes: '' },
+  ];
+  let start = d(-9);
+  const latestPeriod = start;
+  for (let i = 0; i < cycles.length; i++) {
     await apiRequest('/fertility/cycles', {
       method: 'POST',
       body: {
         startDate: start,
         endDate: addDays(start, i % 2 === 0 ? 4 : 5),
-        cycleLength: cycleLengths[i],
-        isIrregular: false,
-        notes: i === 0 ? 'Mild cramps on day 1' : '',
+        cycleLength: cycles[i].length,
+        isIrregular: Boolean(cycles[i].irregular),
+        notes: cycles[i].notes,
       },
     });
-    start = addDays(start, -cycleLengths[i]);
+    start = addDays(start, -cycles[i].length);
   }
+  await apiRequest('/fertility/profile', {
+    method: 'PUT',
+    body: {
+      lmpDate: latestPeriod,
+      avgCycleLength: 29,
+      avgPeriodDuration: 5,
+      irregularCycles: false,
+      notes: 'Trying to conceive since last year',
+    },
+  });
 
-  // 2. Medicines started 30 days ago, with a realistic taken / skipped / missed history
+  // 2. Medicines: every schedule type, form, food instruction and journey; active, paused and completed
   step('Medicines');
-  const medicines = [
-    {
-      medicineName: 'Folic Acid',
-      brandName: 'Folvite',
-      category: 'Supplement',
-      strength: '5 mg',
-      reminderTimes: ['08:00'],
-      foodInstruction: 'after_food',
-      frequencyType: 'once_daily',
-    },
-    {
-      medicineName: 'Iron + Folic Acid',
-      brandName: 'Autrin',
-      category: 'Supplement',
-      strength: '100 mg',
-      reminderTimes: ['21:00'],
-      foodInstruction: 'after_food',
-      frequencyType: 'once_daily',
-    },
-    {
-      medicineName: 'Calcium + Vitamin D3',
-      brandName: 'Shelcal',
-      category: 'Supplement',
-      strength: '500 mg',
-      reminderTimes: ['10:00', '18:00'],
-      foodInstruction: 'after_food',
-      frequencyType: 'twice_daily',
-    },
+  const medicines: DemoMedicine[] = [
+    { medicineName: 'Folic Acid', brandName: 'Folvite', category: 'Supplement', strength: '5 mg', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet', foodInstruction: 'after_food', frequencyType: 'once_daily', reminderTimes: ['08:00'], journeyContext: 'pre_pregnancy', start: -45, end: 60, doctorName: 'Dr. Meera Joshi' },
+    { medicineName: 'Iron + Folic Acid', brandName: 'Autrin', category: 'Supplement', strength: '100 mg', form: 'Capsule', quantityValue: '1', quantityUnit: 'Capsule', foodInstruction: 'after_food', frequencyType: 'twice_daily', reminderTimes: ['09:00', '21:00'], journeyContext: 'pregnancy', start: -30, end: 90, doctorName: 'Dr. Meera Joshi' },
+    { medicineName: 'Calcium + Vitamin D3', brandName: 'Shelcal', category: 'Supplement', strength: '500 mg', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet', foodInstruction: 'after_food', frequencyType: 'three_times_daily', reminderTimes: ['08:30', '14:00', '20:30'], journeyContext: 'pregnancy', start: -30, end: 90, doctorName: 'Dr. Meera Joshi' },
+    { medicineName: 'Progesterone', brandName: 'Susten 200', category: 'Hormone', strength: '200 mg', form: 'Other', customForm: 'Vaginal pessary', quantityValue: '1', quantityUnit: 'Pessary', foodInstruction: 'no_instruction', frequencyType: 'custom_times_per_day', reminderTimes: ['07:00', '15:00', '23:00'], journeyContext: 'post_transfer', start: -20, end: 40, doctorName: 'Dr. Kavita Deshmukh', notes: 'Continue until the 12 week scan' },
+    { medicineName: 'Vitamin D3', brandName: 'Uprise-D3 60K', category: 'Vitamin', strength: '60000 IU', form: 'Sachet', quantityValue: '1', quantityUnit: 'Sachet', foodInstruction: 'after_food', frequencyType: 'once_a_week', frequencyConfig: { weekdays: [0] }, reminderTimes: ['10:00'], journeyContext: 'general', start: -60, end: 60, doctorName: 'Dr. Anita Rao' },
+    { medicineName: 'Omega-3 DHA', brandName: 'Maxirich DHA', category: 'Supplement', strength: '200 mg', form: 'Capsule', quantityValue: '1', quantityUnit: 'Capsule', foodInstruction: 'after_food', frequencyType: 'two_times_a_week', frequencyConfig: { weekdays: [1, 4] }, reminderTimes: ['13:30'], journeyContext: 'pre_pregnancy', start: -40, end: 50, doctorName: 'Dr. Meera Joshi' },
+    { medicineName: 'Probiotic drops', brandName: 'Bifilac', category: 'Probiotic', strength: '5 drops', form: 'Drops', quantityValue: '5', quantityUnit: 'Drops', foodInstruction: 'no_instruction', frequencyType: 'custom_times_per_week', frequencyConfig: { weekdays: [1, 3, 5] }, reminderTimes: ['11:00'], journeyContext: 'child_care', start: -25, end: 20, doctorName: 'Dr. Rahul Kulkarni' },
+    { medicineName: 'Aspirin', brandName: 'Ecosprin', category: 'Blood thinner', strength: '75 mg', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet', foodInstruction: 'after_food', frequencyType: 'alternate_days', reminderTimes: ['20:00'], journeyContext: 'ivf', start: -30, end: 60, doctorName: 'Dr. Kavita Deshmukh', pause: true },
+    { medicineName: 'Vitamin B12', brandName: 'Nurokind', category: 'Vitamin', strength: '1500 mcg', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet', foodInstruction: 'after_food', frequencyType: 'custom_alternate_day_interval', frequencyConfig: { intervalDays: 3 }, reminderTimes: ['09:30'], journeyContext: 'general', start: -30, end: 60, doctorName: 'Dr. Anita Rao' },
+    { medicineName: 'Iron sucrose infusion', brandName: 'Orofer-S', category: 'Iron', strength: '100 mg', form: 'Injection', quantityValue: '1', quantityUnit: 'Vial', foodInstruction: 'no_instruction', frequencyType: 'every_21_days', reminderTimes: ['11:00'], journeyContext: 'pregnancy', start: -50, end: 60, doctorName: 'Dr. Meera Joshi', notes: 'At the day care unit' },
+    { medicineName: 'Zinc syrup', brandName: 'Zincovit', category: 'Supplement', strength: '5 ml', form: 'Syrup', quantityValue: '5', quantityUnit: 'ml', foodInstruction: 'after_food', frequencyType: 'custom_number_of_days', frequencyConfig: { intervalDays: 5 }, reminderTimes: ['18:30'], journeyContext: 'child_care', start: -30, end: 30, doctorName: 'Dr. Rahul Kulkarni' },
+    { medicineName: 'Vitamin B12 injection', brandName: 'Methycobal', category: 'Vitamin', strength: '500 mcg', form: 'Injection', quantityValue: '1', quantityUnit: 'Ampoule', foodInstruction: 'no_instruction', frequencyType: 'once_a_month', frequencyConfig: { monthDays: [10] }, reminderTimes: ['12:00'], journeyContext: 'general', start: -70, end: 120, doctorName: 'Dr. Anita Rao', pause: true },
+    { medicineName: 'Protein powder', brandName: 'Prohance Mom', category: 'Nutrition', strength: '2 scoops', form: 'Powder', quantityValue: '2', quantityUnit: 'Scoops', foodInstruction: 'before_food', frequencyType: 'custom_times_per_month', frequencyConfig: { monthDays: [1, 15] }, reminderTimes: ['07:30'], journeyContext: 'pregnancy', start: -60, end: 90, doctorName: 'Dr. Meera Joshi' },
+    { medicineName: 'hCG trigger injection', brandName: 'Ovitrelle', category: 'Hormone', strength: '250 mcg', form: 'Injection', quantityValue: '1', quantityUnit: 'Pen', foodInstruction: 'no_instruction', frequencyType: 'custom_date_based', frequencyConfig: { customDates: [d(-20), d(-6), d(8), d(22)] }, reminderTimes: ['22:00'], journeyContext: 'iui', start: -20, end: 22, doctorName: 'Dr. Kavita Deshmukh' },
+    { medicineName: 'Amoxicillin', brandName: 'Mox', category: 'Antibiotic', strength: '500 mg', form: 'Capsule', quantityValue: '1', quantityUnit: 'Capsule', foodInstruction: 'after_food', frequencyType: 'custom_interval_based', frequencyConfig: { intervalHours: 8 }, reminderTimes: ['06:00'], journeyContext: 'general', start: -3, end: 4, doctorName: 'Dr. Anita Rao', notes: 'Complete the full course' },
+    { medicineName: 'Estradiol', brandName: 'Progynova', category: 'Hormone', strength: '2 mg', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet', foodInstruction: 'after_food', frequencyType: 'custom_interval_based', frequencyConfig: { activeDays: 21, restDays: 7 }, reminderTimes: ['22:30'], journeyContext: 'ivf', start: -40, end: 60, doctorName: 'Dr. Kavita Deshmukh' },
+    { medicineName: 'Doxycycline', brandName: 'Doxt', category: 'Antibiotic', strength: '100 mg', form: 'Capsule', quantityValue: '1', quantityUnit: 'Capsule', foodInstruction: 'after_food', frequencyType: 'twice_daily', reminderTimes: ['08:00', '20:00'], journeyContext: 'general', start: -70, end: -63, doctorName: 'Dr. Anita Rao' },
+    { medicineName: 'Clomiphene', brandName: 'Fertomid', category: 'Ovulation', strength: '50 mg', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet', foodInstruction: 'no_instruction', frequencyType: 'once_daily', reminderTimes: ['21:00'], journeyContext: 'iui', start: -100, end: -96, doctorName: 'Dr. Kavita Deshmukh' },
   ];
+
+  const history: any[] = [];
+  const nowTime = getNowIstTime();
+  let n = 0;
   for (const m of medicines) {
-    await apiRequest('/medicines', {
+    const startDate = d(m.start);
+    const endDate = d(m.end);
+    const res = await apiRequest<{ medicine: any }>('/medicines', {
       method: 'POST',
       body: {
-        ...m,
-        form: 'Tablet',
-        customForm: '',
-        quantityValue: '1',
-        quantityUnit: 'Tablet',
-        startDate: addDays(today, -30),
-        endDate: addDays(today, 60),
-        frequencyConfig: {},
-        doctorName: 'Dr. Meera Joshi',
-        notes: '',
-        journeyContext: 'general',
+        medicineName: m.medicineName,
+        brandName: m.brandName,
+        category: m.category,
+        strength: m.strength,
+        form: m.form,
+        customForm: m.customForm ?? '',
+        quantityValue: m.quantityValue,
+        quantityUnit: m.quantityUnit,
+        startDate,
+        endDate,
+        foodInstruction: m.foodInstruction,
+        frequencyType: m.frequencyType,
+        frequencyConfig: m.frequencyConfig ?? {},
+        reminderTimes: m.reminderTimes,
+        doctorName: m.doctorName,
+        notes: m.notes ?? '',
+        journeyContext: m.journeyContext,
       },
     });
-  }
+    const medId = res.medicine?.id;
+    if (!medId) continue;
+    if (m.pause) await apiRequest(`/medicines/${medId}/pause`, { method: 'POST' });
 
-  step('Medicine history');
-  let n = 0;
-  for (let back = 30; back >= 1; back--) {
-    const date = addDays(today, -back);
-    const res = await apiRequest<{ doses: any[] }>(`/medicines/doses/today?date=${date}`);
-    for (const d of res.doses || []) {
-      if (d.status !== 'pending' && d.status !== 'snoozed') continue;
+    // The app only creates doses from now on, so past taken / skipped / missed history is added directly
+    const occurrences = generateScheduledOccurrences(
+      { startDate, endDate, frequencyType: m.frequencyType, frequencyConfig: m.frequencyConfig ?? {}, reminderTimes: m.reminderTimes },
+      m.end < -30 ? undefined : d(-30),
+      120
+    );
+    for (const o of occurrences) {
+      if (o.scheduledDate > today || (o.scheduledDate === today && o.scheduledTime > nowTime)) break;
       n += 1;
-      const action = n % 13 === 0 ? 'missed' : n % 9 === 0 ? 'skip' : 'taken';
-      try {
-        await apiRequest(`/medicines/doses/${d.id}/action`, { method: 'POST', body: { action } });
-      } catch {
-        // dose may already have been marked missed by the reminder check
-      }
+      const status = n % 13 === 0 ? 'missed' : n % 9 === 0 ? 'skipped' : 'taken';
+      history.push({
+        id: makeId(),
+        medicineId: medId,
+        scheduledDate: o.scheduledDate,
+        scheduledTime: o.scheduledTime,
+        scheduledAt: o.scheduledAt,
+        status,
+        actionAt: status === 'missed' ? null : new Date(new Date(o.scheduledAt).getTime() + (n % 20) * 60_000).toISOString(),
+        snoozeUntil: null,
+        followUpSent: status === 'missed',
+        notes: '',
+        createdAt: o.scheduledAt,
+      });
     }
   }
+  step('Medicine history');
+  await apiRequest('/account/restore', { method: 'POST', body: { schemaVersion: '1.0', medicineDoses: history } });
 
-  // 3. A child born about 6.5 months ago, with growth records and completed vaccines
-  step('Child profile');
-  const dob = addDays(today, -200);
-  const childRes = await apiRequest<{ child: any }>('/children', {
+  // 3. Children: a baby with full records and an older child
+  step('Child profiles');
+  const babyDob = d(-200);
+  const baby = await apiRequest<{ child: any }>('/children', {
     method: 'POST',
     body: {
       name: 'Aarohi',
-      dob,
+      dob: babyDob,
       gender: 'female',
       birthWeightKg: 3.0,
       birthHeightCm: 49,
       bloodGroup: 'B+',
       pediatricianName: 'Dr. Rahul Kulkarni',
       hospitalName: 'Sahyadri Hospital',
+      medicalHistory: 'Mild neonatal jaundice, resolved in week 1',
       isJeEndemicDistrict: false,
     },
   });
-  const childId = childRes.child?.id;
+  const sibling = await apiRequest<{ child: any }>('/children', {
+    method: 'POST',
+    body: {
+      name: 'Vihaan',
+      dob: d(-1100),
+      gender: 'male',
+      birthWeightKg: 3.3,
+      birthHeightCm: 51,
+      bloodGroup: 'O+',
+      pediatricianName: 'Dr. Rahul Kulkarni',
+      hospitalName: 'Sahyadri Hospital',
+      medicalHistory: 'Peanut allergy',
+      isJeEndemicDistrict: true,
+    },
+  });
+  const babyId = baby.child?.id;
+  const siblingId = sibling.child?.id;
 
-  if (childId) {
-    step('Growth records');
+  step('Growth records');
+  if (babyId) {
     const growth = [
       { weightKg: 4.2, heightCm: 53.5, headCircumferenceCm: 36.5, milestones: ['Lifts head briefly'] },
       { weightKg: 5.1, heightCm: 57, headCircumferenceCm: 38.3, milestones: ['Social smile'] },
@@ -124,37 +202,218 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
       { weightKg: 7.4, heightCm: 66.1, headCircumferenceCm: 42.2, milestones: ['Sits with support'] },
     ];
     for (let i = 0; i < growth.length; i++) {
-      await apiRequest(`/children/${childId}/growth`, {
+      await apiRequest(`/children/${babyId}/growth`, {
         method: 'POST',
-        body: { recordedDate: addDays(dob, 30 * (i + 1)), ...growth[i], notes: '' },
+        body: { recordedDate: addDays(babyDob, 30 * (i + 1)), ...growth[i], notes: i === 5 ? 'Started solids' : '' },
       });
     }
+  }
+  if (siblingId) {
+    const growth = [
+      { offset: -400, weightKg: 11.2, heightCm: 84, headCircumferenceCm: 47, milestones: ['Walks alone'] },
+      { offset: -200, weightKg: 12.6, heightCm: 90, headCircumferenceCm: 48, milestones: ['Two word sentences'] },
+      { offset: -15, weightKg: 13.9, heightCm: 95.5, headCircumferenceCm: 49, milestones: ['Rides a tricycle'] },
+    ];
+    for (const g of growth) {
+      await apiRequest(`/children/${siblingId}/growth`, {
+        method: 'POST',
+        body: { recordedDate: d(g.offset), weightKg: g.weightKg, heightCm: g.heightCm, headCircumferenceCm: g.headCircumferenceCm, milestones: g.milestones, notes: '' },
+      });
+    }
+  }
 
-    step('Vaccinations');
+  // Completed, overdue and upcoming government vaccines, plus custom ones
+  step('Vaccinations');
+  for (const [childId, overdueDays] of [[babyId, 20], [siblingId, 3]] as const) {
+    if (!childId) continue;
     const vax = await apiRequest<{ governmentSchedule: any[] }>(`/children/${childId}/vaccines`);
     for (const v of vax.governmentSchedule || []) {
-      if (!v.recommendedDate || v.recommendedDate > addDays(today, -3)) continue;
+      // Vaccines due in the last few weeks stay pending, so the overdue state shows too
+      if (!v.recommendedDate || v.recommendedDate > d(-overdueDays)) continue;
       await apiRequest(`/children/${childId}/vaccines/${v.id}/complete`, {
         method: 'POST',
         body: {
           actualDate: addDays(v.recommendedDate, 1),
           hospitalOrClinic: 'Sahyadri Hospital',
           doctorName: 'Dr. Rahul Kulkarni',
+          notes: '',
         },
       });
     }
   }
+  if (babyId) {
+    const custom = [
+      { vaccineName: 'Rotavirus (private)', brandName: 'RotaTeq', doseNumber: 'Dose 1', recommendedAgeLabel: '6 weeks', recommendedDate: addDays(babyDob, 42), done: true },
+      { vaccineName: 'Typhoid conjugate', brandName: 'Typbar-TCV', doseNumber: 'Dose 1', recommendedAgeLabel: '6 months', recommendedDate: d(-5), done: false },
+      { vaccineName: 'Influenza', brandName: 'Vaxigrip Tetra', doseNumber: 'Dose 1', recommendedAgeLabel: '7 months', recommendedDate: d(20), done: false },
+    ];
+    for (const c of custom) {
+      const res = await apiRequest<{ vaccine: any }>(`/children/${babyId}/vaccines/custom`, {
+        method: 'POST',
+        body: {
+          vaccineName: c.vaccineName,
+          brandName: c.brandName,
+          doseNumber: c.doseNumber,
+          recommendedAgeLabel: c.recommendedAgeLabel,
+          recommendedDate: c.recommendedDate,
+          reminderDate: addDays(c.recommendedDate, -2),
+          hospitalOrClinic: 'Sahyadri Hospital',
+          doctorName: 'Dr. Rahul Kulkarni',
+          notes: '',
+        },
+      });
+      if (c.done && res.vaccine?.id) {
+        await apiRequest(`/children/${babyId}/vaccines/${res.vaccine.id}/complete`, {
+          method: 'POST',
+          body: { actualDate: c.recommendedDate, hospitalOrClinic: 'Sahyadri Hospital', doctorName: 'Dr. Rahul Kulkarni' },
+        });
+      }
+    }
+  }
 
-  // 4. Appointments: past visits (completed) and a couple coming up
+  // 4. Fertility treatment: a finished and an ongoing IVF cycle, a finished and an upcoming IUI cycle
+  step('IVF and IUI');
+  await apiRequest('/ivf', {
+    method: 'POST',
+    body: {
+      startDate: d(-160),
+      clinicName: 'Nova IVF Fertility, Pune',
+      doctorName: 'Dr. Kavita Deshmukh',
+      stimulationStartDate: d(-158),
+      stimulationPhaseNotes: 'Gonal-F 225 IU daily',
+      follicleRecords: [
+        { date: d(-152), summary: '8 follicles, lead 14 mm', count: '8' },
+        { date: d(-149), summary: '10 follicles, lead 18 mm', count: '10' },
+      ],
+      ultrasoundBloodRecords: [{ date: d(-149), type: 'E2', result: '1850 pg/ml' }],
+      eggRetrievalDate: d(-146),
+      eggsRetrieved: 11,
+      fertilizationUpdates: '8 fertilised normally (2PN)',
+      embryoDevelopment: [
+        { day: 'Day 3', count: '6', grade: '8-cell A' },
+        { day: 'Day 5', count: '4', grade: '4AA, 4AB', notes: '3 frozen' },
+      ],
+      embryosFrozen: 3,
+      freezingDetails: 'Vitrified on day 5, straw IDs NV-221 to NV-223',
+      transferType: 'fresh',
+      embryoAge: 'day5',
+      embryoTransferDate: d(-141),
+      embryoTransferDetails: 'Single 4AA blastocyst transferred',
+      betaHcgDate: d(-130),
+      betaHcgResult: 'Negative (< 5 mIU/ml)',
+      status: 'completed',
+    },
+  });
+  await apiRequest('/ivf', {
+    method: 'POST',
+    body: {
+      startDate: d(-95),
+      clinicName: 'Nova IVF Fertility, Pune',
+      doctorName: 'Dr. Kavita Deshmukh',
+      stimulationPhaseNotes: 'Frozen embryo cycle with estradiol priming',
+      follicleRecords: [],
+      ultrasoundBloodRecords: [{ date: d(-84), type: 'Endometrium', result: '9.2 mm trilaminar' }],
+      embryoDevelopment: [],
+      transferType: 'frozen',
+      embryoAge: 'day5',
+      embryoTransferDate: d(-80),
+      embryoTransferDetails: 'Thawed 4AB blastocyst, 100% survival',
+      betaHcgResult: 'Positive (412 mIU/ml)',
+      status: 'active',
+    },
+  });
+  await apiRequest('/iui', {
+    method: 'POST',
+    body: {
+      startDate: d(-210),
+      clinicName: 'Nova IVF Fertility, Pune',
+      doctorName: 'Dr. Kavita Deshmukh',
+      follicleMonitoring: [{ date: d(-200), details: 'Right ovary 19 mm' }],
+      ovulationMonitoring: [{ date: d(-198), details: 'LH surge detected' }],
+      triggerInjectionDate: d(-198),
+      triggerInjectionTime: '22:00',
+      iuiProcedureDate: d(-196),
+      pregnancyTestResult: 'Negative',
+      status: 'completed',
+    },
+  });
+  await apiRequest('/iui', {
+    method: 'POST',
+    body: {
+      startDate: d(-6),
+      clinicName: 'Nova IVF Fertility, Pune',
+      doctorName: 'Dr. Kavita Deshmukh',
+      follicleMonitoring: [{ date: d(-1), details: 'Left ovary 15 mm, endometrium 8 mm' }],
+      ovulationMonitoring: [],
+      triggerInjectionDate: d(2),
+      triggerInjectionTime: '21:30',
+      iuiProcedureDate: d(4),
+      pregnancyTestResult: '',
+      status: 'active',
+    },
+  });
+
+  // 5. Pregnancies: Aarohi's delivered one in history, and a current one with records
+  step('Pregnancy');
+  const past = await apiRequest<{ pregnancy: any }>('/pregnancy', {
+    method: 'POST',
+    body: { lmpDate: addDays(babyDob, -276), notes: 'Normal delivery at 39 weeks' },
+  });
+  if (past.pregnancy?.id) {
+    await apiRequest(`/pregnancy/${past.pregnancy.id}`, {
+      method: 'PUT',
+      body: {
+        status: 'delivered',
+        isActive: false,
+        milestones: [{ date: addDays(babyDob, -150), title: 'First kicks felt', notes: '' }],
+        motherHealthRecords: [{ date: addDays(babyDob, -30), weightKg: '68', bloodPressure: '118/76', bloodSugar: '92' }],
+        ultrasoundRecords: [{ date: addDays(babyDob, -90), scanType: 'Growth scan', findings: 'Normal growth, cephalic' }],
+      },
+    });
+  }
+  const lmp = d(-70);
+  const current = await apiRequest<{ pregnancy: any }>('/pregnancy', {
+    method: 'POST',
+    body: { lmpDate: lmp, notes: 'Conceived through frozen embryo transfer' },
+  });
+  if (current.pregnancy?.id) {
+    await apiRequest(`/pregnancy/${current.pregnancy.id}`, {
+      method: 'PUT',
+      body: {
+        milestones: [
+          { date: d(-56), title: 'Positive beta hCG', notes: '412 mIU/ml' },
+          { date: d(-42), title: 'Heartbeat seen', notes: '' },
+          { date: d(-7), title: 'Morning sickness easing', notes: '' },
+        ],
+        motherHealthRecords: [
+          { date: d(-42), weightKg: '58.2', bloodPressure: '110/70', bloodSugar: '88', symptoms: 'Nausea' },
+          { date: d(-21), weightKg: '58.9', bloodPressure: '112/72', bloodSugar: '90', symptoms: 'Fatigue' },
+          { date: d(-2), weightKg: '59.6', bloodPressure: '114/74', bloodSugar: '91' },
+        ],
+        ultrasoundRecords: [
+          { date: d(-42), scanType: 'Viability scan', findings: 'Single live intrauterine pregnancy, FHR 128 bpm' },
+          { date: d(-3), scanType: 'NT scan', findings: 'NT 1.2 mm, low risk' },
+        ],
+      },
+    });
+  }
+
+  // 6. Appointments of every type: completed, cancelled and upcoming
   step('Appointments');
   const appointments = [
-    { offset: -165, type: 'Gynecologist', doctor: 'Meera Joshi', purpose: 'Postnatal checkup', child: false },
-    { offset: -140, type: 'Vaccination Appointments', doctor: 'Rahul Kulkarni', purpose: '6 week vaccines', child: true },
-    { offset: -95, type: 'Blood Tests', doctor: 'Anita Rao', purpose: 'Haemoglobin and thyroid', child: false },
-    { offset: -60, type: 'Pediatrician', doctor: 'Rahul Kulkarni', purpose: 'Growth review', child: true },
-    { offset: -21, type: 'Gynecologist', doctor: 'Meera Joshi', purpose: 'Routine follow-up', child: false },
-    { offset: 6, type: 'Pediatrician', doctor: 'Rahul Kulkarni', purpose: '7 month checkup', child: true },
-    { offset: 14, type: 'Ultrasound and Scans', doctor: 'Sneha Patil', purpose: 'Pelvic ultrasound', child: false },
+    { offset: -165, type: 'Gynecologist', doctor: 'Meera Joshi', purpose: 'Postnatal checkup', child: null, status: 'completed' },
+    { offset: -150, type: 'IVF Specialist', doctor: 'Kavita Deshmukh', purpose: 'Stimulation plan', child: null, status: 'completed' },
+    { offset: -141, type: 'Embryo Transfer', doctor: 'Kavita Deshmukh', purpose: 'Fresh day 5 transfer', child: null, status: 'completed' },
+    { offset: -140, type: 'Vaccination Appointments', doctor: 'Rahul Kulkarni', purpose: '6 week vaccines', child: babyId, status: 'completed' },
+    { offset: -95, type: 'Blood Tests', doctor: 'Anita Rao', purpose: 'Haemoglobin and thyroid', child: null, status: 'completed' },
+    { offset: -60, type: 'Pediatrician', doctor: 'Rahul Kulkarni', purpose: 'Growth review', child: siblingId, status: 'cancelled' },
+    { offset: -42, type: 'Ultrasound and Scans', doctor: 'Sneha Patil', purpose: 'Viability scan', child: null, status: 'completed' },
+    { offset: -10, type: 'Other Doctor Appointments', doctor: 'Nikhil Bhosale', purpose: 'Dental cleaning', child: null, status: 'completed' },
+    { offset: 0, type: 'Blood Tests', doctor: 'Anita Rao', purpose: 'Glucose tolerance test', child: null, status: 'scheduled', time: '23:30' },
+    { offset: 3, type: 'IUI Treatment', doctor: 'Kavita Deshmukh', purpose: 'Follicle scan before IUI', child: null, status: 'scheduled' },
+    { offset: 6, type: 'Pediatrician', doctor: 'Rahul Kulkarni', purpose: '7 month checkup', child: babyId, status: 'scheduled' },
+    { offset: 14, type: 'Pregnancy Checkups', doctor: 'Meera Joshi', purpose: '12 week antenatal visit', child: null, status: 'scheduled' },
+    { offset: 20, type: 'Vaccination Appointments', doctor: 'Rahul Kulkarni', purpose: 'Influenza vaccine', child: babyId, status: 'scheduled' },
   ];
   for (const a of appointments) {
     const res = await apiRequest<{ appointment: any }>('/appointments', {
@@ -163,17 +422,36 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
         appointmentType: a.type,
         doctorName: a.doctor,
         clinicOrHospital: 'Sahyadri Hospital, Pune',
-        appointmentDate: addDays(today, a.offset),
-        appointmentTime: a.offset % 2 === 0 ? '10:30' : '17:00',
+        appointmentDate: d(a.offset),
+        appointmentTime: a.time ?? (a.offset % 2 === 0 ? '10:30' : '17:00'),
         purpose: a.purpose,
         notes: '',
         reminderOffsets: [5, 3, 0],
-        childId: a.child && childId ? childId : null,
+        childId: a.child ?? null,
       },
     });
-    if (a.offset < 0 && res.appointment?.id) {
-      await apiRequest(`/appointments/${res.appointment.id}`, { method: 'PUT', body: { status: 'completed' } });
+    if (a.status !== 'scheduled' && res.appointment?.id) {
+      await apiRequest(`/appointments/${res.appointment.id}`, { method: 'PUT', body: { status: a.status } });
     }
   }
+
+  // 7. Family member who gets missed-dose alerts
+  step('Family alerts');
+  await apiRequest('/family/invite', {
+    method: 'POST',
+    body: {
+      familyMobile: '9876500012',
+      familyName: 'Rohan Sharma',
+      relationship: 'Husband',
+      patientPermissionGranted: true,
+      permissions: { missedMedicineAlerts: true, unconfirmedDoseAlerts: true, shareMedicineNames: true },
+    },
+  });
+
+  if (originalJourney) {
+    await apiRequest('/account/profile', { method: 'PUT', body: { activeJourney: originalJourney } });
+  }
+  // Builds the reminder notifications for everything above
+  await apiRequest('/notifications/tick', { method: 'POST', body: {} });
   step('Done');
 }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Image,
   StyleSheet,
   Text,
@@ -18,6 +19,7 @@ import {
   KeyboardAwareScrollView,
   LabeledInput,
   MultiSelectDropdown,
+  PharmacyCard,
   PillBadge,
   PrimaryButton,
   SectionTitle,
@@ -30,8 +32,14 @@ import {
 } from '../components/DateTimePickers';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { cancelMedicineLocalNotifications, scheduleUpcomingMedicineDoses } from '../services/localNotifications';
+import {
+  applyDoseActionToLocalNotification,
+  cancelMedicineLocalNotifications,
+  scheduleUpcomingMedicineDoses,
+} from '../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { actionableDosesFirst } from '../utils/listOrder';
+import { getTodayIstDate } from '../offline/dateUtils';
 
 const MEDICINE_FORMS = [
   'Tablet',
@@ -73,9 +81,11 @@ type MedSubTab = 'today' | 'list' | 'history' | 'family';
 export function MedicineScreen({
   lang,
   initialSubTab = 'today',
+  onOpenPharmacy,
 }: {
   lang: Language;
   initialSubTab?: MedSubTab;
+  onOpenPharmacy: () => void;
 }) {
   const { formatDate, formatTime } = useDateTimePrefs();
   const [subTab, setSubTab] = useState<MedSubTab>(initialSubTab);
@@ -104,7 +114,7 @@ export function MedicineScreen({
   const [tabletChoice, setTabletChoice] = useState<string>('1 Tablet');
   const [quantityValue, setQuantityValue] = useState('1');
   const [quantityUnit, setQuantityUnit] = useState('Tablet');
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(getTodayIstDate());
   const [endDate, setEndDate] = useState('');
   // IMPORTANT: Food Instruction MUST start unselected (null) so user manually taps one!
   const [foodInstruction, setFoodInstruction] = useState<'before_food' | 'after_food' | 'no_instruction' | null>(null);
@@ -179,7 +189,7 @@ export function MedicineScreen({
     setTabletChoice('1 Tablet');
     setQuantityValue('1');
     setQuantityUnit('Tablet');
-    setStartDate(new Date().toISOString().slice(0, 10));
+    setStartDate(getTodayIstDate());
     setEndDate('');
     setFoodInstruction(null); // Strictly NO automatic selection!
     setFrequencyType('once_daily');
@@ -200,6 +210,8 @@ export function MedicineScreen({
   };
 
   const openEditMedicine = (m: any) => {
+    // Start from defaults so nothing from a previously opened form leaks into this one
+    resetForm();
     setEditingId(m.id);
     setMedicineName(m.medicineName);
     setBrandName(m.brandName || '');
@@ -209,6 +221,8 @@ export function MedicineScreen({
     setCustomForm(m.customForm || '');
     setQuantityValue(m.quantityValue);
     setQuantityUnit(m.quantityUnit);
+    const presetTablet = TABLET_QUANTITIES.find((tq) => tq !== 'Custom Quantity' && tq.split(' ')[0] === String(m.quantityValue));
+    setTabletChoice(presetTablet ?? 'Custom Quantity');
     setStartDate(m.startDate);
     setEndDate(m.endDate);
     setFoodInstruction(m.foodInstruction);
@@ -216,6 +230,15 @@ export function MedicineScreen({
     setReminderTimes(m.reminderTimes || ['08:00']);
     if (m.frequencyConfig?.weekdays) setSelectedWeekdays(m.frequencyConfig.weekdays);
     if (m.frequencyConfig?.intervalDays) setIntervalDays(String(m.frequencyConfig.intervalDays));
+    // Restore which custom interval was used, or saving would turn e.g. "every 8 hours" into "every 3 days"
+    if (m.frequencyConfig?.intervalHours) {
+      setCustomIntervalMode('hours');
+      setIntervalHours(String(m.frequencyConfig.intervalHours));
+    } else if (m.frequencyConfig?.activeDays && m.frequencyConfig?.restDays) {
+      setCustomIntervalMode('cycle');
+      setActiveDays(String(m.frequencyConfig.activeDays));
+      setRestDays(String(m.frequencyConfig.restDays));
+    }
     if (m.frequencyConfig?.monthDays) setMonthDaysText(m.frequencyConfig.monthDays.join(','));
     if (m.frequencyConfig?.customDates) setCustomDatesText(m.frequencyConfig.customDates.join(','));
     setDoctorName(m.doctorName || '');
@@ -339,15 +362,25 @@ export function MedicineScreen({
     }
   };
 
-  const handleDoseAction = async (doseId: string, action: 'taken' | 'snooze' | 'skip' | 'missed') => {
-    setSafetyMsg(null);
-    const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${doseId}/action`, {
-      method: 'POST',
-      body: { action, snoozeMinutes: 15 },
-    });
-    if (res.safetyGuidance) setSafetyMsg(res.safetyGuidance);
-    await loadAll();
+  const runSafely = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (err: any) {
+      Alert.alert(t(lang, 'actionFailed'), err?.message || '');
+    }
   };
+
+  const handleDoseAction = (dose: any, action: 'taken' | 'snooze' | 'skip' | 'missed') =>
+    runSafely(async () => {
+      setSafetyMsg(null);
+      const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
+        method: 'POST',
+        body: { action, snoozeMinutes: 15 },
+      });
+      if (res.safetyGuidance) setSafetyMsg(res.safetyGuidance);
+      await applyDoseActionToLocalNotification(dose, action).catch(() => {});
+      await loadAll();
+    });
 
   const confirmDeleteMedicine = (id: string, name: string) => {
     setDeleteMedTarget({ id, name });
@@ -426,6 +459,8 @@ export function MedicineScreen({
         />
       </Card>
 
+      <PharmacyCard onPress={onOpenPharmacy} />
+
       <InfoNotice text={t(lang, 'manualMedicineNotice')} tone="aqua" />
 
       {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
@@ -437,8 +472,8 @@ export function MedicineScreen({
           {todayDoses.length === 0 ? (
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
           ) : (
-            <CollapsibleList items={todayDoses} limit={4} renderItem={(d) => (
-              <View key={d.id} style={styles.doseCard}>
+            <CollapsibleList items={actionableDosesFirst(todayDoses)} limit={4} renderItem={(d) => (
+              <View style={styles.doseCard}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.bold}>{d.medicineName}</Text>
                   <PillBadge
@@ -450,16 +485,16 @@ export function MedicineScreen({
                   {d.quantity} ({(MEDICINE_FORMS as readonly string[]).includes(d.form) ? t(lang, `medForm_${d.form}` as any) : d.form}) • {formatTime(d.scheduledTime)} • {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
                 </Text>
                 <View style={styles.actRow}>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'taken')} style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'taken')} style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}>
                     <Text style={[styles.actTxt, { color: COLORS.success }]}>{t(lang, 'taken')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'snooze')} style={[styles.actBtn, { backgroundColor: COLORS.warningBg }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'snooze')} style={[styles.actBtn, { backgroundColor: COLORS.warningBg }]}>
                     <Text style={[styles.actTxt, { color: COLORS.warning }]}>{t(lang, 'snooze')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'skip')} style={[styles.actBtn, { backgroundColor: '#F2F5F5' }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'skip')} style={[styles.actBtn, { backgroundColor: '#F2F5F5' }]}>
                     <Text style={[styles.actTxt, { color: COLORS.inkMuted }]}>{t(lang, 'skip')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'missed')} style={[styles.actBtn, { backgroundColor: COLORS.dangerBg }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'missed')} style={[styles.actBtn, { backgroundColor: COLORS.dangerBg }]}>
                     <Text style={[styles.actTxt, { color: COLORS.danger }]}>{t(lang, 'missed')}</Text>
                   </TouchableOpacity>
                 </View>
@@ -487,8 +522,8 @@ export function MedicineScreen({
           {displayedList.length === 0 ? (
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
           ) : (
-            <CollapsibleList items={displayedList} limit={3} renderItem={(m) => (
-              <View key={m.id} style={styles.doseCard}>
+            <CollapsibleList key={listFilter} items={displayedList} limit={3} renderItem={(m) => (
+              <View style={styles.doseCard}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.bold}>{m.medicineName} ({m.strength})</Text>
                   <PillBadge label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} tone="peach" />
@@ -506,24 +541,28 @@ export function MedicineScreen({
                   </TouchableOpacity>
                   {m.status === 'active' ? (
                     <TouchableOpacity
-                      onPress={async () => {
-                        await apiRequest(`/medicines/${m.id}/pause`, { method: 'POST' });
-                        await cancelMedicineLocalNotifications(m.id).catch(() => {});
-                        loadAll();
-                      }}
+                      onPress={() =>
+                        runSafely(async () => {
+                          await apiRequest(`/medicines/${m.id}/pause`, { method: 'POST' });
+                          await cancelMedicineLocalNotifications(m.id).catch(() => {});
+                          await loadAll();
+                        })
+                      }
                       style={[styles.actBtn, { backgroundColor: COLORS.warningBg }]}
                     >
                       <Text style={[styles.actTxt, { color: COLORS.warning }]}>{t(lang, 'pauseReminders')}</Text>
                     </TouchableOpacity>
                   ) : m.status === 'paused' ? (
                     <TouchableOpacity
-                      onPress={async () => {
-                        const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>(`/medicines/${m.id}/resume`, {
-                          method: 'POST',
-                        });
-                        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses);
-                        loadAll();
-                      }}
+                      onPress={() =>
+                        runSafely(async () => {
+                          const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>(`/medicines/${m.id}/resume`, {
+                            method: 'POST',
+                          });
+                          await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(() => {});
+                          await loadAll();
+                        })
+                      }
                       style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}
                     >
                       <Text style={[styles.actTxt, { color: COLORS.success }]}>{t(lang, 'resumeReminders')}</Text>
@@ -550,7 +589,7 @@ export function MedicineScreen({
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
           ) : (
             <CollapsibleList items={history} limit={5} renderItem={(h) => (
-              <View key={h.id} style={styles.histRow}>
+              <View style={styles.histRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.bold}>{h.medicineName} • {h.quantity}</Text>
                   <Text style={styles.meta}>
@@ -647,7 +686,7 @@ export function MedicineScreen({
                 </View>
               ))}
               <CollapsibleList items={(familyData.alerts || [])} limit={3} renderItem={(al: any) => (
-                <InfoNotice key={al.id} text={al.message} tone="peach" />
+                <InfoNotice text={al.message} tone="peach" />
               )} />
             </Card>
           ) : null}
@@ -1006,7 +1045,7 @@ export function MedicineScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
   heroCard: { backgroundColor: '#F2FBF9', borderColor: COLORS.aquaBorder },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

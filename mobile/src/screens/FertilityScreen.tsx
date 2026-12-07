@@ -12,7 +12,6 @@ import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   AlphaMomLoader,
   Card,
-  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   FormModal,
@@ -28,7 +27,7 @@ import {
 } from '../components/CommonUI';
 import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
-import { addDays } from '../offline/dateUtils';
+import { addDays, getTodayIstDate } from '../offline/dateUtils';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 
@@ -55,13 +54,13 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const [appointments, setAppointments] = useState<any[]>(sessionFertilityCache?.appointments ?? []);
   const [medicines, setMedicines] = useState<any[]>(sessionFertilityCache?.medicines ?? []);
   const [calMonth, setCalMonth] = useState(() => {
-    const d = new Date();
-    return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
+    const [year, month] = getTodayIstDate().split('-').map(Number);
+    return { year, month: month - 1 };
   });
 
   // Initial setup form (up to 5 previous cycles) shown only when no periods exist yet
   const [draftCycles, setDraftCycles] = useState<DraftCycle[]>([
-    { startDate: new Date().toISOString().slice(0, 10), endDate: '' },
+    { startDate: getTodayIstDate(), endDate: '' },
   ]);
   const [irregular, setIrregular] = useState(
     Boolean(sessionFertilityCache?.fertility?.profile?.irregularCycles)
@@ -71,7 +70,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   // Add / Edit Period Modal (when calendar is unlocked)
   const [periodModalOpen, setPeriodModalOpen] = useState(false);
   const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
-  const [periodStart, setPeriodStart] = useState(new Date().toISOString().slice(0, 10));
+  const [periodStart, setPeriodStart] = useState(getTodayIstDate());
   const [periodEnd, setPeriodEnd] = useState('');
   const [periodNotes, setPeriodNotes] = useState('');
   const [modalError, setModalError] = useState('');
@@ -274,7 +273,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
   const openAddPeriodModal = (initialStart?: string) => {
     setEditingCycleId(null);
-    setPeriodStart(initialStart || new Date().toISOString().slice(0, 10));
+    setPeriodStart(initialStart || getTodayIstDate());
     setPeriodEnd('');
     setPeriodNotes('');
     setModalError('');
@@ -284,7 +283,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
   const openEditPeriodModal = (cycle: any) => {
     setEditingCycleId(cycle.id);
-    setPeriodStart(cycle.startDate || new Date().toISOString().slice(0, 10));
+    setPeriodStart(cycle.startDate || getTodayIstDate());
     setPeriodEnd(cycle.endDate || '');
     setPeriodNotes(cycle.notes || '');
     setModalError('');
@@ -548,7 +547,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
         {visibleMonthCycles.length > 0 ? (
           <View style={styles.calEditBar}>
-            <CollapsibleList items={visibleMonthCycles} limit={3} renderItem={(vc: any) => (
+            {visibleMonthCycles.map((vc: any) => (
               <View key={vc.id} style={styles.calEditRow}>
                 <Text style={styles.calEditText}>
                   {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : t(lang, 'endDateNotSet')}
@@ -559,7 +558,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                   </Text>
                 </TouchableOpacity>
               </View>
-            )} />
+            ))}
           </View>
         ) : (
           <Text style={styles.calTapHint}>{t(lang, 'calTapHint')}</Text>
@@ -863,8 +862,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.cream },
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.appBg },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
   heroBannerCard: { backgroundColor: COLORS.lavender, borderColor: COLORS.lavenderBorder },
   heroBannerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

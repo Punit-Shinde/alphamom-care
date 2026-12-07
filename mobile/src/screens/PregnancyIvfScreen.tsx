@@ -27,6 +27,8 @@ import { DatePickerField, TimePickerField } from '../components/DateTimePickers'
 import { t, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
+import { newestFirst } from '../utils/listOrder';
+import { getTodayIstDate } from '../offline/dateUtils';
 
 type SubSection = 'pregnancy' | 'ivf' | 'transfer' | 'iui';
 
@@ -37,7 +39,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
   // IVF & Transfer state
   const [ivfCycles, setIvfCycles] = useState<any[]>([]);
   const [editingIvfId, setEditingIvfId] = useState<string | null>(null);
-  const [ivfStart, setIvfStart] = useState(new Date().toISOString().slice(0, 10));
+  const [ivfStart, setIvfStart] = useState(getTodayIstDate());
   const [ivfClinic, setIvfClinic] = useState('');
   const [ivfDoctor, setIvfDoctor] = useState('');
   const [stimStart, setStimStart] = useState('');
@@ -60,7 +62,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
   // IUI state
   const [iuiCycles, setIuiCycles] = useState<any[]>([]);
   const [editingIuiId, setEditingIuiId] = useState<string | null>(null);
-  const [iuiStart, setIuiStart] = useState(new Date().toISOString().slice(0, 10));
+  const [iuiStart, setIuiStart] = useState(getTodayIstDate());
   const [iuiClinic, setIuiClinic] = useState('');
   const [iuiDoctor, setIuiDoctor] = useState('');
   const [iuiFollicle, setIuiFollicle] = useState('');
@@ -73,8 +75,8 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
 
   // Pregnancy state
   const [pregData, setPregData] = useState<any>(null);
-  const [pregLmp, setPregLmp] = useState(new Date().toISOString().slice(0, 10));
-  const [pregStart, setPregStart] = useState(new Date().toISOString().slice(0, 10));
+  const [pregLmp, setPregLmp] = useState(getTodayIstDate());
+  const [pregStart, setPregStart] = useState(getTodayIstDate());
   const [motherWeight, setMotherWeight] = useState('');
   const [motherBp, setMotherBp] = useState('');
   const [motherSugar, setMotherSugar] = useState('');
@@ -108,10 +110,10 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
     loadAll();
   }, [loadAll]);
 
-  const saveIvfCycle = async () => {
+  const saveIvfCycle = async (targetId: string | null = editingIvfId) => {
     setMsg('');
-    const existing = editingIvfId ? ivfCycles.find((c) => c.id === editingIvfId) : null;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const existing = targetId ? ivfCycles.find((c) => c.id === targetId) : null;
+    const todayStr = getTodayIstDate();
 
     const follicleRecords = [
       ...(existing?.follicleRecords || []),
@@ -150,8 +152,8 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
       betaHcgResult,
     };
 
-    if (editingIvfId) {
-      await apiRequest(`/ivf/${editingIvfId}`, { method: 'PUT', body: payload });
+    if (targetId) {
+      await apiRequest(`/ivf/${targetId}`, { method: 'PUT', body: payload });
       setMsg('IVF / Embryo Transfer record updated.');
     } else {
       await apiRequest('/ivf', { method: 'POST', body: payload });
@@ -187,7 +189,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
   const saveIuiCycle = async () => {
     setMsg('');
     const existing = editingIuiId ? iuiCycles.find((c) => c.id === editingIuiId) : null;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getTodayIstDate();
     const payload = {
       startDate: iuiStart,
       clinicName: iuiClinic,
@@ -248,7 +250,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
     const nextHealth = [
       ...(active.motherHealthRecords || []),
       {
-        date: new Date().toISOString().slice(0, 10),
+        date: getTodayIstDate(),
         weightKg: motherWeight,
         bloodPressure: motherBp,
         bloodSugar: motherSugar,
@@ -269,7 +271,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
     if (!active || !scanType.trim()) return;
     const nextScans = [
       ...(active.ultrasoundRecords || []),
-      { date: new Date().toISOString().slice(0, 10), scanType, findings: scanFindings },
+      { date: getTodayIstDate(), scanType, findings: scanFindings },
     ];
     await apiRequest(`/pregnancy/${active.id}`, {
       method: 'PUT',
@@ -285,7 +287,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
     if (!active || !milestoneTitle.trim()) return;
     const nextMilestones = [
       ...(active.milestones || []),
-      { date: new Date().toISOString().slice(0, 10), title: milestoneTitle.trim(), notes: milestoneNotes.trim() },
+      { date: getTodayIstDate(), title: milestoneTitle.trim(), notes: milestoneNotes.trim() },
     ];
     await apiRequest(`/pregnancy/${active.id}`, {
       method: 'PUT',
@@ -319,7 +321,10 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               { value: 'transfer', label: t(lang, 'sub_transfer') },
               { value: 'iui', label: t(lang, 'sub_iui') },
             ]}
-            onChange={(v) => setSub(v as SubSection)}
+            onChange={(v) => {
+              if (v === 'transfer' && latestTransferCycle && !editingIvfId) loadIvfForEdit(latestTransferCycle);
+              setSub(v as SubSection);
+            }}
             style={{ marginBottom: 0 }}
           />
         </View>
@@ -356,7 +361,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               <LabeledInput label={t(lang, 'embryoFreezingDetails')} value={freezingDetails} onChangeText={setFreezingDetails} />
             </CollapsibleSection>
 
-            <PrimaryButton label={editingIvfId ? t(lang, 'updateIvfRecord') : t(lang, 'saveIvfCycle')} onPress={saveIvfCycle} />
+            <PrimaryButton label={editingIvfId ? t(lang, 'updateIvfRecord') : t(lang, 'saveIvfCycle')} onPress={() => saveIvfCycle()} />
           </Card>
 
           <Card>
@@ -365,7 +370,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
               <CollapsibleList items={ivfCycles} limit={2} renderItem={(c) => (
-                <View key={c.id} style={styles.timelineCard}>
+                <View style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
                     <TouchableOpacity onPress={() => loadIvfForEdit(c)}>
@@ -450,7 +455,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               <LabeledInput label={t(lang, 'betaHcgResult')} value={betaHcgResult} onChangeText={setBetaHcgResult} />
             </CollapsibleSection>
 
-            <PrimaryButton label={t(lang, 'save')} onPress={saveIvfCycle} />
+            <PrimaryButton label={t(lang, 'save')} onPress={() => saveIvfCycle(editingIvfId ?? latestTransferCycle?.id ?? null)} />
           </Card>
 
           <JourneyMedicinesCard
@@ -494,7 +499,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
               <CollapsibleList items={iuiCycles} limit={2} renderItem={(c) => (
-                <View key={c.id} style={styles.timelineCard}>
+                <View style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
                     <TouchableOpacity onPress={() => loadIuiForEdit(c)}>
@@ -580,8 +585,8 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                 <LabeledInput label={t(lang, 'milestoneTitleLabel')} value={milestoneTitle} onChangeText={setMilestoneTitle} />
                 <LabeledInput label={t(lang, 'notes')} value={milestoneNotes} onChangeText={setMilestoneNotes} />
                 <PrimaryButton label={t(lang, 'saveMilestone')} onPress={addMilestoneLog} />
-                <CollapsibleList items={(pregData.activePregnancy.milestones || [])} limit={3} renderItem={(m: any, idx: number) => (
-                  <View key={idx} style={styles.listRow}>
+                <CollapsibleList items={newestFirst(pregData.activePregnancy.milestones || [])} limit={3} renderItem={(m: any) => (
+                  <View style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(m.date)} — {m.title}</Text>
                     {m.notes ? <Text style={styles.muted}>{m.notes}</Text> : null}
                   </View>
@@ -594,8 +599,8 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                 <LabeledInput label={t(lang, 'bloodPressureLabel')} value={motherBp} onChangeText={setMotherBp} />
                 <LabeledInput label={t(lang, 'bloodSugarLabel')} value={motherSugar} onChangeText={setMotherSugar} />
                 <PrimaryButton label={t(lang, 'logHealthRecord')} onPress={addMotherHealthLog} />
-                <CollapsibleList items={(pregData.activePregnancy.motherHealthRecords || [])} limit={3} renderItem={(r: any, idx: number) => (
-                  <View key={idx} style={styles.listRow}>
+                <CollapsibleList items={newestFirst(pregData.activePregnancy.motherHealthRecords || [])} limit={3} renderItem={(r: any) => (
+                  <View style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(r.date)}</Text>
                     <Text style={styles.muted}>{t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}: {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}</Text>
                   </View>
@@ -607,8 +612,8 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                 <LabeledInput label={t(lang, 'scanTypeLabel')} value={scanType} onChangeText={setScanType} />
                 <LabeledInput label={t(lang, 'scanFindingsLabel')} value={scanFindings} onChangeText={setScanFindings} multiline />
                 <PrimaryButton label={t(lang, 'saveScanRecord')} onPress={addUltrasoundLog} />
-                <CollapsibleList items={(pregData.activePregnancy.ultrasoundRecords || [])} limit={3} renderItem={(u: any, idx: number) => (
-                  <View key={idx} style={styles.listRow}>
+                <CollapsibleList items={newestFirst(pregData.activePregnancy.ultrasoundRecords || [])} limit={3} renderItem={(u: any) => (
+                  <View style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(u.date)} — {u.scanType}</Text>
                     <Text style={styles.muted}>{u.findings}</Text>
                   </View>
@@ -628,7 +633,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             <Card>
               <SectionTitle title={t(lang, 'pregnancyHistoryTitle')} />
               <CollapsibleList items={pregData.history} limit={3} renderItem={(hp: any) => (
-                <View key={hp.id} style={styles.listRow}>
+                <View style={styles.listRow}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.bold}>{t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}</Text>
                     <PillBadge label={hp.isActive ? t(lang, 'activeBadge') : translateStatusLabel(lang, hp.status)} tone={hp.isActive ? 'pink' : 'teal'} />
@@ -652,7 +657,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
   heroCard: { backgroundColor: '#FFF5F7', borderColor: COLORS.lightPink },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

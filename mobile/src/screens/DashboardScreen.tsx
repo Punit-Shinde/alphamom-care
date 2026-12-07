@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Image,
   RefreshControl,
   ScrollView,
@@ -16,13 +17,19 @@ import {
   CollapsibleList,
   ILLUSTRATIONS,
   InfoNotice,
+  PharmacyCard,
   PillBadge,
   SectionTitle,
 } from '../components/CommonUI';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { scheduleMedicineLocalNotification, triggerWebOrFallbackToast } from '../services/localNotifications';
+import {
+  applyDoseActionToLocalNotification,
+  scheduleMedicineLocalNotification,
+  triggerWebOrFallbackToast,
+} from '../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
+import { actionableDosesFirst } from '../utils/listOrder';
 
 export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'children' | 'settings';
 
@@ -67,10 +74,10 @@ export function DashboardScreen({
     setRefreshing(false);
   };
 
-  const handleDoseAction = async (doseId: string, action: 'taken' | 'snooze' | 'skip' | 'missed') => {
+  const handleDoseAction = async (dose: any, action: 'taken' | 'snooze' | 'skip' | 'missed') => {
     setSafetyMsg(null);
     try {
-      const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${doseId}/action`, {
+      const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body: { action, snoozeMinutes: 15 },
       });
@@ -78,9 +85,10 @@ export function DashboardScreen({
         setSafetyMsg(res.safetyGuidance);
         triggerWebOrFallbackToast('AlphaMom Care Safety Notice', res.safetyGuidance);
       }
+      await applyDoseActionToLocalNotification(dose, action).catch(() => {});
       await loadDashboard();
-    } catch {
-      // ignore
+    } catch (err: any) {
+      Alert.alert(t(lang, 'actionFailed'), err?.message || '');
     }
   };
 
@@ -242,25 +250,11 @@ export function DashboardScreen({
         </TouchableOpacity>
       </View>
 
-      {/* Pharmacy Partner Banner inside Core Modules */}
-      <TouchableOpacity
-        activeOpacity={0.86}
-        style={[styles.featuredModule, { backgroundColor: '#F2FBF9', borderColor: COLORS.aquaBorder }]}
-        onPress={onOpenPharmacy}
-      >
-        <Image source={ILLUSTRATIONS.pharmacy} style={styles.featuredIllus} resizeMode="cover" />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.moduleTitle}>{t(lang, 'yourPharmacyTitle')} • S.K. Pharma</Text>
-          <Text style={styles.moduleDesc}>{t(lang, 'yourPharmacySub')}</Text>
-        </View>
-        <View style={[styles.openPill, { backgroundColor: COLORS.deepTeal }]}>
-          <Text style={styles.openPillTxt}>{t(lang, 'openBtn')} →</Text>
-        </View>
-      </TouchableOpacity>
+      <PharmacyCard onPress={onOpenPharmacy} />
 
       {/* Visual Medicine Status Counters */}
       <View style={styles.statsRow}>
-        <View style={[styles.statBox, { backgroundColor: PALETTE.success.lighter }]}>
+        <View style={[styles.statBox, { backgroundColor: PALETTE.success.lightest }]}>
           <View style={[styles.statIcon, { backgroundColor: PALETTE.success.main }]}>
             <Ionicons name="checkmark" size={14} color="#FFFFFF" />
           </View>
@@ -269,7 +263,7 @@ export function DashboardScreen({
           </Text>
           <Text style={styles.statLbl}>{t(lang, 'todaysMedicines')}</Text>
         </View>
-        <View style={[styles.statBox, { backgroundColor: PALETTE.warning.lighter }]}>
+        <View style={[styles.statBox, { backgroundColor: PALETTE.warning.lightest }]}>
           <View style={[styles.statIcon, { backgroundColor: PALETTE.warning.main }]}>
             <Ionicons name="hourglass-outline" size={14} color="#FFFFFF" />
           </View>
@@ -278,7 +272,7 @@ export function DashboardScreen({
           </Text>
           <Text style={styles.statLbl}>{t(lang, 'pendingDoses')}</Text>
         </View>
-        <View style={[styles.statBox, { backgroundColor: PALETTE.error.lighter }]}>
+        <View style={[styles.statBox, { backgroundColor: PALETTE.error.lightest }]}>
           <View style={[styles.statIcon, { backgroundColor: PALETTE.error.main }]}>
             <Ionicons name="alert" size={14} color="#FFFFFF" />
           </View>
@@ -327,8 +321,8 @@ export function DashboardScreen({
         {(data?.todaysMedicines || []).length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
-          <CollapsibleList items={data.todaysMedicines} limit={3} renderItem={(d: any) => (
-            <View key={d.id} style={styles.doseRow}>
+          <CollapsibleList items={actionableDosesFirst(data.todaysMedicines)} limit={3} renderItem={(d: any) => (
+            <View style={styles.doseRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.doseTitle}>
                   {d.medicineName} • {d.quantity} ({d.form})
@@ -339,13 +333,13 @@ export function DashboardScreen({
               </View>
               {d.status === 'pending' || d.status === 'snoozed' ? (
                 <View style={styles.doseActions}>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'taken')} style={[styles.actBtn, { backgroundColor: PALETTE.success.lighter }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'taken')} style={[styles.actBtn, { backgroundColor: PALETTE.success.lighter }]}>
                     <Text style={[styles.actTxt, { color: PALETTE.success.dark }]}>{t(lang, 'taken')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'snooze')} style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'snooze')} style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}>
                     <Text style={[styles.actTxt, { color: PALETTE.warning.dark }]}>{t(lang, 'snooze')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d.id, 'skip')} style={[styles.actBtn, { backgroundColor: PALETTE.grey[200] }]}>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'skip')} style={[styles.actBtn, { backgroundColor: PALETTE.grey[200] }]}>
                     <Text style={[styles.actTxt, { color: COLORS.inkMuted }]}>{t(lang, 'skip')}</Text>
                   </TouchableOpacity>
                 </View>
@@ -368,7 +362,7 @@ export function DashboardScreen({
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
           <CollapsibleList items={data.upcomingVaccinations} limit={3} renderItem={(v: any) => (
-            <View key={v.id} style={styles.vaxItem}>
+            <View style={styles.vaxItem}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.doseTitle}>{v.vaccineName} ({v.childName})</Text>
                 <Text style={styles.doseMeta}>
@@ -407,7 +401,7 @@ export function DashboardScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
   heroCard: {
     backgroundColor: '#FFFFFF',

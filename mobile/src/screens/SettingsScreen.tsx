@@ -37,6 +37,7 @@ import {
   type TimeFormatPref,
 } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { PHARMACY_INFO } from '../constants/pharmacy';
 import { PharmacyContactScreen } from './PharmacyContactScreen';
 
 const JOURNEYS = [
@@ -511,7 +512,7 @@ export function SettingsScreen({
           <Image source={ILLUSTRATIONS.pharmacy} style={styles.pharmacyIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.pharmacyLabel}>{t(lang, 'yourPharmacyTitle')}</Text>
-            <Text style={styles.pharmacyName}>S.K. Pharma</Text>
+            <Text style={styles.pharmacyName}>{PHARMACY_INFO.storeName}</Text>
             <Text style={styles.pharmacySub}>{t(lang, 'yourPharmacySub')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={COLORS.deepTeal} />
@@ -636,7 +637,7 @@ export function SettingsScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.cream },
+  container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
   profileBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   profileIllus: { width: 52, height: 52, borderRadius: 16, backgroundColor: COLORS.softAqua },

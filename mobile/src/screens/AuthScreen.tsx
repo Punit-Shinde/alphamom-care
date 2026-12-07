@@ -54,7 +54,7 @@ export function AuthScreen({
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [dpdpConsent, setDpdpConsent] = useState(false);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
-  const [disclaimerModal, setDisclaimerModal] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   const [disclaimerText, setDisclaimerText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,12 +79,23 @@ export function AuthScreen({
       });
   }, []);
 
-  const handleRequestOtp = async () => {
+  const handleSendOtpPress = () => {
     setError('');
     if (!mobile.trim()) {
       setError('Please enter your 10-digit Indian mobile number.');
       return;
     }
+    if (mode === 'register') setTermsOpen(true);
+    else void handleRequestOtp();
+  };
+
+  const handleAcceptTerms = async () => {
+    setTermsOpen(false);
+    await handleRequestOtp();
+  };
+
+  const handleRequestOtp = async () => {
+    setError('');
     setBusy(true);
     try {
       const res = await apiRequest<{
@@ -96,13 +107,14 @@ export function AuthScreen({
         skipAuth: true,
         body: { mobile: mobile.trim(), purpose: mode },
       });
+      if (mode === 'login' && !res.isExistingUser) {
+        setMode('register');
+        setError('This mobile number is not registered yet. Add your name and tap Send OTP to register.');
+        return;
+      }
       setSessionId(res.sessionId);
       setDevOtp(res.devOtp || null);
       if (res.devOtp) setOtp(res.devOtp);
-      if (mode === 'login' && !res.isExistingUser) {
-        setMode('register');
-        setError('This mobile number is not registered yet. Switched to Register — please accept DPDP consent & Medical Disclaimer below to complete registration.');
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to request OTP');
     } finally {
@@ -114,7 +126,7 @@ export function AuthScreen({
     setError('');
     if (!sessionId) return;
     if (mode === 'register' && (!dpdpConsent || !disclaimerAccepted)) {
-      setError('Please accept the DPDP data consent and Important Medical Disclaimer to register.');
+      setError('Please accept the DPDP data consent and Terms and Conditions to register.');
       return;
     }
     setBusy(true);
@@ -213,37 +225,13 @@ export function AuthScreen({
                 options={JOURNEYS.map((j) => ({ value: j.key, label: t(lang, j.labelKey) }))}
                 onChange={setActiveJourney}
               />
-
-              <TouchableOpacity
-                onPress={() => setDpdpConsent(!dpdpConsent)}
-                style={styles.checkRow}
-              >
-                <View style={[styles.checkbox, dpdpConsent && styles.checkboxChecked]}>
-                  {dpdpConsent ? <Text style={styles.checkMark}>✓</Text> : null}
-                </View>
-                <Text style={styles.checkText}>{t(lang, 'dpdpConsentLabel')}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setDisclaimerAccepted(!disclaimerAccepted)}
-                style={styles.checkRow}
-              >
-                <View style={[styles.checkbox, disclaimerAccepted && styles.checkboxChecked]}>
-                  {disclaimerAccepted ? <Text style={styles.checkMark}>✓</Text> : null}
-                </View>
-                <Text style={styles.checkText}>{t(lang, 'disclaimerAcceptLabel')}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => setDisclaimerModal(true)} style={{ marginBottom: 14 }}>
-                <Text style={styles.linkText}>{t(lang, 'viewDisclaimer')}</Text>
-              </TouchableOpacity>
             </>
           ) : null}
 
           {!sessionId ? (
             <PrimaryButton
               label={busy ? t(lang, 'loading') : t(lang, 'requestOtp')}
-              onPress={handleRequestOtp}
+              onPress={handleSendOtpPress}
               disabled={busy}
             />
           ) : (
@@ -337,18 +325,42 @@ export function AuthScreen({
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <Modal visible={disclaimerModal} animationType="slide" transparent>
+      <Modal visible={termsOpen} animationType="slide" transparent onRequestClose={() => setTermsOpen(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t(lang, 'medicalDisclaimerTitle')}</Text>
-            <ScrollView style={{ maxHeight: 420 }}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t(lang, 'medicalDisclaimerTitle')}</Text>
+              <TouchableOpacity onPress={() => setTermsOpen(false)} accessibilityLabel={t(lang, 'close')} hitSlop={10}>
+                <Ionicons name="close" size={22} color={COLORS.inkMuted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator>
               <Text style={styles.disclaimerBody}>{disclaimerText}</Text>
+
+              <View style={styles.termsChecks}>
+                <TouchableOpacity onPress={() => setDpdpConsent(!dpdpConsent)} style={styles.checkRow}>
+                  <View style={[styles.checkbox, dpdpConsent && styles.checkboxChecked]}>
+                    {dpdpConsent ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
+                  <Text style={styles.checkText}>{t(lang, 'dpdpConsentLabel')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setDisclaimerAccepted(!disclaimerAccepted)} style={styles.checkRow}>
+                  <View style={[styles.checkbox, disclaimerAccepted && styles.checkboxChecked]}>
+                    {disclaimerAccepted ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
+                  <Text style={styles.checkText}>{t(lang, 'disclaimerAcceptLabel')}</Text>
+                </TouchableOpacity>
+                {!dpdpConsent || !disclaimerAccepted ? (
+                  <Text style={styles.termsHint}>{t(lang, 'scrollToAcceptTerms')}</Text>
+                ) : null}
+                <PrimaryButton
+                  label={t(lang, 'acceptAndSendOtp')}
+                  onPress={handleAcceptTerms}
+                  disabled={!dpdpConsent || !disclaimerAccepted}
+                  style={{ marginTop: 6 }}
+                />
+              </View>
             </ScrollView>
-            <PrimaryButton
-              label={t(lang, 'close')}
-              onPress={() => setDisclaimerModal(false)}
-              style={{ marginTop: 14 }}
-            />
           </View>
         </View>
       </Modal>
@@ -480,7 +492,10 @@ const styles = StyleSheet.create({
   checkText: { flex: 1, fontSize: 12.5, color: COLORS.ink, lineHeight: 18 },
   linkText: { color: COLORS.deepTeal, fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(30,52,59,0.5)', justifyContent: 'center', padding: 18 },
-  modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 18 },
-  modalTitle: { fontSize: 17, fontWeight: '800', color: COLORS.deepTeal, marginBottom: 10 },
+  modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 18, maxHeight: '88%' },
+  modalHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
+  modalTitle: { flex: 1, fontSize: 17, fontWeight: '800', color: COLORS.deepTeal },
+  termsChecks: { marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: COLORS.border },
+  termsHint: { fontSize: 12, color: COLORS.inkMuted, marginBottom: 6 },
   disclaimerBody: { fontSize: 13, lineHeight: 20, color: COLORS.ink },
 });
