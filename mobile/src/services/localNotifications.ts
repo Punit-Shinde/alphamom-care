@@ -49,6 +49,7 @@ export async function initializeNotifications(): Promise<boolean> {
 
 export async function scheduleMedicineLocalNotification(dose: {
   id: string;
+  medicineId?: string;
   medicineName: string;
   quantity: string;
   form: string;
@@ -69,7 +70,7 @@ export async function scheduleMedicineLocalNotification(dose: {
       title: `Medicine: ${dose.medicineName}`,
       body: `${dose.quantity} (${dose.form}) • ${dose.scheduledTime} • ${dose.foodInstructionLabel}`,
       categoryIdentifier: 'MEDICINE_DOSE',
-      data: { doseId: dose.id, type: 'medicine' },
+      data: { doseId: dose.id, medicineId: dose.medicineId ?? null, type: 'medicine' },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -79,9 +80,49 @@ export async function scheduleMedicineLocalNotification(dose: {
   });
 }
 
+/**
+ * Schedules the upcoming doses a medicine create/edit/resume response returned.
+ * Accepts both server rows (snake_case) and offline doses (camelCase).
+ */
+export async function scheduleUpcomingMedicineDoses(medicine: any, upcomingDoses: any[] | undefined): Promise<void> {
+  if (!medicine) return;
+  for (const occ of upcomingDoses || []) {
+    if ((occ.status ?? 'pending') !== 'pending') continue;
+    await scheduleMedicineLocalNotification({
+      id: String(occ.id),
+      medicineId: String(medicine.id),
+      medicineName: medicine.medicineName,
+      quantity: `${medicine.quantityValue} ${medicine.quantityUnit}`,
+      form: medicine.displayForm,
+      scheduledDate: occ.scheduled_date ?? occ.scheduledDate,
+      scheduledTime: occ.scheduled_time ?? occ.scheduledTime,
+      foodInstructionLabel: medicine.foodInstructionLabel,
+    }).catch(() => {});
+  }
+}
+
+/** Cancels every scheduled phone reminder for one medicine (pause, delete, edit). */
+export async function cancelMedicineLocalNotifications(medicineId: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  for (const req of scheduled) {
+    const data = req.content.data as { type?: string; medicineId?: string | null } | undefined;
+    if (data?.type === 'medicine' && data.medicineId === medicineId) {
+      await Notifications.cancelScheduledNotificationAsync(req.identifier);
+    }
+  }
+}
+
+/** Cancels every scheduled medicine reminder (logout, account delete). */
 export async function cancelAllScheduledMedicineNotifications(): Promise<void> {
   if (Platform.OS === 'web') return;
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  for (const req of scheduled) {
+    const data = req.content.data as { type?: string } | undefined;
+    if (data?.type === 'medicine' || req.identifier.startsWith('dose-')) {
+      await Notifications.cancelScheduledNotificationAsync(req.identifier);
+    }
+  }
 }
 
 export function registerNotificationResponseListener(

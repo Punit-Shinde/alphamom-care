@@ -6,28 +6,28 @@ import { configureFonts, MD3LightTheme, type MD3Theme } from 'react-native-paper
  */
 export const PALETTE = {
   info: {
-    lighter: '#CAFDF5',
+    lighter: '#E9FBF9',
     light: '#61F3F3',
     main: '#00B8D9',
     dark: '#006C9C',
     darker: '#003768',
   },
   success: {
-    lighter: '#D3FCD2',
+    lighter: '#EBFAEC',
     light: '#77ED8B',
     main: '#22C55E',
     dark: '#118D57',
     darker: '#065E49',
   },
   warning: {
-    lighter: '#FFF5CC',
+    lighter: '#FFF9E6',
     light: '#FFD666',
     main: '#FFAB00',
     dark: '#B76E00',
     darker: '#7A4100',
   },
   error: {
-    lighter: '#FFE9D5',
+    lighter: '#FFF1EC',
     light: '#FFAC82',
     main: '#FF5630',
     dark: '#B71D18',
@@ -55,16 +55,16 @@ export const PALETTE = {
 export const COLORS = {
   pastelTeal: '#5BB5B5',
   deepTeal: '#2B6E70',
-  softAqua: '#E1F5F2',
+  softAqua: '#EEF8F6',
   aquaBorder: '#B7E4DF',
   peach: '#FFD8BE',
   peachDeep: '#C96A3B',
   lightPink: '#FBE2E6',
   pinkDeep: '#B54860',
-  lavender: '#F4EEFD',
+  lavender: '#F8F4FE',
   lavenderBorder: '#DDD0F8',
   lavenderDeep: '#6D4AA6',
-  cream: '#FFF9F4',
+  cream: '#F4F8FC', // app background: very light blue
   cardBg: '#FFFFFF',
   ink: PALETTE.grey[800],
   inkMuted: PALETTE.grey[600],

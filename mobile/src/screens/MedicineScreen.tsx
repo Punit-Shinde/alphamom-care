@@ -9,6 +9,7 @@ import {
 import { apiRequest } from '../api/client';
 import {
   Card,
+  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   FormModal,
@@ -29,7 +30,7 @@ import {
 } from '../components/DateTimePickers';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { scheduleMedicineLocalNotification } from '../services/localNotifications';
+import { cancelMedicineLocalNotifications, scheduleUpcomingMedicineDoses } from '../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
 const MEDICINE_FORMS = [
@@ -316,23 +317,19 @@ export function MedicineScreen({
       };
 
       if (editingId) {
-        await apiRequest(`/medicines/${editingId}`, { method: 'PUT', body: payload });
+        const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>(`/medicines/${editingId}`, {
+          method: 'PUT',
+          body: payload,
+        });
+        // Old dose times are gone: drop their phone reminders before scheduling the new ones
+        await cancelMedicineLocalNotifications(editingId).catch(() => {});
+        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses);
       } else {
         const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>('/medicines', {
           method: 'POST',
           body: payload,
         });
-        for (const occ of res.upcomingDoses || []) {
-          scheduleMedicineLocalNotification({
-            id: occ.id,
-            medicineName: res.medicine.medicineName,
-            quantity: `${res.medicine.quantityValue} ${res.medicine.quantityUnit}`,
-            form: res.medicine.displayForm,
-            scheduledDate: occ.scheduled_date,
-            scheduledTime: occ.scheduled_time,
-            foodInstructionLabel: res.medicine.foodInstructionLabel,
-          }).catch(() => {});
-        }
+        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses);
       }
       setFormOpen(false);
       resetForm();
@@ -359,6 +356,7 @@ export function MedicineScreen({
   const executeDeleteMedicine = async () => {
     if (!deleteMedTarget) return;
     await apiRequest(`/medicines/${deleteMedTarget.id}`, { method: 'DELETE' });
+    await cancelMedicineLocalNotifications(deleteMedTarget.id).catch(() => {});
     setDeleteMedTarget(null);
     await loadAll();
   };
@@ -439,7 +437,7 @@ export function MedicineScreen({
           {todayDoses.length === 0 ? (
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
           ) : (
-            todayDoses.map((d) => (
+            <CollapsibleList items={todayDoses} limit={4} renderItem={(d) => (
               <View key={d.id} style={styles.doseCard}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.bold}>{d.medicineName}</Text>
@@ -466,7 +464,7 @@ export function MedicineScreen({
                   </TouchableOpacity>
                 </View>
               </View>
-            ))
+            )} />
           )}
           <Text style={styles.safetyFootnote}>{t(lang, 'neverDoubleDose')}</Text>
         </Card>
@@ -489,7 +487,7 @@ export function MedicineScreen({
           {displayedList.length === 0 ? (
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
           ) : (
-            displayedList.map((m) => (
+            <CollapsibleList items={displayedList} limit={3} renderItem={(m) => (
               <View key={m.id} style={styles.doseCard}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.bold}>{m.medicineName} ({m.strength})</Text>
@@ -510,6 +508,7 @@ export function MedicineScreen({
                     <TouchableOpacity
                       onPress={async () => {
                         await apiRequest(`/medicines/${m.id}/pause`, { method: 'POST' });
+                        await cancelMedicineLocalNotifications(m.id).catch(() => {});
                         loadAll();
                       }}
                       style={[styles.actBtn, { backgroundColor: COLORS.warningBg }]}
@@ -519,7 +518,10 @@ export function MedicineScreen({
                   ) : m.status === 'paused' ? (
                     <TouchableOpacity
                       onPress={async () => {
-                        await apiRequest(`/medicines/${m.id}/resume`, { method: 'POST' });
+                        const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>(`/medicines/${m.id}/resume`, {
+                          method: 'POST',
+                        });
+                        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses);
                         loadAll();
                       }}
                       style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}
@@ -535,7 +537,7 @@ export function MedicineScreen({
                   </TouchableOpacity>
                 </View>
               </View>
-            ))
+            )} />
           )}
         </Card>
       ) : null}
@@ -547,7 +549,7 @@ export function MedicineScreen({
           {history.length === 0 ? (
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
           ) : (
-            history.map((h) => (
+            <CollapsibleList items={history} limit={5} renderItem={(h) => (
               <View key={h.id} style={styles.histRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.bold}>{h.medicineName} • {h.quantity}</Text>
@@ -560,7 +562,7 @@ export function MedicineScreen({
                   tone={h.status === 'taken' ? 'success' : h.status === 'missed' ? 'danger' : 'warning'}
                 />
               </View>
-            ))
+            )} />
           )}
         </Card>
       ) : null}
@@ -644,9 +646,9 @@ export function MedicineScreen({
                   ) : null}
                 </View>
               ))}
-              {(familyData.alerts || []).map((al: any) => (
+              <CollapsibleList items={(familyData.alerts || [])} limit={3} renderItem={(al: any) => (
                 <InfoNotice key={al.id} text={al.message} tone="peach" />
-              ))}
+              )} />
             </Card>
           ) : null}
         </>

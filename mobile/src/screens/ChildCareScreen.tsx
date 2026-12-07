@@ -12,6 +12,7 @@ import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
+  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   FormModal,
@@ -329,7 +330,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         {combined.length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
-          Array.from(byMonth.entries()).map(([ym, items]) => (
+          <CollapsibleList items={Array.from(byMonth.entries())} limit={3} renderItem={([ym, items]) => (
             <View key={ym} style={{ marginBottom: 12 }}>
               <Text style={[styles.bold, { color: COLORS.deepTeal, marginBottom: 6 }]}>{ym}</Text>
               {items.map((v: any) => (
@@ -352,7 +353,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                 </View>
               ))}
             </View>
-          ))
+          )} />
         )}
       </Card>
     );
@@ -534,7 +535,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   />
                 ) : null}
 
-                {filterList(vaxData?.governmentSchedule || []).map((v: any) => (
+                <CollapsibleList items={filterList(vaxData?.governmentSchedule || [])} limit={5} renderItem={(v: any) => (
                   <View key={v.id} style={styles.vaxCard}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.bold}>{v.vaccineName}</Text>
@@ -561,7 +562,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                       </TouchableOpacity>
                     ) : null}
                   </View>
-                ))}
+                )} />
               </Card>
 
               {/* SECTION 2: ADDITIONAL VACCINES MANUALLY ADDED BY PARENTS */}
@@ -598,7 +599,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                 {filterList(vaxData?.customVaccines || []).length === 0 ? (
                   <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
                 ) : (
-                  filterList(vaxData?.customVaccines || []).map((v: any) => (
+                  <CollapsibleList items={filterList(vaxData?.customVaccines || [])} limit={4} renderItem={(v: any) => (
                     <View key={v.id} style={[styles.vaxCard, { borderColor: COLORS.peach }]}>
                       <View style={styles.rowBetween}>
                         <Text style={styles.bold}>{v.vaccineName} ({v.doseNumber})</Text>
@@ -650,7 +651,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                         </TouchableOpacity>
                       </View>
                     </View>
-                  ))
+                  )} />
                 )}
               </Card>
                 </>
@@ -679,24 +680,24 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   onChange={(v) => setGrowthChartMode(v as 'weight' | 'height')}
                 />
                 {renderWhoChart(growthChartMode)}
-                {(growthData?.records || []).map((r: any) => (
+                <CollapsibleList items={(growthData?.records || [])} limit={3} renderItem={(r: any) => (
                   <View key={r.id} style={styles.vaxCard}>
                     <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
                     <Text style={styles.meta}>
                       {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
                     </Text>
                   </View>
-                ))}
+                )} />
               </Card>
 
               <Card>
                 <SectionTitle title={t(lang, 'devMilestonesTitle')} />
-                {(growthData?.developmentalMilestonesInfo || []).map((m: any) => (
+                <CollapsibleList items={(growthData?.developmentalMilestonesInfo || [])} limit={3} renderItem={(m: any) => (
                   <View key={m.ageRange} style={styles.vaxCard}>
                     <Text style={styles.bold}>{m.ageRange}</Text>
                     <Text style={styles.meta}>{m.items.join(' • ')}</Text>
                   </View>
-                ))}
+                )} />
               </Card>
             </>
           ) : null}

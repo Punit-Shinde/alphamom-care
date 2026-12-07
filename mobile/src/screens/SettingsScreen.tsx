@@ -16,6 +16,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, type AppMode } from '../api/client';
+import { cancelAllScheduledMedicineNotifications } from '../services/localNotifications';
+import { loadDemoData } from '../services/demoData';
 import {
   Card,
   ConfirmDialog,
@@ -79,6 +81,23 @@ export function SettingsScreen({
   const [appMode, setModeState] = useState<AppMode>('offline');
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
+  const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
+  const [demoStep, setDemoStep] = useState<string | null>(null);
+  const [demoMsg, setDemoMsg] = useState('');
+
+  const executeLoadDemoData = async () => {
+    setDemoConfirmOpen(false);
+    setDemoMsg('');
+    setDemoStep('...');
+    try {
+      await loadDemoData((s) => setDemoStep(s));
+      setDemoMsg(t(lang, 'demoDataLoaded'));
+    } catch (e) {
+      setDemoMsg(e instanceof Error ? e.message : 'Could not load sample data');
+    } finally {
+      setDemoStep(null);
+    }
+  };
   const { dateFormat, timeFormat, setDateFormat, setTimeFormat, formatDate, formatTime } = useDateTimePrefs();
 
   useEffect(() => {
@@ -311,6 +330,7 @@ export function SettingsScreen({
     } catch {
       // ignore
     }
+    await cancelAllScheduledMedicineNotifications().catch(() => {});
     await clearAuthToken();
     onLoggedOut();
   };
@@ -322,6 +342,7 @@ export function SettingsScreen({
   const executeDeleteAccount = async () => {
     await apiRequest('/account', { method: 'DELETE' });
     setDeleteAccOpen(false);
+    await cancelAllScheduledMedicineNotifications().catch(() => {});
     await clearAuthToken();
     onLoggedOut();
   };
@@ -421,7 +442,14 @@ export function SettingsScreen({
           }}
           style={{ marginBottom: 10 }}
         />
-        <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={() => setDisclaimerOpen(true)} />
+        <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={() => setDisclaimerOpen(true)} style={{ marginBottom: 10 }} />
+        <PrimaryButton
+          label={demoStep ? `${t(lang, 'loadingDemoData')}: ${demoStep}` : t(lang, 'loadDemoData')}
+          tone="teal"
+          disabled={!!demoStep}
+          onPress={() => setDemoConfirmOpen(true)}
+        />
+        {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
       </Card>
 
       <Card>
@@ -584,6 +612,16 @@ export function SettingsScreen({
         </View>
       </FormModal>
 
+      <ConfirmDialog
+        visible={demoConfirmOpen}
+        title={t(lang, 'loadDemoData')}
+        message={t(lang, 'loadDemoDataConfirm')}
+        confirmLabel={t(lang, 'loadDemoDataBtn')}
+        cancelLabel={t(lang, 'cancel')}
+        tone="teal"
+        onCancel={() => setDemoConfirmOpen(false)}
+        onConfirm={executeLoadDemoData}
+      />
       <ConfirmDialog
         visible={deleteAccOpen}
         title={t(lang, 'deleteAccount')}

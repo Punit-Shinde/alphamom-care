@@ -20,6 +20,8 @@ export function createApp(db: DatabaseSync) {
       credentials: false,
     })
   );
+  // Backups can be larger than normal requests
+  app.use('/api/account/restore', express.json({ limit: '10mb' }));
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {

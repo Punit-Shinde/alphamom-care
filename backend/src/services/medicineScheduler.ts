@@ -5,6 +5,7 @@ import {
   diffDays,
   formatDateOnly,
   getDayOfWeek,
+  getNowIstTime,
   getTodayIstDate,
   parseDateOnly,
   toIstIsoTimestamp,
@@ -160,15 +161,15 @@ export function generateScheduledOccurrences(
     let cursorMs = new Date(toIstIsoTimestamp(input.startDate, firstTime)).getTime();
     const minMs = new Date(toIstIsoTimestamp(effectiveStart, '00:00')).getTime();
     const maxMs = new Date(toIstIsoTimestamp(effectiveEnd, '23:59')).getTime();
-    let safety = 0;
-    while (cursorMs <= maxMs && safety < 1000) {
-      safety += 1;
-      if (cursorMs >= minMs) {
-        const ist = new Date(cursorMs + 5.5 * 3600 * 1000);
-        const dStr = formatDateOnly(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())));
-        const tStr = `${String(ist.getUTCHours()).padStart(2, '0')}:${String(ist.getUTCMinutes()).padStart(2, '0')}`;
-        occurrences.push({ scheduledDate: dStr, scheduledTime: tStr, scheduledAt: toIstIsoTimestamp(dStr, tStr) });
-      }
+    // Jump straight to the first step at or after minMs so old start dates do not burn the safety cap
+    if (cursorMs < minMs) {
+      cursorMs += Math.ceil((minMs - cursorMs) / stepMs) * stepMs;
+    }
+    while (cursorMs <= maxMs && occurrences.length < 5000) {
+      const ist = new Date(cursorMs + 5.5 * 3600 * 1000);
+      const dStr = formatDateOnly(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())));
+      const tStr = `${String(ist.getUTCHours()).padStart(2, '0')}:${String(ist.getUTCMinutes()).padStart(2, '0')}`;
+      occurrences.push({ scheduledDate: dStr, scheduledTime: tStr, scheduledAt: toIstIsoTimestamp(dStr, tStr) });
       cursorMs += stepMs;
     }
     return occurrences;
@@ -256,6 +257,41 @@ export function generateScheduledOccurrences(
   return occurrences;
 }
 
+export const DOSE_HORIZON_DAYS = 60;
+const DOSE_TOP_UP_THRESHOLD_DAYS = 30;
+
+function readScheduleInput(med: Record<string, unknown>): MedicineScheduleInput {
+  return {
+    startDate: String(med.start_date),
+    endDate: String(med.end_date),
+    frequencyType: String(med.frequency_type) as FrequencyType,
+    frequencyConfig: JSON.parse(String(med.frequency_config_json || '{}')) as FrequencyConfig,
+    reminderTimes: JSON.parse(String(med.reminder_times_json || '[]')) as string[],
+  };
+}
+
+function insertDoses(db: DatabaseSync, med: Record<string, unknown>, occurrences: ScheduledOccurrence[]): void {
+  const now = new Date().toISOString();
+  const insertStmt = db.prepare(`
+    INSERT OR IGNORE INTO medicine_doses (
+      id, medicine_id, user_id, scheduled_date, scheduled_time, scheduled_at,
+      status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+  `);
+  for (const occ of occurrences) {
+    insertStmt.run(
+      crypto.randomUUID(),
+      String(med.id),
+      String(med.user_id),
+      occ.scheduledDate,
+      occ.scheduledTime,
+      occ.scheduledAt,
+      now,
+      now
+    );
+  }
+}
+
 export function syncMedicineDoses(
   db: DatabaseSync,
   medicineId: string,
@@ -266,55 +302,56 @@ export function syncMedicineDoses(
     .get(medicineId) as Record<string, unknown> | undefined;
   if (!med) return;
 
-  // Remove future pending/snoozed doses so edits/pauses stay clean while preserving taken/skipped/missed history
+  // Remove only not-yet-due pending/snoozed doses. Doses whose time already passed keep their
+  // row (and id), so reminders that already went out are not sent again after an edit.
+  const today = getTodayIstDate();
+  const nowTime = getNowIstTime();
   db.prepare(
     `DELETE FROM medicine_doses
      WHERE medicine_id = ?
        AND scheduled_date >= ?
-       AND status IN ('pending', 'snoozed')`
-  ).run(medicineId, fromDate);
-
-  // Also cancel future queued medicine notifications for this medicine
-  db.prepare(
-    `DELETE FROM notification_logs
-     WHERE ref_id = ?
-       AND category = 'medicine'
-       AND status = 'queued'`
-  ).run(medicineId);
+       AND status IN ('pending', 'snoozed')
+       AND (scheduled_date > ? OR scheduled_time > ?)`
+  ).run(medicineId, fromDate, today, nowTime);
 
   if (med.status !== 'active') {
     return;
   }
 
-  const input: MedicineScheduleInput = {
-    startDate: String(med.start_date),
-    endDate: String(med.end_date),
-    frequencyType: String(med.frequency_type) as FrequencyType,
-    frequencyConfig: JSON.parse(String(med.frequency_config_json || '{}')) as FrequencyConfig,
-    reminderTimes: JSON.parse(String(med.reminder_times_json || '[]')) as string[],
-  };
+  const occurrences = generateScheduledOccurrences(readScheduleInput(med), fromDate, DOSE_HORIZON_DAYS);
+  insertDoses(db, med, occurrences);
+}
 
-  const occurrences = generateScheduledOccurrences(input, fromDate, 60);
-  const now = new Date().toISOString();
-  const insertStmt = db.prepare(`
-    INSERT OR IGNORE INTO medicine_doses (
-      id, medicine_id, user_id, scheduled_date, scheduled_time, scheduled_at,
-      status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-  `);
+/**
+ * Keeps a rolling dose horizon for active medicines. Called from the notification tick so long
+ * courses keep generating doses past the initial sync window.
+ */
+export function topUpMedicineDoses(db: DatabaseSync, today = getTodayIstDate()): number {
+  const threshold = addDays(today, DOSE_TOP_UP_THRESHOLD_DAYS);
+  const meds = db
+    .prepare(
+      `SELECT m.*, (SELECT MAX(d.scheduled_date) FROM medicine_doses d WHERE d.medicine_id = m.id) AS last_dose_date
+       FROM medicines m
+       WHERE m.status = 'active' AND m.end_date >= ?`
+    )
+    .all(today) as Array<Record<string, unknown>>;
 
-  for (const occ of occurrences) {
-    insertStmt.run(
-      crypto.randomUUID(),
-      medicineId,
-      String(med.user_id),
-      occ.scheduledDate,
-      occ.scheduledTime,
-      occ.scheduledAt,
-      now,
-      now
-    );
+  let toppedUp = 0;
+  for (const med of meds) {
+    const last = med.last_dose_date ? String(med.last_dose_date) : null;
+    if (last && last >= threshold) continue;
+    if (last && last >= String(med.end_date)) continue;
+    const candidate = last ? addDays(last, 1) : today;
+    const from = candidate > today ? candidate : today;
+    try {
+      const occurrences = generateScheduledOccurrences(readScheduleInput(med), from, DOSE_HORIZON_DAYS);
+      insertDoses(db, med, occurrences);
+      toppedUp += 1;
+    } catch (err) {
+      console.error('[Dose top-up]', String(med.id), err);
+    }
   }
+  return toppedUp;
 }
 
 export function formatFoodInstructionLabel(instruction: FoodInstruction): string {

@@ -1,6 +1,9 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { handleOfflineRequest } from '../offline/offlineApi';
+import { ApiError } from './errors';
+
+export { ApiError, isAuthError } from './errors';
 
 const TOKEN_KEY = 'alphamom_auth_token';
 const LANG_KEY = 'alphamom_language';
@@ -8,6 +11,8 @@ const API_URL_KEY = 'alphamom_api_url';
 const APP_MODE_KEY = 'alphamom_app_mode';
 
 export type AppMode = 'offline' | 'server';
+
+
 
 export async function getAppMode(): Promise<AppMode> {
   const custom = await getStoredValue(APP_MODE_KEY);
@@ -146,9 +151,9 @@ export async function apiRequest<T = any>(
     });
   } catch (err: any) {
     if (err?.name === 'AbortError') {
-      throw new Error('Request timed out. Please check your connection or switch to Offline Mode.');
+      throw new ApiError('Request timed out. Please check your connection or switch to Offline Mode.', 0);
     }
-    throw err;
+    throw new ApiError(err?.message || 'Network request failed', 0);
   } finally {
     clearTimeout(timer);
   }
@@ -162,7 +167,7 @@ export async function apiRequest<T = any>(
   }
 
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
   }
 
   return data as T;

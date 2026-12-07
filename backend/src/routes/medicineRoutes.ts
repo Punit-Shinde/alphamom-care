@@ -147,9 +147,7 @@ export function createMedicineRouter(db: DatabaseSync) {
       syncMedicineDoses(db, id, p.startDate);
 
       const created = db.prepare('SELECT * FROM medicines WHERE id = ?').get(id) as Record<string, unknown>;
-      const upcomingDoses = db
-        .prepare('SELECT * FROM medicine_doses WHERE medicine_id = ? ORDER BY scheduled_date ASC, scheduled_time ASC LIMIT 20')
-        .all(id);
+      const upcomingDoses = getUpcomingDoses(db, id);
 
       return res.status(201).json({
         medicine: formatMedicineRow(created),
@@ -223,7 +221,7 @@ export function createMedicineRouter(db: DatabaseSync) {
       syncMedicineDoses(db, String(req.params.id), syncFrom);
 
       const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
-      return res.json({ medicine: formatMedicineRow(updated) });
+      return res.json({ medicine: formatMedicineRow(updated), upcomingDoses: getUpcomingDoses(db, String(req.params.id)) });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update medicine' });
     }
@@ -251,7 +249,7 @@ export function createMedicineRouter(db: DatabaseSync) {
     syncMedicineDoses(db, String(req.params.id), fromDate);
 
     const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
-    return res.json({ medicine: formatMedicineRow(updated) });
+    return res.json({ medicine: formatMedicineRow(updated), upcomingDoses: getUpcomingDoses(db, String(req.params.id)) });
   });
 
   router.post('/medicines/:id/discontinue', (req: AuthenticatedRequest, res) => {
@@ -618,4 +616,15 @@ function formatDoseRow(row: Record<string, unknown>) {
     notes: String(row.notes || ''),
     medicineStatus: String(row.medicine_status || 'active'),
   };
+}
+
+/** Next pending doses of a medicine (raw rows), used by the app to schedule on-device reminders. */
+function getUpcomingDoses(db: DatabaseSync, medicineId: string) {
+  return db
+    .prepare(
+      `SELECT * FROM medicine_doses
+       WHERE medicine_id = ? AND status = 'pending' AND scheduled_date >= ?
+       ORDER BY scheduled_date ASC, scheduled_time ASC LIMIT 20`
+    )
+    .all(medicineId, getTodayIstDate());
 }

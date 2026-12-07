@@ -12,6 +12,7 @@ import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   AlphaMomLoader,
   Card,
+  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   FormModal,
@@ -547,7 +548,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
         {visibleMonthCycles.length > 0 ? (
           <View style={styles.calEditBar}>
-            {visibleMonthCycles.map((vc: any) => (
+            <CollapsibleList items={visibleMonthCycles} limit={3} renderItem={(vc: any) => (
               <View key={vc.id} style={styles.calEditRow}>
                 <Text style={styles.calEditText}>
                   {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : t(lang, 'endDateNotSet')}
@@ -558,7 +559,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                   </Text>
                 </TouchableOpacity>
               </View>
-            ))}
+            )} />
           </View>
         ) : (
           <Text style={styles.calTapHint}>{t(lang, 'calTapHint')}</Text>
@@ -705,7 +706,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               </TouchableOpacity>
             </View>
             <View style={styles.overviewGrid}>
-              <View style={[styles.overviewBox, { backgroundColor: '#FDECEF' }]}>
+              <View style={[styles.overviewBox, { backgroundColor: '#FEF4F6' }]}>
                 <Ionicons name="water" size={18} color={COLORS.pinkDeep} />
                 <Text style={styles.overviewVal}>{fertility?.profile?.avgCycleLength || 28} {t(lang, 'daysShort')}</Text>
                 <Text style={styles.overviewLbl}>{t(lang, 'avgCycleShort')}</Text>
@@ -764,7 +765,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                     {formatDate(fertility.estimates.estimatedFertileWindowEnd)}
                   </Text>
                 </View>
-                <View style={[styles.windowTile, { backgroundColor: '#FDECEF' }]}>
+                <View style={[styles.windowTile, { backgroundColor: '#FEF4F6' }]}>
                   <Ionicons name="calendar-clear-outline" size={18} color={COLORS.pinkDeep} />
                   <Text style={styles.windowLabel}>{t(lang, 'expectedNextPeriod')}</Text>
                   <Text style={styles.windowDate}>{formatDate(fertility.estimates.expectedNextPeriodDate)}</Text>

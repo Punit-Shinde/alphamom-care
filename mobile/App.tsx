@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Dimensions,
   Image,
   Modal,
   Platform,
@@ -28,6 +29,7 @@ import { PaperProvider } from 'react-native-paper';
 import {
   apiRequest,
   clearAuthToken,
+  isAuthError,
   getAuthToken,
   getStoredLanguage,
   setStoredLanguage,
@@ -55,6 +57,7 @@ import {
   triggerWebOrFallbackToast,
 } from './src/services/localNotifications';
 import { COLORS, FONT_FAMILY, PAPER_THEME, SHADOWS } from './src/theme';
+
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -88,8 +91,11 @@ export default function App() {
               setLang(res.user.language);
               await setStoredLanguage(res.user.language);
             }
-          } catch {
-            await clearAuthToken();
+          } catch (err) {
+            // Only a rejected token ends the session; a network error or timeout keeps it
+            if (isAuthError(err)) {
+              await clearAuthToken();
+            }
           }
         }
       } finally {
@@ -170,7 +176,7 @@ export default function App() {
           <LanguageContext.Provider value={lang}>
           {booting || (!fontsLoaded && !fontError) ? (
             <View style={styles.center}>
-              <AlphaMomLoader label="AlphaMom Care" subtitle="Care for Every Little Beginning." />
+              <AlphaMomLoader label="AlphaMom Care" showText={false} />
             </View>
           ) : !user ? (
             <>
@@ -247,12 +253,13 @@ function MainAppShell({
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
-  const slideAnim = useRef(new Animated.Value(400)).current;
+  const drawerWidth = Dimensions.get('window').width;
+  const slideAnim = useRef(new Animated.Value(drawerWidth)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (drawerOpen) {
-      slideAnim.setValue(400);
+      slideAnim.setValue(drawerWidth);
       fadeAnim.setValue(0);
       Animated.parallel([
         Animated.timing(slideAnim, {
@@ -267,12 +274,12 @@ function MainAppShell({
         }),
       ]).start();
     }
-  }, [drawerOpen, slideAnim, fadeAnim]);
+  }, [drawerOpen, slideAnim, fadeAnim, drawerWidth]);
 
   const closeDrawer = () => {
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: 400,
+        toValue: drawerWidth,
         duration: 200,
         useNativeDriver: true,
       }),
@@ -451,7 +458,6 @@ function MainAppShell({
         onRequestClose={closeDrawer}
       >
         <Animated.View style={[styles.drawerOverlay, { opacity: fadeAnim }]}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={closeDrawer} />
           <Animated.View
             style={[
               styles.drawerSheet,
@@ -481,7 +487,10 @@ function MainAppShell({
 
             <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
               {notifications.length === 0 ? (
-                <Text style={styles.drawerEmpty}>{t(lang, 'noNotificationsYet')}</Text>
+                <View style={styles.drawerEmptyWrap}>
+                  <Image source={ILLUSTRATIONS.heroMotherBaby} style={styles.drawerEmptyIllus} resizeMode="cover" />
+                  <Text style={styles.drawerEmpty}>{t(lang, 'noNotificationsYet')}</Text>
+                </View>
               ) : (
                 notifications.map((n) => {
                   const isUnread = n.status !== 'read';
@@ -496,18 +505,21 @@ function MainAppShell({
                       }}
                       style={[styles.drawerItem, isUnread && styles.drawerItemUnread]}
                     >
-                      <View style={styles.drawerItemTop}>
-                        <PillBadge
-                          label={catLabel}
-                          tone={rawCat === 'MEDICINE' ? 'teal' : rawCat === 'VACCINATION' ? 'peach' : 'pink'}
-                        />
-                        <Text style={styles.drawerTime}>
-                          {n.created_at ? formatDateTime(String(n.created_at)) : ''}
-                        </Text>
+                      <Image source={notificationIllustration(n.category)} style={styles.drawerItemIllus} resizeMode="cover" />
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.drawerItemTop}>
+                          <PillBadge
+                            label={catLabel}
+                            tone={rawCat === 'MEDICINE' ? 'teal' : rawCat === 'VACCINATION' ? 'peach' : 'pink'}
+                          />
+                          <Text style={styles.drawerTime}>
+                            {n.created_at ? formatDateTime(String(n.created_at)) : ''}
+                          </Text>
+                        </View>
+                        <Text style={styles.drawerItemTitle}>{locN.title}</Text>
+                        <Text style={styles.drawerItemBody}>{locN.body}</Text>
+                        {isUnread ? <Text style={styles.unreadHint}>{t(lang, 'tapToMarkRead')}</Text> : null}
                       </View>
-                      <Text style={styles.drawerItemTitle}>{locN.title}</Text>
-                      <Text style={styles.drawerItemBody}>{locN.body}</Text>
-                      {isUnread ? <Text style={styles.unreadHint}>{t(lang, 'tapToMarkRead')}</Text> : null}
                     </TouchableOpacity>
                   );
                 })
@@ -608,12 +620,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   drawerSheet: {
-    width: '86%',
-    maxWidth: 380,
+    flex: 1,
+    width: '100%',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
-    borderTopLeftRadius: 20,
-    borderBottomLeftRadius: 20,
   },
   drawerHeader: {
     flexDirection: 'row',
@@ -634,8 +644,13 @@ const styles = StyleSheet.create({
   },
   markAllText: { fontSize: 11.5, fontWeight: '700', color: COLORS.deepTeal },
   drawerCloseBtn: { padding: 6 },
-  drawerEmpty: { textAlign: 'center', color: COLORS.inkMuted, marginTop: 32, fontSize: 14 },
+  drawerEmpty: { textAlign: 'center', color: COLORS.inkMuted, marginTop: 14, fontSize: 14 },
+  drawerEmptyWrap: { alignItems: 'center', marginTop: 40 },
+  drawerEmptyIllus: { width: 140, height: 140, borderRadius: 70, backgroundColor: COLORS.softAqua },
+  drawerItemIllus: { width: 52, height: 52, borderRadius: 14, backgroundColor: COLORS.softAqua },
   drawerItem: {
+    flexDirection: 'row',
+    gap: 12,
     backgroundColor: COLORS.cream,
     borderRadius: 14,
     padding: 12,
@@ -673,7 +688,7 @@ const styles = StyleSheet.create({
   drawerPharmacyTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 14.5, color: COLORS.deepTeal },
   drawerPharmacySub: { fontFamily: FONT_FAMILY.regular, fontSize: 11.5, color: COLORS.inkMuted, marginTop: 1 },
   liveBanner: {
-    backgroundColor: '#E1F5F2',
+    backgroundColor: '#EEF8F6',
     borderBottomWidth: 1,
     borderBottomColor: '#B7E4DF',
     paddingHorizontal: 14,
@@ -686,3 +701,24 @@ const styles = StyleSheet.create({
   liveBannerBody: { fontSize: 12, color: '#1E343B', marginTop: 2 },
   liveClose: { backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });
+
+/** Picks the illustration shown beside a notification, by its category. */
+function notificationIllustration(category?: string) {
+  switch (String(category || '').toLowerCase()) {
+    case 'medicine':
+      return ILLUSTRATIONS.medicine;
+    case 'vaccination':
+      return ILLUSTRATIONS.childCare;
+    case 'appointment':
+      return ILLUSTRATIONS.doctorAvatar;
+    case 'family':
+      return ILLUSTRATIONS.familyCare;
+    case 'pregnancy':
+      return ILLUSTRATIONS.pregnancy;
+    case 'fertility':
+    case 'period':
+      return ILLUSTRATIONS.period;
+    default:
+      return ILLUSTRATIONS.heroMotherBaby;
+  }
+}

@@ -13,6 +13,7 @@ import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
+  CollapsibleList,
   ILLUSTRATIONS,
   InfoNotice,
   PillBadge,
@@ -206,7 +207,7 @@ export function DashboardScreen({
       <View style={styles.moduleRow}>
         <TouchableOpacity
           activeOpacity={0.86}
-          style={[styles.moduleTile, { backgroundColor: '#FDECEF', borderColor: '#F5C7D0' }]}
+          style={[styles.moduleTile, { backgroundColor: '#FEF4F6', borderColor: '#F5C7D0' }]}
           onPress={() => onNavigateTab('pregnancy')}
         >
           <Image source={ILLUSTRATIONS.pregnancy} style={styles.tileIllus} resizeMode="cover" />
@@ -230,7 +231,7 @@ export function DashboardScreen({
 
         <TouchableOpacity
           activeOpacity={0.86}
-          style={[styles.moduleTile, { backgroundColor: '#FFF1E6', borderColor: COLORS.peach }]}
+          style={[styles.moduleTile, { backgroundColor: '#FFF7F0', borderColor: COLORS.peach }]}
           onPress={() => onNavigateTab('children')}
         >
           <Image source={ILLUSTRATIONS.childCare} style={styles.tileIllus} resizeMode="cover" />
@@ -326,7 +327,7 @@ export function DashboardScreen({
         {(data?.todaysMedicines || []).length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
-          data.todaysMedicines.map((d: any) => (
+          <CollapsibleList items={data.todaysMedicines} limit={3} renderItem={(d: any) => (
             <View key={d.id} style={styles.doseRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.doseTitle}>
@@ -350,7 +351,7 @@ export function DashboardScreen({
                 </View>
               ) : null}
             </View>
-          ))
+          )} />
         )}
       </Card>
 
@@ -366,7 +367,7 @@ export function DashboardScreen({
         {(data?.upcomingVaccinations || []).length === 0 ? (
           <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
         ) : (
-          data.upcomingVaccinations.map((v: any) => (
+          <CollapsibleList items={data.upcomingVaccinations} limit={3} renderItem={(v: any) => (
             <View key={v.id} style={styles.vaxItem}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.doseTitle}>{v.vaccineName} ({v.childName})</Text>
@@ -379,7 +380,7 @@ export function DashboardScreen({
                 tone={v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
               />
             </View>
-          ))
+          )} />
         )}
       </Card>
 
@@ -409,12 +410,12 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.cream },
   content: { padding: 16, paddingBottom: 32 },
   heroCard: {
-    backgroundColor: '#FFF5F8',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.lg,
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: COLORS.lightPink,
+    borderColor: COLORS.border,
     ...SHADOWS.z12,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../constants/disclaimer.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import { buildPortableBackup, restorePortableBackup } from '../services/backupPortable.js';
 import {
   createRateLimiter,
   decryptJson,
@@ -85,7 +86,7 @@ export function createAuthRouter(db: DatabaseSync) {
          VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
       ).run(sessionId, mHash, hash, salt, parsed.purpose, expiresAt, now.toISOString());
 
-      // Pluggable SMS provider hook: in local/offline mode without SMS gateway keys, devOtp is returned cleanly when EXPOSE_DEV_OTP != 'false'
+      // Pluggable SMS provider hook: in local/offline mode without SMS gateway keys, devOtp is returned only when EXPOSE_DEV_OTP=true
       if (config.smsProvider === 'console') {
         console.log(`[AlphaMom Care OTP] Mobile ${maskMobile(normalized)} -> OTP: ${otp}`);
       }
@@ -252,19 +253,10 @@ export function createAuthRouter(db: DatabaseSync) {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(uid) as Record<string, unknown>;
     const backup = {
       exportedAt: new Date().toISOString(),
-      schemaVersion: '1.0',
+      schemaVersion: '2.0',
+      format: 'portable',
       user: formatUser(user),
-      fertilityProfile: db.prepare('SELECT * FROM fertility_profiles WHERE user_id = ?').get(uid),
-      periodCycles: db.prepare('SELECT * FROM period_cycles WHERE user_id = ?').all(uid),
-      ivfCycles: db.prepare('SELECT * FROM ivf_cycles WHERE user_id = ?').all(uid),
-      iuiCycles: db.prepare('SELECT * FROM iui_cycles WHERE user_id = ?').all(uid),
-      pregnancies: db.prepare('SELECT * FROM pregnancies WHERE user_id = ?').all(uid),
-      medicines: db.prepare('SELECT * FROM medicines WHERE user_id = ?').all(uid),
-      medicineDoses: db.prepare('SELECT * FROM medicine_doses WHERE user_id = ?').all(uid),
-      children: db.prepare('SELECT * FROM children WHERE user_id = ?').all(uid),
-      vaccineRecords: db.prepare('SELECT * FROM vaccine_records WHERE user_id = ?').all(uid),
-      growthRecords: db.prepare('SELECT * FROM growth_records WHERE user_id = ?').all(uid),
-      appointments: db.prepare('SELECT * FROM appointments WHERE user_id = ?').all(uid),
+      ...buildPortableBackup(db, uid),
     };
     return res.json(backup);
   });
@@ -275,55 +267,7 @@ export function createAuthRouter(db: DatabaseSync) {
       if (!b || typeof b !== 'object' || !b.schemaVersion) {
         return res.status(400).json({ error: 'Invalid backup JSON format.' });
       }
-      const uid = req.userId!;
-      const now = new Date().toISOString();
-      let restoredCounts = { periodCycles: 0, appointments: 0, children: 0, medicines: 0 };
-
-      if (Array.isArray(b.periodCycles)) {
-        const stmt = db.prepare(
-          `INSERT OR IGNORE INTO period_cycles (id, user_id, start_date, end_date, cycle_length, is_irregular, notes_encrypted, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
-        for (const c of b.periodCycles) {
-          if (!c?.start_date) continue;
-          const info = stmt.run(c.id || crypto.randomUUID(), uid, String(c.start_date), c.end_date ?? null, c.cycle_length ?? null, c.is_irregular ? 1 : 0, c.notes_encrypted ?? null, c.created_at || now, now);
-          restoredCounts.periodCycles += Number(info.changes);
-        }
-      }
-      if (Array.isArray(b.children)) {
-        const stmt = db.prepare(
-          `INSERT OR IGNORE INTO children (id, user_id, name, dob, gender, birth_weight_kg, birth_height_cm, blood_group, pediatrician_name, hospital_name, medical_history_encrypted, is_je_endemic_district, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
-        for (const ch of b.children) {
-          if (!ch?.name || !ch?.dob) continue;
-          const info = stmt.run(ch.id || crypto.randomUUID(), uid, String(ch.name), String(ch.dob), String(ch.gender || ''), ch.birth_weight_kg ?? null, ch.birth_height_cm ?? null, String(ch.blood_group || ''), String(ch.pediatrician_name || ''), String(ch.hospital_name || ''), ch.medical_history_encrypted ?? null, ch.is_je_endemic_district ? 1 : 0, ch.created_at || now, now);
-          restoredCounts.children += Number(info.changes);
-        }
-      }
-      if (Array.isArray(b.medicines)) {
-        const stmt = db.prepare(
-          `INSERT OR IGNORE INTO medicines (id, user_id, medicine_name, brand_name, category, strength, form, custom_form, quantity_value, quantity_unit, start_date, end_date, food_instruction, frequency_type, frequency_config_json, reminder_times_json, doctor_name, notes_encrypted, status, journey_context, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
-        for (const m of b.medicines) {
-          if (!m?.medicine_name || !m?.start_date || !m?.end_date) continue;
-          const info = stmt.run(m.id || crypto.randomUUID(), uid, String(m.medicine_name), String(m.brand_name || ''), String(m.category || ''), String(m.strength || ''), String(m.form || 'Tablet'), String(m.custom_form || ''), String(m.quantity_value || '1'), String(m.quantity_unit || 'Tablet'), String(m.start_date), String(m.end_date), String(m.food_instruction || 'no_instruction'), String(m.frequency_type || 'once_daily'), String(m.frequency_config_json || '{}'), String(m.reminder_times_json || '["08:00"]'), String(m.doctor_name || ''), m.notes_encrypted ?? null, String(m.status || 'active'), String(m.journey_context || 'general'), m.created_at || now, now);
-          restoredCounts.medicines += Number(info.changes);
-        }
-      }
-      if (Array.isArray(b.appointments)) {
-        const stmt = db.prepare(
-          `INSERT OR IGNORE INTO appointments (id, user_id, child_id, appointment_type, doctor_name, clinic_or_hospital, appointment_date, appointment_time, purpose, notes_encrypted, reminder_offsets_json, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
-        for (const a of b.appointments) {
-          if (!a?.doctor_name || !a?.appointment_date) continue;
-          const info = stmt.run(a.id || crypto.randomUUID(), uid, a.child_id ?? null, String(a.appointment_type || 'Other Doctor Appointments'), String(a.doctor_name), String(a.clinic_or_hospital || ''), String(a.appointment_date), String(a.appointment_time || '10:00'), String(a.purpose || ''), a.notes_encrypted ?? null, String(a.reminder_offsets_json || '[5,4,3,0]'), String(a.status || 'scheduled'), a.created_at || now, now);
-          restoredCounts.appointments += Number(info.changes);
-        }
-      }
-
+      const restoredCounts = restorePortableBackup(db, req.userId!, b);
       return res.json({ ok: true, restoredCounts });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Restore failed' });

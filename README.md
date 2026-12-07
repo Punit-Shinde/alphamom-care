@@ -26,7 +26,7 @@ AlphaMom Care is a mobile application and secure healthcare management backend d
 
 ## External Service Dependencies & Configuration
 
-- **SMS OTP Gateway:** Set `SMS_PROVIDER` and gateway credentials (e.g., MSG91 / Twilio) in `backend/.env`. When running locally without an external SMS gateway, `EXPOSE_DEV_OTP=true` (default in dev) logs and returns the 6-digit test OTP cleanly in the UI so all registration/login flows work end-to-end. Set `EXPOSE_DEV_OTP=false` in production.
+- **SMS OTP Gateway:** Set `SMS_PROVIDER` and gateway credentials (e.g., MSG91 / Twilio) in `backend/.env`. When running locally without an external SMS gateway, set `EXPOSE_DEV_OTP=true` in `backend/.env` to log and return the 6-digit test OTP in the UI so registration/login flows work end-to-end. It is off by default and refused when `NODE_ENV=production`, which also requires `JWT_SECRET`, `ENCRYPTION_KEY` and `OTP_PEPPER`.
 - **Push & Local Notifications:** Local scheduled notifications run natively via `expo-notifications` on Android/iOS (and Web Notification API / in-app alert banner on web). For remote push when the app is closed, configure EAS/FCM/APNs credentials in `mobile/app.json`.
 - **Encryption & Auth Secrets:** Set `JWT_SECRET`, `ENCRYPTION_KEY`, and `OTP_PEPPER` in `backend/.env` before production deployment.
 
@@ -41,7 +41,7 @@ cd backend
 npm install
 npm run build
 npm test        # Runs automated tests covering all 15 core requirements
-npm run dev     # Starts API on http://localhost:4000
+npm run dev     # Starts API on http://localhost:4500
 ```
 
 ### 2. Mobile App (Expo – Android / iOS / Web)

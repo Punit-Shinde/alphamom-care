@@ -130,15 +130,15 @@ export function generateScheduledOccurrences(
     let cursorMs = new Date(toIstIsoTimestamp(input.startDate, firstTime)).getTime();
     const minMs = new Date(toIstIsoTimestamp(effectiveStart, '00:00')).getTime();
     const maxMs = new Date(toIstIsoTimestamp(effectiveEnd, '23:59')).getTime();
-    let safety = 0;
-    while (cursorMs <= maxMs && safety < 1000) {
-      safety += 1;
-      if (cursorMs >= minMs) {
-        const ist = new Date(cursorMs + 5.5 * 3600 * 1000);
-        const dStr = formatDateOnly(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())));
-        const tStr = `${String(ist.getUTCHours()).padStart(2, '0')}:${String(ist.getUTCMinutes()).padStart(2, '0')}`;
-        occurrences.push({ scheduledDate: dStr, scheduledTime: tStr, scheduledAt: toIstIsoTimestamp(dStr, tStr) });
-      }
+    // Jump straight to the first step at or after minMs so old start dates do not burn the safety cap
+    if (cursorMs < minMs) {
+      cursorMs += Math.ceil((minMs - cursorMs) / stepMs) * stepMs;
+    }
+    while (cursorMs <= maxMs && occurrences.length < 5000) {
+      const ist = new Date(cursorMs + 5.5 * 3600 * 1000);
+      const dStr = formatDateOnly(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())));
+      const tStr = `${String(ist.getUTCHours()).padStart(2, '0')}:${String(ist.getUTCMinutes()).padStart(2, '0')}`;
+      occurrences.push({ scheduledDate: dStr, scheduledTime: tStr, scheduledAt: toIstIsoTimestamp(dStr, tStr) });
       cursorMs += stepMs;
     }
     return occurrences;

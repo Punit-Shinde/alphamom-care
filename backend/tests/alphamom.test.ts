@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { config } from '../src/config.js';
 import { createDatabase } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import {
@@ -8,12 +9,16 @@ import {
   generateScheduledOccurrences,
 } from '../src/services/medicineScheduler.js';
 import { runNotificationTick } from '../src/services/notificationEngine.js';
+import { addDays, getTodayIstDate } from '../src/services/dateUtils.js';
 import {
   buildIuiTimeline,
   buildIvfTimeline,
   calculateFertilityEstimates,
   calculatePregnancyProgress,
 } from '../src/services/pregnancyEngine.js';
+
+// Tests log in through the dev OTP path, which is opt-in.
+config.exposeDevOtp = true;
 
 async function startTestServer() {
   const db = createDatabase(':memory:');
@@ -169,6 +174,7 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     const { token, user } = await registerUser(baseUrl, '9876543210', 'Priya Deshmukh');
 
     // Create medicine starting today
+    const today = getTodayIstDate();
     const medRes = await api(baseUrl, '/medicines', {
       method: 'POST',
       token,
@@ -178,8 +184,8 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
         form: 'Tablet',
         quantityValue: '1',
         quantityUnit: 'Tablet',
-        startDate: '2026-12-01',
-        endDate: '2026-12-10',
+        startDate: today,
+        endDate: addDays(today, 9),
         foodInstruction: 'after_food',
         frequencyType: 'twice_daily',
         reminderTimes: ['08:00', '20:00'],
@@ -190,18 +196,18 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     const medId = medRes.data.medicine.id;
 
     // Trigger notification tick at 08:40 IST (triggers 08:00 reminder + 30+ min unconfirmed follow-up)
-    const tick = runNotificationTick(db, '2026-12-01', '08:40');
+    const tick = runNotificationTick(db, today, '08:40');
     assert.ok(tick.queuedMedicines >= 1);
     assert.ok(tick.followUpAlerts >= 1);
 
     const notifs = await api(baseUrl, '/notifications', { token });
-    const medNotif = notifs.data.notifications.find((n: any) => n.ref_id === medId);
+    const medNotif = notifs.data.notifications.find((n: any) => n.ref_id === medId && n.dedupe_key.endsWith(':due'));
     assert.ok(medNotif);
     assert.ok(medNotif.body.includes('After Food'));
     assert.ok(medNotif.body.includes('1 Tablet'));
 
     // Check today's doses and test Taken, Snooze, Skip, Missed
-    const todayRes = await api(baseUrl, '/medicines/doses/today?date=2026-12-01', { token });
+    const todayRes = await api(baseUrl, `/medicines/doses/today?date=${today}`, { token });
     assert.equal(todayRes.data.doses.length, 2);
     const [dose1, dose2] = todayRes.data.doses;
 
@@ -416,5 +422,149 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     assert.equal(delAcc.status, 200);
     const profileAfter = await api(baseUrl, '/account/profile', { token });
     assert.equal(profileAfter.status, 401);
+  });
+  it('Review fixes: interval doses after old start, rolling top-up, snooze re-reminder, edit keeps sent doses', async () => {
+    const today = getTodayIstDate();
+    const occ = generateScheduledOccurrences(
+      {
+        startDate: addDays(today, -50),
+        endDate: addDays(today, 30),
+        frequencyType: 'custom_interval_based',
+        frequencyConfig: { intervalHours: 1 },
+        reminderTimes: ['08:00'],
+      },
+      today,
+      2
+    );
+    assert.ok(occ.length >= 48);
+    assert.equal(occ[0].scheduledDate, today);
+
+    const { token } = await registerUser(baseUrl, '9876500001', 'Asha Rao');
+    const medRes = await api(baseUrl, '/medicines', {
+      method: 'POST',
+      token,
+      body: {
+        medicineName: 'Iron',
+        strength: '100 mg',
+        form: 'Tablet',
+        quantityValue: '1',
+        quantityUnit: 'Tablet',
+        startDate: today,
+        endDate: addDays(today, 200),
+        foodInstruction: 'after_food',
+        frequencyType: 'once_daily',
+        reminderTimes: ['00:00'],
+      },
+    });
+    assert.equal(medRes.status, 201);
+    const medId = medRes.data.medicine.id;
+
+    // Rolling horizon: drop doses beyond 10 days, the tick tops them up again
+    db.prepare('DELETE FROM medicine_doses WHERE medicine_id = ? AND scheduled_date > ?').run(medId, addDays(today, 10));
+    runNotificationTick(db, today, '00:05');
+    const last = db.prepare('SELECT MAX(scheduled_date) AS d FROM medicine_doses WHERE medicine_id = ?').get(medId) as { d: string };
+    assert.ok(last.d > addDays(today, 30));
+
+    const dose = db
+      .prepare('SELECT id FROM medicine_doses WHERE medicine_id = ? AND scheduled_date = ?')
+      .get(medId, today) as { id: string };
+
+    // Editing must not re-create (and re-send) today's dose that already went out
+    await api(baseUrl, `/medicines/${medId}`, { method: 'PUT', token, body: { doctorName: 'Dr. New' } });
+    const sameDose = db
+      .prepare('SELECT id FROM medicine_doses WHERE medicine_id = ? AND scheduled_date = ?')
+      .get(medId, today) as { id: string };
+    assert.equal(sameDose.id, dose.id);
+
+    // Snooze: once snooze_until passes, a second reminder is sent
+    const past = new Date(Date.now() - 60_000).toISOString();
+    db.prepare(`UPDATE medicine_doses SET status = 'snoozed', snooze_until = ? WHERE id = ?`).run(past, dose.id);
+    const tick = runNotificationTick(db, today, '00:20');
+    assert.equal(tick.queuedMedicines, 1);
+  });
+
+  it('Review fixes: appointment child ownership, delete scoping, cross-format restore', async () => {
+    const victim = await registerUser(baseUrl, '9876500002', 'Victim');
+    const attacker = await registerUser(baseUrl, '9876500003', 'Attacker');
+    const child = await api(baseUrl, '/children', {
+      method: 'POST',
+      token: victim.token,
+      body: { name: 'Kid', dob: '2025-01-01', gender: 'female', isJeEndemicDistrict: false },
+    });
+    const childId = child.data.child?.id ?? child.data.id;
+    assert.ok(childId);
+
+    const apptBody = {
+      appointmentType: 'Gynecologist',
+      doctorName: 'Meera',
+      appointmentDate: addDays(getTodayIstDate(), 3),
+      appointmentTime: '11:00',
+      childId,
+    };
+    const bad = await api(baseUrl, '/appointments', { method: 'POST', token: attacker.token, body: apptBody });
+    assert.equal(bad.status, 400);
+
+    const good = await api(baseUrl, '/appointments', { method: 'POST', token: victim.token, body: apptBody });
+    assert.equal(good.status, 201);
+    runNotificationTick(db);
+    const before = db.prepare(`SELECT COUNT(*) AS c FROM notification_logs WHERE ref_id = ?`).get(good.data.appointment.id) as { c: number };
+    assert.ok(before.c > 0);
+    const del = await api(baseUrl, `/appointments/${good.data.appointment.id}`, { method: 'DELETE', token: attacker.token });
+    assert.equal(del.status, 404);
+    const after = db.prepare(`SELECT COUNT(*) AS c FROM notification_logs WHERE ref_id = ?`).get(good.data.appointment.id) as { c: number };
+    assert.equal(after.c, before.c);
+
+    // Offline-style (camelCase, plaintext) backup restores every table and schedules doses
+    const today = getTodayIstDate();
+    const restore = await api(baseUrl, '/account/restore', {
+      method: 'POST',
+      token: attacker.token,
+      body: {
+        schemaVersion: '1.0',
+        mode: 'offline',
+        fertilityProfile: { lmpDate: '2026-11-01', avgCycleLength: 30, avgPeriodDuration: 5, irregularCycles: false },
+        periodCycles: [{ id: 'pc-1', startDate: '2026-11-01', notes: 'ok' }],
+        pregnancies: [{ id: 'pr-1', lmpDate: '2026-11-01', pregnancyStartDate: '2026-11-15', eddDate: '2027-08-08', isActive: true }],
+        ivfCycles: [{ id: 'ivf-1', startDate: '2026-10-01', follicleRecords: [{ size: '18' }] }],
+        medicines: [
+          {
+            id: 'med-1',
+            medicineName: 'Folic',
+            strength: '5 mg',
+            form: 'Tablet',
+            quantityValue: '1',
+            quantityUnit: 'Tablet',
+            startDate: today,
+            endDate: addDays(today, 20),
+            foodInstruction: 'after_food',
+            frequencyType: 'once_daily',
+            frequencyConfig: {},
+            reminderTimes: ['23:59'],
+            status: 'active',
+          },
+        ],
+        appointments: [{ id: 'ap-1', appointmentType: 'Other', doctorName: 'X', appointmentDate: today, appointmentTime: '10:00', childId }],
+        vaccineRecords: [{ id: 'vx-1', childId, sourceType: 'custom', vaccineName: 'X', recommendedDate: today }],
+      },
+    });
+    assert.equal(restore.status, 200);
+    const c = restore.data.restoredCounts;
+    assert.equal(c.fertilityProfile, 1);
+    assert.equal(c.periodCycles, 1);
+    assert.equal(c.pregnancies, 1);
+    assert.equal(c.ivfCycles, 1);
+    assert.equal(c.medicines, 1);
+    assert.equal(c.appointments, 1);
+    assert.equal(c.vaccineRecords, 0); // child belongs to another user
+    const appt = db.prepare('SELECT child_id FROM appointments WHERE id = ?').get('ap-1') as { child_id: string | null };
+    assert.equal(appt.child_id, null);
+    const doses = db.prepare('SELECT COUNT(*) AS c FROM medicine_doses WHERE medicine_id = ?').get('med-1') as { c: number };
+    assert.ok(doses.c > 0);
+
+    // Round trip: the server backup is portable and decrypted
+    const backup = await api(baseUrl, '/account/backup', { token: attacker.token });
+    assert.equal(backup.data.periodCycles[0].notes, 'ok');
+    assert.deepEqual(backup.data.ivfCycles[0].follicleRecords, [{ size: '18' }]);
+    assert.deepEqual(backup.data.medicines[0].reminderTimes, ['23:59']);
   });
 });

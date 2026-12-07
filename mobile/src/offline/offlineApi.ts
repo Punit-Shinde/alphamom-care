@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApiError } from '../api/errors';
 import {
   formatLocalizedNotification,
   type Language,
@@ -104,15 +105,51 @@ function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string, fromDat
   const med = ud.medicines.find((m) => m.id === medicineId);
   if (!med) return;
 
+  // Remove only not-yet-due pending/snoozed doses; doses whose time already passed keep their id,
+  // so reminders that already went out are not repeated after an edit.
+  const today = getTodayIstDate();
+  const nowTime = getNowIstTime();
   ud.medicineDoses = ud.medicineDoses.filter(
-    (d) => !(d.medicineId === medicineId && d.scheduledDate >= fromDate && (d.status === 'pending' || d.status === 'snoozed'))
-  );
-  ud.notifications = ud.notifications.filter(
-    (n) => !(n.ref_id === medicineId && n.category === 'medicine' && n.status === 'queued')
+    (d) =>
+      !(
+        d.medicineId === medicineId &&
+        d.scheduledDate >= fromDate &&
+        (d.status === 'pending' || d.status === 'snoozed') &&
+        (d.scheduledDate > today || d.scheduledTime > nowTime)
+      )
   );
 
   if (med.status !== 'active') return;
 
+  insertDosesLocal(ud, med, fromDate);
+}
+
+const DOSE_HORIZON_DAYS = 60;
+const DOSE_TOP_UP_THRESHOLD_DAYS = 30;
+
+/** Keeps a rolling dose horizon for active medicines so long courses never run out of doses. */
+function topUpMedicineDosesLocal(ud: OfflineUserData, today = getTodayIstDate()) {
+  const threshold = addDays(today, DOSE_TOP_UP_THRESHOLD_DAYS);
+  const lastByMed = new Map<string, string>();
+  for (const d of ud.medicineDoses) {
+    const prev = lastByMed.get(d.medicineId);
+    if (!prev || d.scheduledDate > prev) lastByMed.set(d.medicineId, d.scheduledDate);
+  }
+  for (const med of ud.medicines) {
+    if (med.status !== 'active' || !med.endDate || med.endDate < today) continue;
+    const last = lastByMed.get(med.id);
+    if (last && (last >= threshold || last >= med.endDate)) continue;
+    const candidate = last ? addDays(last, 1) : today;
+    try {
+      insertDosesLocal(ud, med, candidate > today ? candidate : today);
+    } catch {
+      // invalid schedule: skip
+    }
+  }
+}
+
+function insertDosesLocal(ud: OfflineUserData, med: any, fromDate: string) {
+  const medicineId = med.id;
   const occs = generateScheduledOccurrences(
     {
       startDate: med.startDate,
@@ -122,7 +159,7 @@ function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string, fromDat
       reminderTimes: med.reminderTimes || [],
     },
     fromDate,
-    60
+    DOSE_HORIZON_DAYS
   );
   const now = new Date().toISOString();
   const existingKeys = new Set(
@@ -148,6 +185,46 @@ function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string, fromDat
   }
 }
 
+/** Next pending doses of a medicine, used by the app to schedule on-device reminders. */
+function upcomingDosesLocal(ud: OfflineUserData, medicineId: string) {
+  const today = getTodayIstDate();
+  return ud.medicineDoses
+    .filter((d) => d.medicineId === medicineId && d.status === 'pending' && d.scheduledDate >= today)
+    .sort((a, b) => `${a.scheduledDate}${a.scheduledTime}`.localeCompare(`${b.scheduledDate}${b.scheduledTime}`))
+    .slice(0, 20)
+    .map((d) => ({ ...d, scheduled_date: d.scheduledDate, scheduled_time: d.scheduledTime }));
+}
+
+const BACKUP_BOOLEAN_KEYS = new Set(['isIrregular', 'isActive', 'isJeEndemicDistrict', 'followUpSent', 'irregularCycles']);
+
+/**
+ * Accepts rows from an offline backup (camelCase) or a server backup. Old server backups used raw
+ * snake_case rows: keys are converted, `_json` columns parsed, and `_encrypted` columns dropped
+ * because they can only be decrypted by the server that wrote them.
+ */
+function normalizeBackupRow(raw: any): any {
+  if (!raw || typeof raw !== 'object') return null;
+  const isSnake = Object.keys(raw).some((k) => k.includes('_'));
+  if (!isSnake) return raw;
+  const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+  const out: any = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k.endsWith('_encrypted') || k === 'user_id') continue;
+    if (k.endsWith('_json')) {
+      const key = toCamel(k.slice(0, -'_json'.length));
+      try {
+        out[key] = typeof v === 'string' ? JSON.parse(v) : v;
+      } catch {
+        // unreadable value: skip
+      }
+      continue;
+    }
+    const key = toCamel(k);
+    out[key] = BACKUP_BOOLEAN_KEYS.has(key) && typeof v === 'number' ? v === 1 : v;
+  }
+  return out;
+}
+
 function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate(), nowTime = getNowIstTime()) {
   const nowIso = new Date().toISOString();
   const existingKeys = new Set(ud.notifications.map((n) => n.dedupeKey));
@@ -160,7 +237,11 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
     vaccinationAlerts: 0,
   };
 
+  topUpMedicineDosesLocal(ud, nowDate);
+
   const activeMeds = new Map(ud.medicines.filter((m) => m.status === 'active').map((m) => [m.id, m]));
+  const snoozeGraceIso = new Date(Date.parse(nowIso) - 60 * 60_000).toISOString();
+  const yesterday = addDays(nowDate, -1);
   const userLang: Language = ud.user?.language === 'hi' || ud.user?.language === 'mr' ? ud.user.language : 'en';
   const idFmt = (v?: string | null) => String(v || '');
 
@@ -168,9 +249,14 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
     const med = activeMeds.get(dose.medicineId);
     if (!med) continue;
 
-    if (dose.scheduledDate === nowDate && dose.scheduledTime <= nowTime && (dose.status === 'pending' || dose.status === 'snoozed')) {
+    const dueToday =
+      dose.scheduledDate === nowDate && dose.scheduledTime <= nowTime && (dose.status === 'pending' || dose.status === 'snoozed');
+    const snoozeEnded =
+      dose.status === 'snoozed' && !!dose.snoozeUntil && dose.snoozeUntil <= nowIso && dose.scheduledDate >= yesterday;
+    if (dueToday || snoozeEnded) {
       if (dose.status === 'snoozed' && dose.snoozeUntil && dose.snoozeUntil > nowIso) continue;
-      const dedupe = `med:${dose.id}:due`;
+      // A snoozed dose gets its own reminder per snooze, so it is not swallowed by the earlier :due entry
+      const dedupe = dose.status === 'snoozed' && dose.snoozeUntil ? `med:${dose.id}:snooze:${dose.snoozeUntil}` : `med:${dose.id}:due`;
       if (!existingKeys.has(dedupe)) {
         existingKeys.add(dedupe);
         const meta = {
@@ -199,7 +285,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
 
       const [sh, sm] = String(dose.scheduledTime).split(':').map(Number);
       const [nh, nm] = nowTime.split(':').map(Number);
-      if (nh * 60 + nm - (sh * 60 + sm) >= 30 && !dose.followUpSent) {
+      const dayOffset = diffDays(dose.scheduledDate, nowDate) * 24 * 60;
+      if (dayOffset + nh * 60 + nm - (sh * 60 + sm) >= 30 && !dose.followUpSent) {
         const fKey = `med:${dose.id}:followup`;
         if (!existingKeys.has(fKey)) {
           existingKeys.add(fKey);
@@ -226,7 +313,10 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
           summary.followUpAlerts += 1;
         }
       }
-    } else if (dose.scheduledDate < nowDate && (dose.status === 'pending' || dose.status === 'snoozed')) {
+    } else if (
+      dose.scheduledDate < nowDate &&
+      (dose.status === 'pending' || (dose.status === 'snoozed' && (!dose.snoozeUntil || dose.snoozeUntil <= snoozeGraceIso)))
+    ) {
       dose.status = 'missed';
       summary.missedMarked += 1;
     }
@@ -436,7 +526,7 @@ async function executeOfflineRequest<T = any>(
   // Authenticated routes
   const token = options.token;
   if (!token || !db.tokens[token] || !db.userData[db.tokens[token]]) {
-    throw new Error('Authentication required.');
+    throw new ApiError('Authentication required.', 401);
   }
   const userId = db.tokens[token];
   const ud = db.userData[userId];
@@ -473,34 +563,53 @@ async function executeOfflineRequest<T = any>(
   }
 
   if (pathname === '/account/restore' && method === 'POST') {
-    const mergeById = (target: any[], incoming: any[]) => {
+    const mergeById = (target: any[], incoming: any[], onAdd?: (item: any) => void) => {
       if (!Array.isArray(incoming)) return 0;
       const ids = new Set(target.map((x) => x.id));
       let count = 0;
-      for (const item of incoming) {
+      for (const raw of incoming) {
+        const item = normalizeBackupRow(raw);
         if (item?.id && !ids.has(item.id)) {
           target.push(item);
           ids.add(item.id);
+          onAdd?.(item);
           count += 1;
         }
       }
       return count;
     };
-    if (body.fertilityProfile && (!ud.fertilityProfile || !ud.fertilityProfile.lmpDate)) {
-      ud.fertilityProfile = { ...body.fertilityProfile, updatedAt: now };
+    const incomingProfile = normalizeBackupRow(body.fertilityProfile);
+    if (incomingProfile && (!ud.fertilityProfile || !ud.fertilityProfile.lmpDate)) {
+      ud.fertilityProfile = { ...incomingProfile, updatedAt: now };
     }
+    const restoredMedicines: any[] = [];
     const restoredCounts = {
       periodCycles: mergeById(ud.periodCycles, body.periodCycles),
-      medicines: mergeById(ud.medicines, body.medicines),
+      medicines: mergeById(ud.medicines, body.medicines, (m) => {
+        m.displayForm = m.displayForm || (m.form === 'Other' && m.customForm ? m.customForm : m.form);
+        m.foodInstructionLabel = m.foodInstructionLabel || formatFoodInstructionLabel(m.foodInstruction as FoodInstruction);
+        m.frequencyConfig = m.frequencyConfig || {};
+        m.reminderTimes = m.reminderTimes || [];
+        restoredMedicines.push(m);
+      }),
       children: mergeById(ud.children, body.children),
       appointments: mergeById(ud.appointments, body.appointments),
       pregnancies: mergeById(ud.pregnancies, body.pregnancies),
       ivfCycles: mergeById(ud.ivfCycles, body.ivfCycles),
       iuiCycles: mergeById(ud.iuiCycles, body.iuiCycles),
+      medicineDoses: mergeById(ud.medicineDoses, body.medicineDoses),
+      vaccineRecords: mergeById(ud.vaccineRecords, body.vaccineRecords),
+      growthRecords: mergeById(ud.growthRecords, body.growthRecords),
     };
-    mergeById(ud.medicineDoses, body.medicineDoses);
-    mergeById(ud.vaccineRecords, body.vaccineRecords);
-    mergeById(ud.growthRecords, body.growthRecords);
+    // Restored medicines need their future doses generated, or they never remind
+    const today = getTodayIstDate();
+    for (const m of restoredMedicines) {
+      try {
+        syncMedicineDosesLocal(ud, m.id, m.startDate > today ? m.startDate : today);
+      } catch {
+        // invalid schedule in backup: keep the medicine, skip doses
+      }
+    }
     await saveDb(db);
     return { ok: true, restoredCounts } as T;
   }
@@ -772,11 +881,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     ud.medicines.unshift(med);
     syncMedicineDosesLocal(ud, med.id, med.startDate);
     await saveDb(db);
-    const upcomingDoses = ud.medicineDoses
-      .filter((d) => d.medicineId === med.id)
-      .slice(0, 20)
-      .map((d) => ({ ...d, scheduled_date: d.scheduledDate, scheduled_time: d.scheduledTime }));
-    return { medicine: med, upcomingDoses } as T;
+    return { medicine: med, upcomingDoses: upcomingDosesLocal(ud, med.id) } as T;
   }
 
   if (pathname === '/medicines/doses/today' && method === 'GET') {
@@ -831,7 +936,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const syncFrom = next.startDate > getTodayIstDate() ? next.startDate : getTodayIstDate();
     syncMedicineDosesLocal(ud, id, syncFrom);
     await saveDb(db);
-    return { medicine: next } as T;
+    return { medicine: next, upcomingDoses: upcomingDosesLocal(ud, id) } as T;
   }
 
   if (pathname.startsWith('/medicines/') && pathname.endsWith('/pause') && method === 'POST') {
@@ -852,7 +957,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const fromDate = med.startDate > getTodayIstDate() ? med.startDate : getTodayIstDate();
     syncMedicineDosesLocal(ud, id, fromDate);
     await saveDb(db);
-    return { medicine: med } as T;
+    return { medicine: med, upcomingDoses: upcomingDosesLocal(ud, id) } as T;
   }
 
   if (pathname.startsWith('/medicines/') && method === 'DELETE') {

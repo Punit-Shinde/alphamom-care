@@ -11,6 +11,7 @@ import { apiRequest } from '../api/client';
 import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
   Card,
+  CollapsibleList,
   CollapsibleSection,
   ILLUSTRATIONS,
   InfoNotice,
@@ -363,7 +364,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             {ivfCycles.length === 0 ? (
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
-              ivfCycles.map((c) => (
+              <CollapsibleList items={ivfCycles} limit={2} renderItem={(c) => (
                 <View key={c.id} style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
@@ -387,7 +388,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                     ))}
                   </View>
                 </View>
-              ))
+              )} />
             )}
           </Card>
 
@@ -492,7 +493,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
             {iuiCycles.length === 0 ? (
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
-              iuiCycles.map((c) => (
+              <CollapsibleList items={iuiCycles} limit={2} renderItem={(c) => (
                 <View key={c.id} style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
@@ -507,7 +508,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                     </View>
                   ))}
                 </View>
-              ))
+              )} />
             )}
           </Card>
 
@@ -579,12 +580,12 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                 <LabeledInput label={t(lang, 'milestoneTitleLabel')} value={milestoneTitle} onChangeText={setMilestoneTitle} />
                 <LabeledInput label={t(lang, 'notes')} value={milestoneNotes} onChangeText={setMilestoneNotes} />
                 <PrimaryButton label={t(lang, 'saveMilestone')} onPress={addMilestoneLog} />
-                {(pregData.activePregnancy.milestones || []).map((m: any, idx: number) => (
+                <CollapsibleList items={(pregData.activePregnancy.milestones || [])} limit={3} renderItem={(m: any, idx: number) => (
                   <View key={idx} style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(m.date)} — {m.title}</Text>
                     {m.notes ? <Text style={styles.muted}>{m.notes}</Text> : null}
                   </View>
-                ))}
+                )} />
               </Card>
 
               <Card>
@@ -593,12 +594,12 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                 <LabeledInput label={t(lang, 'bloodPressureLabel')} value={motherBp} onChangeText={setMotherBp} />
                 <LabeledInput label={t(lang, 'bloodSugarLabel')} value={motherSugar} onChangeText={setMotherSugar} />
                 <PrimaryButton label={t(lang, 'logHealthRecord')} onPress={addMotherHealthLog} />
-                {(pregData.activePregnancy.motherHealthRecords || []).map((r: any, idx: number) => (
+                <CollapsibleList items={(pregData.activePregnancy.motherHealthRecords || [])} limit={3} renderItem={(r: any, idx: number) => (
                   <View key={idx} style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(r.date)}</Text>
                     <Text style={styles.muted}>{t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}: {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}</Text>
                   </View>
-                ))}
+                )} />
               </Card>
 
               <Card>
@@ -606,12 +607,12 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                 <LabeledInput label={t(lang, 'scanTypeLabel')} value={scanType} onChangeText={setScanType} />
                 <LabeledInput label={t(lang, 'scanFindingsLabel')} value={scanFindings} onChangeText={setScanFindings} multiline />
                 <PrimaryButton label={t(lang, 'saveScanRecord')} onPress={addUltrasoundLog} />
-                {(pregData.activePregnancy.ultrasoundRecords || []).map((u: any, idx: number) => (
+                <CollapsibleList items={(pregData.activePregnancy.ultrasoundRecords || [])} limit={3} renderItem={(u: any, idx: number) => (
                   <View key={idx} style={styles.listRow}>
                     <Text style={styles.bold}>{formatDate(u.date)} — {u.scanType}</Text>
                     <Text style={styles.muted}>{u.findings}</Text>
                   </View>
-                ))}
+                )} />
               </Card>
             </>
           ) : null}
@@ -626,7 +627,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           {(pregData?.history || []).length > 0 ? (
             <Card>
               <SectionTitle title={t(lang, 'pregnancyHistoryTitle')} />
-              {pregData.history.map((hp: any) => (
+              <CollapsibleList items={pregData.history} limit={3} renderItem={(hp: any) => (
                 <View key={hp.id} style={styles.listRow}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.bold}>{t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}</Text>
@@ -634,7 +635,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                   </View>
                   <Text style={styles.muted}>{t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}</Text>
                 </View>
-              ))}
+              )} />
             </Card>
           ) : null}
 

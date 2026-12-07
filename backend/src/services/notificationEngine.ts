@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { addDays, diffDays, getNowIstTime, getTodayIstDate } from './dateUtils.js';
-import { formatFoodInstructionLabel, type FoodInstruction } from './medicineScheduler.js';
+import { formatFoodInstructionLabel, topUpMedicineDoses, type FoodInstruction } from './medicineScheduler.js';
 
 export interface NotificationTickResult {
   queuedMedicines: number;
@@ -27,18 +27,22 @@ export function runNotificationTick(
     vaccinationAlerts: 0,
   };
 
-  // 1. Due medicine doses for today at or before nowTime
+  // 0. Keep a rolling dose horizon so long courses never run out of doses
+  topUpMedicineDoses(db, nowDate);
+
+  // 1. Due medicine doses for today at or before nowTime, plus snoozed doses whose snooze has ended
   const dueDoses = db
     .prepare(
       `SELECT d.*, m.medicine_name, m.quantity_value, m.quantity_unit, m.form, m.custom_form, m.food_instruction, m.status AS med_status
        FROM medicine_doses d
        JOIN medicines m ON m.id = d.medicine_id
-       WHERE d.scheduled_date = ?
-         AND d.scheduled_time <= ?
-         AND d.status IN ('pending', 'snoozed')
-         AND m.status = 'active'`
+       WHERE m.status = 'active'
+         AND (
+           (d.scheduled_date = ? AND d.scheduled_time <= ? AND d.status IN ('pending', 'snoozed'))
+           OR (d.status = 'snoozed' AND d.snooze_until IS NOT NULL AND d.snooze_until <= ? AND d.scheduled_date >= ?)
+         )`
     )
-    .all(nowDate, nowTime) as Array<Record<string, unknown>>;
+    .all(nowDate, nowTime, nowIso, addDays(nowDate, -1)) as Array<Record<string, unknown>>;
 
   const insertNotif = db.prepare(`
     INSERT OR IGNORE INTO notification_logs (
@@ -54,7 +58,11 @@ export function runNotificationTick(
     const foodLabel = formatFoodInstructionLabel(String(dose.food_instruction) as FoodInstruction);
     const title = `Medicine Reminder: ${String(dose.medicine_name)}`;
     const body = `${String(dose.quantity_value)} ${String(dose.quantity_unit)} (${formLabel}) • ${String(dose.scheduled_time)} • ${foodLabel}`;
-    const dedupe = `med:${String(dose.id)}:due`;
+    // A snoozed dose gets its own reminder per snooze, so it is not swallowed by the earlier :due entry
+    const dedupe =
+      dose.status === 'snoozed' && dose.snooze_until
+        ? `med:${String(dose.id)}:snooze:${String(dose.snooze_until)}`
+        : `med:${String(dose.id)}:due`;
 
     const info = insertNotif.run(
       crypto.randomUUID(),
@@ -83,7 +91,8 @@ export function runNotificationTick(
     // Follow-up alert if unconfirmed > 30 mins after scheduled_time
     const [sh, sm] = String(dose.scheduled_time).split(':').map(Number);
     const [nh, nm] = nowTime.split(':').map(Number);
-    const minutesLate = nh * 60 + nm - (sh * 60 + sm);
+    const dayOffset = diffDays(String(dose.scheduled_date), nowDate) * 24 * 60;
+    const minutesLate = dayOffset + nh * 60 + nm - (sh * 60 + sm);
     if (minutesLate >= 30 && Number(dose.follow_up_sent) === 0) {
       const followDedupe = `med:${String(dose.id)}:followup`;
       const fInfo = insertNotif.run(
@@ -114,17 +123,23 @@ export function runNotificationTick(
     }
   }
 
-  // 2. Mark past days' pending/snoozed doses as missed (for active medicines)
+  // 2. Mark past days' pending/snoozed doses as missed (for active medicines).
+  // A snoozed dose gets a 60 minute grace after its snooze ends, so a late-night snooze is not
+  // marked missed at midnight before its reminder has fired.
+  const snoozeGraceIso = new Date(Date.parse(nowIso) - 60 * 60_000).toISOString();
   const pastPending = db
     .prepare(
       `SELECT d.id, d.user_id, d.medicine_id, d.scheduled_date, d.scheduled_time, m.medicine_name
        FROM medicine_doses d
        JOIN medicines m ON m.id = d.medicine_id
        WHERE d.scheduled_date < ?
-         AND d.status IN ('pending', 'snoozed')
-         AND m.status = 'active'`
+         AND m.status = 'active'
+         AND (
+           d.status = 'pending'
+           OR (d.status = 'snoozed' AND (d.snooze_until IS NULL OR d.snooze_until <= ?))
+         )`
     )
-    .all(nowDate) as Array<Record<string, unknown>>;
+    .all(nowDate, snoozeGraceIso) as Array<Record<string, unknown>>;
 
   for (const pd of pastPending) {
     db.prepare(`UPDATE medicine_doses SET status = 'missed', updated_at = ? WHERE id = ?`).run(nowIso, String(pd.id));

@@ -87,10 +87,13 @@ export function AlphaMomLoader({
   label = 'AlphaMom Care',
   subtitle,
   size = 78,
+  showText = true,
 }: {
   label?: string;
   subtitle?: string;
   size?: number;
+  /** false shows only the animated logo; `label` is still read out by screen readers */
+  showText?: boolean;
 }) {
   const pulse = useRef(new Animated.Value(0)).current;
 
@@ -136,8 +139,8 @@ export function AlphaMomLoader({
           <AlphaMomLogo size={size} />
         </Animated.View>
       </View>
-      <Text style={styles.loaderTitle}>{label}</Text>
-      {subtitle ? <Text style={styles.loaderSub}>{subtitle}</Text> : null}
+      {showText ? <Text style={styles.loaderTitle}>{label}</Text> : null}
+      {showText && subtitle ? <Text style={styles.loaderSub}>{subtitle}</Text> : null}
     </View>
   );
 }
@@ -223,7 +226,7 @@ export function PillBadge({
 }) {
   const map = {
     teal: { bg: COLORS.softAqua, fg: COLORS.deepTeal },
-    peach: { bg: COLORS.peach, fg: COLORS.peachDeep },
+    peach: { bg: '#FFEEE2', fg: COLORS.peachDeep },
     pink: { bg: COLORS.lightPink, fg: COLORS.pinkDeep },
     info: { bg: PALETTE.info.lighter, fg: PALETTE.info.dark },
     success: { bg: PALETTE.success.lighter, fg: PALETTE.success.dark },
@@ -630,6 +633,100 @@ export function CollapsibleSection({
   );
 }
 
+const SCROLL_PEEK_PX = 44;
+const FALLBACK_ITEM_HEIGHT = 96;
+
+/**
+ * Keeps long lists from pushing the next section far down the page.
+ * - mode 'expand' (default): first `limit` items, then a "Show all (n)" / "Show less" button.
+ *   Use for short lists the user acts on (today's doses, appointments, medicines).
+ * - mode 'scroll': fixed height of about `limit` items plus a peek of the next, scrolling inside.
+ *   Use for long reference or history lists the user scans (vaccines, dose history, records).
+ */
+export function CollapsibleList<T>({
+  items,
+  limit = 3,
+  mode = 'expand',
+  renderItem,
+  keyExtractor,
+}: {
+  items: T[];
+  limit?: number;
+  mode?: 'expand' | 'scroll';
+  renderItem: (item: T, index: number) => React.ReactNode;
+  keyExtractor?: (item: T, index: number) => string;
+}) {
+  const lang = useLanguage();
+  const [expanded, setExpanded] = useState(false);
+  const [itemHeights, setItemHeights] = useState<Record<number, number>>({});
+  const hiddenCount = Math.max(0, items.length - limit);
+  const keyOf = (item: T, i: number) => (keyExtractor ? keyExtractor(item, i) : String((item as any)?.id ?? i));
+
+  if (mode === 'scroll') {
+    if (hiddenCount === 0) {
+      return (
+        <>
+          {items.map((item, i) => (
+            <React.Fragment key={keyOf(item, i)}>{renderItem(item, i)}</React.Fragment>
+          ))}
+        </>
+      );
+    }
+    // Height of the first `limit` items as measured, plus a peek of the next one so it is clear the list scrolls
+    let visibleHeight = 0;
+    for (let i = 0; i < limit; i++) visibleHeight += itemHeights[i] ?? FALLBACK_ITEM_HEIGHT;
+    return (
+      <View>
+        <ScrollView
+          style={[styles.scrollList, { maxHeight: visibleHeight + SCROLL_PEEK_PX }]}
+          nestedScrollEnabled
+          persistentScrollbar
+          showsVerticalScrollIndicator
+        >
+          {items.map((item, i) => (
+            <View
+              key={keyOf(item, i)}
+              onLayout={
+                i < limit
+                  ? (e) => {
+                      const h = Math.round(e.nativeEvent.layout.height);
+                      setItemHeights((prev) => (prev[i] === h ? prev : { ...prev, [i]: h }));
+                    }
+                  : undefined
+              }
+            >
+              {renderItem(item, i)}
+            </View>
+          ))}
+        </ScrollView>
+        <View style={styles.scrollHint}>
+          <Ionicons name="swap-vertical" size={13} color={COLORS.inkMuted} />
+          <Text style={styles.scrollHintTxt}>
+            {t(lang, 'scrollForMore')} ({items.length})
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  const visible = expanded ? items : items.slice(0, limit);
+  return (
+    <>
+      {visible.map((item, i) => (
+        <React.Fragment key={keyOf(item, i)}>{renderItem(item, i)}</React.Fragment>
+      ))}
+      {hiddenCount > 0 ? (
+        <TouchableOpacity activeOpacity={0.78} onPress={() => setExpanded((e) => !e)} style={styles.showMoreBtn}>
+          <Text style={styles.showMoreTxt}>
+            {expanded ? t(lang, 'showLessItems') : `${t(lang, 'showAllItems')} (${items.length})`}
+          </Text>
+          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.deepTeal} />
+        </TouchableOpacity>
+      ) : null}
+    </>
+  );
+}
+
 export function LabeledInput({
   label,
   error,
@@ -671,7 +768,7 @@ export function InfoNotice({
 }) {
   const map = {
     aqua: { bg: PALETTE.info.lighter, fg: PALETTE.info.darker, icon: 'information-circle-outline' as const },
-    peach: { bg: '#FFF2E8', fg: COLORS.peachDeep, icon: 'sparkles-outline' as const },
+    peach: { bg: '#FFF8F2', fg: COLORS.peachDeep, icon: 'sparkles-outline' as const },
     pink: { bg: PALETTE.error.lighter, fg: PALETTE.error.dark, icon: 'heart-circle-outline' as const },
     warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.darker, icon: 'warning-outline' as const },
   }[tone];
@@ -819,6 +916,26 @@ export function ConfirmDialog({
 }
 
 const styles = StyleSheet.create({
+  showMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: 8,
+    paddingVertical: 9,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.softAqua,
+  },
+  showMoreTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
+  scrollList: {
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 6,
+    paddingTop: 6,
+  },
+  scrollHint: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 6 },
+  scrollHintTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.inkMuted },
   loaderWrap: {
     alignItems: 'center',
     justifyContent: 'center',

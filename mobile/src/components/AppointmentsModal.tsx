@@ -12,6 +12,7 @@ import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import {
   Card,
+  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   FormModal,
@@ -203,7 +204,7 @@ export function AppointmentsManager({
       {appointments.length === 0 ? (
         <Text style={styles.emptyText}>{t(lang, 'noItemsYet')}</Text>
       ) : (
-        appointments.map((a) => (
+        <CollapsibleList items={appointments} limit={3} renderItem={(a) => (
           <View key={a.id} style={styles.apptCard}>
             <View style={styles.rowBetween}>
               <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="pink" />
@@ -226,7 +227,7 @@ export function AppointmentsManager({
               </TouchableOpacity>
             </View>
           </View>
-        ))
+        )} />
       )}
 
       <FormModal visible={modalOpen} onRequestClose={() => setModalOpen(false)}>

@@ -51,6 +51,9 @@ export function createAppointmentRouter(db: DatabaseSync) {
   router.post('/appointments', (req: AuthenticatedRequest, res) => {
     try {
       const p = appointmentSchema.parse(req.body);
+      if (p.childId && !userOwnsChild(db, req.userId!, p.childId)) {
+        return res.status(400).json({ error: 'Child not found' });
+      }
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
 
@@ -91,6 +94,9 @@ export function createAppointmentRouter(db: DatabaseSync) {
       if (!existing) return res.status(404).json({ error: 'Appointment not found' });
 
       const p = appointmentSchema.partial().parse(req.body);
+      if (p.childId && !userOwnsChild(db, req.userId!, p.childId)) {
+        return res.status(400).json({ error: 'Child not found' });
+      }
       const now = new Date().toISOString();
 
       db.prepare(
@@ -125,13 +131,20 @@ export function createAppointmentRouter(db: DatabaseSync) {
   });
 
   router.delete('/appointments/:id', (req: AuthenticatedRequest, res) => {
-    db.prepare(`DELETE FROM notification_logs WHERE ref_id = ? AND category = 'appointment'`).run(String(req.params.id));
     const info = db.prepare('DELETE FROM appointments WHERE id = ? AND user_id = ?').run(String(req.params.id), req.userId!);
     if (!info.changes) return res.status(404).json({ error: 'Appointment not found' });
+    db.prepare(`DELETE FROM notification_logs WHERE ref_id = ? AND category = 'appointment' AND user_id = ?`).run(
+      String(req.params.id),
+      req.userId!
+    );
     return res.json({ ok: true });
   });
 
   return router;
+}
+
+function userOwnsChild(db: DatabaseSync, userId: string, childId: string): boolean {
+  return !!db.prepare('SELECT id FROM children WHERE id = ? AND user_id = ?').get(childId, userId);
 }
 
 export function formatAppointmentRow(row: Record<string, unknown>) {

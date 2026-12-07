@@ -391,7 +391,7 @@ export function AuthScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#E6F6F4' },
+  container: { flex: 1, backgroundColor: '#F1FAF8' },
   bgLayer: {
     position: 'absolute',
     left: 0,
