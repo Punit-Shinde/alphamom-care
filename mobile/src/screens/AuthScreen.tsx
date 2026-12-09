@@ -29,15 +29,6 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 
 const AUTH_BG_ASSET = require('../../assets/auth-bg.png');
 
-const JOURNEYS = [
-  { key: 'planning', labelKey: 'journey_planning' as const },
-  { key: 'ivf', labelKey: 'journey_ivf' as const },
-  { key: 'iui', labelKey: 'journey_iui' as const },
-  { key: 'embryo_transfer', labelKey: 'journey_embryo_transfer' as const },
-  { key: 'pregnancy', labelKey: 'journey_pregnancy' as const },
-  { key: 'child_care', labelKey: 'journey_child_care' as const },
-];
-
 export function AuthScreen({
   lang,
   onChangeLang,
@@ -50,7 +41,6 @@ export function AuthScreen({
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [mobile, setMobile] = useState('');
   const [fullName, setFullName] = useState('');
-  const [activeJourney, setActiveJourney] = useState('planning');
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
   const [devOtp, setDevOtp] = useState<string | null>(null);
@@ -142,7 +132,7 @@ export function AuthScreen({
           otp: otp.trim(),
           fullName: mode === 'register' ? fullName.trim() || 'AlphaMom Care User' : undefined,
           language: lang,
-          activeJourney: mode === 'register' ? activeJourney : undefined,
+          activeJourney: mode === 'register' ? 'planning' : undefined,
           acceptDpdpConsent: dpdpConsent,
           acceptDisclaimer: disclaimerAccepted,
         },
@@ -215,20 +205,12 @@ export function AuthScreen({
           />
 
           {mode === 'register' ? (
-            <>
-              <LabeledInput
-                label={t(lang, 'fullName')}
-                value={fullName}
-                onChangeText={setFullName}
-                placeholder="e.g., Priya Sharma"
-              />
-              <SelectDropdown
-                label={t(lang, 'selectJourney')}
-                value={activeJourney}
-                options={JOURNEYS.map((j) => ({ value: j.key, label: t(lang, j.labelKey) }))}
-                onChange={setActiveJourney}
-              />
-            </>
+            <LabeledInput
+              label={t(lang, 'fullName')}
+              value={fullName}
+              onChangeText={setFullName}
+              placeholder="e.g., Priya Sharma"
+            />
           ) : null}
 
           {!sessionId ? (

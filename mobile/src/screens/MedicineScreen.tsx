@@ -81,13 +81,34 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 type MedSubTab = 'today' | 'list' | 'history' | 'family';
 
+function journeyToMedContext(activeJourney?: string): string {
+  switch (activeJourney) {
+    case 'planning':
+      return 'pre_pregnancy';
+    case 'ivf':
+      return 'ivf';
+    case 'embryo_transfer':
+      return 'post_transfer';
+    case 'iui':
+      return 'iui';
+    case 'pregnancy':
+      return 'pregnancy';
+    case 'child_care':
+      return 'child_care';
+    default:
+      return 'general';
+  }
+}
+
 export function MedicineScreen({
   lang,
   initialSubTab = 'today',
+  activeJourney,
   onOpenPharmacy,
 }: {
   lang: Language;
   initialSubTab?: MedSubTab;
+  activeJourney?: string;
   onOpenPharmacy: () => void;
 }) {
   const { formatDate, formatTime } = useDateTimePrefs();
@@ -135,7 +156,7 @@ export function MedicineScreen({
   const [customDatesText, setCustomDatesText] = useState('');
   const [doctorName, setDoctorName] = useState('');
   const [notes, setNotes] = useState('');
-  const [journeyContext, setJourneyContext] = useState('general');
+  const [journeyContext, setJourneyContext] = useState(() => journeyToMedContext(activeJourney));
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -209,7 +230,7 @@ export function MedicineScreen({
     setCustomDatesText('');
     setDoctorName('');
     setNotes('');
-    setJourneyContext('general');
+    setJourneyContext(journeyToMedContext(activeJourney));
     setFormError('');
     setFieldErrors({});
   };

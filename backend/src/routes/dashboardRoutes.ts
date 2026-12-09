@@ -120,6 +120,23 @@ export function createDashboardRouter(db: DatabaseSync) {
       }
     }
 
+    let childSummary = null;
+    if (activeJourney === 'child_care') {
+      const childrenRows = db
+        .prepare('SELECT id, name, dob FROM children WHERE user_id = ? ORDER BY created_at DESC')
+        .all(uid) as Array<Record<string, unknown>>;
+      const primaryChild = childrenRows[0];
+      const nextVax = upcomingVaccinations[0] || null;
+      childSummary = {
+        childrenCount: childrenRows.length,
+        childName: primaryChild ? String(primaryChild.name) : null,
+        childDob: primaryChild ? String(primaryChild.dob) : null,
+        dueVaxCount: upcomingVaccinations.length,
+        nextVaccineName: nextVax ? nextVax.vaccineName : null,
+        nextVaccineDate: nextVax ? nextVax.recommendedDate : null,
+      };
+    }
+
     const unreadNotifications = db
       .prepare(`SELECT COUNT(*) AS cnt FROM notification_logs WHERE user_id = ? AND status != 'read'`)
       .get(uid) as { cnt: number };
@@ -150,6 +167,7 @@ export function createDashboardRouter(db: DatabaseSync) {
       ivfSummary,
       iuiSummary,
       fertilitySummary,
+      childSummary,
       unreadNotificationsCount: Number(unreadNotifications.cnt || 0),
     });
   });

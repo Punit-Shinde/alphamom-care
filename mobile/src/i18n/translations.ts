@@ -611,6 +611,13 @@ const en = {
   attentionDialogSub: 'Review today’s pending items',
   fillDetailsSub: 'Enter details below',
   selectOptionSub: 'Choose an option below',
+  childCareStripSub: 'Vaccinations & growth tracker',
+  addChildStripHint: 'Add a child profile to track vaccines',
+  addIvfStripHint: 'Log your IVF cycle & milestones',
+  addIuiStripHint: 'Log your IUI cycle & milestones',
+  addPregStripHint: 'Activate Pregnancy Mode to track weeks',
+  addPeriodStripHint: 'Log period dates for cycle estimates',
+  nextVaccineLabel: 'Next Vaccine',
 };
 
 const hi: typeof en = {
@@ -1197,6 +1204,13 @@ const hi: typeof en = {
   attentionDialogSub: 'आज के बाकी कार्य देखें',
   fillDetailsSub: 'नीचे विवरण दर्ज करें',
   selectOptionSub: 'नीचे से एक विकल्प चुनें',
+  childCareStripSub: 'टीकाकरण व विकास ट्रैकर',
+  addChildStripHint: 'टीके ट्रैक करने के लिए शिशु प्रोफ़ाइल जोड़ें',
+  addIvfStripHint: 'अपना IVF चक्र और तिथियाँ जोड़ें',
+  addIuiStripHint: 'अपना IUI चक्र और तिथियाँ जोड़ें',
+  addPregStripHint: 'सप्ताह ट्रैक करने के लिए गर्भावस्था शुरू करें',
+  addPeriodStripHint: 'अनुमान के लिए पीरियड तिथियाँ जोड़ें',
+  nextVaccineLabel: 'अगला टीका',
 };
 
 const mr: typeof en = {
@@ -1783,6 +1797,13 @@ const mr: typeof en = {
   attentionDialogSub: 'आजची प्रलंबित कामे पहा',
   fillDetailsSub: 'खाली तपशील भरा',
   selectOptionSub: 'खालीलपैकी एक पर्याय निवडा',
+  childCareStripSub: 'लसीकरण व वाढ ट्रॅकर',
+  addChildStripHint: 'लसी ट्रॅक करण्यासाठी बाळाची नोंद जोडा',
+  addIvfStripHint: 'तुमचे IVF चक्र व तारखा नोंदवा',
+  addIuiStripHint: 'तुमचे IUI चक्र व तारखा नोंदवा',
+  addPregStripHint: 'आठवडे ट्रॅक करण्यासाठी गर्भधारणा सुरू करा',
+  addPeriodStripHint: 'अंदाजासाठी पाळीच्या तारखा नोंदवा',
+  nextVaccineLabel: 'पुढील लस',
 };
 
 export const TRANSLATIONS: Record<Language, typeof en> = { en, hi, mr };

@@ -38,9 +38,20 @@ import { getTodayIstDate } from '../offline/dateUtils';
 type SubSection = 'pregnancy' | 'ivf' | 'transfer' | 'iui';
 type PregLogTab = 'milestones' | 'health' | 'scans';
 
-export function PregnancyIvfScreen({ lang }: { lang: Language }) {
+function journeyToSub(activeJourney?: string): SubSection {
+  if (activeJourney === 'ivf') return 'ivf';
+  if (activeJourney === 'embryo_transfer') return 'transfer';
+  if (activeJourney === 'iui') return 'iui';
+  return 'pregnancy';
+}
+
+export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; activeJourney?: string }) {
   const { formatDate, formatDateTime } = useDateTimePrefs();
-  const [sub, setSub] = useState<SubSection>('pregnancy');
+  const [sub, setSub] = useState<SubSection>(() => journeyToSub(activeJourney));
+
+  useEffect(() => {
+    setSub(journeyToSub(activeJourney));
+  }, [activeJourney]);
   const [pregLogTab, setPregLogTab] = useState<PregLogTab>('milestones');
 
   // Modals

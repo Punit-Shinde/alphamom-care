@@ -95,13 +95,33 @@ interface CareMilestone {
   tab: MainTab;
 }
 
+function journeyToDefaultAppointmentType(activeJourney?: string): string {
+  switch (activeJourney) {
+    case 'ivf':
+      return 'IVF Specialist';
+    case 'embryo_transfer':
+      return 'Embryo Transfer';
+    case 'iui':
+      return 'IUI Treatment';
+    case 'pregnancy':
+      return 'Pregnancy Checkups';
+    case 'child_care':
+      return 'Pediatrician';
+    case 'planning':
+    default:
+      return 'Gynecologist';
+  }
+}
+
 export function HomeCareCalendar({
   lang,
+  activeJourney,
   refreshTrigger,
   onNavigateTab,
   onDataChanged,
 }: {
   lang: Language;
+  activeJourney?: string;
   refreshTrigger?: number;
   onNavigateTab: (tab: MainTab) => void;
   onDataChanged: () => void | Promise<void>;
@@ -1285,6 +1305,7 @@ export function HomeCareCalendar({
         lang={lang}
         editingItem={editingAppt}
         initialDate={selectedDate}
+        defaultType={journeyToDefaultAppointmentType(activeJourney)}
         onClose={() => setApptModalOpen(false)}
         onSaved={async () => {
           await loadCalendarData();

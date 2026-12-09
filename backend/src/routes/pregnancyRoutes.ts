@@ -268,6 +268,11 @@ export function createPregnancyRouter(db: DatabaseSync) {
         now
       );
       const created = db.prepare('SELECT * FROM ivf_cycles WHERE id = ?').get(id) as Record<string, unknown>;
+      const activePreg = db.prepare(`SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`).get(req.userId!);
+      if (!activePreg) {
+        const nextJourney = p.embryoTransferDate ? 'embryo_transfer' : 'ivf';
+        db.prepare(`UPDATE users SET active_journey = ?, updated_at = ? WHERE id = ?`).run(nextJourney, now, req.userId!);
+      }
       return res.status(201).json({ cycle: formatIvfRow(created) });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid IVF cycle data' });
@@ -395,6 +400,10 @@ export function createPregnancyRouter(db: DatabaseSync) {
         now
       );
       const created = db.prepare('SELECT * FROM iui_cycles WHERE id = ?').get(id) as Record<string, unknown>;
+      const activePreg = db.prepare(`SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`).get(req.userId!);
+      if (!activePreg) {
+        db.prepare(`UPDATE users SET active_journey = 'iui', updated_at = ? WHERE id = ?`).run(now, req.userId!);
+      }
       return res.status(201).json({ cycle: formatIuiRow(created) });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid IUI data' });

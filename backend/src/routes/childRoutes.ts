@@ -91,6 +91,10 @@ export function createChildRouter(db: DatabaseSync) {
       }
 
       const created = db.prepare('SELECT * FROM children WHERE id = ?').get(id) as Record<string, unknown>;
+      const activePreg = db.prepare(`SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`).get(req.userId!);
+      if (!activePreg) {
+        db.prepare(`UPDATE users SET active_journey = 'child_care', updated_at = ? WHERE id = ?`).run(now, req.userId!);
+      }
       return res.status(201).json({ child: formatChildRow(created) });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create child profile' });

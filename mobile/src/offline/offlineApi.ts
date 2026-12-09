@@ -782,6 +782,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       updatedAt: now,
     };
     ud.ivfCycles.unshift(cycle);
+    if (!ud.pregnancies.some((p) => p.isActive)) {
+      ud.user.activeJourney = body.embryoTransferDate ? 'embryo_transfer' : 'ivf';
+    }
     await saveDb(db);
     return { cycle: { ...cycle, timeline: buildIvfTimeline(cycle) } } as T;
   }
@@ -810,6 +813,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       updatedAt: now,
     };
     ud.iuiCycles.unshift(cycle);
+    if (!ud.pregnancies.some((p) => p.isActive)) {
+      ud.user.activeJourney = 'iui';
+    }
     await saveDb(db);
     return { cycle: { ...cycle, timeline: buildIuiTimeline(cycle) } } as T;
   }
@@ -1079,6 +1085,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
         notes: 'Recorded at birth',
       });
     }
+    if (!ud.pregnancies.some((p) => p.isActive)) {
+      ud.user.activeJourney = 'child_care';
+    }
     await saveDb(db);
     return { child } as T;
   }
@@ -1306,13 +1315,27 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
         : null;
     const iuiSummary = activeJourney === 'iui' ? ud.iuiCycles.find((c) => c.status === 'active') || null : null;
     const fertilitySummary =
-      !pregnancySummary && ud.fertilityProfile?.lmpDate
+      activeJourney === 'planning' && !pregnancySummary && ud.fertilityProfile?.lmpDate
         ? calculateFertilityEstimates(
             ud.fertilityProfile.lmpDate,
             ud.fertilityProfile.avgCycleLength,
             ud.fertilityProfile.irregularCycles
           )
         : null;
+
+    let childSummary = null;
+    if (activeJourney === 'child_care') {
+      const primaryChild = ud.children[0] || null;
+      const nextVax = upcomingVaccinations[0] || null;
+      childSummary = {
+        childrenCount: ud.children.length,
+        childName: primaryChild ? primaryChild.name : null,
+        childDob: primaryChild ? primaryChild.dob : null,
+        dueVaxCount: upcomingVaccinations.length,
+        nextVaccineName: nextVax ? nextVax.vaccineName : null,
+        nextVaccineDate: nextVax ? nextVax.recommendedDate : null,
+      };
+    }
 
     return {
       date: today,
@@ -1341,6 +1364,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
           }
         : null,
       fertilitySummary,
+      childSummary,
       unreadNotificationsCount: ud.notifications.filter((n) => n.status !== 'read').length,
     } as T;
   }

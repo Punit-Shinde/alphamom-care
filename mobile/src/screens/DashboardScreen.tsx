@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -41,12 +41,14 @@ export function DashboardScreen({
   onNavigateTab,
   onOpenMedicineSubTab,
   onOpenPharmacy,
+  onJourneySynced,
 }: {
   lang: Language;
   user: any;
   onNavigateTab: (tab: MainTab) => void;
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
   onOpenPharmacy: () => void;
+  onJourneySynced?: (journey: string) => void;
 }) {
   const [data, setData] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,11 +57,19 @@ export function DashboardScreen({
   const [attentionModalOpen, setAttentionModalOpen] = useState(false);
   const [attentionTab, setAttentionTab] = useState<'pending' | 'missed' | 'vaccines'>('pending');
   const { formatDate, formatTime } = useDateTimePrefs();
+  const userJourneyRef = useRef<string | undefined>(user?.activeJourney);
+  userJourneyRef.current = user?.activeJourney;
+  const onJourneySyncedRef = useRef(onJourneySynced);
+  onJourneySyncedRef.current = onJourneySynced;
 
   const loadDashboard = useCallback(async () => {
     try {
       const dash = await apiRequest('/dashboard');
       setData(dash);
+
+      if (dash?.activeJourney && dash.activeJourney !== userJourneyRef.current) {
+        onJourneySyncedRef.current?.(dash.activeJourney);
+      }
 
       for (const dose of dash.pendingMedicineDoses || []) {
         scheduleMedicineLocalNotification(dose).catch(() => {});
@@ -181,6 +191,33 @@ export function DashboardScreen({
       );
     }
 
+    if (data?.childSummary) {
+      const cs = data.childSummary;
+      const hasChildren = Number(cs.childrenCount || 0) > 0;
+      const titleText = hasChildren
+        ? `${cs.childName}${cs.childrenCount > 1 ? ` (+${cs.childrenCount - 1})` : ''}`
+        : t(lang, 'journey_child_care');
+      const subText = !hasChildren
+        ? t(lang, 'addChildStripHint')
+        : cs.nextVaccineName && cs.nextVaccineDate
+          ? `${t(lang, 'nextVaccineLabel')}: ${cs.nextVaccineName} (${formatDate(cs.nextVaccineDate)})`
+          : t(lang, 'childCareStripSub');
+      return (
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('children')}
+          accessibilityRole="button"
+          style={[styles.journeyStrip, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.journeyTitle}>{titleText}</Text>
+            <Text style={styles.journeySub}>{subText}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
+        </TouchableOpacity>
+      );
+    }
+
     if (data?.fertilitySummary) {
       return (
         <TouchableOpacity
@@ -203,6 +240,34 @@ export function DashboardScreen({
           <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
         </TouchableOpacity>
       );
+    }
+
+    if (data) {
+      const stage = data.activeJourney || user?.activeJourney || 'planning';
+      const emptyPromptMap: Record<string, { titleKey: any; subKey: any; tab: MainTab }> = {
+        ivf: { titleKey: 'sub_ivf', subKey: 'addIvfStripHint', tab: 'pregnancy' },
+        embryo_transfer: { titleKey: 'sub_transfer', subKey: 'addIvfStripHint', tab: 'pregnancy' },
+        iui: { titleKey: 'sub_iui', subKey: 'addIuiStripHint', tab: 'pregnancy' },
+        pregnancy: { titleKey: 'sub_pregnancy', subKey: 'addPregStripHint', tab: 'pregnancy' },
+        planning: { titleKey: 'sub_fertility', subKey: 'addPeriodStripHint', tab: 'fertility' },
+      };
+      const promptCfg = emptyPromptMap[stage];
+      if (promptCfg) {
+        return (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab(promptCfg.tab)}
+            accessibilityRole="button"
+            style={[styles.journeyStrip, { backgroundColor: COLORS.cream, borderColor: COLORS.peach }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.journeyTitle}>{t(lang, promptCfg.titleKey)}</Text>
+              <Text style={styles.journeySub}>{t(lang, promptCfg.subKey)}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
+          </TouchableOpacity>
+        );
+      }
     }
 
     return null;
@@ -294,6 +359,7 @@ export function DashboardScreen({
       {/* 3. CARE CALENDAR HUB (Week default + 1-tap Month expand; manages all dates) */}
       <HomeCareCalendar
         lang={lang}
+        activeJourney={data?.activeJourney || user?.activeJourney}
         refreshTrigger={calendarRefresh}
         onNavigateTab={onNavigateTab}
         onDataChanged={loadDashboard}

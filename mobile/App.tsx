@@ -412,13 +412,23 @@ function MainAppShell({
               setMedSubTab(sub);
             }}
             onOpenPharmacy={() => setPharmacyOpen(true)}
+            onJourneySynced={(journey) => {
+              if (user && user.activeJourney !== journey) {
+                setUser({ ...user, activeJourney: journey });
+              }
+            }}
           />
         ) : activeTab === 'fertility' ? (
           <FertilityScreen lang={lang} />
         ) : activeTab === 'pregnancy' ? (
-          <PregnancyIvfScreen lang={lang} />
+          <PregnancyIvfScreen lang={lang} activeJourney={user?.activeJourney} />
         ) : activeTab === 'medicines' ? (
-          <MedicineScreen lang={lang} initialSubTab={medSubTab} onOpenPharmacy={() => setPharmacyOpen(true)} />
+          <MedicineScreen
+            lang={lang}
+            initialSubTab={medSubTab}
+            activeJourney={user?.activeJourney}
+            onOpenPharmacy={() => setPharmacyOpen(true)}
+          />
         ) : activeTab === 'children' ? (
           <ChildCareScreen lang={lang} />
         ) : (
