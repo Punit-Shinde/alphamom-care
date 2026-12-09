@@ -58,7 +58,7 @@ import {
   initializeNotifications,
   triggerWebOrFallbackToast,
 } from './src/services/localNotifications';
-import { COLORS, FONT_FAMILY, PAPER_THEME, SHADOWS } from './src/theme';
+import { COLORS, FONT_FAMILY, PALETTE, PAPER_THEME, SHADOWS } from './src/theme';
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -317,38 +317,58 @@ function MainAppShell({
     labelKey: any;
   }> = [
     { key: 'home', icon: 'home-outline', activeIcon: 'home', labelKey: 'tab_home' },
-    { key: 'fertility', icon: 'calendar-outline', activeIcon: 'calendar', labelKey: 'tab_fertility' },
+    { key: 'fertility', icon: 'flower-outline', activeIcon: 'flower', labelKey: 'tab_fertility' },
     { key: 'pregnancy', icon: 'heart-outline', activeIcon: 'heart', labelKey: 'tab_pregnancy' },
     { key: 'medicines', icon: 'medkit-outline', activeIcon: 'medkit', labelKey: 'tab_medicines' },
     { key: 'children', icon: 'happy-outline', activeIcon: 'happy', labelKey: 'tab_children' },
-    { key: 'settings', icon: 'person-outline', activeIcon: 'person', labelKey: 'tab_settings' },
   ];
+
+  const accountActive = !pharmacyOpen && activeTab === 'settings';
 
   return (
     <View style={[styles.container, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <StatusBar style="dark" />
       <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
         <View style={styles.headerBrand}>
-          <AlphaMomLogo size={42} variant="mark" />
+          <AlphaMomLogo size={40} variant="mark" />
           <View style={styles.headerTitles}>
             <Text style={styles.topTitle} numberOfLines={1}>{t(lang, 'appName')}</Text>
             <Text style={styles.topSub} numberOfLines={1}>{t(lang, 'tagline')}</Text>
           </View>
         </View>
-        <TouchableOpacity
-          onPress={() => {
-            void refreshNotifications();
-            setDrawerOpen(true);
-          }}
-          style={styles.bellBtn}
-        >
-          <Ionicons name="notifications-outline" size={23} color={COLORS.deepTeal} />
-          {unreadCount > 0 ? (
-            <View style={styles.badgeDot}>
-              <Text style={styles.badgeDotText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
-            </View>
-          ) : null}
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            onPress={() => {
+              void refreshNotifications();
+              setDrawerOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t(lang, 'notificationsTitle')}
+            style={styles.bellBtn}
+          >
+            <Ionicons name="notifications-outline" size={22} color={COLORS.deepTeal} />
+            {unreadCount > 0 ? (
+              <View style={styles.badgeDot}>
+                <Text style={styles.badgeDotText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              setPharmacyOpen(false);
+              setActiveTab('settings');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t(lang, 'tab_settings')}
+            style={[styles.profileBtn, accountActive && styles.profileBtnActive]}
+          >
+            <Ionicons
+              name={accountActive ? 'person' : 'person-outline'}
+              size={20}
+              color={accountActive ? '#FFFFFF' : COLORS.deepTeal}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {liveAlert ? (() => {
@@ -417,33 +437,37 @@ function MainAppShell({
       </View>
 
       <View style={[styles.bottomNav, { paddingBottom: bottomInset }]}>
-        {navItems.map((item) => {
-          const active = !pharmacyOpen && activeTab === item.key;
-          return (
-            <TouchableOpacity
-              key={item.key}
-              onPress={() => {
-                setPharmacyOpen(false);
-                setActiveTab(item.key);
-              }}
-              style={styles.navBtn}
-            >
-              <Ionicons
-                name={active ? item.activeIcon : item.icon}
-                size={21}
-                color={active ? COLORS.deepTeal : COLORS.inkMuted}
-              />
-              <Text
-                style={[styles.navText, active && styles.navTextActive]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.bottomNavContent}
+        >
+          {navItems.map((item) => {
+            const active = !pharmacyOpen && activeTab === item.key;
+            return (
+              <TouchableOpacity
+                key={item.key}
+                onPress={() => {
+                  setPharmacyOpen(false);
+                  setActiveTab(item.key);
+                }}
+                style={styles.navBtn}
               >
-                {t(lang, item.labelKey)}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+                <Ionicons
+                  name={active ? item.activeIcon : item.icon}
+                  size={21}
+                  color={active ? COLORS.deepTeal : COLORS.inkMuted}
+                />
+                <Text
+                  style={[styles.navText, active && styles.navTextActive]}
+                  numberOfLines={1}
+                >
+                  {t(lang, item.labelKey)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* NOTIFICATION DRAWER (SLIDES FROM RIGHT) */}
@@ -574,11 +598,33 @@ const styles = StyleSheet.create({
   },
   topTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17.5, color: COLORS.deepTeal },
   topSub: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.inkMuted, marginTop: 1 },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   bellBtn: {
-    padding: 8,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: COLORS.softAqua,
-    borderRadius: 999,
+    borderRadius: 20,
     position: 'relative',
+  },
+  profileBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.softAqua,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+  },
+  profileBtnActive: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
   },
   badgeDot: {
     position: 'absolute',
@@ -594,23 +640,28 @@ const styles = StyleSheet.create({
   },
   badgeDotText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
   bottomNav: {
-    flexDirection: 'row',
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    paddingTop: 8,
-    paddingHorizontal: 4,
+    paddingTop: 10,
+  },
+  bottomNavContent: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    paddingHorizontal: 6,
   },
   navBtn: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 68,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 2,
-    paddingHorizontal: 1,
+    gap: 3,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
   },
-  navText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 10, color: COLORS.inkMuted, textAlign: 'center' },
-  navTextActive: { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.extraBold },
+  navText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700], textAlign: 'center' },
+  navTextActive: { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.bold },
   drawerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(30,52,59,0.45)',

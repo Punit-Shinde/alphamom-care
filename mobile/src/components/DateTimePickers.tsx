@@ -805,13 +805,16 @@ const styles = StyleSheet.create({
   dayCellSlot: {
     flex: 1,
     height: 42,
+    borderRadius: RADII.sm,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayBadge: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: RADII.sm,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },

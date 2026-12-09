@@ -28,7 +28,7 @@ import { DatePickerField, TimePickerField } from './DateTimePickers';
 import { upcomingAppointmentsFirst } from '../utils/listOrder';
 import { getTodayIstDate } from '../offline/dateUtils';
 
-const APPOINTMENT_TYPES = [
+export const APPOINTMENT_TYPES = [
   'Gynecologist',
   'IVF Specialist',
   'IUI Treatment',
@@ -41,7 +41,7 @@ const APPOINTMENT_TYPES = [
   'Other Doctor Appointments',
 ] as const;
 
-const REMINDER_OPTIONS: Array<{ offset: 5 | 4 | 3 | 0; key: 'rem_5' | 'rem_4' | 'rem_3' | 'rem_0' }> = [
+export const REMINDER_OPTIONS: Array<{ offset: 5 | 4 | 3 | 0; key: 'rem_5' | 'rem_4' | 'rem_3' | 'rem_0' }> = [
   { offset: 5, key: 'rem_5' },
   { offset: 4, key: 'rem_4' },
   { offset: 3, key: 'rem_3' },
@@ -62,77 +62,60 @@ export interface AppointmentItem {
   status: string;
 }
 
-export function AppointmentsManager({
+export function AppointmentFormModal({
+  visible,
   lang,
+  editingItem,
+  initialDate,
   defaultType = 'Gynecologist',
   childId = null,
-  onChanged,
+  onClose,
+  onSaved,
 }: {
+  visible: boolean;
   lang: Language;
+  editingItem: AppointmentItem | null;
+  initialDate?: string;
   defaultType?: string;
   childId?: string | null;
-  onChanged?: () => void;
+  onClose: () => void;
+  onSaved: () => void | Promise<void>;
 }) {
-  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingChildId, setEditingChildId] = useState<string | null>(null);
   const [appointmentType, setAppointmentType] = useState<string>(defaultType);
   const [doctorName, setDoctorName] = useState('');
   const [clinicOrHospital, setClinicOrHospital] = useState('');
-  const [appointmentDate, setAppointmentDate] = useState(getTodayIstDate());
+  const [appointmentDate, setAppointmentDate] = useState(initialDate || getTodayIstDate());
   const [appointmentTime, setAppointmentTime] = useState('10:30');
   const [purpose, setPurpose] = useState('');
   const [notes, setNotes] = useState('');
   const [reminderOffsets, setReminderOffsets] = useState<number[]>([5, 4, 3, 0]);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const { formatDate, formatTime } = useDateTimePrefs();
-
-  const load = async () => {
-    try {
-      const res = await apiRequest<{ appointments: AppointmentItem[] }>('/appointments');
-      setAppointments(res.appointments);
-    } catch {
-      // handled gracefully
-    }
-  };
 
   useEffect(() => {
-    load();
-  }, []);
-
-  const resetForm = () => {
-    setEditingId(null);
-    setEditingChildId(null);
-    setAppointmentType(defaultType);
-    setDoctorName('');
-    setClinicOrHospital('');
-    setAppointmentDate(getTodayIstDate());
-    setAppointmentTime('10:30');
-    setPurpose('');
-    setNotes('');
-    setReminderOffsets([5, 4, 3, 0]);
+    if (!visible) return;
+    if (editingItem) {
+      setAppointmentType(editingItem.appointmentType);
+      setDoctorName(editingItem.doctorName);
+      setClinicOrHospital(editingItem.clinicOrHospital);
+      setAppointmentDate(editingItem.appointmentDate);
+      setAppointmentTime(editingItem.appointmentTime);
+      setPurpose(editingItem.purpose);
+      setNotes(editingItem.notes);
+      setReminderOffsets(editingItem.reminderOffsets);
+    } else {
+      setAppointmentType(defaultType);
+      setDoctorName('');
+      setClinicOrHospital('');
+      setAppointmentDate(initialDate || getTodayIstDate());
+      setAppointmentTime('10:30');
+      setPurpose('');
+      setNotes('');
+      setReminderOffsets([5, 4, 3, 0]);
+    }
     setError('');
     setFieldErrors({});
-  };
-
-  const openEdit = (item: AppointmentItem) => {
-    setEditingId(item.id);
-    setEditingChildId(item.childId);
-    setAppointmentType(item.appointmentType);
-    setDoctorName(item.doctorName);
-    setClinicOrHospital(item.clinicOrHospital);
-    setAppointmentDate(item.appointmentDate);
-    setAppointmentTime(item.appointmentTime);
-    setPurpose(item.purpose);
-    setNotes(item.notes);
-    setReminderOffsets(item.reminderOffsets);
-    setError('');
-    setFieldErrors({});
-    setModalOpen(true);
-  };
+  }, [visible, editingItem, initialDate, defaultType]);
 
   const saveAppointment = async () => {
     setError('');
@@ -153,7 +136,7 @@ export function AppointmentsManager({
     setFieldErrors({});
     try {
       const payload = {
-        childId: childId ?? editingChildId,
+        childId: childId ?? editingItem?.childId ?? null,
         appointmentType,
         doctorName: doctorName.trim(),
         clinicOrHospital: clinicOrHospital.trim(),
@@ -163,18 +146,134 @@ export function AppointmentsManager({
         notes: notes.trim(),
         reminderOffsets,
       };
-      if (editingId) {
-        await apiRequest(`/appointments/${editingId}`, { method: 'PUT', body: payload });
+      if (editingItem?.id) {
+        await apiRequest(`/appointments/${editingItem.id}`, { method: 'PUT', body: payload });
       } else {
         await apiRequest('/appointments', { method: 'POST', body: payload });
       }
-      setModalOpen(false);
-      resetForm();
-      await load();
-      onChanged?.();
+      onClose();
+      await onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save appointment');
     }
+  };
+
+  return (
+    <FormModal
+      visible={visible}
+      onRequestClose={onClose}
+      header={
+        <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
+          {editingItem ? t(lang, 'edit') : t(lang, 'addAppointment')}
+        </Text>
+      }
+      footer={
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={onClose} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'save')} onPress={saveAppointment} style={{ flex: 1 }} />
+        </View>
+      }
+    >
+      {error ? <Text style={styles.errText}>{error}</Text> : null}
+
+      <SelectDropdown
+        label={t(lang, 'appointmentTypeLabel')}
+        value={appointmentType}
+        options={APPOINTMENT_TYPES.map((tp) => ({ value: tp, label: translateAppointmentType(lang, tp) }))}
+        onChange={setAppointmentType}
+      />
+
+      <LabeledInput
+        label={`${t(lang, 'doctorName')} *`}
+        value={doctorName}
+        onChangeText={(val) => {
+          setDoctorName(val);
+          if (val.trim()) setFieldErrors((p) => ({ ...p, doctorName: '' }));
+        }}
+        error={fieldErrors.doctorName}
+        placeholder="e.g., Dr. Deshmukh"
+      />
+      <DatePickerField
+        label={`${t(lang, 'date')} *`}
+        value={appointmentDate}
+        error={fieldErrors.appointmentDate}
+        onChange={(val) => {
+          setAppointmentDate(val);
+          if (val) setFieldErrors((p) => ({ ...p, appointmentDate: '' }));
+        }}
+      />
+      <TimePickerField
+        label={`${t(lang, 'time')} *`}
+        value={appointmentTime}
+        error={fieldErrors.appointmentTime}
+        onChange={(val) => {
+          setAppointmentTime(val);
+          if (val) setFieldErrors((p) => ({ ...p, appointmentTime: '' }));
+        }}
+      />
+
+      <CollapsibleSection
+        title={t(lang, 'advApptDetails')}
+        subtitle={t(lang, 'advApptDetailsSub')}
+        badgeText={`${[clinicOrHospital, purpose, notes].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
+      >
+        <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder={t(lang, 'clinicName')} />
+        <LabeledInput label={t(lang, 'purposeLabel')} value={purpose} onChangeText={setPurpose} placeholder={t(lang, 'purposePlaceholder')} />
+        <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder={t(lang, 'optionalNotesPlaceholder')} multiline />
+        <MultiSelectDropdown
+          label={t(lang, 'reminderTiming')}
+          values={reminderOffsets.map(String)}
+          options={REMINDER_OPTIONS.map((opt) => ({
+            value: String(opt.offset),
+            label: t(lang, opt.key),
+          }))}
+          onChange={(next) => setReminderOffsets(next.map(Number))}
+        />
+      </CollapsibleSection>
+    </FormModal>
+  );
+}
+
+export function AppointmentsManager({
+  lang,
+  defaultType = 'Gynecologist',
+  childId = null,
+  refreshTrigger,
+  onChanged,
+}: {
+  lang: Language;
+  defaultType?: string;
+  childId?: string | null;
+  refreshTrigger?: number;
+  onChanged?: () => void;
+}) {
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<AppointmentItem | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const { formatDate, formatTime } = useDateTimePrefs();
+
+  const load = async () => {
+    try {
+      const res = await apiRequest<{ appointments: AppointmentItem[] }>('/appointments');
+      setAppointments(res.appointments);
+    } catch {
+      // handled gracefully
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, [refreshTrigger]);
+
+  const openNew = () => {
+    setEditingItem(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (item: AppointmentItem) => {
+    setEditingItem(item);
+    setModalOpen(true);
   };
 
   const deleteAppointment = (id: string) => {
@@ -198,10 +297,7 @@ export function AppointmentsManager({
         </View>
         <PrimaryButton
           label={`+ ${t(lang, 'add')}`}
-          onPress={() => {
-            resetForm();
-            setModalOpen(true);
-          }}
+          onPress={openNew}
           style={{ paddingVertical: 8, paddingHorizontal: 14 }}
         />
       </View>
@@ -235,72 +331,18 @@ export function AppointmentsManager({
         )} />
       )}
 
-      <FormModal visible={modalOpen} onRequestClose={() => setModalOpen(false)}>
-        <Text style={styles.modalTitle}>
-          {editingId ? t(lang, 'edit') : t(lang, 'addAppointment')}
-        </Text>
-        {error ? <Text style={styles.errText}>{error}</Text> : null}
-
-        <SelectDropdown
-          label={t(lang, 'appointmentTypeLabel')}
-          value={appointmentType}
-          options={APPOINTMENT_TYPES.map((tp) => ({ value: tp, label: translateAppointmentType(lang, tp) }))}
-          onChange={setAppointmentType}
-        />
-
-        <LabeledInput
-          label={`${t(lang, 'doctorName')} *`}
-          value={doctorName}
-          onChangeText={(val) => {
-            setDoctorName(val);
-            if (val.trim()) setFieldErrors((p) => ({ ...p, doctorName: '' }));
-          }}
-          error={fieldErrors.doctorName}
-          placeholder="e.g., Dr. Deshmukh"
-        />
-        <DatePickerField
-          label={`${t(lang, 'date')} *`}
-          value={appointmentDate}
-          error={fieldErrors.appointmentDate}
-          onChange={(val) => {
-            setAppointmentDate(val);
-            if (val) setFieldErrors((p) => ({ ...p, appointmentDate: '' }));
-          }}
-        />
-        <TimePickerField
-          label={`${t(lang, 'time')} *`}
-          value={appointmentTime}
-          error={fieldErrors.appointmentTime}
-          onChange={(val) => {
-            setAppointmentTime(val);
-            if (val) setFieldErrors((p) => ({ ...p, appointmentTime: '' }));
-          }}
-        />
-
-        <CollapsibleSection
-          title={t(lang, 'advApptDetails')}
-          subtitle={t(lang, 'advApptDetailsSub')}
-          badgeText={`${[clinicOrHospital, purpose, notes].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
-        >
-          <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder={t(lang, 'clinicName')} />
-          <LabeledInput label={t(lang, 'purposeLabel')} value={purpose} onChangeText={setPurpose} placeholder={t(lang, 'purposePlaceholder')} />
-          <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder={t(lang, 'optionalNotesPlaceholder')} multiline />
-          <MultiSelectDropdown
-            label={t(lang, 'reminderTiming')}
-            values={reminderOffsets.map(String)}
-            options={REMINDER_OPTIONS.map((opt) => ({
-              value: String(opt.offset),
-              label: t(lang, opt.key),
-            }))}
-            onChange={(next) => setReminderOffsets(next.map(Number))}
-          />
-        </CollapsibleSection>
-
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
-          <PrimaryButton label={t(lang, 'save')} onPress={saveAppointment} style={{ flex: 1 }} />
-        </View>
-      </FormModal>
+      <AppointmentFormModal
+        visible={modalOpen}
+        lang={lang}
+        editingItem={editingItem}
+        defaultType={defaultType}
+        childId={childId}
+        onClose={() => setModalOpen(false)}
+        onSaved={async () => {
+          await load();
+          onChanged?.();
+        }}
+      />
       <ConfirmDialog
         visible={Boolean(deleteTargetId)}
         title={t(lang, 'confirmDelete')}

@@ -2,9 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
-  Modal,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -20,12 +18,14 @@ import { cancelAllScheduledMedicineNotifications } from '../services/localNotifi
 import { loadDemoData } from '../services/demoData';
 import {
   Card,
+  CollapsibleSection,
   ConfirmDialog,
   FormModal,
   ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
   LabeledInput,
+  PillBadge,
   PrimaryButton,
   SectionTitle,
   SelectDropdown,
@@ -85,6 +85,7 @@ export function SettingsScreen({
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const executeLoadDemoData = async () => {
     setDemoConfirmOpen(false);
@@ -116,6 +117,7 @@ export function SettingsScreen({
       body: { fullName, email, language: lang, activeJourney },
     });
     onUserUpdated(res.user);
+    setProfileModalOpen(false);
     setStatusMsg('Profile & preferences saved.');
   };
 
@@ -356,40 +358,38 @@ export function SettingsScreen({
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {statusMsg ? <InfoNotice text={statusMsg} tone="aqua" /> : null}
 
+      {/* 1. ACCOUNT & PREFERENCES CARD */}
       <Card>
         <View style={styles.profileBanner}>
           <Image source={ILLUSTRATIONS.heroMotherBaby} style={styles.profileIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <SectionTitle title={t(lang, 'editProfile')} subtitle={`Mobile: ${user?.mobileMasked || ''}`} />
+            <Text style={styles.profileNameText}>{fullName || user?.fullName || 'Mom'}</Text>
+            <Text style={styles.profileMetaText}>{user?.mobileMasked || ''}</Text>
+            <View style={{ marginTop: 4 }}>
+              <PillBadge label={t(lang, (`journey_${activeJourney}`) as any)} tone="peach" />
+            </View>
           </View>
+          <TouchableOpacity
+            onPress={() => setProfileModalOpen(true)}
+            accessibilityRole="button"
+            style={styles.editPillBtn}
+          >
+            <Text style={styles.editPillTxt}>{t(lang, 'edit')}</Text>
+          </TouchableOpacity>
         </View>
-        <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
-        <LabeledInput label={t(lang, 'emailOptLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" />
 
-        <SelectDropdown
-          label={t(lang, 'selectJourney')}
-          value={activeJourney}
-          options={JOURNEYS.map((j) => ({ value: j, label: t(lang, (`journey_${j}`) as any) }))}
-          onChange={setActiveJourney}
+        <View style={styles.prefsDivider} />
+
+        <SectionTitle
+          title={t(lang, 'prefsAndProfile')}
+          subtitle={`${formatDate('2026-12-05')} • ${formatTime('14:30')}`}
         />
-        <PrimaryButton label={t(lang, 'save')} onPress={saveProfile} />
-      </Card>
 
-      <Card>
-        <SectionTitle title={t(lang, 'selectLanguage')} />
         <SelectDropdown
           label={t(lang, 'selectLanguage')}
           value={lang}
           options={(['en', 'hi', 'mr'] as Language[]).map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }))}
           onChange={(val) => handleLanguageChange(val as Language)}
-          style={{ marginBottom: 0 }}
-        />
-      </Card>
-
-      <Card>
-        <SectionTitle
-          title={t(lang, 'dateTimePrefsTitle')}
-          subtitle={`Preview: ${formatDate('2026-12-05')} • ${formatTime('14:30')}`}
         />
         <SelectDropdown
           label={t(lang, 'dateFormatLabel')}
@@ -421,6 +421,7 @@ export function SettingsScreen({
         />
       </Card>
 
+      {/* 2. DATA, PRIVACY & BACKUP CARD */}
       <Card>
         <View style={styles.profileBanner}>
           <Image source={ILLUSTRATIONS.familyCare} style={styles.profileIllus} resizeMode="cover" />
@@ -428,10 +429,7 @@ export function SettingsScreen({
             <SectionTitle title={t(lang, 'privacyBackupTitle')} />
           </View>
         </View>
-        <InfoNotice
-          text={t(lang, 'privacyComplianceBody')}
-          tone="aqua"
-        />
+        <InfoNotice text={t(lang, 'privacyComplianceBody')} tone="aqua" />
         <PrimaryButton label={t(lang, 'exportBackup')} tone="outline" onPress={handleExportBackup} style={{ marginBottom: 10 }} />
         <PrimaryButton
           label={t(lang, 'restoreBackup')}
@@ -443,60 +441,65 @@ export function SettingsScreen({
           }}
           style={{ marginBottom: 10 }}
         />
-        <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={() => setDisclaimerOpen(true)} style={{ marginBottom: 10 }} />
-        <PrimaryButton
-          label={demoStep ? `${t(lang, 'loadingDemoData')}: ${demoStep}` : t(lang, 'loadDemoData')}
-          tone="teal"
-          disabled={!!demoStep}
-          onPress={() => setDemoConfirmOpen(true)}
-        />
-        {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
+        <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={() => setDisclaimerOpen(true)} style={{ marginBottom: 12 }} />
+
+        <CollapsibleSection
+          title={t(lang, 'advancedSetup')}
+          subtitle={t(lang, 'advancedSetupSub')}
+        >
+          <SelectDropdown
+            label={t(lang, 'appStorageModeLabel')}
+            value={appMode}
+            options={[
+              { value: 'offline', label: t(lang, 'offlineStandaloneLabel') },
+              { value: 'server', label: t(lang, 'serverModeLabel') },
+            ]}
+            onChange={async (val) => {
+              const m = val as AppMode;
+              await setAppMode(m);
+              setModeState(m);
+              setStatusMsg(
+                m === 'offline'
+                  ? 'Switched to 100% Offline Standalone Mode.'
+                  : 'Switched to Remote Server Mode.'
+              );
+            }}
+          />
+          {appMode === 'server' ? (
+            <>
+              <LabeledInput
+                label="API Server URL"
+                value={serverUrl}
+                onChangeText={setServerUrl}
+                placeholder="http://10.130.243.200:4500/api"
+                autoCapitalize="none"
+              />
+              <PrimaryButton
+                label={t(lang, 'saveServerUrl')}
+                tone="outline"
+                onPress={async () => {
+                  if (serverUrl.trim()) {
+                    await setApiBaseUrl(serverUrl.trim());
+                    setStatusMsg(`API Server URL updated to ${serverUrl.trim()}`);
+                  }
+                }}
+                style={{ marginBottom: 12 }}
+              />
+            </>
+          ) : null}
+
+          <PrimaryButton
+            label={demoStep ? `${t(lang, 'loadingDemoData')}: ${demoStep}` : t(lang, 'loadDemoData')}
+            tone="teal"
+            disabled={!!demoStep}
+            onPress={() => setDemoConfirmOpen(true)}
+            style={{ marginBottom: 10 }}
+          />
+          {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
+        </CollapsibleSection>
       </Card>
 
-      <Card>
-        <SectionTitle title={t(lang, 'storageServerTitle')} subtitle={t(lang, 'storageServerSub')} />
-        <SelectDropdown
-          label={t(lang, 'appStorageModeLabel')}
-          value={appMode}
-          options={[
-            { value: 'offline', label: t(lang, 'offlineStandaloneLabel') },
-            { value: 'server', label: t(lang, 'serverModeLabel') },
-          ]}
-          onChange={async (val) => {
-            const m = val as AppMode;
-            await setAppMode(m);
-            setModeState(m);
-            setStatusMsg(
-              m === 'offline'
-                ? 'Switched to 100% Offline Standalone Mode.'
-                : 'Switched to Remote Server Mode.'
-            );
-          }}
-          style={appMode === 'offline' ? { marginBottom: 0 } : undefined}
-        />
-        {appMode === 'server' ? (
-          <>
-            <LabeledInput
-              label="API Server URL"
-              value={serverUrl}
-              onChangeText={setServerUrl}
-              placeholder="http://10.130.243.200:4500/api"
-              autoCapitalize="none"
-            />
-            <PrimaryButton
-              label={t(lang, 'saveServerUrl')}
-              tone="outline"
-              onPress={async () => {
-                if (serverUrl.trim()) {
-                  await setApiBaseUrl(serverUrl.trim());
-                  setStatusMsg(`API Server URL updated to ${serverUrl.trim()}`);
-                }
-              }}
-            />
-          </>
-        ) : null}
-      </Card>
-
+      {/* 3. PHARMACY & ACCOUNT ACTIONS CARD */}
       <Card>
         <TouchableOpacity
           activeOpacity={0.78}
@@ -507,6 +510,7 @@ export function SettingsScreen({
               setPharmacyOpen(true);
             }
           }}
+          accessibilityRole="button"
           style={styles.pharmacyRow}
         >
           <Image source={ILLUSTRATIONS.pharmacy} style={styles.pharmacyIllus} resizeMode="cover" />
@@ -517,31 +521,51 @@ export function SettingsScreen({
           </View>
           <Ionicons name="chevron-forward" size={20} color={COLORS.deepTeal} />
         </TouchableOpacity>
-      </Card>
-
-      <Card>
+        <View style={styles.prefsDivider} />
         <PrimaryButton label={t(lang, 'logout')} tone="peach" onPress={handleLogout} style={{ marginBottom: 10 }} />
         <PrimaryButton label={t(lang, 'deleteAccount')} tone="danger" onPress={handleDeleteAccount} />
       </Card>
 
-      <Modal visible={disclaimerOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t(lang, 'medicalDisclaimerTitle')}</Text>
-            <ScrollView style={{ maxHeight: 400 }}>
-              <Text style={styles.disclaimerText}>{disclaimerText}</Text>
-            </ScrollView>
-            <PrimaryButton label={t(lang, 'close')} onPress={() => setDisclaimerOpen(false)} style={{ marginTop: 12 }} />
+      {/* EDIT PROFILE MODAL */}
+      <FormModal
+        visible={profileModalOpen}
+        onRequestClose={() => setProfileModalOpen(false)}
+        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'editProfile')}</Text>}
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setProfileModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'save')} onPress={saveProfile} style={{ flex: 1 }} />
           </View>
-        </View>
-      </Modal>
+        }
+      >
+        <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
+        <LabeledInput label={t(lang, 'emailOptLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" />
+        <SelectDropdown
+          label={t(lang, 'selectJourney')}
+          value={activeJourney}
+          options={JOURNEYS.map((j) => ({ value: j, label: t(lang, (`journey_${j}`) as any) }))}
+          onChange={setActiveJourney}
+          style={{ marginBottom: 0 }}
+        />
+      </FormModal>
 
-      <Modal visible={Boolean(backupPreview)} animationType="slide" transparent onRequestClose={() => setBackupPreview(null)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t(lang, 'exportBackupModalTitle')}</Text>
+      <FormModal
+        visible={disclaimerOpen}
+        onRequestClose={() => setDisclaimerOpen(false)}
+        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'medicalDisclaimerTitle')}</Text>}
+        footer={<PrimaryButton label={t(lang, 'close')} onPress={() => setDisclaimerOpen(false)} />}
+      >
+        <Text style={styles.disclaimerText}>{disclaimerText}</Text>
+      </FormModal>
+
+      <FormModal
+        visible={Boolean(backupPreview)}
+        onRequestClose={() => setBackupPreview(null)}
+        header={
+          <>
+            <Text style={[styles.modalTitle, { marginBottom: 6 }]}>{t(lang, 'exportBackupModalTitle')}</Text>
             {backupModalMsg ? <InfoNotice text={backupModalMsg} tone="aqua" /> : null}
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
               <PrimaryButton
                 label={t(lang, 'downloadJsonBtn')}
                 onPress={handleSaveBackupToFolder}
@@ -558,23 +582,44 @@ export function SettingsScreen({
               label={t(lang, 'copyFullJsonBtn')}
               tone="outline"
               onPress={handleCopyFullBackup}
-              style={{ marginBottom: 10, paddingVertical: 9 }}
+              style={{ paddingVertical: 9 }}
             />
-            <Text style={styles.backupMeta}>
-              JSON ({backupPreview?.length || 0} chars)
-            </Text>
-            <ScrollView style={{ maxHeight: 260, backgroundColor: PALETTE.grey[100], padding: 10, borderRadius: RADII.sm }}>
-              <Text style={{ fontSize: 11, fontFamily: 'monospace', color: COLORS.ink }} selectable>
-                {backupPreview}
-              </Text>
-            </ScrollView>
-            <PrimaryButton label={t(lang, 'close')} onPress={() => setBackupPreview(null)} style={{ marginTop: 12 }} />
-          </View>
+          </>
+        }
+        footer={<PrimaryButton label={t(lang, 'close')} onPress={() => setBackupPreview(null)} />}
+      >
+        <Text style={styles.backupMeta}>JSON ({backupPreview?.length || 0} chars)</Text>
+        <View style={styles.backupCodeBox}>
+          <Text style={{ fontSize: 11, fontFamily: 'monospace', color: COLORS.ink }} selectable>
+            {backupPreview}
+          </Text>
         </View>
-      </Modal>
+      </FormModal>
 
-      <FormModal visible={restoreOpen} onRequestClose={() => setRestoreOpen(false)}>
-        <Text style={styles.modalTitle}>{t(lang, 'restoreBackup')}</Text>
+      <FormModal
+        visible={restoreOpen}
+        onRequestClose={() => setRestoreOpen(false)}
+        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'restoreBackup')}</Text>}
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton
+              label={t(lang, 'cancel')}
+              tone="outline"
+              onPress={() => {
+                setRestoreOpen(false);
+                setRestoreError('');
+              }}
+              style={{ flex: 1 }}
+            />
+            <PrimaryButton
+              label={restoring ? t(lang, 'restoringBtn') : t(lang, 'restoreBtn')}
+              disabled={restoring}
+              onPress={handleRestoreBackup}
+              style={{ flex: 1 }}
+            />
+          </View>
+        }
+      >
         {restoreError ? <InfoNotice text={restoreError} tone="pink" /> : null}
         <PrimaryButton
           label={restoreFileLabel ? `${restoreFileLabel}` : t(lang, 'chooseJsonFileBtn')}
@@ -594,23 +639,6 @@ export function SettingsScreen({
           style={{ minHeight: 140 }}
           placeholder='{"schemaVersion":"1.0",...}'
         />
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PrimaryButton
-            label={t(lang, 'cancel')}
-            tone="outline"
-            onPress={() => {
-              setRestoreOpen(false);
-              setRestoreError('');
-            }}
-            style={{ flex: 1 }}
-          />
-          <PrimaryButton
-            label={restoring ? t(lang, 'restoringBtn') : t(lang, 'restoreBtn')}
-            disabled={restoring}
-            onPress={handleRestoreBackup}
-            style={{ flex: 1 }}
-          />
-        </View>
       </FormModal>
 
       <ConfirmDialog
@@ -641,10 +669,25 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32 },
   profileBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   profileIllus: { width: 52, height: 52, borderRadius: 16, backgroundColor: COLORS.softAqua },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(20,26,33,0.5)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 18 },
+  profileNameText: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16.5, color: COLORS.ink },
+  profileMetaText: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 1 },
+  editPillBtn: {
+    backgroundColor: COLORS.softAqua,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: RADII.pill,
+  },
+  editPillTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  prefsDivider: {
+    height: 1,
+    backgroundColor: PALETTE.grey[200],
+    marginVertical: 12,
+  },
   modalTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 17, color: COLORS.deepTeal, marginBottom: 10 },
-  backupMeta: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.inkMuted, marginBottom: 6 },
+  backupMeta: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700], marginBottom: 6 },
+  backupCodeBox: { backgroundColor: PALETTE.grey[100], padding: 10, borderRadius: RADII.sm },
   disclaimerText: { fontFamily: FONT_FAMILY.regular, fontSize: 13, lineHeight: 20, color: PALETTE.text.primary },
   pharmacyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pharmacyIllus: {
@@ -653,7 +696,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: COLORS.softAqua,
   },
-  pharmacyLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.inkMuted },
+  pharmacyLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700] },
   pharmacyName: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16, color: COLORS.deepTeal, marginTop: 1 },
-  pharmacySub: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  pharmacySub: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.grey[700], marginTop: 2 },
 });

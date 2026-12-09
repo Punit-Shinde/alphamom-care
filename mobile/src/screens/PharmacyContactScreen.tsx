@@ -96,6 +96,19 @@ export function PharmacyContactScreen({
 
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* Visible Back Navigation Bar (works across iOS, Android, and Web) */}
+      <View style={styles.backBar}>
+        <TouchableOpacity
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel={t(lang, 'back')}
+          style={styles.backBtn}
+        >
+          <Ionicons name="arrow-back" size={18} color={COLORS.deepTeal} />
+          <Text style={styles.backBtnTxt}>{t(lang, 'back')}</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Pharmacy Header Card */}
       <Card style={styles.heroCard}>
         <View style={styles.heroRow}>
@@ -124,35 +137,31 @@ export function PharmacyContactScreen({
         </View>
 
         {/* Tappable Phone Number -> Opens Mobile Dialpad */}
-        <TouchableOpacity onPress={openDialpad} activeOpacity={0.75} style={styles.detailRow}>
+        <TouchableOpacity onPress={openDialpad} activeOpacity={0.75} accessibilityRole="button" style={styles.detailRow}>
           <View style={[styles.iconBox, { backgroundColor: PALETTE.success.lighter }]}>
-            <Ionicons name="call" size={18} color={PALETTE.success.dark} />
+            <Ionicons name="call" size={18} color={PALETTE.success.darker} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.detailLabel}>{t(lang, 'phoneNumberLabel')}</Text>
             <Text style={[styles.detailValue, styles.linkValue]}>{PHARMACY_INFO.phoneDisplay}</Text>
           </View>
-          <View style={styles.actionPill}>
-            <Text style={styles.actionPillText}>{t(lang, 'callNowBtn')}</Text>
-          </View>
+          <Ionicons name="chevron-forward" size={16} color={PALETTE.grey[600]} />
         </TouchableOpacity>
 
         {/* WhatsApp chat with a ready greeting */}
-        <TouchableOpacity onPress={openWhatsApp} activeOpacity={0.75} style={styles.detailRow}>
+        <TouchableOpacity onPress={openWhatsApp} activeOpacity={0.75} accessibilityRole="button" style={styles.detailRow}>
           <View style={[styles.iconBox, { backgroundColor: '#E7F8EE' }]}>
-            <Ionicons name="logo-whatsapp" size={19} color="#1DA851" />
+            <Ionicons name="logo-whatsapp" size={19} color="#168A42" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.detailLabel}>WhatsApp</Text>
             <Text style={[styles.detailValue, styles.linkValue]}>{PHARMACY_INFO.phoneDisplay}</Text>
           </View>
-          <View style={[styles.actionPill, { backgroundColor: '#E7F8EE' }]}>
-            <Text style={[styles.actionPillText, { color: '#168A42' }]}>{t(lang, 'messageBtn')}</Text>
-          </View>
+          <Ionicons name="chevron-forward" size={16} color={PALETTE.grey[600]} />
         </TouchableOpacity>
 
         {/* Tappable Email */}
-        <TouchableOpacity onPress={openEmail} activeOpacity={0.75} style={styles.detailRow}>
+        <TouchableOpacity onPress={openEmail} activeOpacity={0.75} accessibilityRole="button" style={styles.detailRow}>
           <View style={[styles.iconBox, { backgroundColor: COLORS.lavender }]}>
             <Ionicons name="mail-outline" size={18} color={COLORS.lavenderDeep} />
           </View>
@@ -164,9 +173,9 @@ export function PharmacyContactScreen({
         </TouchableOpacity>
 
         {/* Address */}
-        <TouchableOpacity onPress={() => setMapPromptOpen(true)} activeOpacity={0.75} style={[styles.detailRow, { borderBottomWidth: 0, marginBottom: 0, paddingBottom: 0 }]}>
+        <TouchableOpacity onPress={() => setMapPromptOpen(true)} activeOpacity={0.75} accessibilityRole="button" style={[styles.detailRow, { borderBottomWidth: 0, marginBottom: 0, paddingBottom: 0 }]}>
           <View style={[styles.iconBox, { backgroundColor: PALETTE.warning.lighter }]}>
-            <Ionicons name="location" size={18} color={PALETTE.warning.dark} />
+            <Ionicons name="location" size={18} color={PALETTE.warning.darker} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.detailLabel}>{t(lang, 'addressLabel')}</Text>
@@ -275,7 +284,27 @@ export function PharmacyContactScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
-  heroCard: { backgroundColor: '#F2FBF9', borderColor: COLORS.aquaBorder },
+  backBar: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    marginBottom: 10,
+    alignItems: 'flex-start',
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minHeight: 40,
+  },
+  backBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.deepTeal },
+  heroCard: { borderWidth: 1.5, borderColor: COLORS.aquaBorder },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pharmacyIllus: {
     width: 60,
@@ -284,7 +313,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.softAqua,
   },
   storeTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 20, color: COLORS.deepTeal, marginTop: 4 },
-  storeSub: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted, marginTop: 2 },
+  storeSub: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 2 },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -301,17 +330,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  detailLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.inkMuted },
+  detailLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700] },
   detailValue: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink, marginTop: 2 },
-  detailSubValue: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted, marginTop: 1 },
   linkValue: { color: COLORS.deepTeal, textDecorationLine: 'underline' },
-  actionPill: {
-    backgroundColor: PALETTE.success.lighter,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADII.pill,
-  },
-  actionPillText: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: PALETTE.success.dark },
   mapFrame: {
     borderRadius: RADII.md,
     overflow: 'hidden',

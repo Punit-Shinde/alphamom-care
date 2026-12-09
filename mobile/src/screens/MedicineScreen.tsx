@@ -19,10 +19,10 @@ import {
   KeyboardAwareScrollView,
   LabeledInput,
   MultiSelectDropdown,
-  PharmacyCard,
   PillBadge,
   PrimaryButton,
   SectionTitle,
+  SegmentedTabs,
   SelectDropdown,
 } from '../components/CommonUI';
 import {
@@ -145,7 +145,9 @@ export function MedicineScreen({
     });
   };
 
-  // Family invite form
+  // Family invite form modal
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const [famMobile, setFamMobile] = useState('');
   const [famName, setFamName] = useState('');
   const [famRel, setFamRel] = useState('Husband');
@@ -395,6 +397,7 @@ export function MedicineScreen({
   };
 
   const inviteFamily = async () => {
+    setInviteError(null);
     setInviteResult(null);
     try {
       const res = await apiRequest<{ inviteCode: string; familyMobileMasked: string }>('/family/invite', {
@@ -414,9 +417,11 @@ export function MedicineScreen({
       setInviteResult(`Invitation sent to ${res.familyMobileMasked}. Share invite code: ${res.inviteCode}`);
       setFamMobile('');
       setFamName('');
+      setFamConsent(false);
+      setInviteModalOpen(false);
       await loadAll();
     } catch (e) {
-      setInviteResult(e instanceof Error ? e.message : 'Failed to invite');
+      setInviteError(e instanceof Error ? e.message : 'Failed to invite');
     }
   };
 
@@ -445,23 +450,17 @@ export function MedicineScreen({
           }}
           style={{ marginTop: 12, marginBottom: 12 }}
         />
-        <SelectDropdown
-          label={t(lang, 'medicineView')}
+        <SegmentedTabs
           value={subTab}
-          options={[
-            { value: 'today', label: t(lang, 'todaysMedicines') },
-            { value: 'list', label: t(lang, 'allMedicinesTab') },
-            { value: 'history', label: t(lang, 'quickMedicineHistory') },
-            { value: 'family', label: t(lang, 'familyAlertsTab') },
-          ]}
           onChange={(v) => setSubTab(v as MedSubTab)}
-          style={{ marginBottom: 0 }}
+          options={[
+            { value: 'today', label: t(lang, 'todayBtn') },
+            { value: 'list', label: t(lang, 'allMedicinesTab') },
+            { value: 'history', label: t(lang, 'listTab') === 'List' ? 'History' : t(lang, 'quickMedicineHistory') },
+            { value: 'family', label: t(lang, 'familyAlertsShort') },
+          ]}
         />
       </Card>
-
-      <PharmacyCard onPress={onOpenPharmacy} />
-
-      <InfoNotice text={t(lang, 'manualMedicineNotice')} tone="aqua" />
 
       {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
 
@@ -485,39 +484,43 @@ export function MedicineScreen({
                   {d.quantity} ({(MEDICINE_FORMS as readonly string[]).includes(d.form) ? t(lang, `medForm_${d.form}` as any) : d.form}) • {formatTime(d.scheduledTime)} • {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
                 </Text>
                 <View style={styles.actRow}>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'taken')} style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}>
-                    <Text style={[styles.actTxt, { color: COLORS.success }]}>{t(lang, 'taken')}</Text>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'taken')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: COLORS.deepTeal }]}>
+                    <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'snooze')} style={[styles.actBtn, { backgroundColor: COLORS.warningBg }]}>
-                    <Text style={[styles.actTxt, { color: COLORS.warning }]}>{t(lang, 'snooze')}</Text>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'snooze')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}>
+                    <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'snooze')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'skip')} style={[styles.actBtn, { backgroundColor: '#F2F5F5' }]}>
-                    <Text style={[styles.actTxt, { color: COLORS.inkMuted }]}>{t(lang, 'skip')}</Text>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'skip')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: PALETTE.grey[200] }]}>
+                    <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'missed')} style={[styles.actBtn, { backgroundColor: COLORS.dangerBg }]}>
-                    <Text style={[styles.actTxt, { color: COLORS.danger }]}>{t(lang, 'missed')}</Text>
+                  <TouchableOpacity onPress={() => handleDoseAction(d, 'missed')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}>
+                    <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'missed')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             )} />
           )}
-          <Text style={styles.safetyFootnote}>{t(lang, 'neverDoubleDose')}</Text>
+          {todayDoses.some((d) => d.status === 'missed' || d.status === 'skipped') ? (
+            <InfoNotice text={t(lang, 'neverDoubleDose')} tone="warning" />
+          ) : null}
         </Card>
       ) : null}
 
       {/* MEDICINES LIST (ACTIVE / PAUSED / COMPLETED) */}
       {subTab === 'list' ? (
-        <Card>
-          <SelectDropdown
-            label={t(lang, 'filterMedicines')}
-            value={listFilter}
-            options={[
-              { value: 'active', label: `${t(lang, 'activeMedicines')} (${medicines.active.length})` },
-              { value: 'paused', label: `${t(lang, 'pausedMedicines')} (${medicines.paused.length})` },
-              { value: 'completed', label: `${t(lang, 'completedMedicines')} (${medicines.completedOrDiscontinued.length})` },
-            ]}
-            onChange={(v) => setListFilter(v as 'active' | 'paused' | 'completed')}
-          />
+        <>
+          <InfoNotice text={t(lang, 'manualMedicineNotice')} tone="aqua" />
+          <Card>
+            <SegmentedTabs
+              value={listFilter}
+              onChange={(v) => setListFilter(v as 'active' | 'paused' | 'completed')}
+              style={{ marginBottom: 12 }}
+              options={[
+                { value: 'active', label: `${t(lang, 'activeMedicines')} (${medicines.active.length})` },
+                { value: 'paused', label: `${t(lang, 'pausedMedicines')} (${medicines.paused.length})` },
+                { value: 'completed', label: `${t(lang, 'completedMedicines')} (${medicines.completedOrDiscontinued.length})` },
+              ]}
+            />
 
           {displayedList.length === 0 ? (
             <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
@@ -536,7 +539,7 @@ export function MedicineScreen({
                 </Text>
                 {m.doctorName ? <Text style={styles.meta}>{t(lang, 'doctorName')}: {m.doctorName}</Text> : null}
                 <View style={styles.actRow}>
-                  <TouchableOpacity onPress={() => openEditMedicine(m)} style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}>
+                  <TouchableOpacity onPress={() => openEditMedicine(m)} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}>
                     <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'edit')}</Text>
                   </TouchableOpacity>
                   {m.status === 'active' ? (
@@ -548,9 +551,10 @@ export function MedicineScreen({
                           await loadAll();
                         })
                       }
-                      style={[styles.actBtn, { backgroundColor: COLORS.warningBg }]}
+                      accessibilityRole="button"
+                      style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}
                     >
-                      <Text style={[styles.actTxt, { color: COLORS.warning }]}>{t(lang, 'pauseReminders')}</Text>
+                      <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'pauseReminders')}</Text>
                     </TouchableOpacity>
                   ) : m.status === 'paused' ? (
                     <TouchableOpacity
@@ -563,22 +567,25 @@ export function MedicineScreen({
                           await loadAll();
                         })
                       }
-                      style={[styles.actBtn, { backgroundColor: COLORS.successBg }]}
+                      accessibilityRole="button"
+                      style={[styles.actBtn, { backgroundColor: PALETTE.success.lighter }]}
                     >
-                      <Text style={[styles.actTxt, { color: COLORS.success }]}>{t(lang, 'resumeReminders')}</Text>
+                      <Text style={[styles.actTxt, { color: PALETTE.success.darker }]}>{t(lang, 'resumeReminders')}</Text>
                     </TouchableOpacity>
                   ) : null}
                   <TouchableOpacity
                     onPress={() => confirmDeleteMedicine(m.id, m.medicineName)}
-                    style={[styles.actBtn, { backgroundColor: COLORS.dangerBg }]}
+                    accessibilityRole="button"
+                    style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
                   >
-                    <Text style={[styles.actTxt, { color: COLORS.danger }]}>{t(lang, 'delete')}</Text>
+                    <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'delete')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             )} />
           )}
-        </Card>
+          </Card>
+        </>
       ) : null}
 
       {/* MEDICINE HISTORY */}
@@ -606,7 +613,7 @@ export function MedicineScreen({
         </Card>
       ) : null}
 
-      {/* FAMILY MEDICINE REMINDERS */}
+      {/* FAMILY MEDICINE REMINDERS (Read-first list; Invite form in modal) */}
       {subTab === 'family' ? (
         <>
           <Card>
@@ -614,35 +621,20 @@ export function MedicineScreen({
               <Image source={ILLUSTRATIONS.familyCare} style={styles.familyIllus} resizeMode="cover" />
               <View style={{ flex: 1 }}>
                 <SectionTitle
-                  title={t(lang, 'inviteFamilyMember')}
+                  title={t(lang, 'authorizedFamilyTitle')}
                   subtitle={t(lang, 'familyInviteSub')}
                 />
               </View>
             </View>
             {inviteResult ? <InfoNotice text={inviteResult} tone="aqua" /> : null}
-            <LabeledInput label={t(lang, 'familyMobile')} value={famMobile} onChangeText={setFamMobile} keyboardType="phone-pad" placeholder="9876543210" />
-            <LabeledInput label={t(lang, 'familyMemberName')} value={famName} onChangeText={setFamName} />
-            <LabeledInput label={t(lang, 'relationship')} value={famRel} onChangeText={setFamRel} />
-
-            <TouchableOpacity onPress={() => setFamConsent(!famConsent)} style={styles.checkRow}>
-              <View style={[styles.checkbox, famConsent && styles.checkboxChecked]}>
-                {famConsent ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
-              </View>
-              <Text style={styles.checkText}>{t(lang, 'patientConsentShare')}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => setFamShareNames(!famShareNames)} style={styles.checkRow}>
-              <View style={[styles.checkbox, famShareNames && styles.checkboxChecked]}>
-                {famShareNames ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
-              </View>
-              <Text style={styles.checkText}>{t(lang, 'includeMedNamesOpt')}</Text>
-            </TouchableOpacity>
-
-            <PrimaryButton label={t(lang, 'inviteFamilyMember')} onPress={inviteFamily} />
-          </Card>
-
-          <Card>
-            <SectionTitle title={t(lang, 'authorizedFamilyTitle')} />
+            <PrimaryButton
+              label={`+ ${t(lang, 'inviteFamilyMember')}`}
+              onPress={() => {
+                setInviteError(null);
+                setInviteModalOpen(true);
+              }}
+              style={{ marginBottom: 12 }}
+            />
             {(familyData.caregivers || []).length === 0 ? (
               <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
             ) : (
@@ -690,12 +682,67 @@ export function MedicineScreen({
               )} />
             </Card>
           ) : null}
+
+          <FormModal
+            visible={inviteModalOpen}
+            onRequestClose={() => setInviteModalOpen(false)}
+            header={
+              <Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'inviteFamilyMember')}</Text>
+            }
+            footer={
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <PrimaryButton
+                  label={t(lang, 'cancel')}
+                  tone="outline"
+                  onPress={() => setInviteModalOpen(false)}
+                  style={{ flex: 1 }}
+                />
+                <PrimaryButton
+                  label={t(lang, 'inviteFamilyMember')}
+                  onPress={inviteFamily}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            }
+          >
+            {inviteError ? <InfoNotice text={inviteError} tone="pink" /> : null}
+            <LabeledInput label={t(lang, 'familyMobile')} value={famMobile} onChangeText={setFamMobile} keyboardType="phone-pad" placeholder="9876543210" />
+            <LabeledInput label={t(lang, 'familyMemberName')} value={famName} onChangeText={setFamName} />
+            <LabeledInput label={t(lang, 'relationship')} value={famRel} onChangeText={setFamRel} />
+
+            <TouchableOpacity onPress={() => setFamConsent(!famConsent)} style={styles.checkRow}>
+              <View style={[styles.checkbox, famConsent && styles.checkboxChecked]}>
+                {famConsent ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
+              </View>
+              <Text style={styles.checkText}>{t(lang, 'patientConsentShare')}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setFamShareNames(!famShareNames)} style={styles.checkRow}>
+              <View style={[styles.checkbox, famShareNames && styles.checkboxChecked]}>
+                {famShareNames ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}
+              </View>
+              <Text style={styles.checkText}>{t(lang, 'includeMedNamesOpt')}</Text>
+            </TouchableOpacity>
+          </FormModal>
         </>
       ) : null}
 
       {/* ADD / EDIT MEDICINE MANUAL MODAL */}
-      <FormModal visible={formOpen} onRequestClose={() => setFormOpen(false)}>
-        <Text style={styles.modalTitle}>{editingId ? t(lang, 'editMedicineTitle') : t(lang, 'addMedicine')}</Text>
+      <FormModal
+        visible={formOpen}
+        onRequestClose={() => setFormOpen(false)}
+        header={
+          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
+            {editingId ? t(lang, 'editMedicineTitle') : t(lang, 'addMedicine')}
+          </Text>
+        }
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'save')} onPress={saveMedicine} style={{ flex: 1 }} />
+          </View>
+        }
+      >
               {formError ? <InfoNotice text={formError} tone="pink" /> : null}
 
               <LabeledInput
@@ -997,11 +1044,6 @@ export function MedicineScreen({
                 <LabeledInput label={`${t(lang, 'doctorName')} (${t(lang, 'optional')})`} value={doctorName} onChangeText={setDoctorName} />
                 <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} multiline />
               </CollapsibleSection>
-
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-                <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
-                <PrimaryButton label={t(lang, 'save')} onPress={saveMedicine} style={{ flex: 1 }} />
-              </View>
       </FormModal>
 
       <ConfirmDialog
@@ -1047,9 +1089,9 @@ export function MedicineScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
-  heroCard: { backgroundColor: '#F2FBF9', borderColor: COLORS.aquaBorder },
+  heroCard: { borderWidth: 1.5, borderColor: COLORS.aquaBorder },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heroIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  heroIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: COLORS.softAqua },
   heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
   familyHeroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   familyIllus: { width: 52, height: 52, borderRadius: 14, backgroundColor: COLORS.softAqua },
@@ -1063,22 +1105,22 @@ const styles = StyleSheet.create({
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   bold: { fontFamily: FONT_FAMILY.bold, fontSize: 14.5, color: COLORS.ink, flexShrink: 1 },
-  meta: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3 },
+  meta: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 3 },
   actRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  actBtn: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: RADII.sm },
+  actBtn: { paddingHorizontal: 12, paddingVertical: 8, minHeight: 38, justifyContent: 'center', borderRadius: RADII.sm },
   actTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12 },
-  safetyFootnote: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.warning, marginTop: 6 },
+  safetyFootnote: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.warning.darker, marginTop: 6 },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },
   checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.pastelTeal, alignItems: 'center', justifyContent: 'center' },
   checkboxChecked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
   checkText: { flex: 1, fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.ink },
-  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: COLORS.inkMuted },
+  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[700] },
   modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 19, color: COLORS.ink, marginBottom: 12 },
   fieldLabel: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink, marginBottom: 6, marginTop: 4 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: RADII.pill, backgroundColor: PALETTE.grey[50], borderWidth: 1, borderColor: COLORS.border },
   chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
-  chipText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.inkMuted },
+  chipText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700] },
   chipTextActive: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
 });

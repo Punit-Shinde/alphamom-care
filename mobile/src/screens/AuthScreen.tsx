@@ -16,6 +16,7 @@ import { apiRequest, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, setAu
 import {
   AlphaMomLogo,
   Card,
+  FormModal,
   InfoNotice,
   LabeledInput,
   PrimaryButton,
@@ -164,6 +165,7 @@ export function AuthScreen({
       {/* Top-right floating language FAB */}
       <TouchableOpacity
         onPress={() => setLangMenuOpen(true)}
+        accessibilityRole="button"
         style={[styles.langFab, { top: topInset + 12 }]}
         accessibilityLabel={t(lang, 'selectLanguage')}
       >
@@ -274,96 +276,115 @@ export function AuthScreen({
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => setShowServerCfg(!showServerCfg)}
-            style={{ marginTop: 12, alignItems: 'center' }}
-          >
-            <Text style={styles.linkText}>
-              {appMode === 'offline' ? t(lang, 'offlineModeTapCfg') : t(lang, 'serverModeTapCfg')}
-            </Text>
-          </TouchableOpacity>
-          {showServerCfg ? (
-            <View style={{ marginTop: 12 }}>
-              <SelectDropdown
-                label={t(lang, 'storageMode')}
-                value={appMode}
-                options={[
-                  { value: 'offline', label: t(lang, 'offlineModeShort') },
-                  { value: 'server', label: t(lang, 'serverModeLabel') },
-                ]}
-                onChange={async (val) => {
-                  const m = val as AppMode;
-                  await setAppMode(m);
-                  setModeState(m);
-                }}
-              />
-              {appMode === 'server' ? (
-                <>
-                  <LabeledInput
-                    label="Backend API URL"
-                    value={serverUrl}
-                    onChangeText={setServerUrl}
-                    placeholder="http://10.130.243.200:4500/api"
-                    autoCapitalize="none"
-                  />
-                  <PrimaryButton
-                    label={t(lang, 'saveServerUrl')}
-                    tone="outline"
-                    onPress={async () => {
-                      if (serverUrl.trim()) {
-                        await setApiBaseUrl(serverUrl.trim());
-                        setError('');
-                      }
-                    }}
-                  />
-                </>
-              ) : null}
-            </View>
-          ) : null}
             </Card>
+
+            <TouchableOpacity
+              onPress={() => setShowServerCfg(true)}
+              accessibilityRole="button"
+              style={styles.storageFooterBtn}
+            >
+              <Ionicons name="settings-outline" size={15} color={COLORS.deepTeal} />
+              <Text style={styles.storageFooterTxt}>
+                {appMode === 'offline' ? t(lang, 'offlineModeTapCfg') : t(lang, 'serverModeTapCfg')}
+              </Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <Modal visible={termsOpen} animationType="slide" transparent onRequestClose={() => setTermsOpen(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t(lang, 'medicalDisclaimerTitle')}</Text>
-              <TouchableOpacity onPress={() => setTermsOpen(false)} accessibilityLabel={t(lang, 'close')} hitSlop={10}>
-                <Ionicons name="close" size={22} color={COLORS.inkMuted} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator>
-              <Text style={styles.disclaimerBody}>{disclaimerText}</Text>
-
-              <View style={styles.termsChecks}>
-                <TouchableOpacity onPress={() => setDpdpConsent(!dpdpConsent)} style={styles.checkRow}>
-                  <View style={[styles.checkbox, dpdpConsent && styles.checkboxChecked]}>
-                    {dpdpConsent ? <Text style={styles.checkMark}>✓</Text> : null}
-                  </View>
-                  <Text style={styles.checkText}>{t(lang, 'dpdpConsentLabel')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setDisclaimerAccepted(!disclaimerAccepted)} style={styles.checkRow}>
-                  <View style={[styles.checkbox, disclaimerAccepted && styles.checkboxChecked]}>
-                    {disclaimerAccepted ? <Text style={styles.checkMark}>✓</Text> : null}
-                  </View>
-                  <Text style={styles.checkText}>{t(lang, 'disclaimerAcceptLabel')}</Text>
-                </TouchableOpacity>
-                {!dpdpConsent || !disclaimerAccepted ? (
-                  <Text style={styles.termsHint}>{t(lang, 'scrollToAcceptTerms')}</Text>
-                ) : null}
-                <PrimaryButton
-                  label={t(lang, 'acceptAndSendOtp')}
-                  onPress={handleAcceptTerms}
-                  disabled={!dpdpConsent || !disclaimerAccepted}
-                  style={{ marginTop: 6 }}
-                />
-              </View>
-            </ScrollView>
+      {/* Connection & Storage Mode Modal (keeps main auth card uncluttered) */}
+      <FormModal
+        visible={showServerCfg}
+        onRequestClose={() => setShowServerCfg(false)}
+        header={
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{t(lang, 'connectionStorageBtn')}</Text>
+            <TouchableOpacity onPress={() => setShowServerCfg(false)} accessibilityLabel={t(lang, 'close')} hitSlop={10}>
+              <Ionicons name="close" size={22} color={COLORS.ink} />
+            </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
+        }
+        footer={
+          <PrimaryButton label={t(lang, 'done')} onPress={() => setShowServerCfg(false)} />
+        }
+      >
+        <SelectDropdown
+          label={t(lang, 'storageMode')}
+          value={appMode}
+          options={[
+            { value: 'offline', label: t(lang, 'offlineModeShort') },
+            { value: 'server', label: t(lang, 'serverModeLabel') },
+          ]}
+          onChange={async (val) => {
+            const m = val as AppMode;
+            await setAppMode(m);
+            setModeState(m);
+          }}
+        />
+        {appMode === 'server' ? (
+          <>
+            <LabeledInput
+              label="Backend API URL"
+              value={serverUrl}
+              onChangeText={setServerUrl}
+              placeholder="http://10.130.243.200:4500/api"
+              autoCapitalize="none"
+            />
+            <PrimaryButton
+              label={t(lang, 'saveServerUrl')}
+              tone="outline"
+              onPress={async () => {
+                if (serverUrl.trim()) {
+                  await setApiBaseUrl(serverUrl.trim());
+                  setError('');
+                  setShowServerCfg(false);
+                }
+              }}
+            />
+          </>
+        ) : null}
+      </FormModal>
+
+      {/* Terms & Consent Modal (Header & consent checkboxes pinned; only terms body scrolls) */}
+      <FormModal
+        visible={termsOpen}
+        onRequestClose={() => setTermsOpen(false)}
+        header={
+          <View style={[styles.modalHeader, { marginBottom: 0 }]}>
+            <Text style={styles.modalTitle}>{t(lang, 'medicalDisclaimerTitle')}</Text>
+            <TouchableOpacity onPress={() => setTermsOpen(false)} accessibilityLabel={t(lang, 'close')} hitSlop={10}>
+              <Ionicons name="close" size={22} color={COLORS.ink} />
+            </TouchableOpacity>
+          </View>
+        }
+        footer={
+          <View style={styles.termsChecks}>
+            <TouchableOpacity onPress={() => setDpdpConsent(!dpdpConsent)} style={styles.checkRow}>
+              <View style={[styles.checkbox, dpdpConsent && styles.checkboxChecked]}>
+                {dpdpConsent ? <Text style={styles.checkMark}>✓</Text> : null}
+              </View>
+              <Text style={styles.checkText}>{t(lang, 'dpdpConsentLabel')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setDisclaimerAccepted(!disclaimerAccepted)} style={styles.checkRow}>
+              <View style={[styles.checkbox, disclaimerAccepted && styles.checkboxChecked]}>
+                {disclaimerAccepted ? <Text style={styles.checkMark}>✓</Text> : null}
+              </View>
+              <Text style={styles.checkText}>{t(lang, 'disclaimerAcceptLabel')}</Text>
+            </TouchableOpacity>
+            {!dpdpConsent || !disclaimerAccepted ? (
+              <Text style={styles.termsHint}>{t(lang, 'scrollToAcceptTerms')}</Text>
+            ) : null}
+            <PrimaryButton
+              label={t(lang, 'acceptAndSendOtp')}
+              onPress={handleAcceptTerms}
+              disabled={!dpdpConsent || !disclaimerAccepted}
+              style={{ marginTop: 4 }}
+            />
+          </View>
+        }
+      >
+        <Text style={styles.disclaimerBody}>{disclaimerText}</Text>
+      </FormModal>
 
       {/* Language Picker Popover */}
       <Modal
@@ -491,11 +512,22 @@ const styles = StyleSheet.create({
   checkMark: { color: '#FFF', fontWeight: '800', fontSize: 13 },
   checkText: { flex: 1, fontSize: 12.5, color: COLORS.ink, lineHeight: 18 },
   linkText: { color: COLORS.deepTeal, fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(30,52,59,0.5)', justifyContent: 'center', padding: 18 },
-  modalCard: { backgroundColor: '#FFF', borderRadius: RADII.lg, padding: 18, maxHeight: '88%' },
-  modalHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
-  modalTitle: { flex: 1, fontSize: 17, fontWeight: '800', color: COLORS.deepTeal },
-  termsChecks: { marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: COLORS.border },
-  termsHint: { fontSize: 12, color: COLORS.inkMuted, marginBottom: 6 },
+  storageFooterBtn: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+  },
+  storageFooterTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12.5,
+    color: COLORS.deepTeal,
+  },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  modalTitle: { flex: 1, fontFamily: FONT_FAMILY.extraBold, fontSize: 16.5, color: COLORS.deepTeal },
+  termsChecks: { gap: 2 },
+  termsHint: { fontSize: 12, color: PALETTE.grey[700], marginBottom: 6 },
   disclaimerBody: { fontSize: 13, lineHeight: 20, color: COLORS.ink },
 });

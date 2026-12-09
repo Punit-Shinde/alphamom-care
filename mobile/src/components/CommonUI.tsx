@@ -177,6 +177,60 @@ export function SectionTitle({ title, subtitle }: { title: string; subtitle?: st
   );
 }
 
+/**
+ * Reusable pill-tab bar for sub-navigation inside screens, replacing multi-tap modal dropdowns.
+ */
+export function SegmentedTabs({
+  options,
+  value,
+  onChange,
+  scrollable = false,
+  style,
+}: {
+  options: Array<{ value: string; label: string }>;
+  value: string;
+  onChange: (val: string) => void;
+  scrollable?: boolean;
+  style?: ViewStyle;
+}) {
+  return (
+    <View style={[styles.segTabsWrap, !scrollable && styles.segTabsStretch, style]}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.segScrollInner,
+          !scrollable && styles.segScrollGrow,
+        ]}
+      >
+        {options.map((opt) => {
+          const active = opt.value === value;
+          return (
+            <TouchableOpacity
+              key={opt.value}
+              onPress={() => onChange(opt.value)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={[
+                styles.segTabBtn,
+                !scrollable && styles.segTabBtnGrow,
+                active && styles.segTabBtnActive,
+              ]}
+            >
+              <Text
+                style={[styles.segTabTxt, active && styles.segTabTxtActive]}
+                numberOfLines={1}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
 export function JourneyMedicinesCard({
   medicines,
   contexts,
@@ -228,12 +282,12 @@ export function PillBadge({
 }) {
   const map = {
     teal: { bg: COLORS.softAqua, fg: COLORS.deepTeal },
-    peach: { bg: '#FFEEE2', fg: COLORS.peachDeep },
+    peach: { bg: '#FFEEE2', fg: '#9A3F18' },
     pink: { bg: COLORS.lightPink, fg: COLORS.pinkDeep },
-    info: { bg: PALETTE.info.lighter, fg: PALETTE.info.dark },
-    success: { bg: PALETTE.success.lighter, fg: PALETTE.success.dark },
-    warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.dark },
-    danger: { bg: PALETTE.error.lighter, fg: PALETTE.error.dark },
+    info: { bg: PALETTE.info.lighter, fg: PALETTE.info.darker },
+    success: { bg: PALETTE.success.lighter, fg: PALETTE.success.darker },
+    warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.darker },
+    danger: { bg: PALETTE.error.lighter, fg: PALETTE.error.darker },
   }[tone];
 
   return (
@@ -802,11 +856,15 @@ export function FormModal({
   visible,
   onRequestClose,
   animationType = 'slide',
+  header,
+  footer,
   children,
 }: {
   visible: boolean;
   onRequestClose?: () => void;
   animationType?: 'slide' | 'fade' | 'none';
+  header?: React.ReactNode;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const kbHeight = useKeyboardHeight();
@@ -828,12 +886,15 @@ export function FormModal({
         ]}
       >
         <View style={styles.formModalCard}>
+          {header ? <View style={styles.formModalHeader}>{header}</View> : null}
           <ScrollView
+            style={styles.formModalBody}
             keyboardShouldPersistTaps="always"
             showsVerticalScrollIndicator={false}
           >
             {children}
           </ScrollView>
+          {footer ? <View style={styles.formModalFooter}>{footer}</View> : null}
         </View>
       </View>
     </Modal>
@@ -900,7 +961,10 @@ const styles = StyleSheet.create({
     borderRadius: RADII.lg,
     padding: 13,
     borderWidth: 1,
-    marginBottom: 10,
+    marginBottom: 12,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     backgroundColor: '#F2FBF9',
     borderColor: COLORS.aquaBorder,
     ...SHADOWS.z12,
@@ -997,8 +1061,50 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.regular,
     fontSize: 13,
     lineHeight: 19,
-    color: COLORS.inkMuted,
+    color: PALETTE.grey[700],
     marginTop: 2,
+  },
+  segScrollInner: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  segScrollGrow: {
+    flexGrow: 1,
+  },
+  segTabsWrap: {
+    backgroundColor: PALETTE.grey[100],
+    padding: 4,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[300],
+    overflow: 'hidden',
+  },
+  segTabsStretch: {
+    width: '100%',
+  },
+  segTabBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minHeight: 36,
+    borderRadius: RADII.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segTabBtnGrow: {
+    flexGrow: 1,
+    flexShrink: 0,
+  },
+  segTabBtnActive: {
+    backgroundColor: COLORS.deepTeal,
+  },
+  segTabTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12.5,
+    color: PALETTE.grey[700],
+    textAlign: 'center',
+  },
+  segTabTxtActive: {
+    color: '#FFFFFF',
   },
   badge: {
     borderRadius: RADII.pill,
@@ -1188,6 +1294,9 @@ const styles = StyleSheet.create({
   notice: {
     borderRadius: RADII.md,
     marginBottom: 12,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     overflow: 'hidden',
   },
   noticeContent: {
@@ -1238,5 +1347,20 @@ const styles = StyleSheet.create({
     maxWidth: 520,
     alignSelf: 'center',
     ...SHADOWS.dialog,
+  },
+  formModalHeader: {
+    paddingBottom: 10,
+    marginBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
+  },
+  formModalBody: {
+    flexShrink: 1,
+  },
+  formModalFooter: {
+    paddingTop: 12,
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.grey[200],
   },
 });
