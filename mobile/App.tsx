@@ -36,7 +36,7 @@ import {
   getStoredLanguage,
   setStoredLanguage,
 } from './src/api/client';
-import { AlphaMomLoader, AlphaMomLogo, ILLUSTRATIONS, PillBadge } from './src/components/CommonUI';
+import { AlphaMomLoader, AlphaMomLogo, ILLUSTRATIONS, PillBadge, PrimaryButton } from './src/components/CommonUI';
 import {
   formatLocalizedNotification,
   LanguageContext,
@@ -320,7 +320,7 @@ function MainAppShell({
     { key: 'fertility', icon: 'flower-outline', activeIcon: 'flower', labelKey: 'tab_fertility' },
     { key: 'pregnancy', icon: 'heart-outline', activeIcon: 'heart', labelKey: 'tab_pregnancy' },
     { key: 'medicines', icon: 'medkit-outline', activeIcon: 'medkit', labelKey: 'tab_medicines' },
-    { key: 'children', icon: 'happy-outline', activeIcon: 'happy', labelKey: 'tab_children' },
+    { key: 'children', icon: 'happy-outline', activeIcon: 'happy', labelKey: 'nav_children' },
   ];
 
   const accountActive = !pharmacyOpen && activeTab === 'settings';
@@ -501,9 +501,6 @@ function MainAppShell({
                   <Text style={styles.markAllText}>{t(lang, 'markAllRead')}</Text>
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity onPress={closeDrawer} style={styles.drawerCloseBtn}>
-                <Ionicons name="close" size={22} color={COLORS.ink} />
-              </TouchableOpacity>
             </View>
 
             <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
@@ -563,6 +560,9 @@ function MainAppShell({
               </View>
               <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
             </TouchableOpacity>
+            <View style={styles.drawerFooter}>
+              <PrimaryButton label={t(lang, 'close')} tone="cancel" onPress={closeDrawer} />
+            </View>
           </Animated.View>
         </Animated.View>
       </Modal>
@@ -691,7 +691,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   markAllText: { fontSize: 11.5, fontWeight: '700', color: COLORS.deepTeal },
-  drawerCloseBtn: { padding: 6 },
+  drawerFooter: {
+    marginTop: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.grey[200],
+  },
   drawerEmpty: { textAlign: 'center', color: COLORS.inkMuted, marginTop: 14, fontSize: 14 },
   drawerEmptyWrap: { alignItems: 'center', marginTop: 40 },
   drawerEmptyIllus: { width: 140, height: 140, borderRadius: 70, backgroundColor: COLORS.softAqua },

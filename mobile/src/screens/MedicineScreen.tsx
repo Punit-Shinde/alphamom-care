@@ -13,7 +13,10 @@ import {
   CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
+  DialogHeader,
+  EmptyState,
   FormModal,
+  HeaderActionButton,
   ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
@@ -435,29 +438,28 @@ export function MedicineScreen({
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Card style={styles.heroCard}>
-        <View style={styles.heroRow}>
+        <View style={[styles.heroRow, { marginBottom: 12 }]}>
           <Image source={ILLUSTRATIONS.medicine} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{t(lang, 'mod_medicines')}</Text>
             <Text style={styles.muted}>{t(lang, 'medHeaderSub')}</Text>
           </View>
+          <HeaderActionButton
+            label={`+ ${t(lang, 'add')}`}
+            onPress={() => {
+              resetForm();
+              setFormOpen(true);
+            }}
+          />
         </View>
-        <PrimaryButton
-          label={`+ ${t(lang, 'addMedicine')}`}
-          onPress={() => {
-            resetForm();
-            setFormOpen(true);
-          }}
-          style={{ marginTop: 12, marginBottom: 12 }}
-        />
         <SegmentedTabs
           value={subTab}
           onChange={(v) => setSubTab(v as MedSubTab)}
           options={[
             { value: 'today', label: t(lang, 'todayBtn') },
-            { value: 'list', label: t(lang, 'allMedicinesTab') },
-            { value: 'history', label: t(lang, 'listTab') === 'List' ? 'History' : t(lang, 'quickMedicineHistory') },
-            { value: 'family', label: t(lang, 'familyAlertsShort') },
+            { value: 'list', label: t(lang, 'filterAll') },
+            { value: 'history', label: t(lang, 'tab_history') },
+            { value: 'family', label: t(lang, 'tab_family') },
           ]}
         />
       </Card>
@@ -467,14 +469,14 @@ export function MedicineScreen({
       {/* TODAY'S DOSES */}
       {subTab === 'today' ? (
         <Card>
-          <SectionTitle title={t(lang, 'todaysMedicines')} />
+          <SectionTitle title={t(lang, 'todaysMedicines')} subtitle={t(lang, 'todayDosesSub')} />
           {todayDoses.length === 0 ? (
-            <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
           ) : (
             <CollapsibleList items={actionableDosesFirst(todayDoses)} limit={4} renderItem={(d) => (
               <View style={styles.doseCard}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.bold}>{d.medicineName}</Text>
+                  <Text style={[styles.bold, { flex: 1 }]}>{d.medicineName}</Text>
                   <PillBadge
                     label={translateStatusLabel(lang, d.status)}
                     tone={d.status === 'taken' ? 'success' : d.status === 'missed' ? 'danger' : 'teal'}
@@ -523,12 +525,12 @@ export function MedicineScreen({
             />
 
           {displayedList.length === 0 ? (
-            <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
           ) : (
             <CollapsibleList key={listFilter} items={displayedList} limit={3} renderItem={(m) => (
               <View style={styles.doseCard}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.bold}>{m.medicineName} ({m.strength})</Text>
+                  <Text style={[styles.bold, { flex: 1 }]}>{m.medicineName} ({m.strength})</Text>
                   <PillBadge label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} tone="peach" />
                 </View>
                 <Text style={styles.meta}>
@@ -591,9 +593,9 @@ export function MedicineScreen({
       {/* MEDICINE HISTORY */}
       {subTab === 'history' ? (
         <Card>
-          <SectionTitle title={t(lang, 'quickMedicineHistory')} />
+          <SectionTitle title={t(lang, 'quickMedicineHistory')} subtitle={t(lang, 'historyDosesSub')} />
           {history.length === 0 ? (
-            <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
           ) : (
             <CollapsibleList items={history} limit={5} renderItem={(h) => (
               <View style={styles.histRow}>
@@ -622,21 +624,21 @@ export function MedicineScreen({
               <View style={{ flex: 1 }}>
                 <SectionTitle
                   title={t(lang, 'authorizedFamilyTitle')}
-                  subtitle={t(lang, 'familyInviteSub')}
+                  subtitle={t(lang, 'familyShortSub')}
                 />
               </View>
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
+                onPress={() => {
+                  setInviteError(null);
+                  setInviteModalOpen(true);
+                }}
+              />
             </View>
+            <InfoNotice text={t(lang, 'familyInviteSub')} tone="aqua" />
             {inviteResult ? <InfoNotice text={inviteResult} tone="aqua" /> : null}
-            <PrimaryButton
-              label={`+ ${t(lang, 'inviteFamilyMember')}`}
-              onPress={() => {
-                setInviteError(null);
-                setInviteModalOpen(true);
-              }}
-              style={{ marginBottom: 12 }}
-            />
             {(familyData.caregivers || []).length === 0 ? (
-              <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+              <EmptyState imageSource={ILLUSTRATIONS.familyCare} title={t(lang, 'noItemsYet')} compact />
             ) : (
               familyData.caregivers.map((cg: any) => (
                 <View key={cg.id} style={styles.doseCard}>
@@ -660,7 +662,7 @@ export function MedicineScreen({
 
           {(familyData.monitoringPatients || []).length > 0 ? (
             <Card>
-              <SectionTitle title={t(lang, 'patientsYouSupportTitle')} />
+              <SectionTitle title={t(lang, 'patientsYouSupportTitle')} subtitle={t(lang, 'patientsSupportSub')} />
               {familyData.monitoringPatients.map((mp: any) => (
                 <View key={mp.id} style={styles.doseCard}>
                   <Text style={styles.bold}>{mp.patientName} ({mp.relationship})</Text>
@@ -687,13 +689,16 @@ export function MedicineScreen({
             visible={inviteModalOpen}
             onRequestClose={() => setInviteModalOpen(false)}
             header={
-              <Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'inviteFamilyMember')}</Text>
+              <DialogHeader
+                title={t(lang, 'inviteFamilyMember')}
+                subtitle={t(lang, 'familyShortSub')}
+              />
             }
             footer={
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <PrimaryButton
                   label={t(lang, 'cancel')}
-                  tone="outline"
+                  tone="cancel"
                   onPress={() => setInviteModalOpen(false)}
                   style={{ flex: 1 }}
                 />
@@ -732,13 +737,14 @@ export function MedicineScreen({
         visible={formOpen}
         onRequestClose={() => setFormOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {editingId ? t(lang, 'editMedicineTitle') : t(lang, 'addMedicine')}
-          </Text>
+          <DialogHeader
+            title={editingId ? t(lang, 'editMedicineTitle') : t(lang, 'addMedicine')}
+            subtitle={t(lang, 'fillDetailsSub')}
+          />
         }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={t(lang, 'save')} onPress={saveMedicine} style={{ flex: 1 }} />
           </View>
         }
@@ -1116,7 +1122,7 @@ const styles = StyleSheet.create({
   checkboxChecked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
   checkText: { flex: 1, fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.ink },
   muted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[700] },
-  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 19, color: COLORS.ink, marginBottom: 12 },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 12 },
   fieldLabel: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink, marginBottom: 6, marginTop: 4 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: RADII.pill, backgroundColor: PALETTE.grey[50], borderWidth: 1, borderColor: COLORS.border },

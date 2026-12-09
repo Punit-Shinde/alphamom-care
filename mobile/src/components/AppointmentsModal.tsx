@@ -15,7 +15,10 @@ import {
   CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
+  DialogHeader,
+  EmptyState,
   FormModal,
+  HeaderActionButton,
   ILLUSTRATIONS,
   LabeledInput,
   MultiSelectDropdown,
@@ -163,13 +166,14 @@ export function AppointmentFormModal({
       visible={visible}
       onRequestClose={onClose}
       header={
-        <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-          {editingItem ? t(lang, 'edit') : t(lang, 'addAppointment')}
-        </Text>
+        <DialogHeader
+          title={editingItem ? t(lang, 'edit') : t(lang, 'addAppointment')}
+          subtitle={t(lang, 'appointmentsSub')}
+        />
       }
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={onClose} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={onClose} style={{ flex: 1 }} />
           <PrimaryButton label={t(lang, 'save')} onPress={saveAppointment} style={{ flex: 1 }} />
         </View>
       }
@@ -293,17 +297,13 @@ export function AppointmentsManager({
       <View style={styles.headerRow}>
         <Image source={ILLUSTRATIONS.doctorAvatar} style={styles.docIllus} resizeMode="cover" />
         <View style={{ flex: 1 }}>
-          <SectionTitle title={t(lang, 'appointmentsTitle')} />
+          <SectionTitle title={t(lang, 'appointmentsTitle')} subtitle={t(lang, 'appointmentsSub')} />
         </View>
-        <PrimaryButton
-          label={`+ ${t(lang, 'add')}`}
-          onPress={openNew}
-          style={{ paddingVertical: 8, paddingHorizontal: 14 }}
-        />
+        <HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNew} />
       </View>
 
       {appointments.length === 0 ? (
-        <Text style={styles.emptyText}>{t(lang, 'noItemsYet')}</Text>
+        <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'noItemsYet')} compact />
       ) : (
         <CollapsibleList items={upcomingAppointmentsFirst(appointments)} limit={3} renderItem={(a) => (
           <View style={styles.apptCard}>
@@ -377,6 +377,6 @@ const styles = StyleSheet.create({
   smallBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
   delBtn: { backgroundColor: COLORS.dangerBg },
   smallBtnText: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
-  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 19, color: COLORS.ink, marginBottom: 12 },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 12 },
   errText: { fontFamily: FONT_FAMILY.semiBold, color: COLORS.danger, marginBottom: 10 },
 });

@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { t, useLanguage } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
-import { OutlinedPickerField, PrimaryButton } from './CommonUI';
+import { DialogHeader, OutlinedPickerField, PrimaryButton } from './CommonUI';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -136,10 +136,7 @@ export function CalendarPickerModal({
       <View style={styles.overlay}>
         <View style={styles.modalCard}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{title || 'Select Date'}</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeIconBtn}>
-              <Ionicons name="close" size={20} color={COLORS.ink} />
-            </TouchableOpacity>
+            <DialogHeader title={title || 'Select Date'} subtitle={t(lang, 'selectOptionSub')} />
           </View>
 
           <View style={styles.calTopBar}>
@@ -258,7 +255,7 @@ export function CalendarPickerModal({
               </TouchableOpacity>
             ) : null}
             <View style={{ flex: 1 }} />
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={onClose} style={{ paddingVertical: 9, paddingHorizontal: 16 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={onClose} />
           </View>
         </View>
       </View>
@@ -494,10 +491,7 @@ export function ClockPickerModal({
       <View style={styles.overlay}>
         <View style={styles.modalCard}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{title || 'Select Time'}</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeIconBtn}>
-              <Ionicons name="close" size={20} color={COLORS.ink} />
-            </TouchableOpacity>
+            <DialogHeader title={title || 'Select Time'} subtitle={t(lang, 'selectOptionSub')} />
           </View>
 
           {/* Digital readout with Up/Down arrows + AM/PM */}
@@ -601,14 +595,14 @@ export function ClockPickerModal({
           <View style={styles.modalActions}>
             <PrimaryButton
               label={t(lang, 'cancel')}
-              tone="outline"
+              tone="cancel"
               onPress={onClose}
-              style={{ flex: 1, paddingVertical: 10 }}
+              style={{ flex: 1 }}
             />
             <PrimaryButton
               label={t(lang, 'save')}
               onPress={confirmTime}
-              style={{ flex: 1, paddingVertical: 10 }}
+              style={{ flex: 1 }}
             />
           </View>
         </View>
@@ -731,14 +725,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontFamily: FONT_FAMILY.extraBold,
+    fontSize: 18,
     color: COLORS.deepTeal,
     flex: 1,
     marginRight: 8,
-  },
-  closeIconBtn: {
-    padding: 4,
   },
   calTopBar: {
     flexDirection: 'row',
@@ -843,6 +834,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.grey[200],
   },
   quickBtn: {
     backgroundColor: COLORS.softAqua,

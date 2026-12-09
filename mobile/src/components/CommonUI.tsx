@@ -12,6 +12,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  type ImageSourcePropType,
   type ScrollViewProps,
   type TextInputProps,
   type ViewStyle,
@@ -170,10 +171,77 @@ export function Card({
 
 export function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
-    <View style={{ marginBottom: 10 }}>
+    <View style={{ marginBottom: 10, flexShrink: 1 }}>
       <Text style={styles.sectionTitle}>{title}</Text>
-      {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+      {subtitle ? (
+        <Text style={styles.sectionSubtitle} numberOfLines={1} ellipsizeMode="tail">
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
+  );
+}
+
+/** Standard single-line dialog header used in FormModal headers. */
+export function DialogHeader({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <View style={{ flexShrink: 1 }}>
+      <Text style={styles.dialogHeaderTitle}>{title}</Text>
+      {subtitle ? (
+        <Text style={styles.dialogHeaderSub} numberOfLines={1} ellipsizeMode="tail">
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Consistent compact action pill placed top-right inside card headers
+ * (e.g. "+ Add", "Edit", "Hide") so every card places its action identically.
+ */
+export function HeaderActionButton({
+  label,
+  onPress,
+  tone = 'teal',
+}: {
+  label: string;
+  onPress: () => void;
+  tone?: 'teal' | 'soft' | 'outline' | 'cancel' | 'peach' | 'pink';
+}) {
+  const palette =
+    tone === 'peach'
+      ? { bg: COLORS.peachDeep, fg: '#FFFFFF', border: COLORS.peachDeep }
+      : tone === 'pink'
+      ? { bg: COLORS.pinkDeep, fg: '#FFFFFF', border: COLORS.pinkDeep }
+      : tone === 'outline'
+      ? { bg: 'transparent', fg: COLORS.deepTeal, border: COLORS.deepTeal }
+      : tone === 'cancel'
+      ? { bg: 'transparent', fg: COLORS.ink, border: PALETTE.grey[400] }
+      : tone === 'soft'
+      ? { bg: 'transparent', fg: COLORS.deepTeal, border: COLORS.deepTeal }
+      : { bg: COLORS.deepTeal, fg: '#FFFFFF', border: COLORS.deepTeal };
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.78}
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[
+        styles.headerActionBtn,
+        { backgroundColor: palette.bg, borderColor: palette.border },
+      ]}
+    >
+      <Text style={[styles.headerActionTxt, { color: palette.fg }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
@@ -278,12 +346,16 @@ export function PillBadge({
   tone = 'teal',
 }: {
   label: string;
-  tone?: 'teal' | 'peach' | 'pink' | 'success' | 'warning' | 'danger' | 'info';
+  tone?: 'teal' | 'peach' | 'pink' | 'blue' | 'cobalt' | 'purple' | 'slate' | 'success' | 'warning' | 'danger' | 'info';
 }) {
   const map = {
     teal: { bg: COLORS.softAqua, fg: COLORS.deepTeal },
     peach: { bg: '#FFEEE2', fg: '#9A3F18' },
     pink: { bg: COLORS.lightPink, fg: COLORS.pinkDeep },
+    blue: { bg: '#DBEAFE', fg: '#1E40AF' },
+    cobalt: { bg: '#1D4ED8', fg: '#FFFFFF' },
+    purple: { bg: '#F3E8FF', fg: '#6B21A8' },
+    slate: { bg: '#E2E8F0', fg: '#1E293B' },
     info: { bg: PALETTE.info.lighter, fg: PALETTE.info.darker },
     success: { bg: PALETTE.success.lighter, fg: PALETTE.success.darker },
     warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.darker },
@@ -345,7 +417,7 @@ export function PrimaryButton({
   label: string;
   onPress: () => void | Promise<unknown>;
   disabled?: boolean;
-  tone?: 'teal' | 'peach' | 'danger' | 'outline';
+  tone?: 'teal' | 'peach' | 'pink' | 'danger' | 'outline' | 'cancel';
   style?: ViewStyle;
 }) {
   const lang = useLanguage();
@@ -360,35 +432,47 @@ export function PrimaryButton({
       setBusy(false);
     }
   };
+  const isOutlined = tone === 'outline' || tone === 'cancel';
   const bg =
     tone === 'teal'
       ? COLORS.deepTeal
       : tone === 'peach'
       ? COLORS.peachDeep
+      : tone === 'pink'
+      ? COLORS.pinkDeep
       : tone === 'danger'
       ? PALETTE.error.dark
       : 'transparent';
-  const textColor = tone === 'outline' ? COLORS.deepTeal : '#FFFFFF';
-  const borderColor = tone === 'outline' ? COLORS.pastelTeal : bg;
-  const { outerStyle, paddingStyle } = splitPaddingStyle(style);
-  const hasCustomPadding = Object.keys(paddingStyle).length > 0;
+  const textColor =
+    tone === 'cancel'
+      ? COLORS.ink
+      : tone === 'outline'
+      ? COLORS.deepTeal
+      : '#FFFFFF';
+  const borderColor =
+    tone === 'cancel'
+      ? PALETTE.grey[400]
+      : tone === 'outline'
+      ? COLORS.deepTeal
+      : bg;
+  const { outerStyle } = splitPaddingStyle(style);
 
   return (
     <PaperButton
-      mode={tone === 'outline' ? 'outlined' : 'contained'}
-      compact={hasCustomPadding}
-      buttonColor={tone === 'outline' ? 'transparent' : bg}
+      mode={isOutlined ? 'outlined' : 'contained'}
+      theme={{ roundness: 2.5 }}
+      buttonColor={isOutlined ? 'transparent' : bg}
       textColor={textColor}
       disabled={disabled || busy}
       loading={busy}
       onPress={handlePress}
       style={[
         styles.button,
-        tone === 'outline' && { borderColor, borderWidth: 1.5 },
+        isOutlined && { borderColor, borderWidth: 1.5 },
         (disabled || busy) && { opacity: 0.6 },
         outerStyle,
       ]}
-      contentStyle={[styles.buttonContent, paddingStyle]}
+      contentStyle={styles.buttonContent}
       labelStyle={[styles.buttonText, { color: textColor }]}
     >
       {label}
@@ -518,12 +602,9 @@ export function SelectDropdown({
         >
           <View style={styles.selectModalCard} onStartShouldSetResponder={() => true}>
             <View style={styles.selectHeader}>
-              <Text style={styles.selectModalTitle} numberOfLines={2}>{label}</Text>
-              <TouchableOpacity onPress={() => setOpen(false)} style={{ padding: 4 }}>
-                <Ionicons name="close" size={20} color={COLORS.ink} />
-              </TouchableOpacity>
+              <DialogHeader title={label} subtitle={t(lang, 'selectOptionSub')} />
             </View>
-            <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
               {options.map((opt) => {
                 const isActive = opt.value === value;
                 return (
@@ -550,6 +631,9 @@ export function SelectDropdown({
                 );
               })}
             </ScrollView>
+            <View style={styles.dropdownFooter}>
+              <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setOpen(false)} />
+            </View>
           </View>
         </TouchableOpacity>
       </Modal>
@@ -616,10 +700,7 @@ export function MultiSelectDropdown({
         >
           <View style={styles.selectModalCard} onStartShouldSetResponder={() => true}>
             <View style={styles.selectHeader}>
-              <Text style={styles.selectModalTitle} numberOfLines={2}>{label}</Text>
-              <TouchableOpacity onPress={() => setOpen(false)} style={{ padding: 4 }}>
-                <Ionicons name="close" size={20} color={COLORS.ink} />
-              </TouchableOpacity>
+              <DialogHeader title={label} subtitle={t(lang, 'selectOptionSub')} />
             </View>
             <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
               {options.map((opt) => {
@@ -645,7 +726,9 @@ export function MultiSelectDropdown({
                 );
               })}
             </ScrollView>
-            <PrimaryButton label={t(lang, 'done')} onPress={() => setOpen(false)} style={{ marginTop: 10 }} />
+            <View style={styles.dropdownFooter}>
+              <PrimaryButton label={t(lang, 'done')} onPress={() => setOpen(false)} />
+            </View>
           </View>
         </TouchableOpacity>
       </Modal>
@@ -865,7 +948,7 @@ export function FormModal({
   animationType?: 'slide' | 'fade' | 'none';
   header?: React.ReactNode;
   footer?: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   const kbHeight = useKeyboardHeight();
   return (
@@ -887,13 +970,15 @@ export function FormModal({
       >
         <View style={styles.formModalCard}>
           {header ? <View style={styles.formModalHeader}>{header}</View> : null}
-          <ScrollView
-            style={styles.formModalBody}
-            keyboardShouldPersistTaps="always"
-            showsVerticalScrollIndicator={false}
-          >
-            {children}
-          </ScrollView>
+          {children ? (
+            <ScrollView
+              style={styles.formModalBody}
+              keyboardShouldPersistTaps="always"
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          ) : null}
           {footer ? <View style={styles.formModalFooter}>{footer}</View> : null}
         </View>
       </View>
@@ -915,6 +1000,49 @@ export function PharmacyCard({ onPress }: { onPress: () => void }) {
         <Text style={styles.pharmacyPillTxt}>{t(lang, 'openBtn')} →</Text>
       </View>
     </TouchableOpacity>
+  );
+}
+
+/** Centered empty-state display paired with an existing module illustration or Ionicon. */
+export function EmptyState({
+  imageSource,
+  icon = 'sparkles-outline',
+  title,
+  subtitle,
+  compact = false,
+}: {
+  imageSource?: ImageSourcePropType;
+  icon?: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle?: string;
+  compact?: boolean;
+}) {
+  const iconSize = compact ? 64 : 84;
+  return (
+    <View style={[styles.emptyStateBox, compact && styles.emptyStateBoxCompact]}>
+      {imageSource ? (
+        <Image
+          source={imageSource}
+          style={{ width: iconSize, height: iconSize, borderRadius: compact ? 18 : 22 }}
+          resizeMode="cover"
+        />
+      ) : (
+        <View
+          style={[
+            styles.emptyIconCircle,
+            {
+              width: compact ? 52 : 64,
+              height: compact ? 52 : 64,
+              borderRadius: compact ? 16 : 20,
+            },
+          ]}
+        >
+          <Ionicons name={icon} size={compact ? 24 : 30} color={COLORS.deepTeal} />
+        </View>
+      )}
+      <Text style={styles.emptyStateTitle}>{title}</Text>
+      {subtitle ? <Text style={styles.emptyStateSub}>{subtitle}</Text> : null}
+    </View>
   );
 }
 
@@ -945,7 +1073,7 @@ export function ConfirmDialog({
           <Text style={styles.confirmMessage}>{message}</Text>
         </Dialog.Content>
         <Dialog.Actions style={styles.confirmActions}>
-          <PrimaryButton label={cancelLabel} tone="outline" onPress={onCancel} style={{ flex: 1 }} />
+          <PrimaryButton label={cancelLabel} tone="cancel" onPress={onCancel} style={{ flex: 1 }} />
           <PrimaryButton label={confirmLabel} tone={tone} onPress={onConfirm} style={{ flex: 1 }} />
         </Dialog.Actions>
       </Dialog>
@@ -1056,6 +1184,7 @@ const styles = StyleSheet.create({
     fontSize: 17.5,
     lineHeight: 24,
     color: COLORS.ink,
+    flexShrink: 1,
   },
   sectionSubtitle: {
     fontFamily: FONT_FAMILY.regular,
@@ -1063,6 +1192,32 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: PALETTE.grey[700],
     marginTop: 2,
+    flexShrink: 1,
+  },
+  dialogHeaderTitle: {
+    fontFamily: FONT_FAMILY.extraBold,
+    fontSize: 18,
+    color: COLORS.deepTeal,
+  },
+  dialogHeaderSub: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 12.5,
+    color: PALETTE.grey[700],
+    marginTop: 2,
+  },
+  headerActionBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    minHeight: 36,
+    borderRadius: RADII.sm,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  headerActionTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12.5,
   },
   segScrollInner: {
     flexDirection: 'row',
@@ -1117,12 +1272,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 6,
   },
   button: {
-    borderRadius: RADII.md,
+    borderRadius: RADII.sm,
     justifyContent: 'center',
   },
   buttonContent: {
-    paddingVertical: 11,
-    paddingHorizontal: 18,
+    minHeight: 44,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
   },
   buttonText: {
     fontFamily: FONT_FAMILY.bold,
@@ -1192,9 +1348,15 @@ const styles = StyleSheet.create({
   },
   selectModalTitle: {
     flex: 1,
-    fontFamily: FONT_FAMILY.bold,
-    fontSize: 16,
+    fontFamily: FONT_FAMILY.extraBold,
+    fontSize: 18,
     color: COLORS.deepTeal,
+  },
+  dropdownFooter: {
+    marginTop: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.grey[200],
   },
   selectOptionRow: {
     flexDirection: 'row',
@@ -1362,5 +1524,37 @@ const styles = StyleSheet.create({
     marginTop: 10,
     borderTopWidth: 1,
     borderTopColor: PALETTE.grey[200],
+  },
+  emptyStateBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  emptyStateBoxCompact: {
+    paddingVertical: 12,
+    gap: 6,
+  },
+  emptyIconCircle: {
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyStateTitle: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 13.5,
+    color: PALETTE.grey[700],
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  emptyStateSub: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 12,
+    color: COLORS.inkMuted,
+    textAlign: 'center',
+    lineHeight: 17,
   },
 });

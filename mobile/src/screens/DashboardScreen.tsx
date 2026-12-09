@@ -13,6 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../api/client';
 import {
   Card,
+  DialogHeader,
+  EmptyState,
   FormModal,
   ILLUSTRATIONS,
   InfoNotice,
@@ -260,7 +262,7 @@ export function DashboardScreen({
             accessibilityRole="button"
             style={[styles.statusChip, { backgroundColor: PALETTE.warning.lightest, borderColor: PALETTE.warning.lighter }]}
           >
-            <Ionicons name="hourglass-outline" size={15} color={PALETTE.warning.darker} />
+            <Ionicons name="hourglass-outline" size={16} color={PALETTE.warning.darker} />
             <Text style={[styles.statusNum, { color: PALETTE.warning.darker }]}>{pendingDoses.length}</Text>
             <Text style={styles.statusLbl} numberOfLines={1}>{t(lang, 'pendingDoses')}</Text>
           </TouchableOpacity>
@@ -271,7 +273,7 @@ export function DashboardScreen({
             accessibilityRole="button"
             style={[styles.statusChip, { backgroundColor: PALETTE.error.lightest, borderColor: PALETTE.error.lighter }]}
           >
-            <Ionicons name="alert-circle-outline" size={15} color={PALETTE.error.darker} />
+            <Ionicons name="alert-circle-outline" size={16} color={PALETTE.error.darker} />
             <Text style={[styles.statusNum, { color: PALETTE.error.darker }]}>{missedCount}</Text>
             <Text style={styles.statusLbl} numberOfLines={1}>{t(lang, 'missedDoses')}</Text>
           </TouchableOpacity>
@@ -282,7 +284,7 @@ export function DashboardScreen({
             accessibilityRole="button"
             style={[styles.statusChip, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
           >
-            <Ionicons name="shield-checkmark-outline" size={15} color={COLORS.deepTeal} />
+            <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.deepTeal} />
             <Text style={[styles.statusNum, { color: COLORS.deepTeal }]}>{dueVaxCount}</Text>
             <Text style={styles.statusLbl} numberOfLines={1}>{t(lang, 'vaccineDueLabel')}</Text>
           </TouchableOpacity>
@@ -349,23 +351,18 @@ export function DashboardScreen({
         header={
           <>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t(lang, 'needsAttentionToday')}</Text>
-              <TouchableOpacity
-                onPress={() => setAttentionModalOpen(false)}
-                accessibilityRole="button"
-                accessibilityLabel={t(lang, 'close')}
-                style={styles.modalCloseBtn}
-              >
-                <Ionicons name="close" size={20} color={COLORS.ink} />
-              </TouchableOpacity>
+              <DialogHeader
+                title={t(lang, 'needsAttentionToday')}
+                subtitle={t(lang, 'attentionDialogSub')}
+              />
             </View>
             <SegmentedTabs
               value={attentionTab}
               onChange={(v) => setAttentionTab(v as 'pending' | 'missed' | 'vaccines')}
               options={[
-                { value: 'pending', label: `${t(lang, 'pendingDoses')} (${pendingDoses.length})` },
-                { value: 'missed', label: `${t(lang, 'missedDoses')} (${missedCount})` },
-                { value: 'vaccines', label: `${t(lang, 'vaccineDueLabel')} (${upcomingVaccinations.length})` },
+                { value: 'pending', label: `${t(lang, 'tab_pending')} (${pendingDoses.length})` },
+                { value: 'missed', label: `${t(lang, 'tab_missed')} (${missedCount})` },
+                { value: 'vaccines', label: `${t(lang, 'tab_vaccines')} (${upcomingVaccinations.length})` },
               ]}
             />
           </>
@@ -374,7 +371,7 @@ export function DashboardScreen({
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <PrimaryButton
               label={t(lang, 'close')}
-              tone="outline"
+              tone="cancel"
               onPress={() => setAttentionModalOpen(false)}
               style={{ flex: 1 }}
             />
@@ -397,7 +394,7 @@ export function DashboardScreen({
 
         {attentionTab === 'pending' ? (
           pendingDoses.length === 0 ? (
-            <Text style={styles.emptyModalTxt}>{t(lang, 'allCaughtUpToday')}</Text>
+            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'allCaughtUpToday')} compact />
           ) : (
             actionableDosesFirst(pendingDoses).map((d: any) => (
               <View key={d.id} style={styles.doseRow}>
@@ -437,7 +434,7 @@ export function DashboardScreen({
           <>
             <InfoNotice text={t(lang, 'neverDoubleDose')} tone="warning" />
             {missedDoses.length === 0 ? (
-              <Text style={styles.emptyModalTxt}>{t(lang, 'noItemsYet')}</Text>
+              <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
             ) : (
               missedDoses.map((d: any) => (
                 <View key={d.id} style={styles.doseRow}>
@@ -455,7 +452,7 @@ export function DashboardScreen({
             )}
           </>
         ) : upcomingVaccinations.length === 0 ? (
-          <Text style={styles.emptyModalTxt}>{t(lang, 'noItemsYet')}</Text>
+          <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
         ) : (
           upcomingVaccinations.map((v: any) => (
             <TouchableOpacity
@@ -570,14 +567,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal },
-  modalCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: PALETTE.grey[100],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   emptyModalTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[700], paddingVertical: 12 },
   vaxRowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   doseRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },

@@ -16,6 +16,7 @@ import { apiRequest, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, setAu
 import {
   AlphaMomLogo,
   Card,
+  DialogHeader,
   FormModal,
   InfoNotice,
   LabeledInput,
@@ -75,7 +76,7 @@ export function AuthScreen({
       .then((res) => setDisclaimerText(res.text))
       .catch(() => {
         setDisclaimerText(
-          'AlfaMom Care is an informational and healthcare management application only. Always consult a Registered Medical Practitioner (RMP) for medical advice.'
+          'AlphaMom Care is an informational and healthcare management application only. Always consult a Registered Medical Practitioner (RMP) for medical advice.'
         );
       });
   }, []);
@@ -139,7 +140,7 @@ export function AuthScreen({
           sessionId,
           mobile: mobile.trim(),
           otp: otp.trim(),
-          fullName: mode === 'register' ? fullName.trim() || 'AlphaMom User' : undefined,
+          fullName: mode === 'register' ? fullName.trim() || 'AlphaMom Care User' : undefined,
           language: lang,
           activeJourney: mode === 'register' ? activeJourney : undefined,
           acceptDpdpConsent: dpdpConsent,
@@ -297,15 +298,33 @@ export function AuthScreen({
         visible={showServerCfg}
         onRequestClose={() => setShowServerCfg(false)}
         header={
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{t(lang, 'connectionStorageBtn')}</Text>
-            <TouchableOpacity onPress={() => setShowServerCfg(false)} accessibilityLabel={t(lang, 'close')} hitSlop={10}>
-              <Ionicons name="close" size={22} color={COLORS.ink} />
-            </TouchableOpacity>
-          </View>
+          <DialogHeader
+            title={t(lang, 'connectionStorageBtn')}
+            subtitle={t(lang, 'advancedSetupSub')}
+          />
         }
         footer={
-          <PrimaryButton label={t(lang, 'done')} onPress={() => setShowServerCfg(false)} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton
+              label={appMode === 'server' ? t(lang, 'close') : t(lang, 'done')}
+              tone={appMode === 'server' ? 'cancel' : 'teal'}
+              onPress={() => setShowServerCfg(false)}
+              style={{ flex: 1 }}
+            />
+            {appMode === 'server' ? (
+              <PrimaryButton
+                label={t(lang, 'saveServerUrl')}
+                onPress={async () => {
+                  if (serverUrl.trim()) {
+                    await setApiBaseUrl(serverUrl.trim());
+                    setError('');
+                    setShowServerCfg(false);
+                  }
+                }}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+          </View>
         }
       >
         <SelectDropdown
@@ -322,26 +341,13 @@ export function AuthScreen({
           }}
         />
         {appMode === 'server' ? (
-          <>
-            <LabeledInput
-              label="Backend API URL"
-              value={serverUrl}
-              onChangeText={setServerUrl}
-              placeholder="http://10.130.243.200:4500/api"
-              autoCapitalize="none"
-            />
-            <PrimaryButton
-              label={t(lang, 'saveServerUrl')}
-              tone="outline"
-              onPress={async () => {
-                if (serverUrl.trim()) {
-                  await setApiBaseUrl(serverUrl.trim());
-                  setError('');
-                  setShowServerCfg(false);
-                }
-              }}
-            />
-          </>
+          <LabeledInput
+            label="Backend API URL"
+            value={serverUrl}
+            onChangeText={setServerUrl}
+            placeholder="http://10.130.243.200:4500/api"
+            autoCapitalize="none"
+          />
         ) : null}
       </FormModal>
 
@@ -350,12 +356,10 @@ export function AuthScreen({
         visible={termsOpen}
         onRequestClose={() => setTermsOpen(false)}
         header={
-          <View style={[styles.modalHeader, { marginBottom: 0 }]}>
-            <Text style={styles.modalTitle}>{t(lang, 'medicalDisclaimerTitle')}</Text>
-            <TouchableOpacity onPress={() => setTermsOpen(false)} accessibilityLabel={t(lang, 'close')} hitSlop={10}>
-              <Ionicons name="close" size={22} color={COLORS.ink} />
-            </TouchableOpacity>
-          </View>
+          <DialogHeader
+            title={t(lang, 'medicalDisclaimerTitle')}
+            subtitle={t(lang, 'dpdpShortSub')}
+          />
         }
         footer={
           <View style={styles.termsChecks}>
@@ -374,12 +378,20 @@ export function AuthScreen({
             {!dpdpConsent || !disclaimerAccepted ? (
               <Text style={styles.termsHint}>{t(lang, 'scrollToAcceptTerms')}</Text>
             ) : null}
-            <PrimaryButton
-              label={t(lang, 'acceptAndSendOtp')}
-              onPress={handleAcceptTerms}
-              disabled={!dpdpConsent || !disclaimerAccepted}
-              style={{ marginTop: 4 }}
-            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <PrimaryButton
+                label={t(lang, 'cancel')}
+                tone="cancel"
+                onPress={() => setTermsOpen(false)}
+                style={{ flex: 1 }}
+              />
+              <PrimaryButton
+                label={t(lang, 'acceptAndSendOtp')}
+                onPress={handleAcceptTerms}
+                disabled={!dpdpConsent || !disclaimerAccepted}
+                style={{ flex: 1 }}
+              />
+            </View>
           </View>
         }
       >

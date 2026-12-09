@@ -16,7 +16,10 @@ import {
   CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
+  DialogHeader,
+  EmptyState,
   FormModal,
+  HeaderActionButton,
   ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
@@ -330,10 +333,11 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       <Card>
         <SectionTitle
           title={t(lang, 'chronologicalCalendarTitle')}
-          subtitle={t(lang, 'govCustomBadgeSub')}
+          subtitle={t(lang, 'timelineShortSub')}
         />
+        <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
         {combined.length === 0 ? (
-          <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+          <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
         ) : (
           <CollapsibleList key={selectedChildId ?? ''} items={currentMonthFirst(Array.from(byMonth.entries()))} limit={3} renderItem={([ym, items]) => (
             <View style={{ marginBottom: 12 }}>
@@ -447,10 +451,10 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             <Text style={styles.heroTitle}>{t(lang, 'childProfilesTitle')}</Text>
             <Text style={styles.muted}>{t(lang, 'childProfilesSub')}</Text>
           </View>
-          <PrimaryButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />
+          <HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} />
         </View>
         {children.length === 0 ? (
-          <Text style={styles.muted}>{t(lang, 'addChildHint')}</Text>
+          <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'addChildHint')} compact />
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.childChipRow}>
             {children.map((ch) => {
@@ -474,6 +478,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
         {selectedChild ? (
           <View style={styles.profileSummary}>
+            <Image source={ILLUSTRATIONS.childCare} style={styles.childSummaryIllus} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={styles.bold}>{selectedChild.name}</Text>
               <Text style={styles.meta}>
@@ -483,28 +488,25 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                 <Text style={styles.meta}>{t(lang, 'pediatrician')}: {selectedChild.pediatricianName}</Text>
               ) : null}
             </View>
-            <TouchableOpacity onPress={() => openEditChild(selectedChild)} accessibilityRole="button" style={styles.editBtn}>
-              <Text style={styles.editBtnText}>{t(lang, 'edit')}</Text>
-            </TouchableOpacity>
+            <HeaderActionButton label={t(lang, 'edit')} tone="soft" onPress={() => openEditChild(selectedChild)} />
           </View>
+        ) : null}
+        {selectedChild ? (
+          <SegmentedTabs
+            value={subTab}
+            onChange={(v) => setSubTab(v as 'vaccines' | 'growth' | 'appointments')}
+            style={{ marginTop: 12 }}
+            options={[
+              { value: 'vaccines', label: t(lang, 'vaccinationsTabLabel') },
+              { value: 'growth', label: t(lang, 'growthTabLabel') },
+              { value: 'appointments', label: t(lang, 'pediatricVisitsTabLabel') },
+            ]}
+          />
         ) : null}
       </Card>
 
       {selectedChild ? (
         <>
-          {/* Section Switcher (Segmented Pill Tabs instead of triple modal dropdowns) */}
-          <View style={styles.shellSection}>
-            <SegmentedTabs
-              value={subTab}
-              onChange={(v) => setSubTab(v as 'vaccines' | 'growth' | 'appointments')}
-              style={{ marginBottom: 12 }}
-              options={[
-                { value: 'vaccines', label: t(lang, 'vaccinationsTabLabel') },
-                { value: 'growth', label: t(lang, 'growthTabLabel') },
-                { value: 'appointments', label: t(lang, 'pediatricVisitsTabLabel') },
-              ]}
-            />
-          </View>
 
           {/* VACCINATIONS TAB */}
           {subTab === 'vaccines' ? (
@@ -559,17 +561,19 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               <Card>
                 <SectionTitle
                   title={t(lang, 'govScheduleHeading')}
-                  subtitle={
-                    vaxData?.governmentMetadata
-                      ? `${vaxData.governmentMetadata.sourceName} • ${vaxData.governmentMetadata.lastUpdated}`
-                      : undefined
-                  }
+                  subtitle={t(lang, 'govScheduleShortSub')}
                 />
+                {vaxData?.governmentMetadata ? (
+                  <InfoNotice
+                    text={`${vaxData.governmentMetadata.sourceName} • ${vaxData.governmentMetadata.lastUpdated}`}
+                    tone="aqua"
+                  />
+                ) : null}
 
                 <CollapsibleList key={selectedChildId ?? ''} items={pendingVaccinesFirst(filterList(vaxData?.governmentSchedule || []))} limit={5} renderItem={(v: any) => (
                   <View style={styles.vaxCard}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.bold}>{v.vaccineName}</Text>
+                      <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName}</Text>
                       <PillBadge
                         label={translateStatusLabel(lang, v.status)}
                         tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
@@ -598,42 +602,42 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
               {/* SECTION 2: ADDITIONAL VACCINES MANUALLY ADDED BY PARENTS */}
               <Card>
-                <View style={styles.rowBetween}>
+                <View style={[styles.rowBetween, { marginBottom: 6 }]}>
                   <View style={{ flex: 1 }}>
                     <SectionTitle
                       title={t(lang, 'customScheduleHeading')}
-                      subtitle={t(lang, 'govCustomBadgeSub')}
+                      subtitle={t(lang, 'customVaxShortSub')}
                     />
                   </View>
+                  <HeaderActionButton
+                    label={`+ ${t(lang, 'add')}`}
+                    tone="peach"
+                    onPress={() => {
+                      setEditingVaxId(null);
+                      setVName('');
+                      setVBrand('');
+                      setVDose('Dose 1');
+                      setVDate(getTodayIstDate());
+                      setVAge('');
+                      setVRemDate(getTodayIstDate());
+                      setVClinic(selectedChild.hospitalName || '');
+                      setVDoc(selectedChild.pediatricianName || '');
+                      setVNotes('');
+                      setVaxErrors({});
+                      setVaxSaveError('');
+                      setCustomVaxOpen(true);
+                    }}
+                  />
                 </View>
-                <PrimaryButton
-                  label={`+ ${t(lang, 'addCustomVaccine')}`}
-                  tone="peach"
-                  onPress={() => {
-                    setEditingVaxId(null);
-                    setVName('');
-                    setVBrand('');
-                    setVDose('Dose 1');
-                    setVDate(getTodayIstDate());
-                    setVAge('');
-                    setVRemDate(getTodayIstDate());
-                    setVClinic(selectedChild.hospitalName || '');
-                    setVDoc(selectedChild.pediatricianName || '');
-                    setVNotes('');
-                    setVaxErrors({});
-                    setVaxSaveError('');
-                    setCustomVaxOpen(true);
-                  }}
-                  style={{ marginBottom: 12 }}
-                />
+                <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
 
                 {filterList(vaxData?.customVaccines || []).length === 0 ? (
-                  <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+                  <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
                 ) : (
                   <CollapsibleList key={selectedChildId ?? ''} items={pendingVaccinesFirst(filterList(vaxData?.customVaccines || []))} limit={4} renderItem={(v: any) => (
                     <View style={[styles.vaxCard, { borderColor: COLORS.peach }]}>
                       <View style={styles.rowBetween}>
-                        <Text style={styles.bold}>{v.vaccineName} ({v.doseNumber})</Text>
+                        <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName} ({v.doseNumber})</Text>
                         <PillBadge
                           label={translateStatusLabel(lang, v.status)}
                           tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'peach'}
@@ -697,12 +701,11 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               <Card>
                 <View style={[styles.rowBetween, { marginBottom: 10 }]}>
                   <View style={{ flex: 1 }}>
-                    <SectionTitle title={t(lang, 'growthTracking')} />
+                    <SectionTitle title={t(lang, 'growthTracking')} subtitle={t(lang, 'growthShortSub')} />
                   </View>
-                  <PrimaryButton
+                  <HeaderActionButton
                     label={`+ ${t(lang, 'add')}`}
                     onPress={() => setGrowthOpen(true)}
-                    style={{ paddingVertical: 8, paddingHorizontal: 14 }}
                   />
                 </View>
                 <SegmentedTabs
@@ -715,18 +718,22 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   ]}
                 />
                 {renderWhoChart(growthChartMode)}
-                <CollapsibleList key={selectedChildId ?? ''} items={newestFirst(growthData?.records || [])} limit={3} renderItem={(r: any) => (
-                  <View style={styles.vaxCard}>
-                    <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
-                    <Text style={styles.meta}>
-                      {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
-                    </Text>
-                  </View>
-                )} />
+                {(growthData?.records || []).length === 0 ? (
+                  <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+                ) : (
+                  <CollapsibleList key={selectedChildId ?? ''} items={newestFirst(growthData?.records || [])} limit={3} renderItem={(r: any) => (
+                    <View style={styles.vaxCard}>
+                      <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
+                      <Text style={styles.meta}>
+                        {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
+                      </Text>
+                    </View>
+                  )} />
+                )}
               </Card>
 
               <Card>
-                <SectionTitle title={t(lang, 'devMilestonesTitle')} />
+                <SectionTitle title={t(lang, 'devMilestonesTitle')} subtitle={t(lang, 'devMilestonesSub')} />
                 <CollapsibleList items={(growthData?.developmentalMilestonesInfo || [])} limit={3} renderItem={(m: any) => (
                   <View style={styles.vaxCard}>
                     <Text style={styles.bold}>{m.ageRange}</Text>
@@ -748,13 +755,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         visible={childModalOpen}
         onRequestClose={() => setChildModalOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {editingChildId ? t(lang, 'editChildProfile') : t(lang, 'addChildProfile')}
-          </Text>
+          <DialogHeader
+            title={editingChildId ? t(lang, 'editChildProfile') : t(lang, 'addChildProfile')}
+            subtitle={t(lang, 'fillDetailsSub')}
+          />
         }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setChildModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setChildModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton
               label={savingChild ? t(lang, 'loading') : t(lang, 'save')}
               onPress={saveChild}
@@ -840,13 +848,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         visible={customVaxOpen}
         onRequestClose={() => setCustomVaxOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {editingVaxId ? t(lang, 'editCustomVaccine') : t(lang, 'addCustomVaccine')}
-          </Text>
+          <DialogHeader
+            title={editingVaxId ? t(lang, 'editCustomVaccine') : t(lang, 'addCustomVaccine')}
+            subtitle={t(lang, 'customVaxShortSub')}
+          />
         }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCustomVaxOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setCustomVaxOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton
               label={savingVax ? t(lang, 'loading') : t(lang, 'save')}
               onPress={saveCustomVaccine}
@@ -897,13 +906,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         animationType="fade"
         onRequestClose={() => setCompleteModalVax(null)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {t(lang, 'markCompleted')}: {completeModalVax?.vaccineName}
-          </Text>
+          <DialogHeader
+            title={`${t(lang, 'markCompleted')}: ${completeModalVax?.vaccineName || ''}`}
+            subtitle={t(lang, 'fillDetailsSub')}
+          />
         }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setCompleteModalVax(null)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setCompleteModalVax(null)} style={{ flex: 1 }} />
             <PrimaryButton label={t(lang, 'save')} onPress={submitCompleteVaccine} style={{ flex: 1 }} />
           </View>
         }
@@ -924,10 +934,10 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         visible={growthOpen}
         animationType="fade"
         onRequestClose={() => setGrowthOpen(false)}
-        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'addMeasurement')}</Text>}
+        header={<DialogHeader title={t(lang, 'addMeasurement')} subtitle={t(lang, 'growthShortSub')} />}
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setGrowthOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setGrowthOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={t(lang, 'save')} onPress={saveGrowth} style={{ flex: 1 }} />
           </View>
         }
@@ -1004,10 +1014,17 @@ const styles = StyleSheet.create({
   profileSummary: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: PALETTE.grey[200],
+  },
+  childSummaryIllus: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#FFF3E8',
   },
   editBtn: {
     backgroundColor: COLORS.softAqua,
@@ -1037,7 +1054,7 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   completeBtnText: { fontFamily: FONT_FAMILY.bold, color: PALETTE.success.darker, fontSize: 12 },
-  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink, marginBottom: 12 },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 12 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.pastelTeal, alignItems: 'center', justifyContent: 'center' },
   checkboxChecked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },

@@ -524,7 +524,7 @@ async function executeOfflineRequest<T = any>(
         id: userId,
         mobile,
         mobileMasked: maskMobile(mobile),
-        fullName: (body.fullName || 'AlphaMom User').trim(),
+        fullName: (body.fullName || 'AlphaMom Care User').trim(),
         email: '',
         language: body.language || 'en',
         activeJourney: body.activeJourney || 'planning',

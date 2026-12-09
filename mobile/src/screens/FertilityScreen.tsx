@@ -14,7 +14,9 @@ import {
   CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
+  DialogHeader,
   FormModal,
+  HeaderActionButton,
   ILLUSTRATIONS,
   InfoNotice,
   JourneyMedicinesCard,
@@ -330,9 +332,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
   const renderPeriodHistoryList = () => (
     <Card>
-      <View style={styles.rowBetween}>
-        <SectionTitle title={t(lang, 'periodHistoryTitle')} subtitle={t(lang, 'careCalendarSub')} />
-      </View>
+      <SectionTitle title={t(lang, 'periodHistoryTitle')} subtitle={t(lang, 'periodHistorySub')} />
+      <InfoNotice text={t(lang, 'careCalendarSub')} tone="aqua" />
       <CollapsibleList
         items={periodHistory}
         limit={4}
@@ -382,8 +383,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               <Image source={ILLUSTRATIONS.period} style={styles.heroIllus} resizeMode="cover" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.heroTitle}>{t(lang, 'trackYourCycle')}</Text>
-                <Text style={styles.muted}>
-                  {t(lang, 'logRecentPeriodsSub')}
+                <Text style={styles.muted} numberOfLines={1}>
+                  {t(lang, 'fertilityWindowSub')}
                 </Text>
               </View>
             </View>
@@ -394,6 +395,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               title={t(lang, 'logLast5Cycles')}
               subtitle={t(lang, 'selectStartEndDates')}
             />
+            <InfoNotice text={t(lang, 'logRecentPeriodsSub')} tone="aqua" />
 
             {draftCycles.map((cycle, index) => (
               <View key={index} style={styles.draftCycleBox}>
@@ -476,27 +478,24 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                 <Text style={styles.heroTitle}>{t(lang, 'sub_fertility')}</Text>
                 <Text style={styles.muted}>{t(lang, 'estimateBadge')}</Text>
               </View>
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
+                onPress={() => openAddPeriodModal()}
+              />
             </View>
-            <PrimaryButton
-              label={`+ ${t(lang, 'logPeriod')}`}
-              onPress={() => openAddPeriodModal()}
-              style={{ marginTop: 12 }}
-            />
           </Card>
 
           {/* Visual Cycle Overview Cards */}
           <Card>
             <View style={styles.rowBetween}>
-              <SectionTitle title={t(lang, 'cycleOverviewTitle')} />
-              <TouchableOpacity
+              <View style={{ flex: 1 }}>
+                <SectionTitle title={t(lang, 'cycleOverviewTitle')} subtitle={t(lang, 'cycleSummarySub')} />
+              </View>
+              <HeaderActionButton
+                label={showSettings ? t(lang, 'hideSettings') : t(lang, 'editPattern')}
+                tone={showSettings ? 'cancel' : 'outline'}
                 onPress={() => setShowSettings((s) => !s)}
-                accessibilityRole="button"
-                style={styles.smallBtn}
-              >
-                <Text style={styles.smallBtnTxt}>
-                  {showSettings ? t(lang, 'hideSettings') : t(lang, 'editPattern')}
-                </Text>
-              </TouchableOpacity>
+              />
             </View>
             <View style={styles.overviewGrid}>
               <View style={[styles.overviewBox, { backgroundColor: '#FEF4F6' }]}>
@@ -541,9 +540,12 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           {fertility?.estimates ? (
             <Card>
               <View style={styles.rowBetween}>
-                <SectionTitle title={t(lang, 'fertilityWindowTitle')} subtitle={t(lang, 'estimatesNotMedical')} />
+                <View style={{ flex: 1 }}>
+                  <SectionTitle title={t(lang, 'fertilityWindowTitle')} subtitle={t(lang, 'fertilityWindowSub')} />
+                </View>
                 <PillBadge label={t(lang, 'estimatesOnlyLabel')} tone="pink" />
               </View>
+              <InfoNotice text={t(lang, 'estimatesNotMedical')} tone="pink" />
               <View style={styles.windowGrid}>
                 <View style={[styles.windowTile, { backgroundColor: COLORS.lavender }]}>
                   <Ionicons name="flower-outline" size={18} color={COLORS.lavenderDeep} />
@@ -564,7 +566,6 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                   <Text style={styles.windowDate}>{formatDate(fertility.estimates.expectedNextPeriodDate)}</Text>
                 </View>
               </View>
-              <Text style={styles.smallDisclaimer}>{t(lang, 'estimatesNotMedical')}</Text>
             </Card>
           ) : null}
 
@@ -581,16 +582,17 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         visible={periodModalOpen}
         onRequestClose={() => setPeriodModalOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {editingCycleId ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
-          </Text>
+          <DialogHeader
+            title={editingCycleId ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
+            subtitle={t(lang, 'periodHistorySub')}
+          />
         }
         footer={
           <>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <PrimaryButton
                 label={t(lang, 'cancel')}
-                tone="outline"
+                tone="cancel"
                 onPress={() => setPeriodModalOpen(false)}
                 style={{ flex: 1 }}
               />
@@ -679,13 +681,14 @@ const styles = StyleSheet.create({
   windowTile: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 10,
     borderRadius: RADII.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  windowLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: PALETTE.grey[700], flex: 1 },
-  windowDate: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink },
+  windowLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: PALETTE.grey[700], flex: 1, flexShrink: 1 },
+  windowDate: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink, flexShrink: 1, textAlign: 'right' },
   draftCycleBox: {
     backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,

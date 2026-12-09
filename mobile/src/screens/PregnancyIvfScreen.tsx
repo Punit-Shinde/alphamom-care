@@ -13,7 +13,10 @@ import {
   Card,
   CollapsibleList,
   CollapsibleSection,
+  DialogHeader,
+  EmptyState,
   FormModal,
+  HeaderActionButton,
   ILLUSTRATIONS,
   InfoNotice,
   JourneyMedicinesCard,
@@ -391,24 +394,23 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <Card>
             <View style={[styles.rowBetween, { marginBottom: 10 }]}>
               <View style={{ flex: 1 }}>
-                <SectionTitle title={t(lang, 'ivfHistoryTitle')} />
+                <SectionTitle title={t(lang, 'ivfHistoryTitle')} subtitle={t(lang, 'ivfHistorySub')} />
               </View>
-              <PrimaryButton
-                label={t(lang, 'logIvfCycle')}
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
                 onPress={() => {
                   resetIvfForm();
                   setIvfModalOpen(true);
                 }}
-                style={{ paddingVertical: 8, paddingHorizontal: 14 }}
               />
             </View>
             {ivfCycles.length === 0 ? (
-              <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+              <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
             ) : (
               <CollapsibleList items={ivfCycles} limit={3} renderItem={(c) => (
                 <View style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
+                    <Text style={[styles.bold, { flex: 1 }]}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
                     <TouchableOpacity
                       onPress={() => {
                         loadIvfForEdit(c);
@@ -456,21 +458,21 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
               <View style={{ flex: 1 }}>
                 <SectionTitle
                   title={t(lang, 'transferTimeline')}
-                  subtitle={latestTransferCycle ? `${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName || '—'}` : undefined}
+                  subtitle={latestTransferCycle?.clinicName ? `${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName}` : t(lang, 'transferSub')}
                 />
               </View>
-              <PrimaryButton
-                label={t(lang, 'editTransferDetails')}
+              <HeaderActionButton
+                label={t(lang, 'edit')}
+                tone="soft"
                 onPress={() => {
                   if (latestTransferCycle) loadIvfForEdit(latestTransferCycle);
                   else resetIvfForm();
                   setTransferModalOpen(true);
                 }}
-                style={{ paddingVertical: 8, paddingHorizontal: 12 }}
               />
             </View>
             {!latestTransferCycle ? (
-              <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+              <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
             ) : (
               (latestTransferCycle.timeline || []).map((step: any) => (
                 <View key={step.key} style={styles.stepRow}>
@@ -497,24 +499,23 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           <Card>
             <View style={[styles.rowBetween, { marginBottom: 10 }]}>
               <View style={{ flex: 1 }}>
-                <SectionTitle title={t(lang, 'iuiHistoryTitle')} />
+                <SectionTitle title={t(lang, 'iuiHistoryTitle')} subtitle={t(lang, 'iuiHistorySub')} />
               </View>
-              <PrimaryButton
-                label={t(lang, 'logIuiCycle')}
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
                 onPress={() => {
                   resetIuiForm();
                   setIuiModalOpen(true);
                 }}
-                style={{ paddingVertical: 8, paddingHorizontal: 14 }}
               />
             </View>
             {iuiCycles.length === 0 ? (
-              <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+              <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
             ) : (
               <CollapsibleList items={iuiCycles} limit={3} renderItem={(c) => (
                 <View style={styles.timelineCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
+                    <Text style={[styles.bold, { flex: 1 }]}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
                     <TouchableOpacity
                       onPress={() => {
                         loadIuiForEdit(c);
@@ -628,15 +629,15 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                           ? t(lang, 'motherHealthTitle')
                           : t(lang, 'ultrasoundScansTitle')
                       }
+                      subtitle={t(lang, 'pregLogsSub')}
                     />
                   </View>
-                  <PrimaryButton
+                  <HeaderActionButton
                     label={`+ ${t(lang, 'add')}`}
                     onPress={() => {
                       setLogDate(getTodayIstDate());
                       setLogModalOpen(true);
                     }}
-                    style={{ paddingVertical: 8, paddingHorizontal: 14 }}
                   />
                 </View>
 
@@ -653,7 +654,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
 
                 {pregLogTab === 'milestones' ? (
                   (pregData.activePregnancy.milestones || []).length === 0 ? (
-                    <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+                    <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
                   ) : (
                     <CollapsibleList items={newestFirst(pregData.activePregnancy.milestones || [])} limit={4} renderItem={(m: any) => (
                       <View style={styles.listRow}>
@@ -664,7 +665,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                   )
                 ) : pregLogTab === 'health' ? (
                   (pregData.activePregnancy.motherHealthRecords || []).length === 0 ? (
-                    <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+                    <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
                   ) : (
                     <CollapsibleList items={newestFirst(pregData.activePregnancy.motherHealthRecords || [])} limit={4} renderItem={(r: any) => (
                       <View style={styles.listRow}>
@@ -676,7 +677,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                     )} />
                   )
                 ) : (pregData.activePregnancy.ultrasoundRecords || []).length === 0 ? (
-                  <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
+                  <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
                 ) : (
                   <CollapsibleList items={newestFirst(pregData.activePregnancy.ultrasoundRecords || [])} limit={4} renderItem={(u: any) => (
                     <View style={styles.listRow}>
@@ -690,7 +691,12 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           ) : (
             /* Empty State: Focused 1-card setup when no pregnancy is active yet */
             <Card>
-              <SectionTitle title={t(lang, 'activatePregnancyMode')} />
+              <View style={[styles.rowBetween, { marginBottom: 10 }]}>
+                <Image source={ILLUSTRATIONS.pregnancy} style={[styles.heroIllus, { width: 44, height: 44, borderRadius: 13 }]} resizeMode="cover" />
+                <View style={{ flex: 1 }}>
+                  <SectionTitle title={t(lang, 'activatePregnancyMode')} subtitle={t(lang, 'activatePregSub')} />
+                </View>
+              </View>
               <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} />
               <DatePickerField label={t(lang, 'pregConfirmStartDate')} value={pregStart} initialFocusDate={pregLmp} minDate={pregLmp || undefined} onChange={setPregStart} />
               <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} />
@@ -700,15 +706,14 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
           {(pregData?.history || []).length > 0 || pregData?.activePregnancy ? (
             <Card>
               <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-                <SectionTitle title={t(lang, 'pregnancyHistoryTitle')} />
+                <View style={{ flex: 1 }}>
+                  <SectionTitle title={t(lang, 'pregnancyHistoryTitle')} subtitle={t(lang, 'pregHistorySub')} />
+                </View>
                 {pregData?.activePregnancy ? (
-                  <TouchableOpacity
+                  <HeaderActionButton
+                    label={`+ ${t(lang, 'add')}`}
                     onPress={() => setActivateModalOpen(true)}
-                    accessibilityRole="button"
-                    style={styles.smallBtn}
-                  >
-                    <Text style={styles.smallBtnTxt}>{t(lang, 'startNewPregnancy')}</Text>
-                  </TouchableOpacity>
+                  />
                 ) : null}
               </View>
               {(pregData?.history || []).length === 0 ? (
@@ -717,7 +722,7 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
                 <CollapsibleList items={pregData.history} limit={3} renderItem={(hp: any) => (
                   <View style={styles.listRow}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.bold}>{t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}</Text>
+                      <Text style={[styles.bold, { flex: 1 }]}>{t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}</Text>
                       <PillBadge label={hp.isActive ? t(lang, 'activeBadge') : translateStatusLabel(lang, hp.status)} tone={hp.isActive ? 'pink' : 'teal'} />
                     </View>
                     <Text style={styles.muted}>{t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}</Text>
@@ -740,17 +745,20 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
         visible={logModalOpen}
         onRequestClose={() => setLogModalOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {pregLogTab === 'milestones'
-              ? t(lang, 'pregnancyMilestonesTitle')
-              : pregLogTab === 'health'
-              ? t(lang, 'motherHealthTitle')
-              : t(lang, 'ultrasoundScansTitle')}
-          </Text>
+          <DialogHeader
+            title={
+              pregLogTab === 'milestones'
+                ? t(lang, 'pregnancyMilestonesTitle')
+                : pregLogTab === 'health'
+                ? t(lang, 'motherHealthTitle')
+                : t(lang, 'ultrasoundScansTitle')
+            }
+            subtitle={t(lang, 'pregLogsSub')}
+          />
         }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setLogModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setLogModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton
               label={t(lang, 'save')}
               onPress={
@@ -789,10 +797,10 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
       <FormModal
         visible={activateModalOpen}
         onRequestClose={() => setActivateModalOpen(false)}
-        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'startNewPregnancy')}</Text>}
+        header={<DialogHeader title={t(lang, 'startNewPregnancy')} subtitle={t(lang, 'activatePregSub')} />}
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setActivateModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setActivateModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} style={{ flex: 1 }} />
           </View>
         }
@@ -806,13 +814,14 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
         visible={ivfModalOpen}
         onRequestClose={() => setIvfModalOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {editingIvfId ? t(lang, 'updateIvfRecord') : t(lang, 'sub_ivf')}
-          </Text>
+          <DialogHeader
+            title={editingIvfId ? t(lang, 'updateIvfRecord') : t(lang, 'sub_ivf')}
+            subtitle={t(lang, 'ivfHistorySub')}
+          />
         }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setIvfModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setIvfModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={editingIvfId ? t(lang, 'updateIvfRecord') : t(lang, 'saveIvfCycle')} onPress={() => saveIvfCycle()} style={{ flex: 1 }} />
           </View>
         }
@@ -843,10 +852,10 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
       <FormModal
         visible={transferModalOpen}
         onRequestClose={() => setTransferModalOpen(false)}
-        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'sub_transfer')}</Text>}
+        header={<DialogHeader title={t(lang, 'sub_transfer')} subtitle={t(lang, 'transferSub')} />}
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setTransferModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setTransferModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={t(lang, 'save')} onPress={() => saveIvfCycle(editingIvfId ?? latestTransferCycle?.id ?? null)} style={{ flex: 1 }} />
           </View>
         }
@@ -887,13 +896,14 @@ export function PregnancyIvfScreen({ lang }: { lang: Language }) {
         visible={iuiModalOpen}
         onRequestClose={() => setIuiModalOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {editingIuiId ? t(lang, 'updateIuiCycle') : t(lang, 'sub_iui')}
-          </Text>
+          <DialogHeader
+            title={editingIuiId ? t(lang, 'updateIuiCycle') : t(lang, 'sub_iui')}
+            subtitle={t(lang, 'iuiHistorySub')}
+          />
         }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setIuiModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setIuiModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={editingIuiId ? t(lang, 'updateIuiCycle') : t(lang, 'saveIuiCycle')} onPress={saveIuiCycle} style={{ flex: 1 }} />
           </View>
         }

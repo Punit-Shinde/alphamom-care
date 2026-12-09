@@ -123,7 +123,7 @@ export function PharmacyContactScreen({
 
       {/* Contact Details Card */}
       <Card>
-        <SectionTitle title={t(lang, 'contactPageTitle')} />
+        <SectionTitle title={t(lang, 'contactPageTitle')} subtitle={t(lang, 'contactShortSub')} />
 
         {/* Contact Name */}
         <View style={styles.detailRow}>

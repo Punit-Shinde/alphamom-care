@@ -20,7 +20,9 @@ import {
   Card,
   CollapsibleSection,
   ConfirmDialog,
+  DialogHeader,
   FormModal,
+  HeaderActionButton,
   ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
@@ -369,13 +371,11 @@ export function SettingsScreen({
               <PillBadge label={t(lang, (`journey_${activeJourney}`) as any)} tone="peach" />
             </View>
           </View>
-          <TouchableOpacity
+          <HeaderActionButton
+            label={t(lang, 'edit')}
+            tone="soft"
             onPress={() => setProfileModalOpen(true)}
-            accessibilityRole="button"
-            style={styles.editPillBtn}
-          >
-            <Text style={styles.editPillTxt}>{t(lang, 'edit')}</Text>
-          </TouchableOpacity>
+          />
         </View>
 
         <View style={styles.prefsDivider} />
@@ -426,7 +426,7 @@ export function SettingsScreen({
         <View style={styles.profileBanner}>
           <Image source={ILLUSTRATIONS.familyCare} style={styles.profileIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <SectionTitle title={t(lang, 'privacyBackupTitle')} />
+            <SectionTitle title={t(lang, 'privacyBackupTitle')} subtitle={t(lang, 'privacyShortSub')} />
           </View>
         </View>
         <InfoNotice text={t(lang, 'privacyComplianceBody')} tone="aqua" />
@@ -530,10 +530,10 @@ export function SettingsScreen({
       <FormModal
         visible={profileModalOpen}
         onRequestClose={() => setProfileModalOpen(false)}
-        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'editProfile')}</Text>}
+        header={<DialogHeader title={t(lang, 'editProfile')} subtitle={t(lang, 'fillDetailsSub')} />}
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="outline" onPress={() => setProfileModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setProfileModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={t(lang, 'save')} onPress={saveProfile} style={{ flex: 1 }} />
           </View>
         }
@@ -552,8 +552,8 @@ export function SettingsScreen({
       <FormModal
         visible={disclaimerOpen}
         onRequestClose={() => setDisclaimerOpen(false)}
-        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'medicalDisclaimerTitle')}</Text>}
-        footer={<PrimaryButton label={t(lang, 'close')} onPress={() => setDisclaimerOpen(false)} />}
+        header={<DialogHeader title={t(lang, 'medicalDisclaimerTitle')} subtitle={t(lang, 'privacyShortSub')} />}
+        footer={<PrimaryButton label={t(lang, 'close')} tone="cancel" onPress={() => setDisclaimerOpen(false)} />}
       >
         <Text style={styles.disclaimerText}>{disclaimerText}</Text>
       </FormModal>
@@ -563,30 +563,45 @@ export function SettingsScreen({
         onRequestClose={() => setBackupPreview(null)}
         header={
           <>
-            <Text style={[styles.modalTitle, { marginBottom: 6 }]}>{t(lang, 'exportBackupModalTitle')}</Text>
-            {backupModalMsg ? <InfoNotice text={backupModalMsg} tone="aqua" /> : null}
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+            <DialogHeader title={t(lang, 'exportBackupModalTitle')} subtitle={t(lang, 'privacyShortSub')} />
+            {backupModalMsg ? (
+              <View style={{ marginTop: 8 }}>
+                <InfoNotice text={backupModalMsg} tone="aqua" />
+              </View>
+            ) : null}
+          </>
+        }
+        footer={
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <PrimaryButton
                 label={t(lang, 'downloadJsonBtn')}
                 onPress={handleSaveBackupToFolder}
-                style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 10 }}
+                style={{ flex: 1 }}
               />
               <PrimaryButton
                 label={t(lang, 'shareFileBtn')}
                 tone="outline"
                 onPress={handleShareBackupFile}
-                style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 10 }}
+                style={{ flex: 1 }}
               />
             </View>
-            <PrimaryButton
-              label={t(lang, 'copyFullJsonBtn')}
-              tone="outline"
-              onPress={handleCopyFullBackup}
-              style={{ paddingVertical: 9 }}
-            />
-          </>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <PrimaryButton
+                label={t(lang, 'close')}
+                tone="cancel"
+                onPress={() => setBackupPreview(null)}
+                style={{ flex: 1 }}
+              />
+              <PrimaryButton
+                label={t(lang, 'copyFullJsonBtn')}
+                tone="outline"
+                onPress={handleCopyFullBackup}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
         }
-        footer={<PrimaryButton label={t(lang, 'close')} onPress={() => setBackupPreview(null)} />}
       >
         <Text style={styles.backupMeta}>JSON ({backupPreview?.length || 0} chars)</Text>
         <View style={styles.backupCodeBox}>
@@ -599,12 +614,12 @@ export function SettingsScreen({
       <FormModal
         visible={restoreOpen}
         onRequestClose={() => setRestoreOpen(false)}
-        header={<Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(lang, 'restoreBackup')}</Text>}
+        header={<DialogHeader title={t(lang, 'restoreBackup')} subtitle={t(lang, 'privacyShortSub')} />}
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <PrimaryButton
               label={t(lang, 'cancel')}
-              tone="outline"
+              tone="cancel"
               onPress={() => {
                 setRestoreOpen(false);
                 setRestoreError('');
@@ -685,7 +700,7 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.grey[200],
     marginVertical: 12,
   },
-  modalTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 17, color: COLORS.deepTeal, marginBottom: 10 },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 10 },
   backupMeta: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700], marginBottom: 6 },
   backupCodeBox: { backgroundColor: PALETTE.grey[100], padding: 10, borderRadius: RADII.sm },
   disclaimerText: { fontFamily: FONT_FAMILY.regular, fontSize: 13, lineHeight: 20, color: PALETTE.text.primary },

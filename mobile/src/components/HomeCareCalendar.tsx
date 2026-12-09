@@ -13,6 +13,8 @@ import {
   Card,
   CollapsibleSection,
   ConfirmDialog,
+  DialogHeader,
+  EmptyState,
   FormModal,
   InfoNotice,
   LabeledInput,
@@ -45,6 +47,46 @@ const MONTH_NAMES = [
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+function getChildBirthdayForYear(dob: string, year: number): string | null {
+  if (!ISO_DATE_RE.test(dob)) return null;
+  const [yStr, mStr, dStr] = dob.split('-');
+  const birthYear = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  if (!birthYear || year <= birthYear) return null;
+  let targetDay = day;
+  if (month === 2 && day === 29) {
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    if (!isLeap) targetDay = 28;
+  }
+  return `${year}-${String(month).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+}
+
+// Distinct, non-overlapping color palette for each calendar indicator
+const CALENDAR_COLORS = {
+  periodBg: '#FAD2DF',       // Rose pink
+  periodBorder: '#DC6B8E',   // Swatch outline for contrast on grey legend bar
+  periodText: '#9F1239',
+  fertileBg: '#DBEAFE',      // Lighter shade of ovulation cobalt blue
+  fertileBorder: '#93C5FD',  // Swatch outline for contrast on grey legend bar
+  fertileText: '#1E40AF',
+  ovulationBg: '#1D4ED8',    // Cobalt blue
+  ovulationText: '#FFFFFF',
+  appointmentDot: '#E04A14', // Burnt orange
+  vaccinationDot: '#7E22CE', // Deep purple
+  medicineDot: '#16A34A',    // Emerald green
+  milestoneDot: '#334155',   // Dark slate charcoal
+};
+
+type LegendFilterKey =
+  | 'period'
+  | 'fertile'
+  | 'ovulation'
+  | 'appointment'
+  | 'vaccination'
+  | 'medicine'
+  | 'milestone';
+
 interface CareMilestone {
   date: string;
   title: string;
@@ -68,16 +110,17 @@ export function HomeCareCalendar({
   const mountedRef = useRef(true);
   const today = getTodayIstDate();
 
-  const [showLegend, setShowLegend] = useState(false);
   const [calMonth, setCalMonth] = useState(() => {
     const [year, month] = today.split('-').map(Number);
     return { year, month: month - 1 };
   });
   const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [activeFilters, setActiveFilters] = useState<LegendFilterKey[]>([]);
 
   // Domain datasets
   const [fertility, setFertility] = useState<any>(null);
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [childrenList, setChildrenList] = useState<any[]>([]);
   const [vaccines, setVaccines] = useState<any[]>([]);
   const [activeMedicines, setActiveMedicines] = useState<any[]>([]);
   const [selectedDateDoses, setSelectedDateDoses] = useState<any[]>([]);
@@ -129,6 +172,7 @@ export function HomeCareCalendar({
 
     if (cRes.status === 'fulfilled') {
       const children = cRes.value.children || [];
+      setChildrenList(children);
       if (children.length === 0) {
         setVaccines([]);
       } else {
@@ -311,13 +355,54 @@ export function HomeCareCalendar({
 
   const milestonesByDate = useMemo(() => {
     const map = new Map<string, CareMilestone[]>();
+    const add = (item: CareMilestone) => {
+      const list = map.get(item.date) || [];
+      list.push(item);
+      map.set(item.date, list);
+    };
+
     for (const m of milestones) {
-      const list = map.get(m.date) || [];
-      list.push(m);
-      map.set(m.date, list);
+      add(m);
     }
+
+    const years = Array.from(
+      new Set([calMonth.year, Number(selectedDate.slice(0, 4))].filter((y) => Number.isFinite(y) && y > 0))
+    );
+    const childBadge = t(lang, 'mod_children');
+
+    for (const ch of childrenList) {
+      if (typeof ch?.dob !== 'string' || !ISO_DATE_RE.test(ch.dob)) continue;
+      const birthYear = Number(ch.dob.slice(0, 4));
+      const birthStats = [
+        ch.birthWeightKg ? `${ch.birthWeightKg} kg` : null,
+        ch.birthHeightCm ? `${ch.birthHeightCm} cm` : null,
+      ]
+        .filter(Boolean)
+        .join(' • ');
+      add({
+        date: ch.dob,
+        title: `${ch.name} — ${t(lang, 'dob')}`,
+        subtitle: birthStats || undefined,
+        badge: childBadge,
+        tab: 'children',
+      });
+
+      for (const yr of years) {
+        const bdayDate = getChildBirthdayForYear(ch.dob, yr);
+        if (!bdayDate) continue;
+        const age = yr - birthYear;
+        add({
+          date: bdayDate,
+          title: `${ch.name} — ${t(lang, 'childBirthdayLabel')}`,
+          subtitle: `${age} ${age === 1 ? t(lang, 'yearOldOne') : t(lang, 'yearsOldMany')}`,
+          badge: childBadge,
+          tab: 'children',
+        });
+      }
+    }
+
     return map;
-  }, [milestones]);
+  }, [milestones, childrenList, calMonth.year, selectedDate, lang]);
 
   // Month grid rows & visible date range
   const { weekRows, rangeStart, rangeEnd, headerYear, headerMonth } = useMemo(() => {
@@ -547,21 +632,92 @@ export function HomeCareCalendar({
     return out.sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
   }, [selectedDateDoses.length, visibleMedicineMap, selectedDate, activeMedicines]);
 
+  const toggleLegendFilter = (key: LegendFilterKey) => {
+    setActiveFilters((prev) => {
+      const next = prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key];
+      return next.length === 7 ? [] : next;
+    });
+  };
+
+  const hasActiveFilter = activeFilters.length > 0;
+  const showPeriod = !hasActiveFilter || activeFilters.includes('period');
+  const showFertile = !hasActiveFilter || activeFilters.includes('fertile');
+  const showOvulation = !hasActiveFilter || activeFilters.includes('ovulation');
+  const showAppointment = !hasActiveFilter || activeFilters.includes('appointment');
+  const showVaccination = !hasActiveFilter || activeFilters.includes('vaccination');
+  const showMedicine = !hasActiveFilter || activeFilters.includes('medicine');
+  const showMilestone = !hasActiveFilter || activeFilters.includes('milestone');
+
+  const visLoggedCycle = showPeriod ? selLoggedCycle : null;
+  const visPredictedPeriod = showPeriod && selPredictedPeriod;
+  const visOvulation = showOvulation && selOvulation;
+  const visFertile = showFertile && selFertile;
+  const visAppts = showAppointment ? selAppts : [];
+  const visVaccines = showVaccination ? selVaccines : [];
+  const visMilestones = showMilestone ? selMilestones : [];
+  const visDateDoses = showMedicine ? selectedDateDoses : [];
+  const visScheduledFallback = showMedicine ? selScheduledFallback : [];
+
   const selectedDateEventCount =
-    (selLoggedCycle ? 1 : 0) +
-    (selPredictedPeriod ? 1 : 0) +
-    (selOvulation || selFertile ? 1 : 0) +
-    selAppts.length +
-    selVaccines.length +
-    selMilestones.length +
-    (selectedDateDoses.length > 0 ? selectedDateDoses.length : selScheduledFallback.length);
+    (visLoggedCycle ? 1 : 0) +
+    (visPredictedPeriod ? 1 : 0) +
+    (visOvulation || visFertile ? 1 : 0) +
+    visAppts.length +
+    visVaccines.length +
+    visMilestones.length +
+    (visDateDoses.length > 0 ? visDateDoses.length : visScheduledFallback.length);
 
   const hasAnyEventOnSelectedDate = selectedDateEventCount > 0;
+
+  const renderLegendOption = (
+    key: LegendFilterKey,
+    label: string,
+    indicator: React.ReactNode
+  ) => {
+    const isSelected = activeFilters.includes(key);
+    const isDimmed = hasActiveFilter && !isSelected;
+    return (
+      <TouchableOpacity
+        key={key}
+        activeOpacity={0.7}
+        onPress={() => toggleLegendFilter(key)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
+        style={[
+          styles.legendItem,
+          isSelected && styles.legendItemSelected,
+          isDimmed && styles.legendItemDimmed,
+        ]}
+      >
+        {indicator}
+        <Text style={[styles.legendTxt, isSelected && styles.legendTxtSelected]}>
+          {label}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <Card style={styles.calendarCard}>
       {/* Header */}
-      <SectionTitle title={t(lang, 'careCalendarTitle')} subtitle={t(lang, 'tapDateForDetails')} />
+      <View style={styles.calCardHeader}>
+        <View style={{ flex: 1 }}>
+          <SectionTitle title={t(lang, 'careCalendarTitle')} subtitle={t(lang, 'calCardShortSub')} />
+        </View>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() => setDayModalOpen(true)}
+          accessibilityRole="button"
+          style={styles.headerDatePill}
+        >
+          <Text style={styles.headerDateTxt}>{formatDate(selectedDate)}</Text>
+          {selectedDateEventCount > 0 ? (
+            <View style={styles.headerCountBadge}>
+              <Text style={styles.headerCountTxt}>{selectedDateEventCount}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </View>
 
       {/* Month & Navigation Bar */}
       <View style={styles.monthBar}>
@@ -611,13 +767,13 @@ export function HomeCareCalendar({
               const ds = cell.dateStr;
               const isSelected = ds === selectedDate;
               const isToday = ds === today;
-              const period = cycleOverlay.isPeriodDay(ds);
-              const ovulation = cycleOverlay.isOvulationDay(ds);
-              const fertile = cycleOverlay.isFertileDay(ds);
-              const hasAppt = apptByDate.has(ds);
-              const hasVax = vaxByDate.has(ds);
-              const hasMed = visibleMedicineMap.has(ds);
-              const hasMilestone = milestonesByDate.has(ds);
+              const period = showPeriod && cycleOverlay.isPeriodDay(ds);
+              const ovulation = showOvulation && cycleOverlay.isOvulationDay(ds);
+              const fertile = showFertile && cycleOverlay.isFertileDay(ds);
+              const hasAppt = showAppointment && apptByDate.has(ds);
+              const hasVax = showVaccination && vaxByDate.has(ds);
+              const hasMed = showMedicine && visibleMedicineMap.has(ds);
+              const hasMilestone = showMilestone && milestonesByDate.has(ds);
 
               return (
                 <TouchableOpacity
@@ -635,30 +791,30 @@ export function HomeCareCalendar({
                   <View
                     style={[
                       styles.calDayCircle,
-                      fertile && { backgroundColor: COLORS.softAqua },
-                      period && { backgroundColor: COLORS.lightPink },
-                      ovulation && { backgroundColor: COLORS.deepTeal },
-                      isToday && !isSelected && styles.todayRing,
+                      fertile && { backgroundColor: CALENDAR_COLORS.fertileBg },
+                      period && { backgroundColor: CALENDAR_COLORS.periodBg },
+                      ovulation && { backgroundColor: CALENDAR_COLORS.ovulationBg },
+                      isToday && !isSelected && (ovulation ? styles.todayRingDark : styles.todayRing),
                       isSelected && (ovulation ? styles.selectedRingDark : styles.selectedRing),
                     ]}
                   >
                     <Text
                       style={[
                         styles.calDayTxt,
-                        ovulation && { color: '#FFFFFF', fontFamily: FONT_FAMILY.extraBold },
-                        period && { color: COLORS.pinkDeep, fontFamily: FONT_FAMILY.extraBold },
-                        fertile && !period && !ovulation && { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.bold },
-                        isSelected && !ovulation && !period && { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.extraBold },
+                        ovulation && { color: CALENDAR_COLORS.ovulationText, fontFamily: FONT_FAMILY.extraBold },
+                        period && !ovulation && { color: CALENDAR_COLORS.periodText, fontFamily: FONT_FAMILY.extraBold },
+                        fertile && !period && !ovulation && { color: CALENDAR_COLORS.fertileText, fontFamily: FONT_FAMILY.bold },
+                        isSelected && !ovulation && !period && !fertile && { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.extraBold },
                       ]}
                     >
                       {cell.day}
                     </Text>
                   </View>
                   <View style={styles.dotsRow}>
-                    {hasAppt ? <View style={[styles.eventDot, { backgroundColor: COLORS.peachDeep }]} /> : null}
-                    {hasVax ? <View style={[styles.eventDot, { backgroundColor: COLORS.lavenderDeep }]} /> : null}
-                    {hasMed ? <View style={[styles.eventDot, { backgroundColor: COLORS.deepTeal }]} /> : null}
-                    {hasMilestone ? <View style={[styles.eventDot, { backgroundColor: COLORS.pinkDeep }]} /> : null}
+                    {hasAppt ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} /> : null}
+                    {hasVax ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} /> : null}
+                    {hasMed ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} /> : null}
+                    {hasMilestone ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} /> : null}
                   </View>
                 </TouchableOpacity>
               );
@@ -667,74 +823,96 @@ export function HomeCareCalendar({
         ))}
       </View>
 
-      {/* Collapsible Legend */}
-      <View style={styles.legendBar}>
-        <TouchableOpacity
-          onPress={() => setShowLegend((s) => !s)}
-          accessibilityRole="button"
-          style={styles.legendToggleBtn}
-        >
-          <Ionicons name="information-circle-outline" size={15} color={COLORS.deepTeal} />
-          <Text style={styles.legendToggleTxt}>{t(lang, 'legendToggle')}</Text>
-          <Ionicons name={showLegend ? 'chevron-up' : 'chevron-down'} size={14} color={COLORS.deepTeal} />
-        </TouchableOpacity>
-      </View>
+      {/* Always-visible Interactive Calendar Legend (tap to filter calendar) */}
+      <View style={styles.legendWrapper}>
+        <View style={styles.legendContainer}>
+          <View style={styles.legendColLeft}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setActiveFilters([])}
+              accessibilityRole="button"
+              accessibilityState={{ selected: !hasActiveFilter }}
+              style={[
+                styles.legendItem,
+                !hasActiveFilter ? styles.legendItemSelected : styles.legendItemDimmed,
+              ]}
+            >
+              <Ionicons
+                name={!hasActiveFilter ? 'checkmark-circle' : 'apps-outline'}
+                size={13}
+                color={!hasActiveFilter ? COLORS.deepTeal : PALETTE.grey[600]}
+                style={{ flexShrink: 0 }}
+              />
+              <Text style={[styles.legendTxt, !hasActiveFilter && styles.legendTxtSelected]}>
+                {t(lang, 'filterAll')}
+              </Text>
+            </TouchableOpacity>
+            {renderLegendOption(
+              'period',
+              t(lang, 'legendPeriodEst'),
+              <View
+                style={[
+                  styles.legendSwatch,
+                  {
+                    backgroundColor: CALENDAR_COLORS.periodBg,
+                    borderWidth: 1,
+                    borderColor: CALENDAR_COLORS.periodBorder,
+                  },
+                ]}
+              />
+            )}
+            {renderLegendOption(
+              'fertile',
+              t(lang, 'legendFertileEst'),
+              <View
+                style={[
+                  styles.legendSwatch,
+                  {
+                    backgroundColor: CALENDAR_COLORS.fertileBg,
+                    borderWidth: 1,
+                    borderColor: CALENDAR_COLORS.fertileBorder,
+                  },
+                ]}
+              />
+            )}
+            {renderLegendOption(
+              'ovulation',
+              t(lang, 'legendOvulationEst'),
+              <View style={[styles.legendSwatch, { backgroundColor: CALENDAR_COLORS.ovulationBg }]} />
+            )}
+          </View>
 
-      {showLegend ? (
-        <View style={styles.legendRow}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: COLORS.lightPink }]} />
-            <Text style={styles.legendTxt}>{t(lang, 'legendPeriodEst')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: COLORS.softAqua }]} />
-            <Text style={styles.legendTxt}>{t(lang, 'legendFertileEst')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: COLORS.deepTeal }]} />
-            <Text style={styles.legendTxt}>{t(lang, 'legendOvulationEst')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: COLORS.peachDeep }]} />
-            <Text style={styles.legendTxt}>{t(lang, 'legendAppointment')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: COLORS.lavenderDeep }]} />
-            <Text style={styles.legendTxt}>{t(lang, 'legendVaccination')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: COLORS.deepTeal }]} />
-            <Text style={styles.legendTxt}>{t(lang, 'legendMedicine')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: COLORS.pinkDeep }]} />
-            <Text style={styles.legendTxt}>{t(lang, 'legendMilestone')}</Text>
+          <View style={styles.legendColRight}>
+            {renderLegendOption(
+              'appointment',
+              t(lang, 'legendAppointment'),
+              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} />
+            )}
+            {renderLegendOption(
+              'vaccination',
+              t(lang, 'legendVaccination'),
+              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} />
+            )}
+            {renderLegendOption(
+              'medicine',
+              t(lang, 'legendMedicine'),
+              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} />
+            )}
+            {renderLegendOption(
+              'milestone',
+              t(lang, 'legendMilestone'),
+              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} />
+            )}
           </View>
         </View>
-      ) : null}
+      </View>
 
-      {/* Compact Selected Date Footer Bar (tap to open Date Details Dialog) */}
+      {/* Full-width Log Action Button */}
       <View style={styles.selectedBar}>
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={() => setDayModalOpen(true)}
-          accessibilityRole="button"
-          style={styles.selectedBarInfo}
-        >
-          <View style={styles.selectedBarTop}>
-            <Text style={styles.selectedBarDate}>{formatDate(selectedDate)}</Text>
-            {selectedDateEventCount > 0 ? (
-              <PillBadge label={`${selectedDateEventCount}`} tone="teal" />
-            ) : null}
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity
+        <PrimaryButton
+          label={t(lang, 'logDateBtn')}
           onPress={() => setLogMenuOpen(true)}
-          accessibilityRole="button"
-          style={styles.primaryLogBtn}
-        >
-          <Text style={styles.primaryLogBtnTxt}>{t(lang, 'logDateBtn')}</Text>
-        </TouchableOpacity>
+        />
       </View>
 
       {/* DATE DETAILS DIALOG (Full listing for selectedDate) */}
@@ -742,71 +920,58 @@ export function HomeCareCalendar({
         visible={dayModalOpen}
         onRequestClose={() => setDayModalOpen(false)}
         header={
-          <>
-            <View style={styles.dayModalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.dayPanelDate}>{formatDate(selectedDate)}</Text>
-                <Text style={styles.dayPanelSub}>{t(lang, 'selectedDayEvents')}</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setDayModalOpen(false)}
-                accessibilityRole="button"
-                accessibilityLabel={t(lang, 'close')}
-                style={styles.modalCloseBtn}
-              >
-                <Ionicons name="close" size={20} color={COLORS.ink} />
-              </TouchableOpacity>
+          <View style={styles.dayModalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dayPanelDate}>{formatDate(selectedDate)}</Text>
+              <Text style={styles.dayPanelSub}>{t(lang, 'selectedDayEvents')}</Text>
             </View>
+          </View>
+        }
+        footer={
+          <View style={styles.dayModalFooter}>
             <View style={styles.dayQuickRow}>
-              <TouchableOpacity
+              <PrimaryButton
+                label={selLoggedCycle ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriodShort')}
+                tone="outline"
                 onPress={() => {
                   setDayModalOpen(false);
                   if (selLoggedCycle) openEditPeriodModal(selLoggedCycle);
                   else openAddPeriodModal(selectedDate);
                 }}
-                accessibilityRole="button"
-                style={[styles.inlineBtn, { backgroundColor: COLORS.lightPink }]}
-              >
-                <Text style={[styles.inlineBtnTxt, { color: COLORS.pinkDeep }]}>
-                  {selLoggedCycle ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriodShort')}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                style={{ flex: 1 }}
+              />
+              <PrimaryButton
+                label={t(lang, 'addApptShort')}
                 onPress={() => {
                   setDayModalOpen(false);
                   setEditingAppt(null);
                   setApptModalOpen(true);
                 }}
-                accessibilityRole="button"
-                style={styles.inlineBtn}
-              >
-                <Text style={styles.inlineBtnTxt}>{t(lang, 'addApptShort')}</Text>
-              </TouchableOpacity>
+                style={{ flex: 1 }}
+              />
             </View>
-          </>
-        }
-        footer={
-          <PrimaryButton
-            label={t(lang, 'close')}
-            tone="outline"
-            onPress={() => setDayModalOpen(false)}
-          />
+            <PrimaryButton
+              label={t(lang, 'close')}
+              tone="cancel"
+              onPress={() => setDayModalOpen(false)}
+            />
+          </View>
         }
       >
 
         {!hasAnyEventOnSelectedDate ? (
-          <Text style={styles.emptyDayText}>{t(lang, 'noEventsOnDate')}</Text>
+          <EmptyState icon="calendar-outline" title={t(lang, 'noEventsOnDate')} compact />
         ) : (
           <View style={styles.dayEventsList}>
             {/* Logged Period */}
-            {selLoggedCycle ? (
+            {visLoggedCycle ? (
               <View style={styles.eventCard}>
                 <View style={styles.rowBetween}>
                   <PillBadge label={t(lang, 'loggedPeriodLabel')} tone="pink" />
                   <TouchableOpacity
                     onPress={() => {
                       setDayModalOpen(false);
-                      openEditPeriodModal(selLoggedCycle);
+                      openEditPeriodModal(visLoggedCycle);
                     }}
                     accessibilityRole="button"
                     style={styles.inlineBtn}
@@ -815,34 +980,34 @@ export function HomeCareCalendar({
                   </TouchableOpacity>
                 </View>
                 <Text style={styles.eventTitle}>
-                  {formatDate(selLoggedCycle.startDate)} → {selLoggedCycle.endDate ? formatDate(selLoggedCycle.endDate) : t(lang, 'endDateNotSet')}
+                  {formatDate(visLoggedCycle.startDate)} → {visLoggedCycle.endDate ? formatDate(visLoggedCycle.endDate) : t(lang, 'endDateNotSet')}
                 </Text>
-                {selLoggedCycle.notes ? <Text style={styles.eventMeta}>{selLoggedCycle.notes}</Text> : null}
+                {visLoggedCycle.notes ? <Text style={styles.eventMeta}>{visLoggedCycle.notes}</Text> : null}
               </View>
             ) : null}
 
             {/* Predicted Period / Ovulation / Fertile */}
-            {selPredictedPeriod ? (
+            {visPredictedPeriod ? (
               <View style={styles.eventCard}>
                 <PillBadge label={t(lang, 'predictedPeriodLabel')} tone="pink" />
                 <Text style={styles.eventMeta}>{t(lang, 'estimatesNotMedical')}</Text>
               </View>
             ) : null}
 
-            {selOvulation ? (
+            {visOvulation ? (
               <View style={styles.eventCard}>
-                <PillBadge label={t(lang, 'legendOvulationEst')} tone="teal" />
+                <PillBadge label={t(lang, 'legendOvulationEst')} tone="cobalt" />
                 <Text style={styles.eventMeta}>{t(lang, 'estimatesNotMedical')}</Text>
               </View>
-            ) : selFertile ? (
+            ) : visFertile ? (
               <View style={styles.eventCard}>
-                <PillBadge label={t(lang, 'legendFertileEst')} tone="teal" />
+                <PillBadge label={t(lang, 'legendFertileEst')} tone="blue" />
                 <Text style={styles.eventMeta}>{t(lang, 'estimatesNotMedical')}</Text>
               </View>
             ) : null}
 
             {/* Doctor Appointments */}
-            {selAppts.map((a) => (
+            {visAppts.map((a) => (
               <View key={a.id} style={styles.eventCard}>
                 <View style={styles.rowBetween}>
                   <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="peach" />
@@ -878,7 +1043,7 @@ export function HomeCareCalendar({
             ))}
 
             {/* Vaccinations */}
-            {selVaccines.map((v) => (
+            {visVaccines.map((v) => (
               <TouchableOpacity
                 key={v.id}
                 activeOpacity={0.8}
@@ -890,7 +1055,7 @@ export function HomeCareCalendar({
                 style={styles.eventCard}
               >
                 <View style={styles.rowBetween}>
-                  <PillBadge label={t(lang, 'legendVaccination')} tone="info" />
+                  <PillBadge label={t(lang, 'legendVaccination')} tone="purple" />
                   <PillBadge
                     label={translateStatusLabel(lang, v.status)}
                     tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
@@ -904,8 +1069,8 @@ export function HomeCareCalendar({
               </TouchableOpacity>
             ))}
 
-            {/* Pregnancy / IVF / IUI Milestones */}
-            {selMilestones.map((m, idx) => (
+            {/* Pregnancy / IVF / IUI / Child Birth Milestones */}
+            {visMilestones.map((m, idx) => (
               <TouchableOpacity
                 key={`${m.date}-${idx}`}
                 activeOpacity={0.8}
@@ -916,17 +1081,17 @@ export function HomeCareCalendar({
                 accessibilityRole="button"
                 style={styles.eventCard}
               >
-                <PillBadge label={m.badge} tone="pink" />
+                <PillBadge label={m.badge} tone="slate" />
                 <Text style={styles.eventTitle}>{m.title}</Text>
                 {m.subtitle ? <Text style={styles.eventMeta}>{m.subtitle}</Text> : null}
               </TouchableOpacity>
             ))}
 
             {/* Medicines (persisted doses for selectedDate) */}
-            {selectedDateDoses.map((d) => (
+            {visDateDoses.map((d) => (
               <View key={d.id} style={styles.eventCard}>
                 <View style={styles.rowBetween}>
-                  <PillBadge label={t(lang, 'legendMedicine')} tone="teal" />
+                  <PillBadge label={t(lang, 'legendMedicine')} tone="success" />
                   <Text style={styles.eventTime}>
                     {formatTime(d.scheduledTime)} • {translateStatusLabel(lang, d.status)}
                   </Text>
@@ -966,7 +1131,7 @@ export function HomeCareCalendar({
             ))}
 
             {/* Future medicine occurrences beyond persisted dose horizon */}
-            {selScheduledFallback.map((item, idx) => (
+            {visScheduledFallback.map((item, idx) => (
               <TouchableOpacity
                 key={`${item.medicine.id}-${item.scheduledTime}-${idx}`}
                 activeOpacity={0.8}
@@ -978,7 +1143,7 @@ export function HomeCareCalendar({
                 style={styles.eventCard}
               >
                 <View style={styles.rowBetween}>
-                  <PillBadge label={t(lang, 'medicineScheduledLabel')} tone="teal" />
+                  <PillBadge label={t(lang, 'medicineScheduledLabel')} tone="success" />
                   <Text style={styles.eventTime}>{formatTime(item.scheduledTime)}</Text>
                 </View>
                 <Text style={styles.eventTitle}>
@@ -1004,49 +1169,49 @@ export function HomeCareCalendar({
           </>
         }
         footer={
-          <PrimaryButton
-            label={t(lang, 'cancel')}
-            tone="outline"
-            onPress={() => setLogMenuOpen(false)}
-          />
+          <View style={{ gap: 10 }}>
+            <PrimaryButton
+              label={selLoggedCycle ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
+              onPress={() => {
+                setLogMenuOpen(false);
+                if (selLoggedCycle) openEditPeriodModal(selLoggedCycle);
+                else openAddPeriodModal(selectedDate);
+              }}
+            />
+            <PrimaryButton
+              label={t(lang, 'addAppointment')}
+              tone="outline"
+              onPress={() => {
+                setLogMenuOpen(false);
+                setEditingAppt(null);
+                setApptModalOpen(true);
+              }}
+            />
+            <PrimaryButton
+              label={t(lang, 'cancel')}
+              tone="cancel"
+              onPress={() => setLogMenuOpen(false)}
+            />
+          </View>
         }
-      >
-        <View style={{ gap: 10 }}>
-          <PrimaryButton
-            label={selLoggedCycle ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
-            onPress={() => {
-              setLogMenuOpen(false);
-              if (selLoggedCycle) openEditPeriodModal(selLoggedCycle);
-              else openAddPeriodModal(selectedDate);
-            }}
-          />
-          <PrimaryButton
-            label={t(lang, 'addAppointment')}
-            tone="outline"
-            onPress={() => {
-              setLogMenuOpen(false);
-              setEditingAppt(null);
-              setApptModalOpen(true);
-            }}
-          />
-        </View>
-      </FormModal>
+      />
 
       {/* ADD / EDIT PERIOD MODAL */}
       <FormModal
         visible={periodModalOpen}
         onRequestClose={() => setPeriodModalOpen(false)}
         header={
-          <Text style={[styles.modalTitle, { marginBottom: 0 }]}>
-            {editingCycleId ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
-          </Text>
+          <DialogHeader
+            title={editingCycleId ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
+            subtitle={t(lang, 'periodHistorySub')}
+          />
         }
         footer={
           <>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <PrimaryButton
                 label={t(lang, 'cancel')}
-                tone="outline"
+                tone="cancel"
                 onPress={() => setPeriodModalOpen(false)}
                 style={{ flex: 1 }}
               />
@@ -1201,6 +1366,10 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLORS.deepTeal,
   },
+  todayRingDark: {
+    borderWidth: 1.5,
+    borderColor: COLORS.ink,
+  },
   selectedRing: {
     borderWidth: 2,
     borderColor: COLORS.deepTeal,
@@ -1226,78 +1395,111 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 2,
   },
-  eventDot: { width: 4.5, height: 4.5, borderRadius: 2.25 },
-  legendBar: {
-    marginTop: 8,
-    alignItems: 'flex-start',
-  },
-  legendToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
+  eventDot: { width: 5, height: 5, borderRadius: 2.5 },
+  legendWrapper: {
+    marginTop: 10,
     paddingHorizontal: 8,
-    borderRadius: RADII.pill,
-    backgroundColor: PALETTE.grey[100],
-  },
-  legendToggleTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.deepTeal },
-  legendRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 8,
-    padding: 10,
+    paddingVertical: 8,
     borderRadius: RADII.md,
     backgroundColor: PALETTE.grey[100],
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+    gap: 6,
   },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendSwatch: { width: 11, height: 11, borderRadius: 4 },
-  legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 11.5, color: PALETTE.grey[700] },
-  selectedBar: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: PALETTE.grey[200],
+  legendContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  legendColLeft: {
+    flex: 1,
+    gap: 3,
+    alignItems: 'flex-start',
+  },
+  legendColRight: {
+    flex: 1,
+    gap: 3,
+    alignItems: 'flex-start',
+  },
+  legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    maxWidth: '100%',
+  },
+  legendItemSelected: {
+    backgroundColor: '#FFFFFF',
+    borderColor: COLORS.aquaBorder,
+  },
+  legendItemDimmed: {
+    opacity: 0.42,
+  },
+  legendSwatch: { width: 12, height: 12, borderRadius: 4, flexShrink: 0 },
+  legendDot: { width: 9, height: 9, borderRadius: 4.5, flexShrink: 0 },
+  legendTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 11.5, color: PALETTE.grey[700], flexShrink: 1 },
+  legendTxtSelected: { fontFamily: FONT_FAMILY.bold, color: COLORS.ink },
+  calCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 10,
   },
-  selectedBarInfo: { flex: 1 },
-  selectedBarTop: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  selectedBarDate: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink },
+  headerDatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    borderRadius: RADII.pill,
+    paddingLeft: 10,
+    paddingRight: 7,
+    paddingVertical: 6,
+    flexShrink: 0,
+  },
+  headerDateTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12,
+    color: COLORS.ink,
+  },
+  headerCountBadge: {
+    backgroundColor: COLORS.deepTeal,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    minWidth: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCountTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 11,
+    color: '#FFFFFF',
+  },
+  selectedBar: {
+    marginTop: 12,
+  },
   dayModalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    marginBottom: 10,
   },
-  modalCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: PALETTE.grey[100],
-    alignItems: 'center',
-    justifyContent: 'center',
+  dayModalFooter: {
+    gap: 10,
   },
   dayQuickRow: {
     flexDirection: 'row',
     gap: 8,
-    flexWrap: 'wrap',
   },
   dayPanelDate: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17, color: COLORS.deepTeal },
   dayPanelSub: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.grey[700] },
-  primaryLogBtn: {
-    backgroundColor: COLORS.deepTeal,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: RADII.pill,
-    minHeight: 38,
-    justifyContent: 'center',
-  },
-  primaryLogBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: '#FFFFFF' },
   emptyDayText: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], paddingVertical: 6 },
   dayEventsList: { gap: 8 },
   eventCard: {

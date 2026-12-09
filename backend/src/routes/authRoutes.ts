@@ -153,7 +153,7 @@ export function createAuthRouter(db: DatabaseSync) {
           userId,
           mHash,
           encryptText(normalized),
-          (parsed.fullName || 'AlphaMom User').trim(),
+          (parsed.fullName || 'AlphaMom Care User').trim(),
           parsed.language || 'en',
           parsed.activeJourney || 'planning',
           now,

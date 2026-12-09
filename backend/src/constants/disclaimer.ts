@@ -1,10 +1,10 @@
-export const MEDICAL_DISCLAIMER_TITLE = 'ALFAMOM CARE – TERMS AND CONDITIONS';
+export const MEDICAL_DISCLAIMER_TITLE = 'AlphaMom Care – TERMS AND CONDITIONS';
 
-export const MEDICAL_DISCLAIMER_TEXT = `AlfaMom Care is an informational and healthcare management application designed to help users track pregnancy, IVF and IUI journeys, manage medicine reminders, maintain child care records and organize vaccination schedules.
+export const MEDICAL_DISCLAIMER_TEXT = `AlphaMom Care is an informational and healthcare management application designed to help users track pregnancy, IVF and IUI journeys, manage medicine reminders, maintain child care records and organize vaccination schedules.
 
 This application is intended strictly for informational, tracking and reminder purposes only.
 
-AlfaMom Care does not provide medical advice, diagnosis, treatment, prescriptions or emergency medical services.
+AlphaMom Care does not provide medical advice, diagnosis, treatment, prescriptions or emergency medical services.
 
 All medical information provided through the application is for general informational purposes and should not be considered a substitute for professional medical consultation.
 
@@ -20,4 +20,4 @@ For any health-related concern, medical decision or treatment, please visit and 
 
 In case of a medical emergency, immediately contact the nearest hospital or emergency medical service.
 
-By using AlfaMom Care, users acknowledge and accept that this application is an informational and reminder tool and is not a replacement for professional medical care.`;
+By using AlphaMom Care, users acknowledge and accept that this application is an informational and reminder tool and is not a replacement for professional medical care.`;
