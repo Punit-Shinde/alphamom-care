@@ -1,16 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   Image,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../api/client';
 import {
+  AccordionHeaderBar,
+  AlphaMomLoader,
   Card,
-  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   DialogHeader,
@@ -24,9 +28,9 @@ import {
   MultiSelectDropdown,
   PillBadge,
   PrimaryButton,
-  SectionTitle,
-  SegmentedTabs,
   SelectDropdown,
+  SubPageHeader,
+  SummaryLinkCard,
 } from '../components/CommonUI';
 import {
   CalendarPickerModal,
@@ -34,6 +38,7 @@ import {
   DatePickerField,
 } from '../components/DateTimePickers';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../i18n/translations';
+import { getNotificationPrefs } from '../preferences/notificationPrefs';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import {
   applyDoseActionToLocalNotification,
@@ -103,18 +108,37 @@ function journeyToMedContext(activeJourney?: string): string {
 export function MedicineScreen({
   lang,
   initialSubTab = 'today',
+  medResetKey,
   activeJourney,
   onOpenPharmacy,
 }: {
   lang: Language;
   initialSubTab?: MedSubTab;
+  medResetKey?: number;
   activeJourney?: string;
   onOpenPharmacy: () => void;
 }) {
   const { formatDate, formatTime } = useDateTimePrefs();
-  const [subTab, setSubTab] = useState<MedSubTab>(initialSubTab);
-  const [listFilter, setListFilter] = useState<'active' | 'paused' | 'completed'>('active');
+  const [subPage, setSubPage] = useState<'root' | 'today' | 'all' | 'history' | 'family'>(() =>
+    initialSubTab === 'family' || initialSubTab === 'history' ? initialSubTab : 'root'
+  );
+  const [expandedMedGroup, setExpandedMedGroup] = useState<'active' | 'paused' | 'completed' | null>('active');
+  const medAllScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
+  useEffect(() => {
+    if (medResetKey) setSubPage('root');
+  }, [medResetKey]);
+
+  useEffect(() => {
+    if (subPage === 'root') return;
+    const h = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubPage('root');
+      return true;
+    });
+    return () => h.remove();
+  }, [subPage]);
+
+  const [loading, setLoading] = useState(true);
   const [todayDoses, setTodayDoses] = useState<any[]>([]);
   const [medicines, setMedicines] = useState<{ active: any[]; paused: any[]; completedOrDiscontinued: any[] }>({
     active: [],
@@ -178,9 +202,16 @@ export function MedicineScreen({
   const [famConsent, setFamConsent] = useState(false);
   const [famShareNames, setFamShareNames] = useState(false);
   const [inviteResult, setInviteResult] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<any | null>(null);
 
   useEffect(() => {
-    setSubTab(initialSubTab);
+    if (initialSubTab === 'family' || initialSubTab === 'history') {
+      setSubPage(initialSubTab);
+    } else if (initialSubTab === 'list') {
+      setSubPage('all');
+    } else {
+      setSubPage('root');
+    }
   }, [initialSubTab]);
 
   const loadAll = useCallback(async () => {
@@ -197,6 +228,8 @@ export function MedicineScreen({
       setFamilyData(fRes);
     } catch {
       // ignore
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -399,12 +432,13 @@ export function MedicineScreen({
   const handleDoseAction = (dose: any, action: 'taken' | 'snooze' | 'skip' | 'missed') =>
     runSafely(async () => {
       setSafetyMsg(null);
+      const snoozeMins = action === 'snooze' ? (await getNotificationPrefs()).snoozeMinutes : 15;
       const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
-        body: { action, snoozeMinutes: 15 },
+        body: { action, snoozeMinutes: snoozeMins },
       });
       if (res.safetyGuidance) setSafetyMsg(res.safetyGuidance);
-      await applyDoseActionToLocalNotification(dose, action).catch(() => {});
+      await applyDoseActionToLocalNotification(dose, action, snoozeMins).catch(() => {});
       await loadAll();
     });
 
@@ -449,17 +483,385 @@ export function MedicineScreen({
     }
   };
 
-  const displayedList =
-    listFilter === 'active'
-      ? medicines.active
-      : listFilter === 'paused'
-      ? medicines.paused
-      : medicines.completedOrDiscontinued;
+  const totalMedsCount =
+    medicines.active.length + medicines.paused.length + medicines.completedOrDiscontinued.length;
+  const totalFamilyCount =
+    (familyData.caregivers || []).length + (familyData.monitoringPatients || []).length;
+
+  const renderMedicineCard = (m: any) => (
+    <View key={m.id} style={styles.subPageItemCard}>
+      <View style={styles.rowBetween}>
+        <Text style={[styles.bold, { flex: 1 }]}>
+          {m.medicineName} ({m.strength})
+        </Text>
+        <PillBadge label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} tone="peach" />
+      </View>
+      <Text style={styles.meta}>
+        {m.quantityValue} {m.quantityUnit} •{' '}
+        {(MEDICINE_FORMS as readonly string[]).includes(m.displayForm)
+          ? t(lang, `medForm_${m.displayForm}` as any)
+          : m.displayForm}{' '}
+        •{' '}
+        {FREQUENCY_OPTIONS.some((fr) => fr.key === m.frequencyType)
+          ? t(lang, `freq_${m.frequencyType}` as any)
+          : m.frequencyType.replace(/_/g, ' ')}
+      </Text>
+      <Text style={styles.meta}>
+        {formatDate(m.startDate)} → {formatDate(m.endDate)} • {t(lang, 'reminderTimes')}:{' '}
+        {(m.reminderTimes || []).map((rt: string) => formatTime(rt)).join(', ')}
+      </Text>
+      {m.doctorName ? (
+        <Text style={styles.meta}>
+          {t(lang, 'doctorName')}: {m.doctorName}
+        </Text>
+      ) : null}
+      <View style={styles.actRow}>
+        <TouchableOpacity
+          onPress={() => openEditMedicine(m)}
+          accessibilityRole="button"
+          style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}
+        >
+          <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'edit')}</Text>
+        </TouchableOpacity>
+        {m.status === 'active' ? (
+          <TouchableOpacity
+            onPress={() =>
+              runSafely(async () => {
+                await apiRequest(`/medicines/${m.id}/pause`, { method: 'POST' });
+                await cancelMedicineLocalNotifications(m.id).catch(() => {});
+                await loadAll();
+              })
+            }
+            accessibilityRole="button"
+            style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}
+          >
+            <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'pauseReminders')}</Text>
+          </TouchableOpacity>
+        ) : m.status === 'paused' ? (
+          <TouchableOpacity
+            onPress={() =>
+              runSafely(async () => {
+                const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>(`/medicines/${m.id}/resume`, {
+                  method: 'POST',
+                });
+                await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(() => {});
+                await loadAll();
+              })
+            }
+            accessibilityRole="button"
+            style={[styles.actBtn, { backgroundColor: PALETTE.success.lighter }]}
+          >
+            <Text style={[styles.actTxt, { color: PALETTE.success.darker }]}>{t(lang, 'resumeReminders')}</Text>
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity
+          onPress={() => confirmDeleteMedicine(m.id, m.medicineName)}
+          accessibilityRole="button"
+          style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
+        >
+          <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'delete')}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderSubPage = () => {
+    if (subPage === 'today') {
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'mod_medicines'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'todaysMedicines') },
+            ]}
+            subtitle={t(lang, 'todayDosesSub')}
+            right={
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
+                onPress={() => {
+                  resetForm();
+                  setFormOpen(true);
+                }}
+              />
+            }
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
+            {todayDoses.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              actionableDosesFirst(todayDoses).map((d) => (
+                <View key={d.id} style={styles.subPageItemCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flex: 1 }]}>{d.medicineName}</Text>
+                    <PillBadge
+                      label={translateStatusLabel(lang, d.status)}
+                      tone={d.status === 'taken' ? 'success' : d.status === 'missed' ? 'danger' : 'teal'}
+                    />
+                  </View>
+                  <Text style={styles.meta}>
+                    {d.quantity} (
+                    {(MEDICINE_FORMS as readonly string[]).includes(d.form)
+                      ? t(lang, `medForm_${d.form}` as any)
+                      : d.form}
+                    ) • {formatTime(d.scheduledTime)} •{' '}
+                    {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
+                  </Text>
+                  <View style={styles.actRow}>
+                    <TouchableOpacity
+                      onPress={() => handleDoseAction(d, 'taken')}
+                      accessibilityRole="button"
+                      style={[styles.actBtn, { backgroundColor: COLORS.deepTeal }]}
+                    >
+                      <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleDoseAction(d, 'snooze')}
+                      accessibilityRole="button"
+                      style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}
+                    >
+                      <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'snooze')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleDoseAction(d, 'skip')}
+                      accessibilityRole="button"
+                      style={[styles.actBtn, { backgroundColor: PALETTE.grey[200] }]}
+                    >
+                      <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleDoseAction(d, 'missed')}
+                      accessibilityRole="button"
+                      style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
+                    >
+                      <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'missed')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+            {todayDoses.some((d) => d.status === 'missed' || d.status === 'skipped') ? (
+              <InfoNotice text={t(lang, 'neverDoubleDose')} tone="warning" />
+            ) : null}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (subPage === 'all') {
+      const nodes: React.ReactNode[] = [<InfoNotice key="med-manual" text={t(lang, 'manualMedicineNotice')} tone="aqua" />];
+      const stickyIndices: number[] = [];
+
+      const pushGroup = (
+        key: 'active' | 'paused' | 'completed',
+        title: string,
+        list: any[],
+        dotColor: string
+      ) => {
+        const expanded = expandedMedGroup === key;
+        if (expanded) stickyIndices.push(nodes.length);
+        nodes.push(
+          <AccordionHeaderBar
+            key={`mg-hdr-${key}`}
+            title={title}
+            count={list.length}
+            indicator={<View style={[styles.accDot, { backgroundColor: dotColor }]} />}
+            expanded={expanded}
+            onPress={() => {
+              setExpandedMedGroup((prev) => (prev === key ? null : key));
+              medAllScrollRef.current?.scrollTo({ y: 0, animated: false });
+            }}
+          />
+        );
+        if (expanded) {
+          if (list.length === 0) {
+            nodes.push(
+              <Card key={`mg-empty-${key}`} style={{ marginBottom: 10 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            );
+          } else {
+            nodes.push(...list.map(renderMedicineCard));
+          }
+        }
+      };
+
+      pushGroup('active', t(lang, 'activeMedicines'), medicines.active, COLORS.deepTeal);
+      pushGroup('paused', t(lang, 'pausedMedicines'), medicines.paused, PALETTE.warning.dark);
+      pushGroup('completed', t(lang, 'completedMedicines'), medicines.completedOrDiscontinued, PALETTE.grey[600]);
+
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'mod_medicines'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'allMedicinesTab') },
+            ]}
+            right={
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
+                onPress={() => {
+                  resetForm();
+                  setFormOpen(true);
+                }}
+              />
+            }
+          />
+          <ScrollView
+            ref={medAllScrollRef}
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.subPageScrollBody}
+            showsVerticalScrollIndicator={false}
+            stickyHeaderIndices={stickyIndices.length > 0 ? stickyIndices : undefined}
+          >
+            {nodes}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (subPage === 'history') {
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'mod_medicines'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'quickMedicineHistory') },
+            ]}
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            {history.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              history.map((h) => (
+                <View key={h.id} style={styles.subPageItemCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flex: 1 }]}>
+                      {h.medicineName} • {h.quantity}
+                    </Text>
+                    <PillBadge
+                      label={translateStatusLabel(lang, h.status)}
+                      tone={h.status === 'taken' ? 'success' : h.status === 'missed' ? 'danger' : 'warning'}
+                    />
+                  </View>
+                  <Text style={styles.meta}>
+                    {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)} •{' '}
+                    {translateFoodInstruction(lang, h.foodInstruction, h.foodInstructionLabel)}
+                  </Text>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    // subPage === 'family'
+    return (
+      <View style={styles.container}>
+        <SubPageHeader
+          onBack={() => setSubPage('root')}
+          breadcrumbs={[
+            { label: t(lang, 'mod_medicines'), onPress: () => setSubPage('root') },
+            { label: t(lang, 'authorizedFamilyTitle') },
+          ]}
+          subtitle={t(lang, 'familyShortSub')}
+          right={
+            <HeaderActionButton
+              label={`+ ${t(lang, 'add')}`}
+              onPress={() => {
+                setInviteError(null);
+                setInviteModalOpen(true);
+              }}
+            />
+          }
+        />
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+          <InfoNotice text={t(lang, 'familyInviteSub')} tone="aqua" />
+          {inviteResult ? <InfoNotice text={inviteResult} tone="aqua" /> : null}
+          {(familyData.caregivers || []).length === 0 ? (
+            <Card style={{ marginBottom: 10 }}>
+              <EmptyState imageSource={ILLUSTRATIONS.familyCare} title={t(lang, 'noItemsYet')} compact />
+            </Card>
+          ) : (
+            familyData.caregivers.map((cg: any) => (
+              <View key={cg.id} style={[styles.subPageItemCard, styles.familyMemberCard]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.bold}>
+                    {cg.familyName} ({cg.relationship})
+                  </Text>
+                  <Text style={styles.meta}>
+                    {cg.familyMobileMasked} • {t(lang, 'status')}: {translateStatusLabel(lang, cg.status)}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={() => setRevokeTarget(cg)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(lang, 'revokeAccess')}
+                  style={styles.revokeFabBtn}
+                >
+                  <Ionicons name="person-remove-outline" size={17} color={COLORS.danger} />
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
+
+          {(familyData.monitoringPatients || []).length > 0 ? (
+            <>
+              {familyData.monitoringPatients.map((mp: any) => (
+                <View key={mp.id} style={styles.subPageItemCard}>
+                  <Text style={styles.bold}>
+                    {mp.patientName} ({mp.relationship})
+                  </Text>
+                  <Text style={styles.meta}>
+                    {t(lang, 'status')}: {translateStatusLabel(lang, mp.status)}
+                  </Text>
+                  {mp.status === 'pending' ? (
+                    <PrimaryButton
+                      label={t(lang, 'acceptInvitation')}
+                      onPress={async () => {
+                        await apiRequest(`/family/${mp.id}/accept`, { method: 'POST', body: {} });
+                        loadAll();
+                      }}
+                      style={{ marginTop: 8, paddingVertical: 8 }}
+                    />
+                  ) : null}
+                </View>
+              ))}
+              {(familyData.alerts || []).map((al: any, idx: number) => (
+                <InfoNotice key={al.id || idx} text={al.message} tone="peach" />
+              ))}
+            </>
+          ) : null}
+        </ScrollView>
+      </View>
+    );
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.loaderCenter}>
+        <AlphaMomLoader label={t(lang, 'mod_medicines')} subtitle={t(lang, 'loading')} />
+      </View>
+    );
+  }
 
   return (
+    <>
+      {subPage !== 'root' ? (
+        renderSubPage()
+      ) : (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Card style={styles.heroCard}>
-        <View style={[styles.heroRow, { marginBottom: 12 }]}>
+        <View style={styles.heroRow}>
           <Image source={ILLUSTRATIONS.medicine} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{t(lang, 'mod_medicines')}</Text>
@@ -473,238 +875,40 @@ export function MedicineScreen({
             }}
           />
         </View>
-        <SegmentedTabs
-          value={subTab}
-          onChange={(v) => setSubTab(v as MedSubTab)}
-          options={[
-            { value: 'today', label: t(lang, 'todayBtn') },
-            { value: 'list', label: t(lang, 'filterAll') },
-            { value: 'history', label: t(lang, 'tab_history') },
-            { value: 'family', label: t(lang, 'tab_family') },
-          ]}
-        />
       </Card>
 
       {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
 
-      {/* TODAY'S DOSES */}
-      {subTab === 'today' ? (
-        <Card>
-          <SectionTitle title={t(lang, 'todaysMedicines')} subtitle={t(lang, 'todayDosesSub')} />
-          {todayDoses.length === 0 ? (
-            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
-          ) : (
-            <CollapsibleList items={actionableDosesFirst(todayDoses)} limit={4} renderItem={(d) => (
-              <View style={styles.doseCard}>
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.bold, { flex: 1 }]}>{d.medicineName}</Text>
-                  <PillBadge
-                    label={translateStatusLabel(lang, d.status)}
-                    tone={d.status === 'taken' ? 'success' : d.status === 'missed' ? 'danger' : 'teal'}
-                  />
-                </View>
-                <Text style={styles.meta}>
-                  {d.quantity} ({(MEDICINE_FORMS as readonly string[]).includes(d.form) ? t(lang, `medForm_${d.form}` as any) : d.form}) • {formatTime(d.scheduledTime)} • {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
-                </Text>
-                <View style={styles.actRow}>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'taken')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: COLORS.deepTeal }]}>
-                    <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'snooze')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}>
-                    <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'snooze')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'skip')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: PALETTE.grey[200] }]}>
-                    <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDoseAction(d, 'missed')} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}>
-                    <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'missed')}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )} />
-          )}
-          {todayDoses.some((d) => d.status === 'missed' || d.status === 'skipped') ? (
-            <InfoNotice text={t(lang, 'neverDoubleDose')} tone="warning" />
-          ) : null}
-        </Card>
-      ) : null}
-
-      {/* MEDICINES LIST (ACTIVE / PAUSED / COMPLETED) */}
-      {subTab === 'list' ? (
-        <>
-          <InfoNotice text={t(lang, 'manualMedicineNotice')} tone="aqua" />
-          <Card>
-            <SegmentedTabs
-              value={listFilter}
-              onChange={(v) => setListFilter(v as 'active' | 'paused' | 'completed')}
-              style={{ marginBottom: 12 }}
-              options={[
-                { value: 'active', label: `${t(lang, 'activeMedicines')} (${medicines.active.length})` },
-                { value: 'paused', label: `${t(lang, 'pausedMedicines')} (${medicines.paused.length})` },
-                { value: 'completed', label: `${t(lang, 'completedMedicines')} (${medicines.completedOrDiscontinued.length})` },
-              ]}
-            />
-
-          {displayedList.length === 0 ? (
-            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
-          ) : (
-            <CollapsibleList key={listFilter} items={displayedList} limit={3} renderItem={(m) => (
-              <View style={styles.doseCard}>
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.bold, { flex: 1 }]}>{m.medicineName} ({m.strength})</Text>
-                  <PillBadge label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} tone="peach" />
-                </View>
-                <Text style={styles.meta}>
-                  {m.quantityValue} {m.quantityUnit} • {(MEDICINE_FORMS as readonly string[]).includes(m.displayForm) ? t(lang, `medForm_${m.displayForm}` as any) : m.displayForm} • {FREQUENCY_OPTIONS.some((fr) => fr.key === m.frequencyType) ? t(lang, `freq_${m.frequencyType}` as any) : m.frequencyType.replace(/_/g, ' ')}
-                </Text>
-                <Text style={styles.meta}>
-                  {formatDate(m.startDate)} → {formatDate(m.endDate)} • {t(lang, 'reminderTimes')}: {(m.reminderTimes || []).map((rt: string) => formatTime(rt)).join(', ')}
-                </Text>
-                {m.doctorName ? <Text style={styles.meta}>{t(lang, 'doctorName')}: {m.doctorName}</Text> : null}
-                <View style={styles.actRow}>
-                  <TouchableOpacity onPress={() => openEditMedicine(m)} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}>
-                    <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'edit')}</Text>
-                  </TouchableOpacity>
-                  {m.status === 'active' ? (
-                    <TouchableOpacity
-                      onPress={() =>
-                        runSafely(async () => {
-                          await apiRequest(`/medicines/${m.id}/pause`, { method: 'POST' });
-                          await cancelMedicineLocalNotifications(m.id).catch(() => {});
-                          await loadAll();
-                        })
-                      }
-                      accessibilityRole="button"
-                      style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}
-                    >
-                      <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'pauseReminders')}</Text>
-                    </TouchableOpacity>
-                  ) : m.status === 'paused' ? (
-                    <TouchableOpacity
-                      onPress={() =>
-                        runSafely(async () => {
-                          const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>(`/medicines/${m.id}/resume`, {
-                            method: 'POST',
-                          });
-                          await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(() => {});
-                          await loadAll();
-                        })
-                      }
-                      accessibilityRole="button"
-                      style={[styles.actBtn, { backgroundColor: PALETTE.success.lighter }]}
-                    >
-                      <Text style={[styles.actTxt, { color: PALETTE.success.darker }]}>{t(lang, 'resumeReminders')}</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                  <TouchableOpacity
-                    onPress={() => confirmDeleteMedicine(m.id, m.medicineName)}
-                    accessibilityRole="button"
-                    style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
-                  >
-                    <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'delete')}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )} />
-          )}
-          </Card>
-        </>
-      ) : null}
-
-      {/* MEDICINE HISTORY */}
-      {subTab === 'history' ? (
-        <Card>
-          <SectionTitle title={t(lang, 'quickMedicineHistory')} subtitle={t(lang, 'historyDosesSub')} />
-          {history.length === 0 ? (
-            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
-          ) : (
-            <CollapsibleList items={history} limit={5} renderItem={(h) => (
-              <View style={styles.histRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.bold}>{h.medicineName} • {h.quantity}</Text>
-                  <Text style={styles.meta}>
-                    {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)} • {translateFoodInstruction(lang, h.foodInstruction, h.foodInstructionLabel)}
-                  </Text>
-                </View>
-                <PillBadge
-                  label={translateStatusLabel(lang, h.status)}
-                  tone={h.status === 'taken' ? 'success' : h.status === 'missed' ? 'danger' : 'warning'}
-                />
-              </View>
-            )} />
-          )}
-        </Card>
-      ) : null}
-
-      {/* FAMILY MEDICINE REMINDERS (Read-first list; Invite form in modal) */}
-      {subTab === 'family' ? (
-        <>
-          <Card>
-            <View style={styles.familyHeroRow}>
-              <Image source={ILLUSTRATIONS.familyCare} style={styles.familyIllus} resizeMode="cover" />
-              <View style={{ flex: 1 }}>
-                <SectionTitle
-                  title={t(lang, 'authorizedFamilyTitle')}
-                  subtitle={t(lang, 'familyShortSub')}
-                />
-              </View>
-              <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
-                onPress={() => {
-                  setInviteError(null);
-                  setInviteModalOpen(true);
-                }}
-              />
-            </View>
-            <InfoNotice text={t(lang, 'familyInviteSub')} tone="aqua" />
-            {inviteResult ? <InfoNotice text={inviteResult} tone="aqua" /> : null}
-            {(familyData.caregivers || []).length === 0 ? (
-              <EmptyState imageSource={ILLUSTRATIONS.familyCare} title={t(lang, 'noItemsYet')} compact />
-            ) : (
-              familyData.caregivers.map((cg: any) => (
-                <View key={cg.id} style={styles.doseCard}>
-                  <Text style={styles.bold}>{cg.familyName} ({cg.relationship})</Text>
-                  <Text style={styles.meta}>
-                    {cg.familyMobileMasked} • {t(lang, 'status')}: {translateStatusLabel(lang, cg.status)}
-                  </Text>
-                  <PrimaryButton
-                    label={t(lang, 'revokeAccess')}
-                    tone="danger"
-                    onPress={async () => {
-                      await apiRequest(`/family/${cg.id}`, { method: 'DELETE' });
-                      loadAll();
-                    }}
-                    style={{ marginTop: 8, paddingVertical: 8 }}
-                  />
-                </View>
-              ))
-            )}
-          </Card>
-
-          {(familyData.monitoringPatients || []).length > 0 ? (
-            <Card>
-              <SectionTitle title={t(lang, 'patientsYouSupportTitle')} subtitle={t(lang, 'patientsSupportSub')} />
-              {familyData.monitoringPatients.map((mp: any) => (
-                <View key={mp.id} style={styles.doseCard}>
-                  <Text style={styles.bold}>{mp.patientName} ({mp.relationship})</Text>
-                  <Text style={styles.meta}>{t(lang, 'status')}: {translateStatusLabel(lang, mp.status)}</Text>
-                  {mp.status === 'pending' ? (
-                    <PrimaryButton
-                      label={t(lang, 'acceptInvitation')}
-                      onPress={async () => {
-                        await apiRequest(`/family/${mp.id}/accept`, { method: 'POST', body: {} });
-                        loadAll();
-                      }}
-                      style={{ marginTop: 8, paddingVertical: 8 }}
-                    />
-                  ) : null}
-                </View>
-              ))}
-              <CollapsibleList items={(familyData.alerts || [])} limit={3} renderItem={(al: any) => (
-                <InfoNotice text={al.message} tone="peach" />
-              )} />
-            </Card>
-          ) : null}
+      <SummaryLinkCard
+        title={t(lang, 'todaysMedicines')}
+        subtitle={t(lang, 'todayDosesSub')}
+        imageSource={ILLUSTRATIONS.medicine}
+        count={todayDoses.length}
+        onPress={() => setSubPage('today')}
+      />
+      <SummaryLinkCard
+        title={t(lang, 'allMedicinesTab')}
+        subtitle={t(lang, 'medHeaderSub')}
+        imageSource={ILLUSTRATIONS.medSchedule}
+        count={totalMedsCount}
+        onPress={() => setSubPage('all')}
+      />
+      <SummaryLinkCard
+        title={t(lang, 'quickMedicineHistory')}
+        subtitle={t(lang, 'historyDosesSub')}
+        imageSource={ILLUSTRATIONS.medHistory}
+        count={history.length}
+        onPress={() => setSubPage('history')}
+      />
+      <SummaryLinkCard
+        title={t(lang, 'authorizedFamilyTitle')}
+        subtitle={t(lang, 'familyShortSub')}
+        imageSource={ILLUSTRATIONS.familyCare}
+        count={totalFamilyCount}
+        onPress={() => setSubPage('family')}
+      />
+    </KeyboardAwareScrollView>
+      )}
 
           <FormModal
             visible={inviteModalOpen}
@@ -750,8 +954,6 @@ export function MedicineScreen({
               <Text style={styles.checkText}>{t(lang, 'includeMedNamesOpt')}</Text>
             </TouchableOpacity>
           </FormModal>
-        </>
-      ) : null}
 
       {/* ADD / EDIT MEDICINE MANUAL MODAL */}
       <FormModal
@@ -1083,6 +1285,25 @@ export function MedicineScreen({
         onConfirm={executeDeleteMedicine}
       />
 
+      <ConfirmDialog
+        visible={Boolean(revokeTarget)}
+        title={t(lang, 'revokeAccess')}
+        message={
+          revokeTarget
+            ? `${t(lang, 'revokeAccess')}: ${revokeTarget.familyName} (${revokeTarget.relationship})?`
+            : ''
+        }
+        confirmLabel={t(lang, 'revokeAccess')}
+        cancelLabel={t(lang, 'cancel')}
+        onCancel={() => setRevokeTarget(null)}
+        onConfirm={async () => {
+          if (!revokeTarget) return;
+          await apiRequest(`/family/${revokeTarget.id}`, { method: 'DELETE' });
+          setRevokeTarget(null);
+          loadAll();
+        }}
+      />
+
       <ClockPickerModal
         visible={clockAddOpen}
         value="20:00"
@@ -1109,19 +1330,49 @@ export function MedicineScreen({
         }}
         onClose={() => setCustomCalOpen(false)}
       />
-    </KeyboardAwareScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  subPageItemCard: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.md,
+    padding: 14,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+  },
+  accDot: { width: 9, height: 9, borderRadius: 4.5, flexShrink: 0 },
   heroCard: { borderWidth: 1.5, borderColor: COLORS.aquaBorder },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: COLORS.softAqua },
   heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
   familyHeroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   familyIllus: { width: 52, height: 52, borderRadius: 14, backgroundColor: COLORS.softAqua },
+  familyMemberCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  revokeFabBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.dangerBg,
+    borderWidth: 1,
+    borderColor: '#F5C2C0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   doseCard: {
     backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,
@@ -1150,4 +1401,11 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
   chipText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700] },
   chipTextActive: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  loaderCenter: {
+    flex: 1,
+    backgroundColor: COLORS.appBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
 });

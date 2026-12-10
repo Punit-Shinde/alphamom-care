@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Image,
+  BackHandler,
   Keyboard,
   ScrollView,
   StyleSheet,
@@ -10,10 +10,20 @@ import {
 } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { apiRequest } from '../api/client';
-import { AppointmentsManager } from '../components/AppointmentsModal';
 import {
+  AvatarPickerSection,
+  BABY_AVATAR_PRESETS,
+  ProfileAvatar,
+} from '../components/AvatarMedia';
+import {
+  AppointmentsModals,
+  AppointmentsSubPage,
+  AppointmentsSummaryCard,
+  useAppointmentsManager,
+} from '../components/AppointmentsModal';
+import {
+  AlphaMomLoader,
   Card,
-  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   DialogHeader,
@@ -29,6 +39,8 @@ import {
   SectionTitle,
   SegmentedTabs,
   SelectDropdown,
+  SubPageHeader,
+  SummaryLinkCard,
 } from '../components/CommonUI';
 import { DatePickerField } from '../components/DateTimePickers';
 import { t, translateGenderLabel, translateStatusLabel, type Language } from '../i18n/translations';
@@ -39,14 +51,29 @@ import { getTodayIstDate } from '../offline/dateUtils';
 
 export function ChildCareScreen({ lang }: { lang: Language }) {
   const { formatDate } = useDateTimePrefs();
+  const [loading, setLoading] = useState(true);
   const [children, setChildren] = useState<any[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
+  const selectedChildIdRef = useRef<string | null>(selectedChildId);
+  selectedChildIdRef.current = selectedChildId;
   const [vaxData, setVaxData] = useState<any>(null);
   const [growthData, setGrowthData] = useState<any>(null);
   const [subTab, setSubTab] = useState<'vaccines' | 'growth' | 'appointments'>('vaccines');
+  const [subPage, setSubPage] = useState<
+    'root' | 'govVaccines' | 'customVaccines' | 'vaxTimeline' | 'growthRecords' | 'devMilestones' | 'appointments'
+  >('root');
   const [statusFilter, setStatusFilter] = useState<'all' | 'upcoming' | 'due' | 'completed' | 'missed' | 'catchup'>('all');
-  const [vaxViewMode, setVaxViewMode] = useState<'list' | 'calendar'>('list');
   const [growthChartMode, setGrowthChartMode] = useState<'weight' | 'height'>('weight');
+  const apptCtrl = useAppointmentsManager({ lang, defaultType: 'Pediatrician', childId: selectedChildId });
+
+  useEffect(() => {
+    if (subPage === 'root') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubPage('root');
+      return true;
+    });
+    return () => sub.remove();
+  }, [subPage]);
   const [chartWidth, setChartWidth] = useState(310);
 
   // Child Profile Modal
@@ -62,6 +89,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const [cHosp, setCHosp] = useState('');
   const [cHist, setCHist] = useState('');
   const [cJeEndemic, setCJeEndemic] = useState(false);
+  const [cAvatarUrl, setCAvatarUrl] = useState('preset:baby_classic');
 
   // Custom Vaccine Modal
   const [customVaxOpen, setCustomVaxOpen] = useState(false);
@@ -96,18 +124,6 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const [vaxSaveError, setVaxSaveError] = useState('');
   const [savingVax, setSavingVax] = useState(false);
 
-  const loadChildren = useCallback(async () => {
-    try {
-      const res = await apiRequest<{ children: any[] }>('/children');
-      setChildren(res.children || []);
-      if (res.children?.length && !selectedChildId) {
-        setSelectedChildId(res.children[0].id);
-      }
-    } catch {
-      // ignore
-    }
-  }, [selectedChildId]);
-
   const loadChildDetails = useCallback(async (cid: string) => {
     try {
       const [vRes, gRes] = await Promise.all([
@@ -120,6 +136,26 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       // ignore
     }
   }, []);
+
+  const loadChildren = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ children: any[] }>('/children');
+      const list = res.children || [];
+      setChildren(list);
+      const current = selectedChildIdRef.current;
+      const activeId = current && list.some((c) => c.id === current) ? current : list[0]?.id || null;
+      if (activeId && activeId !== current) {
+        setSelectedChildId(activeId);
+      }
+      if (activeId) {
+        await loadChildDetails(activeId);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLoading(false);
+    }
+  }, [loadChildDetails]);
 
   useEffect(() => {
     loadChildren();
@@ -143,6 +179,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     setCHosp('');
     setCHist('');
     setCJeEndemic(false);
+    setCAvatarUrl('preset:baby_classic');
     setChildErrors({});
     setChildSaveError('');
     setChildModalOpen(true);
@@ -160,6 +197,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     setCHosp(ch.hospitalName || '');
     setCHist(ch.medicalHistory || '');
     setCJeEndemic(Boolean(ch.isJeEndemicDistrict));
+    setCAvatarUrl(ch.avatarUrl || 'preset:baby_classic');
     setChildErrors({});
     setChildSaveError('');
     setChildModalOpen(true);
@@ -208,6 +246,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         hospitalName: cHosp.trim(),
         medicalHistory: cHist.trim(),
         isJeEndemicDistrict: cJeEndemic,
+        avatarUrl: cAvatarUrl,
       };
       let savedId = editingChildId;
       if (editingChildId) {
@@ -317,56 +356,52 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     return list.filter((v) => v.status === statusFilter);
   };
 
-  const renderChronologicalCalendarView = () => {
-    const gov = filterList(vaxData?.governmentSchedule || []).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeGovNis') }));
-    const custom = filterList(vaxData?.customVaccines || []).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeCustom') }));
-    const combined = [...gov, ...custom].sort((a, b) => a.recommendedDate.localeCompare(b.recommendedDate));
-
-    const byMonth = new Map<string, any[]>();
-    for (const item of combined) {
-      const ym = item.recommendedDate.slice(0, 7);
-      if (!byMonth.has(ym)) byMonth.set(ym, []);
-      byMonth.get(ym)!.push(item);
-    }
-
-    return (
-      <Card>
-        <SectionTitle
-          title={t(lang, 'chronologicalCalendarTitle')}
-          subtitle={t(lang, 'timelineShortSub')}
-        />
-        <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
-        {combined.length === 0 ? (
-          <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
-        ) : (
-          <CollapsibleList key={selectedChildId ?? ''} items={currentMonthFirst(Array.from(byMonth.entries()))} limit={3} renderItem={([ym, items]) => (
-            <View style={{ marginBottom: 12 }}>
-              <Text style={[styles.bold, { color: COLORS.deepTeal, marginBottom: 6 }]}>{ym}</Text>
-              {items.map((v: any) => (
-                <View key={v.id} style={styles.vaxCard}>
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.bold, { flexShrink: 1, flexGrow: 1 }]}>{v.vaccineName}</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-                      <PillBadge label={v.groupLabel} tone={v.sourceType === 'government' ? 'teal' : 'peach'} />
-                      {v.isCatchUp ? <PillBadge label={t(lang, 'badgeCatchUp')} tone="warning" /> : null}
-                      <PillBadge
-                        label={translateStatusLabel(lang, v.status)}
-                        tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'teal'}
-                      />
-                    </View>
-                  </View>
-                  <Text style={styles.meta}>
-                    {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel})
-                    {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )} />
-        )}
-      </Card>
-    );
+  const openNewCustomVaccine = () => {
+    if (!selectedChild) return;
+    setEditingVaxId(null);
+    setVName('');
+    setVBrand('');
+    setVDose('Dose 1');
+    setVDate(getTodayIstDate());
+    setVAge('');
+    setVRemDate(getTodayIstDate());
+    setVClinic(selectedChild.hospitalName || '');
+    setVDoc(selectedChild.pediatricianName || '');
+    setVNotes('');
+    setVaxErrors({});
+    setVaxSaveError('');
+    setCustomVaxOpen(true);
   };
+
+  const renderStatusFilterChips = () => (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipRow}>
+      {(
+        [
+          { value: 'all', label: t(lang, 'status_all') },
+          { value: 'due', label: t(lang, 'status_due') },
+          { value: 'missed', label: t(lang, 'status_missed') },
+          { value: 'upcoming', label: t(lang, 'status_upcoming') },
+          { value: 'completed', label: t(lang, 'status_completed') },
+          { value: 'catchup', label: t(lang, 'status_catchup') },
+        ] as const
+      ).map((f) => {
+        const active = statusFilter === f.value;
+        return (
+          <TouchableOpacity
+            key={f.value}
+            onPress={() => setStatusFilter(f.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={[styles.filterChip, active && styles.filterChipActive]}
+          >
+            <Text style={[styles.filterChipTxt, active && styles.filterChipTxtActive]}>
+              {f.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
 
   const renderWhoChart = (mode: 'weight' | 'height') => {
     const ref: any[] = growthData?.whoReference || [];
@@ -441,18 +476,297 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     );
   };
 
-  return (
+  const renderView = () => {
+    if (selectedChild && subPage === 'appointments') {
+      return (
+        <AppointmentsSubPage
+          ctrl={apptCtrl}
+          parentBreadcrumb={t(lang, 'nav_children')}
+          onBack={() => setSubPage('root')}
+        />
+      );
+    }
+
+    if (selectedChild && subPage === 'govVaccines') {
+      const govItems = pendingVaccinesFirst(filterList(vaxData?.governmentSchedule || []));
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'govScheduleHeading') },
+            ]}
+            subtitle={t(lang, 'govScheduleShortSub')}
+            belowHeader={renderStatusFilterChips()}
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            {vaxData?.governmentMetadata ? (
+              <InfoNotice
+                text={`${vaxData.governmentMetadata.sourceName} • ${vaxData.governmentMetadata.lastUpdated}`}
+                tone="aqua"
+              />
+            ) : null}
+            {govItems.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              govItems.map((v: any) => (
+                <View key={v.id} style={styles.subPageItemCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName}</Text>
+                    <PillBadge
+                      label={translateStatusLabel(lang, v.status)}
+                      tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
+                    />
+                  </View>
+                  <Text style={styles.meta}>
+                    {v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
+                    {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
+                  </Text>
+                  {v.status !== 'completed' ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setCompleteModalVax(v);
+                        setActualDate(getTodayIstDate());
+                        setCompClinic(selectedChild.hospitalName || '');
+                        setCompDoc(selectedChild.pediatricianName || '');
+                      }}
+                      style={styles.completeBtn}
+                    >
+                      <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (selectedChild && subPage === 'customVaccines') {
+      const customItems = pendingVaccinesFirst(filterList(vaxData?.customVaccines || []));
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'customScheduleHeading') },
+            ]}
+            subtitle={t(lang, 'customVaxShortSub')}
+            right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} tone="peach" onPress={openNewCustomVaccine} />}
+            belowHeader={renderStatusFilterChips()}
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
+            {customItems.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              customItems.map((v: any) => (
+                <View key={v.id} style={[styles.subPageItemCard, { borderColor: COLORS.peach }]}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName} ({v.doseNumber})</Text>
+                    <PillBadge
+                      label={translateStatusLabel(lang, v.status)}
+                      tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'peach'}
+                    />
+                  </View>
+                  <Text style={styles.meta}>
+                    {v.brandName ? `${v.brandName} • ` : ''}{v.recommendedAgeLabel} • {formatDate(v.recommendedDate)}
+                  </Text>
+                  {v.actualDate ? <Text style={styles.meta}>{t(lang, 'actualDate')}: {formatDate(v.actualDate)}</Text> : null}
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    {v.status !== 'completed' ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setCompleteModalVax(v);
+                          setActualDate(getTodayIstDate());
+                          setCompClinic(v.hospitalOrClinic || '');
+                          setCompDoc(v.doctorName || '');
+                        }}
+                        style={styles.completeBtn}
+                      >
+                        <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      onPress={() => {
+                        setEditingVaxId(v.id);
+                        setVName(v.vaccineName);
+                        setVBrand(v.brandName || '');
+                        setVDose(v.doseNumber || '');
+                        setVDate(v.recommendedDate);
+                        setVAge(v.recommendedAgeLabel || '');
+                        setVRemDate(v.reminderDate || v.recommendedDate);
+                        setVClinic(v.hospitalOrClinic || '');
+                        setVDoc(v.doctorName || '');
+                        setVNotes(v.notes || '');
+                        setVaxErrors({});
+                        setVaxSaveError('');
+                        setCustomVaxOpen(true);
+                      }}
+                      style={styles.editBtn}
+                    >
+                      <Text style={styles.editBtnText}>{t(lang, 'edit')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => deleteCustomVaccine(v.id)} style={[styles.editBtn, { backgroundColor: COLORS.dangerBg }]}>
+                      <Text style={[styles.editBtnText, { color: COLORS.danger }]}>{t(lang, 'delete')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (selectedChild && subPage === 'vaxTimeline') {
+      const gov = filterList(vaxData?.governmentSchedule || []).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeGovNis') }));
+      const custom = filterList(vaxData?.customVaccines || []).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeCustom') }));
+      const combined = [...gov, ...custom].sort((a, b) => a.recommendedDate.localeCompare(b.recommendedDate));
+
+      const byMonth = new Map<string, any[]>();
+      for (const item of combined) {
+        const ym = item.recommendedDate.slice(0, 7);
+        if (!byMonth.has(ym)) byMonth.set(ym, []);
+        byMonth.get(ym)!.push(item);
+      }
+
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'chronologicalCalendarTitle') },
+            ]}
+            subtitle={t(lang, 'timelineShortSub')}
+            belowHeader={renderStatusFilterChips()}
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
+            {combined.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              currentMonthFirst(Array.from(byMonth.entries())).map(([ym, items]) => (
+                <View key={ym} style={[styles.subPageItemCard, { marginBottom: 12 }]}>
+                  <Text style={[styles.bold, { color: COLORS.deepTeal, marginBottom: 8 }]}>{ym}</Text>
+                  {items.map((v: any) => (
+                    <View key={v.id} style={styles.vaxCard}>
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.bold, { flexShrink: 1, flexGrow: 1 }]}>{v.vaccineName}</Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                          <PillBadge label={v.groupLabel} tone={v.sourceType === 'government' ? 'teal' : 'peach'} />
+                          {v.isCatchUp ? <PillBadge label={t(lang, 'badgeCatchUp')} tone="warning" /> : null}
+                          <PillBadge
+                            label={translateStatusLabel(lang, v.status)}
+                            tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'teal'}
+                          />
+                        </View>
+                      </View>
+                      <Text style={styles.meta}>
+                        {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel})
+                        {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (selectedChild && subPage === 'growthRecords') {
+      const records = newestFirst(growthData?.records || []);
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'growthRecordsTitle') },
+            ]}
+            subtitle={t(lang, 'growthShortSub')}
+            right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={() => setGrowthOpen(true)} />}
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            <InfoNotice text={t(lang, 'growthDisclaimer')} tone="peach" />
+            {records.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              records.map((r: any) => (
+                <View key={r.id ?? r.recordedDate} style={styles.subPageItemCard}>
+                  <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
+                  <Text style={styles.meta}>
+                    {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
+                  </Text>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (selectedChild && subPage === 'devMilestones') {
+      const milestones = growthData?.developmentalMilestonesInfo || [];
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'devMilestonesTitle') },
+            ]}
+            subtitle={t(lang, 'devMilestonesSub')}
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            {milestones.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              milestones.map((m: any, idx: number) => (
+                <View key={m.ageRange ?? idx} style={styles.subPageItemCard}>
+                  <Text style={styles.bold}>{m.ageRange}</Text>
+                  <Text style={styles.meta}>{m.items.join(' • ')}</Text>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Multiple Child Profile Switcher */}
       <Card style={styles.heroCard}>
-        <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-          <Image source={ILLUSTRATIONS.childCare} style={styles.heroIllus} resizeMode="cover" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>{t(lang, 'childProfilesTitle')}</Text>
-            <Text style={styles.muted}>{t(lang, 'childProfilesSub')}</Text>
-          </View>
-          <HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} />
-        </View>
+        <SectionTitle
+          title={t(lang, 'childProfilesTitle')}
+          subtitle={t(lang, 'childProfilesSub')}
+          left={
+            <ProfileAvatar
+              value="preset:baby_classic"
+              size={52}
+              borderRadius={15}
+              fallback={ILLUSTRATIONS.childCare}
+            />
+          }
+          right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} />}
+        />
         {children.length === 0 ? (
           <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'addChildHint')} compact />
         ) : (
@@ -467,18 +781,33 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   accessibilityState={{ selected: active }}
                   style={[styles.childChip, active && styles.childChipActive]}
                 >
-                  <Text style={[styles.childChipTxt, active && styles.childChipTxtActive]}>
-                    {ch.name}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <ProfileAvatar
+                      value={ch.avatarUrl}
+                      size={22}
+                      borderRadius={7}
+                      fallback={ILLUSTRATIONS.childCare}
+                    />
+                    <Text style={[styles.childChipTxt, active && styles.childChipTxtActive]}>
+                      {ch.name}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
         )}
+      </Card>
 
-        {selectedChild ? (
+      {selectedChild ? (
+        <Card>
           <View style={styles.profileSummary}>
-            <Image source={ILLUSTRATIONS.childCare} style={styles.childSummaryIllus} resizeMode="cover" />
+            <ProfileAvatar
+              value={selectedChild.avatarUrl}
+              size={48}
+              borderRadius={14}
+              fallback={ILLUSTRATIONS.childCare}
+            />
             <View style={{ flex: 1 }}>
               <Text style={styles.bold}>{selectedChild.name}</Text>
               <Text style={styles.meta}>
@@ -490,20 +819,19 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             </View>
             <HeaderActionButton label={t(lang, 'edit')} tone="soft" onPress={() => openEditChild(selectedChild)} />
           </View>
-        ) : null}
-        {selectedChild ? (
-          <SegmentedTabs
-            value={subTab}
-            onChange={(v) => setSubTab(v as 'vaccines' | 'growth' | 'appointments')}
-            style={{ marginTop: 12 }}
-            options={[
-              { value: 'vaccines', label: t(lang, 'vaccinationsTabLabel') },
-              { value: 'growth', label: t(lang, 'growthTabLabel') },
-              { value: 'appointments', label: t(lang, 'pediatricVisitsTabLabel') },
-            ]}
-          />
-        ) : null}
-      </Card>
+          <View style={styles.selectedChildTabsWrap}>
+            <SegmentedTabs
+              value={subTab}
+              onChange={(v) => setSubTab(v as 'vaccines' | 'growth' | 'appointments')}
+              options={[
+                { value: 'vaccines', label: t(lang, 'vaccinationsTabLabel') },
+                { value: 'growth', label: t(lang, 'growthTabLabel') },
+                { value: 'appointments', label: t(lang, 'pediatricVisitsTabLabel') },
+              ]}
+            />
+          </View>
+        </Card>
+      ) : null}
 
       {selectedChild ? (
         <>
@@ -511,203 +839,45 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           {/* VACCINATIONS TAB */}
           {subTab === 'vaccines' ? (
             <>
-              <Card>
-                <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-                  <Text style={styles.bold}>{t(lang, 'vaccinationViewLabel')}</Text>
-                  <SegmentedTabs
-                    value={vaxViewMode}
-                    onChange={(v) => setVaxViewMode(v as 'list' | 'calendar')}
-                    scrollable
-                    options={[
-                      { value: 'list', label: t(lang, 'listTab') },
-                      { value: 'calendar', label: t(lang, 'timelineTab') },
-                    ]}
-                  />
-                </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipRow}>
-                  {(
-                    [
-                      { value: 'all', label: t(lang, 'status_all') },
-                      { value: 'due', label: t(lang, 'status_due') },
-                      { value: 'missed', label: t(lang, 'status_missed') },
-                      { value: 'upcoming', label: t(lang, 'status_upcoming') },
-                      { value: 'completed', label: t(lang, 'status_completed') },
-                      { value: 'catchup', label: t(lang, 'status_catchup') },
-                    ] as const
-                  ).map((f) => {
-                    const active = statusFilter === f.value;
-                    return (
-                      <TouchableOpacity
-                        key={f.value}
-                        onPress={() => setStatusFilter(f.value)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        style={[styles.filterChip, active && styles.filterChipActive]}
-                      >
-                        <Text style={[styles.filterChipTxt, active && styles.filterChipTxtActive]}>
-                          {f.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </Card>
-
-              {vaxViewMode === 'calendar' ? renderChronologicalCalendarView() : null}
-
-              {/* SECTION 1: GOVERNMENT NATIONAL IMMUNIZATION SCHEDULE */}
-              {vaxViewMode === 'list' ? (
-                <>
-              <Card>
-                <SectionTitle
-                  title={t(lang, 'govScheduleHeading')}
-                  subtitle={t(lang, 'govScheduleShortSub')}
-                />
-                {vaxData?.governmentMetadata ? (
-                  <InfoNotice
-                    text={`${vaxData.governmentMetadata.sourceName} • ${vaxData.governmentMetadata.lastUpdated}`}
-                    tone="aqua"
-                  />
-                ) : null}
-
-                <CollapsibleList key={selectedChildId ?? ''} items={pendingVaccinesFirst(filterList(vaxData?.governmentSchedule || []))} limit={5} renderItem={(v: any) => (
-                  <View style={styles.vaxCard}>
-                    <View style={styles.rowBetween}>
-                      <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName}</Text>
-                      <PillBadge
-                        label={translateStatusLabel(lang, v.status)}
-                        tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
-                      />
-                    </View>
-                    <Text style={styles.meta}>
-                      {v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
-                      {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
-                    </Text>
-                    {v.status !== 'completed' ? (
-                      <TouchableOpacity
-                        onPress={() => {
-                          setCompleteModalVax(v);
-                          setActualDate(getTodayIstDate());
-                          setCompClinic(selectedChild.hospitalName || '');
-                          setCompDoc(selectedChild.pediatricianName || '');
-                        }}
-                        style={styles.completeBtn}
-                      >
-                        <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                )} />
-              </Card>
-
-              {/* SECTION 2: ADDITIONAL VACCINES MANUALLY ADDED BY PARENTS */}
-              <Card>
-                <View style={[styles.rowBetween, { marginBottom: 6 }]}>
-                  <View style={{ flex: 1 }}>
-                    <SectionTitle
-                      title={t(lang, 'customScheduleHeading')}
-                      subtitle={t(lang, 'customVaxShortSub')}
-                    />
-                  </View>
-                  <HeaderActionButton
-                    label={`+ ${t(lang, 'add')}`}
-                    tone="peach"
-                    onPress={() => {
-                      setEditingVaxId(null);
-                      setVName('');
-                      setVBrand('');
-                      setVDose('Dose 1');
-                      setVDate(getTodayIstDate());
-                      setVAge('');
-                      setVRemDate(getTodayIstDate());
-                      setVClinic(selectedChild.hospitalName || '');
-                      setVDoc(selectedChild.pediatricianName || '');
-                      setVNotes('');
-                      setVaxErrors({});
-                      setVaxSaveError('');
-                      setCustomVaxOpen(true);
-                    }}
-                  />
-                </View>
-                <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
-
-                {filterList(vaxData?.customVaccines || []).length === 0 ? (
-                  <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
-                ) : (
-                  <CollapsibleList key={selectedChildId ?? ''} items={pendingVaccinesFirst(filterList(vaxData?.customVaccines || []))} limit={4} renderItem={(v: any) => (
-                    <View style={[styles.vaxCard, { borderColor: COLORS.peach }]}>
-                      <View style={styles.rowBetween}>
-                        <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName} ({v.doseNumber})</Text>
-                        <PillBadge
-                          label={translateStatusLabel(lang, v.status)}
-                          tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'peach'}
-                        />
-                      </View>
-                      <Text style={styles.meta}>
-                        {v.brandName ? `${v.brandName} • ` : ''}{v.recommendedAgeLabel} • {formatDate(v.recommendedDate)}
-                      </Text>
-                      {v.actualDate ? <Text style={styles.meta}>{t(lang, 'actualDate')}: {formatDate(v.actualDate)}</Text> : null}
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                        {v.status !== 'completed' ? (
-                          <TouchableOpacity
-                            onPress={() => {
-                              setCompleteModalVax(v);
-                              setActualDate(getTodayIstDate());
-                              setCompClinic(v.hospitalOrClinic || '');
-                              setCompDoc(v.doctorName || '');
-                            }}
-                            style={styles.completeBtn}
-                          >
-                            <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
-                          </TouchableOpacity>
-                        ) : null}
-                        <TouchableOpacity
-                          onPress={() => {
-                            setEditingVaxId(v.id);
-                            setVName(v.vaccineName);
-                            setVBrand(v.brandName || '');
-                            setVDose(v.doseNumber || '');
-                            setVDate(v.recommendedDate);
-                            setVAge(v.recommendedAgeLabel || '');
-                            setVRemDate(v.reminderDate || v.recommendedDate);
-                            setVClinic(v.hospitalOrClinic || '');
-                            setVDoc(v.doctorName || '');
-                            setVNotes(v.notes || '');
-                            setVaxErrors({});
-                            setVaxSaveError('');
-                            setCustomVaxOpen(true);
-                          }}
-                          style={styles.editBtn}
-                        >
-                          <Text style={styles.editBtnText}>{t(lang, 'edit')}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => deleteCustomVaccine(v.id)} style={[styles.editBtn, { backgroundColor: COLORS.dangerBg }]}>
-                          <Text style={[styles.editBtnText, { color: COLORS.danger }]}>{t(lang, 'delete')}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )} />
-                )}
-              </Card>
-                </>
-              ) : null}
+              <SummaryLinkCard
+                title={t(lang, 'govScheduleHeading')}
+                subtitle={t(lang, 'govScheduleShortSub')}
+                imageSource={ILLUSTRATIONS.govVaccine}
+                count={(vaxData?.governmentSchedule || []).length}
+                onPress={() => setSubPage('govVaccines')}
+              />
+              <SummaryLinkCard
+                title={t(lang, 'customScheduleHeading')}
+                subtitle={t(lang, 'customVaxShortSub')}
+                imageSource={ILLUSTRATIONS.customVaccine}
+                count={(vaxData?.customVaccines || []).length}
+                onPress={() => setSubPage('customVaccines')}
+              />
+              <SummaryLinkCard
+                title={t(lang, 'chronologicalCalendarTitle')}
+                subtitle={t(lang, 'timelineShortSub')}
+                imageSource={ILLUSTRATIONS.vaccineTimeline}
+                count={(vaxData?.governmentSchedule || []).length + (vaxData?.customVaccines || []).length}
+                onPress={() => setSubPage('vaxTimeline')}
+              />
             </>
           ) : null}
 
-              {/* GROWTH TRACKING TAB */}
+          {/* GROWTH TRACKING TAB */}
           {subTab === 'growth' ? (
             <>
               <InfoNotice text={t(lang, 'growthDisclaimer')} tone="peach" />
               <Card>
-                <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-                  <View style={{ flex: 1 }}>
-                    <SectionTitle title={t(lang, 'growthTracking')} subtitle={t(lang, 'growthShortSub')} />
-                  </View>
-                  <HeaderActionButton
-                    label={`+ ${t(lang, 'add')}`}
-                    onPress={() => setGrowthOpen(true)}
-                  />
-                </View>
+                <SectionTitle
+                  title={t(lang, 'growthTracking')}
+                  subtitle={t(lang, 'growthShortSub')}
+                  right={
+                    <HeaderActionButton
+                      label={`+ ${t(lang, 'add')}`}
+                      onPress={() => setGrowthOpen(true)}
+                    />
+                  }
+                />
                 <SegmentedTabs
                   value={growthChartMode}
                   onChange={(v) => setGrowthChartMode(v as 'weight' | 'height')}
@@ -718,37 +888,45 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
                   ]}
                 />
                 {renderWhoChart(growthChartMode)}
-                {(growthData?.records || []).length === 0 ? (
-                  <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
-                ) : (
-                  <CollapsibleList key={selectedChildId ?? ''} items={newestFirst(growthData?.records || [])} limit={3} renderItem={(r: any) => (
-                    <View style={styles.vaxCard}>
-                      <Text style={styles.bold}>{formatDate(r.recordedDate)}</Text>
-                      <Text style={styles.meta}>
-                        {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
-                      </Text>
-                    </View>
-                  )} />
-                )}
               </Card>
 
-              <Card>
-                <SectionTitle title={t(lang, 'devMilestonesTitle')} subtitle={t(lang, 'devMilestonesSub')} />
-                <CollapsibleList items={(growthData?.developmentalMilestonesInfo || [])} limit={3} renderItem={(m: any) => (
-                  <View style={styles.vaxCard}>
-                    <Text style={styles.bold}>{m.ageRange}</Text>
-                    <Text style={styles.meta}>{m.items.join(' • ')}</Text>
-                  </View>
-                )} />
-              </Card>
+              <SummaryLinkCard
+                title={t(lang, 'growthRecordsTitle')}
+                subtitle={t(lang, 'growthShortSub')}
+                imageSource={ILLUSTRATIONS.childGrowth}
+                count={(growthData?.records || []).length}
+                onPress={() => setSubPage('growthRecords')}
+              />
+              <SummaryLinkCard
+                title={t(lang, 'devMilestonesTitle')}
+                subtitle={t(lang, 'devMilestonesSub')}
+                imageSource={ILLUSTRATIONS.devMilestones}
+                count={(growthData?.developmentalMilestonesInfo || []).length}
+                onPress={() => setSubPage('devMilestones')}
+              />
             </>
           ) : null}
 
           {subTab === 'appointments' ? (
-            <AppointmentsManager lang={lang} defaultType="Pediatrician" childId={selectedChildId} />
+            <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => setSubPage('appointments')} />
           ) : null}
         </>
       ) : null}
+    </KeyboardAwareScrollView>
+    );
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.loaderCenter}>
+        <AlphaMomLoader label={t(lang, 'mod_children')} subtitle={t(lang, 'loading')} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      {renderView()}
 
       {/* CHILD PROFILE MODAL */}
       <FormModal
@@ -773,6 +951,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         }
       >
         {childSaveError ? <InfoNotice text={childSaveError} tone="pink" /> : null}
+        <AvatarPickerSection
+          lang={lang}
+          label={t(lang, 'babyPhotoAvatarLabel')}
+          value={cAvatarUrl}
+          presets={BABY_AVATAR_PRESETS}
+          defaultPresetId="preset:baby_classic"
+          onChange={setCAvatarUrl}
+        />
         <LabeledInput
           label={`${t(lang, 'childName')} *`}
           value={cName}
@@ -903,7 +1089,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       {/* MARK COMPLETED MODAL */}
       <FormModal
         visible={Boolean(completeModalVax)}
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setCompleteModalVax(null)}
         header={
           <DialogHeader
@@ -932,7 +1118,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       {/* ADD GROWTH MEASUREMENT MODAL */}
       <FormModal
         visible={growthOpen}
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setGrowthOpen(false)}
         header={<DialogHeader title={t(lang, 'addMeasurement')} subtitle={t(lang, 'growthShortSub')} />}
         footer={
@@ -962,13 +1148,26 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         onCancel={() => setDeleteVaxTargetId(null)}
         onConfirm={confirmDeleteCustomVaccine}
       />
-    </KeyboardAwareScrollView>
+      <AppointmentsModals ctrl={apptCtrl} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  subPageItemCard: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.md,
+    padding: 14,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+  },
   heroCard: { borderWidth: 1.5, borderColor: COLORS.peach },
   heroIllus: { width: 52, height: 52, borderRadius: 15, backgroundColor: '#FFF3E8' },
   heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
@@ -1015,8 +1214,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 10,
-    paddingTop: 10,
+  },
+  selectedChildTabsWrap: {
+    marginTop: 12,
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: PALETTE.grey[200],
   },
@@ -1058,4 +1259,11 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.pastelTeal, alignItems: 'center', justifyContent: 'center' },
   checkboxChecked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
+  loaderCenter: {
+    flex: 1,
+    backgroundColor: COLORS.appBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
 });

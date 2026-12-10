@@ -25,6 +25,7 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       disclaimer_accepted_at TEXT,
       disclaimer_version TEXT,
       privacy_settings_json TEXT NOT NULL DEFAULT '{}',
+      avatar_url TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -227,6 +228,7 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       hospital_name TEXT NOT NULL DEFAULT '',
       medical_history_encrypted TEXT,
       is_je_endemic_district INTEGER NOT NULL DEFAULT 0,
+      avatar_url TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -312,6 +314,9 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_vaccine_records_child ON vaccine_records(child_id, source_type, recommended_date);
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notification_logs(user_id, status, scheduled_for);
   `);
+
+  try { db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE children ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
 
   return db;
 }

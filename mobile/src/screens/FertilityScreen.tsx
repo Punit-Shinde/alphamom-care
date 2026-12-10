@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BackHandler,
   Image,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,21 +13,24 @@ import { apiRequest, getAuthToken } from '../api/client';
 import {
   AlphaMomLoader,
   Card,
-  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   DialogHeader,
+  EmptyState,
   FormModal,
   HeaderActionButton,
   ILLUSTRATIONS,
   InfoNotice,
   JourneyMedicinesCard,
+  JourneyMedicinesSubPage,
   KeyboardAwareScrollView,
   LabeledInput,
   PillBadge,
   PrimaryButton,
   SectionTitle,
   SelectDropdown,
+  SubPageHeader,
+  SummaryLinkCard,
 } from '../components/CommonUI';
 import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
@@ -49,6 +54,16 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [fertility, setFertility] = useState<any>(sessionFertilityCache?.fertility ?? null);
   const [medicines, setMedicines] = useState<any[]>(sessionFertilityCache?.medicines ?? []);
+  const [subPage, setSubPage] = useState<'root' | 'periodHistory' | 'medicines'>('root');
+
+  useEffect(() => {
+    if (subPage === 'root') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubPage('root');
+      return true;
+    });
+    return () => sub.remove();
+  }, [subPage]);
 
   // Initial setup form (up to 5 previous cycles) shown only when no periods exist yet
   const [draftCycles, setDraftCycles] = useState<DraftCycle[]>([
@@ -331,29 +346,13 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   };
 
   const renderPeriodHistoryList = () => (
-    <Card>
-      <SectionTitle title={t(lang, 'periodHistoryTitle')} subtitle={t(lang, 'periodHistorySub')} />
-      <InfoNotice text={t(lang, 'careCalendarSub')} tone="aqua" />
-      <CollapsibleList
-        items={periodHistory}
-        limit={4}
-        renderItem={(vc: any) => (
-          <View style={styles.calEditRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.calEditText}>
-                {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : t(lang, 'endDateNotSet')}
-              </Text>
-              {vc.notes ? <Text style={styles.muted}>{vc.notes}</Text> : null}
-            </View>
-            <TouchableOpacity onPress={() => openEditPeriodModal(vc)} style={styles.smallBtn}>
-              <Text style={styles.smallBtnTxt}>
-                {vc.endDate ? t(lang, 'edit') : t(lang, 'addEndDate')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      />
-    </Card>
+    <SummaryLinkCard
+      title={t(lang, 'periodHistoryTitle')}
+      subtitle={t(lang, 'periodHistorySub')}
+      imageSource={ILLUSTRATIONS.periodHistory}
+      count={periodHistory.length}
+      onPress={() => setSubPage('periodHistory')}
+    />
   );
 
   if (loading && !fertility) {
@@ -365,6 +364,60 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   }
 
   return (
+    <>
+      {subPage === 'periodHistory' ? (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'tab_fertility'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'periodHistoryTitle') },
+            ]}
+            right={
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
+                onPress={() => openAddPeriodModal()}
+              />
+            }
+          />
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.subPageScrollBody}
+            showsVerticalScrollIndicator={false}
+          >
+            <InfoNotice text={t(lang, 'careCalendarSub')} tone="aqua" />
+            {periodHistory.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              periodHistory.map((vc: any) => (
+                <View key={vc.id} style={styles.subPageRowCard}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.calEditText}>
+                      {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : t(lang, 'endDateNotSet')}
+                    </Text>
+                    {vc.notes ? <Text style={styles.muted}>{vc.notes}</Text> : null}
+                  </View>
+                  <TouchableOpacity onPress={() => openEditPeriodModal(vc)} style={styles.smallBtn}>
+                    <Text style={styles.smallBtnTxt}>
+                      {vc.endDate ? t(lang, 'edit') : t(lang, 'addEndDate')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      ) : subPage === 'medicines' ? (
+        <JourneyMedicinesSubPage
+          title={`${t(lang, 'sub_fertility')} • ${t(lang, 'mod_medicines')}`}
+          medicines={medicines}
+          contexts={['pre_pregnancy']}
+          parentBreadcrumb={t(lang, 'tab_fertility')}
+          onBack={() => setSubPage('root')}
+        />
+      ) : (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {loadFailed ? (
         <Card>
@@ -487,16 +540,17 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
           {/* Visual Cycle Overview Cards */}
           <Card>
-            <View style={styles.rowBetween}>
-              <View style={{ flex: 1 }}>
-                <SectionTitle title={t(lang, 'cycleOverviewTitle')} subtitle={t(lang, 'cycleSummarySub')} />
-              </View>
-              <HeaderActionButton
-                label={showSettings ? t(lang, 'hideSettings') : t(lang, 'editPattern')}
-                tone={showSettings ? 'cancel' : 'outline'}
-                onPress={() => setShowSettings((s) => !s)}
-              />
-            </View>
+            <SectionTitle
+              title={t(lang, 'cycleOverviewTitle')}
+              subtitle={t(lang, 'cycleSummarySub')}
+              right={
+                <HeaderActionButton
+                  label={showSettings ? t(lang, 'hideSettings') : t(lang, 'editPattern')}
+                  tone={showSettings ? 'cancel' : 'outline'}
+                  onPress={() => setShowSettings((s) => !s)}
+                />
+              }
+            />
             <View style={styles.overviewGrid}>
               <View style={[styles.overviewBox, { backgroundColor: '#FEF4F6' }]}>
                 <Ionicons name="water" size={18} color={COLORS.pinkDeep} />
@@ -535,16 +589,13 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             ) : null}
           </Card>
 
-          {renderPeriodHistoryList()}
-
           {fertility?.estimates ? (
             <Card>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <SectionTitle title={t(lang, 'fertilityWindowTitle')} subtitle={t(lang, 'fertilityWindowSub')} />
-                </View>
-                <PillBadge label={t(lang, 'estimatesOnlyLabel')} tone="pink" />
-              </View>
+              <SectionTitle
+                title={t(lang, 'fertilityWindowTitle')}
+                subtitle={t(lang, 'fertilityWindowSub')}
+                right={<PillBadge label={t(lang, 'estimatesOnlyLabel')} tone="pink" />}
+              />
               <InfoNotice text={t(lang, 'estimatesNotMedical')} tone="pink" />
               <View style={styles.windowGrid}>
                 <View style={[styles.windowTile, { backgroundColor: COLORS.lavender }]}>
@@ -569,12 +620,17 @@ export function FertilityScreen({ lang }: { lang: Language }) {
             </Card>
           ) : null}
 
+          {renderPeriodHistoryList()}
+
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['pre_pregnancy']}
             title={`${t(lang, 'sub_fertility')} • ${t(lang, 'mod_medicines')}`}
+            onPress={() => setSubPage('medicines')}
           />
         </>
+      )}
+    </KeyboardAwareScrollView>
       )}
 
       {/* ADD / EDIT PERIOD START OR END MODAL */}
@@ -661,7 +717,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         onCancel={() => setDeleteTargetId(null)}
         onConfirm={executeDeletePeriod}
       />
-    </KeyboardAwareScrollView>
+    </>
   );
 }
 
@@ -669,6 +725,22 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.appBg },
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  subPageRowCard: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+    padding: 14,
+    marginBottom: 8,
+  },
   heroCard: { borderWidth: 1.5, borderColor: COLORS.lavenderBorder },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroIllus: { width: 56, height: 56, borderRadius: 15, backgroundColor: COLORS.lavender },

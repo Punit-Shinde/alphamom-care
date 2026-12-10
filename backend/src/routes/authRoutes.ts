@@ -41,6 +41,7 @@ const updateProfileSchema = z.object({
   email: z.string().email().max(120).optional().or(z.literal('')),
   language: z.enum(['en', 'hi', 'mr']).optional(),
   activeJourney: z.enum(['planning', 'ivf', 'iui', 'embryo_transfer', 'pregnancy', 'child_care']).optional(),
+  avatarUrl: z.string().max(900000).optional(),
   privacySettings: z
     .object({
       allowFamilyAlerts: z.boolean().optional(),
@@ -214,13 +215,14 @@ export function createAuthRouter(db: DatabaseSync) {
 
       db.prepare(
         `UPDATE users
-         SET full_name = ?, email_encrypted = ?, language = ?, active_journey = ?, privacy_settings_json = ?, updated_at = ?
+         SET full_name = ?, email_encrypted = ?, language = ?, active_journey = ?, avatar_url = ?, privacy_settings_json = ?, updated_at = ?
          WHERE id = ?`
       ).run(
         parsed.fullName ?? String(user.full_name),
         parsed.email !== undefined ? (parsed.email ? encryptText(parsed.email) : null) : (user.email_encrypted as string | null),
         parsed.language ?? String(user.language),
         parsed.activeJourney ?? String(user.active_journey),
+        parsed.avatarUrl !== undefined ? parsed.avatarUrl : String(user.avatar_url || ''),
         JSON.stringify(mergedPrivacy),
         now,
         req.userId!
@@ -310,6 +312,7 @@ export function formatUser(row: Record<string, unknown>) {
     email,
     language: String(row.language || 'en') as 'en' | 'hi' | 'mr',
     activeJourney: String(row.active_journey || 'planning'),
+    avatarUrl: String(row.avatar_url || ''),
     dpdpConsentAt: row.dpdp_consent_at,
     disclaimerAcceptedAt: row.disclaimer_accepted_at,
     privacySettings: decryptJsonOrRaw(row.privacy_settings_json),

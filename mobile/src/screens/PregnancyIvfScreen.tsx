@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BackHandler,
   Image,
   ScrollView,
   StyleSheet,
@@ -10,8 +11,9 @@ import {
 import { apiRequest } from '../api/client';
 import { BabySizeIllustration } from '../components/BabySizeIllustration';
 import {
+  AccordionHeaderBar,
+  AlphaMomLoader,
   Card,
-  CollapsibleList,
   CollapsibleSection,
   DialogHeader,
   EmptyState,
@@ -20,6 +22,7 @@ import {
   ILLUSTRATIONS,
   InfoNotice,
   JourneyMedicinesCard,
+  JourneyMedicinesSubPage,
   KeyboardAwareScrollView,
   LabeledInput,
   PillBadge,
@@ -27,6 +30,8 @@ import {
   SectionTitle,
   SegmentedTabs,
   SelectDropdown,
+  SubPageHeader,
+  SummaryLinkCard,
 } from '../components/CommonUI';
 import { DatePickerField, TimePickerField } from '../components/DateTimePickers';
 import { t, translateStatusLabel, type Language } from '../i18n/translations';
@@ -48,10 +53,23 @@ function journeyToSub(activeJourney?: string): SubSection {
 export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; activeJourney?: string }) {
   const { formatDate, formatDateTime } = useDateTimePrefs();
   const [sub, setSub] = useState<SubSection>(() => journeyToSub(activeJourney));
+  const [subPage, setSubPage] = useState<'root' | 'ivfHistory' | 'iuiHistory' | 'pregLogs' | 'pregHistory' | 'medicines'>('root');
+  const [expandedPregLog, setExpandedPregLog] = useState<PregLogTab | null>('milestones');
+  const pregLogScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     setSub(journeyToSub(activeJourney));
   }, [activeJourney]);
+
+  useEffect(() => {
+    if (subPage === 'root') return;
+    const h = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubPage('root');
+      return true;
+    });
+    return () => h.remove();
+  }, [subPage]);
+
   const [pregLogTab, setPregLogTab] = useState<PregLogTab>('milestones');
 
   // Modals
@@ -112,6 +130,7 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
   const [milestoneNotes, setMilestoneNotes] = useState('');
 
   // Linked journey medicines
+  const [loading, setLoading] = useState(true);
   const [medicines, setMedicines] = useState<any[]>([]);
   const [msg, setMsg] = useState('');
 
@@ -129,6 +148,8 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
       setMedicines(mRes.active || []);
     } catch {
       // handled cleanly
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -370,7 +391,346 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
 
   const latestTransferCycle = ivfCycles.find((c) => c.embryoTransferDate || c.transferType !== 'none') || ivfCycles[0];
 
+  const medContextConfig: Record<SubSection, { contexts: string[]; title: string }> = {
+    ivf: { contexts: ['ivf', 'post_transfer'], title: t(lang, 'ivfMedsTitle') },
+    transfer: { contexts: ['post_transfer', 'ivf'], title: t(lang, 'postTransferMedsTitle') },
+    iui: { contexts: ['iui'], title: t(lang, 'postIuiMedsTitle') },
+    pregnancy: { contexts: ['pregnancy'], title: t(lang, 'pregMedRemindersTitle') },
+  };
+
+  const renderSubPage = () => {
+    if (subPage === 'medicines') {
+      const cfg = medContextConfig[sub];
+      return (
+        <JourneyMedicinesSubPage
+          title={cfg.title}
+          medicines={medicines}
+          contexts={cfg.contexts}
+          parentBreadcrumb={t(lang, 'mod_pregnancy')}
+          onBack={() => setSubPage('root')}
+        />
+      );
+    }
+
+    if (subPage === 'ivfHistory') {
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'mod_pregnancy'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'ivfHistoryTitle') },
+            ]}
+            subtitle={t(lang, 'ivfHistorySub')}
+            right={
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
+                onPress={() => {
+                  resetIvfForm();
+                  setIvfModalOpen(true);
+                }}
+              />
+            }
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            {ivfCycles.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              ivfCycles.map((c) => (
+                <View key={c.id} style={styles.subPageItemCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flex: 1 }]}>
+                      {formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        loadIvfForEdit(c);
+                        setIvfModalOpen(true);
+                      }}
+                      accessibilityRole="button"
+                      style={styles.smallBtn}
+                    >
+                      <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.muted}>
+                    Dr. {c.doctorName || '—'} • {t(lang, 'embryosFrozenCount')}: {c.embryosFrozen ?? '—'}
+                  </Text>
+                  {(c.follicleRecords || []).map((fr: any, i: number) => (
+                    <Text key={`f-${i}`} style={styles.muted}>
+                      • {t(lang, 'follicleMonitoring')} ({formatDate(fr.date)}): {fr.summary}
+                    </Text>
+                  ))}
+                  {(c.ultrasoundBloodRecords || []).map((ur: any, i: number) => (
+                    <Text key={`u-${i}`} style={styles.muted}>
+                      • {t(lang, 'scanBloodRecord')} ({formatDate(ur.date)}): {ur.result}
+                    </Text>
+                  ))}
+                  <View style={{ marginTop: 8 }}>
+                    {(c.timeline || []).map((step: any) => (
+                      <View key={step.key} style={styles.stepRow}>
+                        <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
+                        <Text style={styles.stepLabel}>
+                          {step.label}: {step.date ? formatDate(step.date) : t(lang, 'pendingLabel')}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (subPage === 'iuiHistory') {
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'mod_pregnancy'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'iuiHistoryTitle') },
+            ]}
+            subtitle={t(lang, 'iuiHistorySub')}
+            right={
+              <HeaderActionButton
+                label={`+ ${t(lang, 'add')}`}
+                onPress={() => {
+                  resetIuiForm();
+                  setIuiModalOpen(true);
+                }}
+              />
+            }
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            {iuiCycles.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              iuiCycles.map((c) => (
+                <View key={c.id} style={styles.subPageItemCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flex: 1 }]}>
+                      {formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        loadIuiForEdit(c);
+                        setIuiModalOpen(true);
+                      }}
+                      accessibilityRole="button"
+                      style={styles.smallBtn}
+                    >
+                      <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {(c.timeline || []).map((step: any) => (
+                    <View key={step.key} style={styles.stepRow}>
+                      <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
+                      <Text style={styles.stepLabel}>
+                        {step.label}: {step.date ? formatDateTime(step.date) : t(lang, 'pendingLabel')}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    if (subPage === 'pregHistory') {
+      const historyList: any[] = pregData?.history || [];
+      return (
+        <View style={styles.container}>
+          <SubPageHeader
+            onBack={() => setSubPage('root')}
+            breadcrumbs={[
+              { label: t(lang, 'mod_pregnancy'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'pregnancyHistoryTitle') },
+            ]}
+            subtitle={t(lang, 'pregHistorySub')}
+            right={
+              pregData?.activePregnancy ? (
+                <HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={() => setActivateModalOpen(true)} />
+              ) : undefined
+            }
+          />
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+            {historyList.length === 0 ? (
+              <Card style={{ marginBottom: 0 }}>
+                <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+              </Card>
+            ) : (
+              historyList.map((hp: any, idx: number) => (
+                <View key={hp.id || idx} style={styles.subPageItemCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flex: 1 }]}>
+                      {t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}
+                    </Text>
+                    <PillBadge
+                      label={hp.isActive ? t(lang, 'activeBadge') : translateStatusLabel(lang, hp.status)}
+                      tone={hp.isActive ? 'pink' : 'teal'}
+                    />
+                  </View>
+                  <Text style={styles.muted}>
+                    {t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}
+                  </Text>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      );
+    }
+
+    // subPage === 'pregLogs'
+    const milestonesList = newestFirst(pregData?.activePregnancy?.milestones || []);
+    const healthList = newestFirst(pregData?.activePregnancy?.motherHealthRecords || []);
+    const scansList = newestFirst(pregData?.activePregnancy?.ultrasoundRecords || []);
+    const nodes: React.ReactNode[] = [];
+    const stickyIndices: number[] = [];
+
+    const pushLogGroup = (
+      key: PregLogTab,
+      title: string,
+      count: number,
+      dotColor: string,
+      items: React.ReactNode[]
+    ) => {
+      const expanded = expandedPregLog === key;
+      if (expanded) stickyIndices.push(nodes.length);
+      nodes.push(
+        <AccordionHeaderBar
+          key={`pl-hdr-${key}`}
+          title={title}
+          count={count}
+          indicator={<View style={[styles.accDot, { backgroundColor: dotColor }]} />}
+          expanded={expanded}
+          onPress={() => {
+            setExpandedPregLog((prev) => (prev === key ? null : key));
+            pregLogScrollRef.current?.scrollTo({ y: 0, animated: false });
+          }}
+        />
+      );
+      if (expanded) nodes.push(...items);
+    };
+
+    pushLogGroup(
+      'milestones',
+      t(lang, 'pregnancyMilestonesTitle'),
+      milestonesList.length,
+      COLORS.pinkDeep,
+      milestonesList.length === 0
+        ? [
+            <Card key="ms-empty" style={{ marginBottom: 10 }}>
+              <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            </Card>,
+          ]
+        : milestonesList.map((m: any, idx: number) => (
+            <View key={`ms-${m.id || idx}`} style={styles.subPageItemCard}>
+              <Text style={styles.bold}>
+                {formatDate(m.date)} — {m.title}
+              </Text>
+              {m.notes ? <Text style={styles.muted}>{m.notes}</Text> : null}
+            </View>
+          ))
+    );
+
+    pushLogGroup(
+      'health',
+      t(lang, 'motherHealthTitle'),
+      healthList.length,
+      COLORS.deepTeal,
+      healthList.length === 0
+        ? [
+            <Card key="hl-empty" style={{ marginBottom: 10 }}>
+              <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            </Card>,
+          ]
+        : healthList.map((r: any, idx: number) => (
+            <View key={`hl-${r.id || idx}`} style={styles.subPageItemCard}>
+              <Text style={styles.bold}>{formatDate(r.date)}</Text>
+              <Text style={styles.muted}>
+                {t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}:{' '}
+                {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}
+              </Text>
+            </View>
+          ))
+    );
+
+    pushLogGroup(
+      'scans',
+      t(lang, 'ultrasoundScansTitle'),
+      scansList.length,
+      COLORS.lavenderDeep,
+      scansList.length === 0
+        ? [
+            <Card key="sc-empty" style={{ marginBottom: 10 }}>
+              <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            </Card>,
+          ]
+        : scansList.map((u: any, idx: number) => (
+            <View key={`sc-${u.id || idx}`} style={styles.subPageItemCard}>
+              <Text style={styles.bold}>
+                {formatDate(u.date)} — {u.scanType}
+              </Text>
+              {u.findings ? <Text style={styles.muted}>{u.findings}</Text> : null}
+            </View>
+          ))
+    );
+
+    return (
+      <View style={styles.container}>
+        <SubPageHeader
+          onBack={() => setSubPage('root')}
+          breadcrumbs={[
+            { label: t(lang, 'mod_pregnancy'), onPress: () => setSubPage('root') },
+            { label: t(lang, 'pregnancyCareLogsTitle') },
+          ]}
+          right={
+            <HeaderActionButton
+              label={`+ ${t(lang, 'add')}`}
+              onPress={() => {
+                setPregLogTab(expandedPregLog || 'milestones');
+                setLogDate(getTodayIstDate());
+                setLogModalOpen(true);
+              }}
+            />
+          }
+        />
+        <ScrollView
+          ref={pregLogScrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.subPageScrollBody}
+          showsVerticalScrollIndicator={false}
+          stickyHeaderIndices={stickyIndices.length > 0 ? stickyIndices : undefined}
+        >
+          {nodes}
+        </ScrollView>
+      </View>
+    );
+  };
+
+  if (loading && !pregData) {
+    return (
+      <View style={styles.loaderCenter}>
+        <AlphaMomLoader label={t(lang, 'mod_pregnancy')} subtitle={t(lang, 'loading')} />
+      </View>
+    );
+  }
+
   return (
+    <>
+      {subPage !== 'root' ? (
+        renderSubPage()
+      ) : (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Hero Header & Segmented Tabs */}
       <Card style={styles.heroCard}>
@@ -399,64 +759,22 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
 
       {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
 
-      {/* B. IVF TREATMENT TRACKER (Read-first; Add/Edit in Modal) */}
+      {/* B. IVF TREATMENT TRACKER (Summary link card; list in SubPage) */}
       {sub === 'ivf' ? (
         <>
-          <Card>
-            <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-              <View style={{ flex: 1 }}>
-                <SectionTitle title={t(lang, 'ivfHistoryTitle')} subtitle={t(lang, 'ivfHistorySub')} />
-              </View>
-              <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
-                onPress={() => {
-                  resetIvfForm();
-                  setIvfModalOpen(true);
-                }}
-              />
-            </View>
-            {ivfCycles.length === 0 ? (
-              <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
-            ) : (
-              <CollapsibleList items={ivfCycles} limit={3} renderItem={(c) => (
-                <View style={styles.timelineCard}>
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.bold, { flex: 1 }]}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
-                    <TouchableOpacity
-                      onPress={() => {
-                        loadIvfForEdit(c);
-                        setIvfModalOpen(true);
-                      }}
-                      accessibilityRole="button"
-                      style={styles.smallBtn}
-                    >
-                      <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.muted}>Dr. {c.doctorName || '—'} • {t(lang, 'embryosFrozenCount')}: {c.embryosFrozen ?? '—'}</Text>
-                  {(c.follicleRecords || []).map((fr: any, i: number) => (
-                    <Text key={`f-${i}`} style={styles.muted}>• {t(lang, 'follicleMonitoring')} ({formatDate(fr.date)}): {fr.summary}</Text>
-                  ))}
-                  {(c.ultrasoundBloodRecords || []).map((ur: any, i: number) => (
-                    <Text key={`u-${i}`} style={styles.muted}>• {t(lang, 'scanBloodRecord')} ({formatDate(ur.date)}): {ur.result}</Text>
-                  ))}
-                  <View style={{ marginTop: 8 }}>
-                    {(c.timeline || []).map((step: any) => (
-                      <View key={step.key} style={styles.stepRow}>
-                        <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
-                        <Text style={styles.stepLabel}>{step.label}: {step.date ? formatDate(step.date) : t(lang, 'pendingLabel')}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )} />
-            )}
-          </Card>
+          <SummaryLinkCard
+            title={t(lang, 'ivfHistoryTitle')}
+            subtitle={t(lang, 'ivfHistorySub')}
+            imageSource={ILLUSTRATIONS.ivfCare}
+            count={ivfCycles.length}
+            onPress={() => setSubPage('ivfHistory')}
+          />
 
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['ivf', 'post_transfer']}
             title={t(lang, 'ivfMedsTitle')}
+            onPress={() => setSubPage('medicines')}
           />
         </>
       ) : null}
@@ -465,23 +783,21 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
       {sub === 'transfer' ? (
         <>
           <Card>
-            <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-              <View style={{ flex: 1 }}>
-                <SectionTitle
-                  title={t(lang, 'transferTimeline')}
-                  subtitle={latestTransferCycle?.clinicName ? `${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName}` : t(lang, 'transferSub')}
+            <SectionTitle
+              title={t(lang, 'transferTimeline')}
+              subtitle={latestTransferCycle?.clinicName ? `${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName}` : t(lang, 'transferSub')}
+              right={
+                <HeaderActionButton
+                  label={t(lang, 'edit')}
+                  tone="soft"
+                  onPress={() => {
+                    if (latestTransferCycle) loadIvfForEdit(latestTransferCycle);
+                    else resetIvfForm();
+                    setTransferModalOpen(true);
+                  }}
                 />
-              </View>
-              <HeaderActionButton
-                label={t(lang, 'edit')}
-                tone="soft"
-                onPress={() => {
-                  if (latestTransferCycle) loadIvfForEdit(latestTransferCycle);
-                  else resetIvfForm();
-                  setTransferModalOpen(true);
-                }}
-              />
-            </View>
+              }
+            />
             {!latestTransferCycle ? (
               <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
             ) : (
@@ -500,59 +816,27 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
             medicines={medicines}
             contexts={['post_transfer', 'ivf']}
             title={t(lang, 'postTransferMedsTitle')}
+            onPress={() => setSubPage('medicines')}
           />
         </>
       ) : null}
 
-      {/* D. IUI TREATMENT TRACKER (Read-first; Add/Edit in Modal) */}
+      {/* D. IUI TREATMENT TRACKER (Summary link card; list in SubPage) */}
       {sub === 'iui' ? (
         <>
-          <Card>
-            <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-              <View style={{ flex: 1 }}>
-                <SectionTitle title={t(lang, 'iuiHistoryTitle')} subtitle={t(lang, 'iuiHistorySub')} />
-              </View>
-              <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
-                onPress={() => {
-                  resetIuiForm();
-                  setIuiModalOpen(true);
-                }}
-              />
-            </View>
-            {iuiCycles.length === 0 ? (
-              <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
-            ) : (
-              <CollapsibleList items={iuiCycles} limit={3} renderItem={(c) => (
-                <View style={styles.timelineCard}>
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.bold, { flex: 1 }]}>{formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}</Text>
-                    <TouchableOpacity
-                      onPress={() => {
-                        loadIuiForEdit(c);
-                        setIuiModalOpen(true);
-                      }}
-                      accessibilityRole="button"
-                      style={styles.smallBtn}
-                    >
-                      <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  {(c.timeline || []).map((step: any) => (
-                    <View key={step.key} style={styles.stepRow}>
-                      <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
-                      <Text style={styles.stepLabel}>{step.label}: {step.date ? formatDateTime(step.date) : t(lang, 'pendingLabel')}</Text>
-                    </View>
-                  ))}
-                </View>
-              )} />
-            )}
-          </Card>
+          <SummaryLinkCard
+            title={t(lang, 'iuiHistoryTitle')}
+            subtitle={t(lang, 'iuiHistorySub')}
+            imageSource={ILLUSTRATIONS.iuiCare}
+            count={iuiCycles.length}
+            onPress={() => setSubPage('iuiHistory')}
+          />
 
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['iui']}
             title={t(lang, 'postIuiMedsTitle')}
+            onPress={() => setSubPage('medicines')}
           />
         </>
       ) : null}
@@ -565,7 +849,17 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
           {pregData?.activePregnancy ? (
             <>
               <Card>
-                <View style={styles.rowBetween}>
+                <View
+                  style={[
+                    styles.rowBetween,
+                    {
+                      paddingBottom: 10,
+                      marginBottom: 10,
+                      borderBottomWidth: 1,
+                      borderBottomColor: PALETTE.grey[200],
+                    },
+                  ]}
+                >
                   <PillBadge
                     label={`${t(lang, 'trimesterLabel')} ${pregData.activePregnancy.progress.trimester}`}
                     tone="pink"
@@ -628,86 +922,27 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
                 </ScrollView>
               </Card>
 
-              {/* Consolidated Tabbed Care Logs Card (Milestones / Health / Scans; Add in Modal) */}
-              <Card>
-                <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-                  <View style={{ flex: 1 }}>
-                    <SectionTitle
-                      title={
-                        pregLogTab === 'milestones'
-                          ? t(lang, 'pregnancyMilestonesTitle')
-                          : pregLogTab === 'health'
-                          ? t(lang, 'motherHealthTitle')
-                          : t(lang, 'ultrasoundScansTitle')
-                      }
-                      subtitle={t(lang, 'pregLogsSub')}
-                    />
-                  </View>
-                  <HeaderActionButton
-                    label={`+ ${t(lang, 'add')}`}
-                    onPress={() => {
-                      setLogDate(getTodayIstDate());
-                      setLogModalOpen(true);
-                    }}
-                  />
-                </View>
-
-                <SegmentedTabs
-                  value={pregLogTab}
-                  onChange={(v) => setPregLogTab(v as PregLogTab)}
-                  style={{ marginBottom: 12 }}
-                  options={[
-                    { value: 'milestones', label: t(lang, 'milestonesTab') },
-                    { value: 'health', label: t(lang, 'healthTab') },
-                    { value: 'scans', label: t(lang, 'scansTab') },
-                  ]}
-                />
-
-                {pregLogTab === 'milestones' ? (
-                  (pregData.activePregnancy.milestones || []).length === 0 ? (
-                    <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
-                  ) : (
-                    <CollapsibleList items={newestFirst(pregData.activePregnancy.milestones || [])} limit={4} renderItem={(m: any) => (
-                      <View style={styles.listRow}>
-                        <Text style={styles.bold}>{formatDate(m.date)} — {m.title}</Text>
-                        {m.notes ? <Text style={styles.muted}>{m.notes}</Text> : null}
-                      </View>
-                    )} />
-                  )
-                ) : pregLogTab === 'health' ? (
-                  (pregData.activePregnancy.motherHealthRecords || []).length === 0 ? (
-                    <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
-                  ) : (
-                    <CollapsibleList items={newestFirst(pregData.activePregnancy.motherHealthRecords || [])} limit={4} renderItem={(r: any) => (
-                      <View style={styles.listRow}>
-                        <Text style={styles.bold}>{formatDate(r.date)}</Text>
-                        <Text style={styles.muted}>
-                          {t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}: {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}
-                        </Text>
-                      </View>
-                    )} />
-                  )
-                ) : (pregData.activePregnancy.ultrasoundRecords || []).length === 0 ? (
-                  <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
-                ) : (
-                  <CollapsibleList items={newestFirst(pregData.activePregnancy.ultrasoundRecords || [])} limit={4} renderItem={(u: any) => (
-                    <View style={styles.listRow}>
-                      <Text style={styles.bold}>{formatDate(u.date)} — {u.scanType}</Text>
-                      {u.findings ? <Text style={styles.muted}>{u.findings}</Text> : null}
-                    </View>
-                  )} />
-                )}
-              </Card>
+              {/* Pregnancy Care Logs Summary Link Card */}
+              <SummaryLinkCard
+                title={t(lang, 'pregnancyCareLogsTitle')}
+                subtitle={t(lang, 'pregLogsSub')}
+                imageSource={ILLUSTRATIONS.pregLogs}
+                count={
+                  (pregData.activePregnancy.milestones || []).length +
+                  (pregData.activePregnancy.motherHealthRecords || []).length +
+                  (pregData.activePregnancy.ultrasoundRecords || []).length
+                }
+                onPress={() => setSubPage('pregLogs')}
+              />
             </>
           ) : (
             /* Empty State: Focused 1-card setup when no pregnancy is active yet */
             <Card>
-              <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-                <Image source={ILLUSTRATIONS.pregnancy} style={[styles.heroIllus, { width: 44, height: 44, borderRadius: 13 }]} resizeMode="cover" />
-                <View style={{ flex: 1 }}>
-                  <SectionTitle title={t(lang, 'activatePregnancyMode')} subtitle={t(lang, 'activatePregSub')} />
-                </View>
-              </View>
+              <SectionTitle
+                title={t(lang, 'activatePregnancyMode')}
+                subtitle={t(lang, 'activatePregSub')}
+                left={<Image source={ILLUSTRATIONS.pregnancy} style={[styles.heroIllus, { width: 44, height: 44, borderRadius: 13 }]} resizeMode="cover" />}
+              />
               <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} />
               <DatePickerField label={t(lang, 'pregConfirmStartDate')} value={pregStart} initialFocusDate={pregLmp} minDate={pregLmp || undefined} onChange={setPregStart} />
               <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} />
@@ -715,41 +950,25 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
           )}
 
           {(pregData?.history || []).length > 0 || pregData?.activePregnancy ? (
-            <Card>
-              <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-                <View style={{ flex: 1 }}>
-                  <SectionTitle title={t(lang, 'pregnancyHistoryTitle')} subtitle={t(lang, 'pregHistorySub')} />
-                </View>
-                {pregData?.activePregnancy ? (
-                  <HeaderActionButton
-                    label={`+ ${t(lang, 'add')}`}
-                    onPress={() => setActivateModalOpen(true)}
-                  />
-                ) : null}
-              </View>
-              {(pregData?.history || []).length === 0 ? (
-                <Text style={styles.muted}>{t(lang, 'noItemsYet')}</Text>
-              ) : (
-                <CollapsibleList items={pregData.history} limit={3} renderItem={(hp: any) => (
-                  <View style={styles.listRow}>
-                    <View style={styles.rowBetween}>
-                      <Text style={[styles.bold, { flex: 1 }]}>{t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}</Text>
-                      <PillBadge label={hp.isActive ? t(lang, 'activeBadge') : translateStatusLabel(lang, hp.status)} tone={hp.isActive ? 'pink' : 'teal'} />
-                    </View>
-                    <Text style={styles.muted}>{t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}</Text>
-                  </View>
-                )} />
-              )}
-            </Card>
+            <SummaryLinkCard
+              title={t(lang, 'pregnancyHistoryTitle')}
+              subtitle={t(lang, 'pregHistorySub')}
+              imageSource={ILLUSTRATIONS.pregHistory}
+              count={(pregData?.history || []).length}
+              onPress={() => setSubPage('pregHistory')}
+            />
           ) : null}
 
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['pregnancy']}
             title={t(lang, 'pregMedRemindersTitle')}
+            onPress={() => setSubPage('medicines')}
           />
         </>
       ) : null}
+    </KeyboardAwareScrollView>
+      )}
 
       {/* LOG MILESTONE / HEALTH / SCAN MODAL */}
       <FormModal
@@ -937,13 +1156,26 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
           <LabeledInput label={t(lang, 'pregTestResult')} value={iuiTestResult} onChangeText={setIuiTestResult} />
         </CollapsibleSection>
       </FormModal>
-    </KeyboardAwareScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  subPageItemCard: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.md,
+    padding: 14,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+  },
+  accDot: { width: 9, height: 9, borderRadius: 4.5, flexShrink: 0 },
   heroCard: { borderWidth: 1.5, borderColor: '#F5C7D0' },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroIllus: { width: 56, height: 56, borderRadius: 15, backgroundColor: COLORS.lightPink },
@@ -969,6 +1201,13 @@ const styles = StyleSheet.create({
     borderRadius: RADII.sm,
   },
   smallBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  loaderCenter: {
+    flex: 1,
+    backgroundColor: COLORS.appBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
   stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.pastelTeal },
   stepLabel: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.ink, flexShrink: 1 },

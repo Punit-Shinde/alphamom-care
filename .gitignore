@@ -10,3 +10,5 @@ mobile/dist/
 mobile/.expo/
 *.log
 .DS_Store
+/doc/
+/docs/

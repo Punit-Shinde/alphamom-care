@@ -25,6 +25,7 @@ const childSchema = z.object({
   hospitalName: z.string().max(150).optional().default(''),
   medicalHistory: z.string().max(1500).optional().default(''),
   isJeEndemicDistrict: z.boolean().optional().default(false),
+  avatarUrl: z.string().max(900000).optional().default(''),
 });
 
 export function createChildRouter(db: DatabaseSync) {
@@ -50,8 +51,8 @@ export function createChildRouter(db: DatabaseSync) {
       db.prepare(
         `INSERT INTO children (
           id, user_id, name, dob, gender, birth_weight_kg, birth_height_cm, blood_group,
-          pediatrician_name, hospital_name, medical_history_encrypted, is_je_endemic_district, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          pediatrician_name, hospital_name, medical_history_encrypted, is_je_endemic_district, avatar_url, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         id,
         req.userId!,
@@ -65,6 +66,7 @@ export function createChildRouter(db: DatabaseSync) {
         p.hospitalName.trim(),
         encryptText(p.medicalHistory.trim()),
         p.isJeEndemicDistrict ? 1 : 0,
+        p.avatarUrl || '',
         now,
         now
       );
@@ -116,7 +118,7 @@ export function createChildRouter(db: DatabaseSync) {
       db.prepare(
         `UPDATE children SET
           name = ?, dob = ?, gender = ?, birth_weight_kg = ?, birth_height_cm = ?, blood_group = ?,
-          pediatrician_name = ?, hospital_name = ?, medical_history_encrypted = ?, is_je_endemic_district = ?, updated_at = ?
+          pediatrician_name = ?, hospital_name = ?, medical_history_encrypted = ?, is_je_endemic_district = ?, avatar_url = ?, updated_at = ?
          WHERE id = ? AND user_id = ?`
       ).run(
         p.name ?? String(existing.name),
@@ -129,6 +131,7 @@ export function createChildRouter(db: DatabaseSync) {
         p.hospitalName ?? String(existing.hospital_name),
         p.medicalHistory !== undefined ? encryptText(p.medicalHistory) : (existing.medical_history_encrypted as string | null),
         nextJe ? 1 : 0,
+        p.avatarUrl !== undefined ? p.avatarUrl : String(existing.avatar_url || ''),
         now,
         String(req.params.childId),
         req.userId!
@@ -452,6 +455,7 @@ function formatChildRow(row: Record<string, unknown>) {
     hospitalName: String(row.hospital_name || ''),
     medicalHistory: decryptText(row.medical_history_encrypted as string | null) || '',
     isJeEndemicDistrict: Boolean(row.is_je_endemic_district),
+    avatarUrl: String(row.avatar_url || ''),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

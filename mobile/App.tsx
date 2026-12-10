@@ -37,6 +37,7 @@ import {
   setStoredLanguage,
 } from './src/api/client';
 import { AlphaMomLoader, AlphaMomLogo, ILLUSTRATIONS, PillBadge, PrimaryButton } from './src/components/CommonUI';
+import { ProfileAvatar } from './src/components/AvatarMedia';
 import {
   formatLocalizedNotification,
   LanguageContext,
@@ -53,6 +54,7 @@ import { MedicineScreen } from './src/screens/MedicineScreen';
 import { PharmacyContactScreen } from './src/screens/PharmacyContactScreen';
 import { PHARMACY_INFO } from './src/constants/pharmacy';
 import { PregnancyIvfScreen } from './src/screens/PregnancyIvfScreen';
+import { getNotificationPrefs } from './src/preferences/notificationPrefs';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   initializeNotifications,
@@ -85,6 +87,7 @@ export default function App() {
       try {
         const savedLang = await getStoredLanguage();
         setLang(savedLang);
+        void getNotificationPrefs();
         initializeNotifications().catch(() => {});
 
         const token = await getAuthToken();
@@ -250,6 +253,8 @@ function MainAppShell({
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
+  const [homeResetKey, setHomeResetKey] = useState(0);
+  const [medResetKey, setMedResetKey] = useState(0);
   const drawerWidth = Dimensions.get('window').width;
   const slideAnim = useRef(new Animated.Value(drawerWidth)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -362,11 +367,20 @@ function MainAppShell({
             accessibilityLabel={t(lang, 'tab_settings')}
             style={[styles.profileBtn, accountActive && styles.profileBtnActive]}
           >
-            <Ionicons
-              name={accountActive ? 'person' : 'person-outline'}
-              size={20}
-              color={accountActive ? '#FFFFFF' : COLORS.deepTeal}
-            />
+            {user?.avatarUrl ? (
+              <ProfileAvatar
+                value={user.avatarUrl}
+                size={38}
+                borderRadius={19}
+                fallback={ILLUSTRATIONS.heroMotherBaby}
+              />
+            ) : (
+              <Ionicons
+                name={accountActive ? 'person' : 'person-outline'}
+                size={20}
+                color={accountActive ? '#FFFFFF' : COLORS.deepTeal}
+              />
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -398,11 +412,16 @@ function MainAppShell({
 
       <View style={{ flex: 1 }}>
         {pharmacyOpen ? (
-          <PharmacyContactScreen lang={lang} onBack={() => setPharmacyOpen(false)} />
+          <PharmacyContactScreen
+            lang={lang}
+            parentBreadcrumb={activeTab === 'settings' ? t(lang, 'tab_settings') : t(lang, 'tab_home')}
+            onBack={() => setPharmacyOpen(false)}
+          />
         ) : activeTab === 'home' ? (
           <DashboardScreen
             lang={lang}
             user={user}
+            homeResetKey={homeResetKey}
             onNavigateTab={(tab) => {
               setPharmacyOpen(false);
               setActiveTab(tab);
@@ -426,6 +445,7 @@ function MainAppShell({
           <MedicineScreen
             lang={lang}
             initialSubTab={medSubTab}
+            medResetKey={medResetKey}
             activeJourney={user?.activeJourney}
             onOpenPharmacy={() => setPharmacyOpen(true)}
           />
@@ -459,6 +479,13 @@ function MainAppShell({
                 key={item.key}
                 onPress={() => {
                   setPharmacyOpen(false);
+                  if (item.key === 'home') {
+                    setHomeResetKey((k) => k + 1);
+                  }
+                  if (item.key === 'medicines') {
+                    setMedSubTab('today');
+                    setMedResetKey((k) => k + 1);
+                  }
                   setActiveTab(item.key);
                 }}
                 style={styles.navBtn}
@@ -631,6 +658,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.aquaBorder,
+    overflow: 'hidden',
   },
   profileBtnActive: {
     backgroundColor: COLORS.deepTeal,
@@ -651,8 +679,6 @@ const styles = StyleSheet.create({
   badgeDotText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
   bottomNav: {
     backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
     paddingTop: 10,
   },
   bottomNavContent: {
@@ -703,9 +729,7 @@ const styles = StyleSheet.create({
   markAllText: { fontSize: 11.5, fontWeight: '700', color: COLORS.deepTeal },
   drawerFooter: {
     marginTop: 10,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: PALETTE.grey[200],
+    paddingTop: 8,
   },
   drawerEmpty: { textAlign: 'center', color: COLORS.inkMuted, marginTop: 14, fontSize: 14 },
   drawerEmptyWrap: { alignItems: 'center', marginTop: 40 },

@@ -1,17 +1,21 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { getCachedNotificationPrefs, getNotificationPrefs } from '../preferences/notificationPrefs';
 
 const MEDICINE_ALARM_CHANNEL = 'medicine-alarm';
 const ALARM_SOUND = 'dose_alarm.wav';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async () => {
+    const soundEnabled = getCachedNotificationPrefs().alarmSound;
+    return {
+      shouldShowAlert: true,
+      shouldPlaySound: soundEnabled,
+      shouldSetBadge: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    };
+  },
 });
 
 export async function initializeNotifications(): Promise<boolean> {
@@ -75,6 +79,8 @@ export async function scheduleMedicineLocalNotification(dose: {
   foodInstructionLabel: string;
 }, at?: Date): Promise<void> {
   if (Platform.OS === 'web') return;
+  const prefs = await getNotificationPrefs();
+  if (!prefs.medicineAlarms) return;
 
   const triggerDate = at ?? new Date(`${dose.scheduledDate}T${dose.scheduledTime}:00+05:30`);
   if (isNaN(triggerDate.getTime()) || triggerDate.getTime() <= Date.now()) {
@@ -98,12 +104,13 @@ export async function scheduleMedicineAlarm(
   content: { title: string | null; body: string | null; data: Record<string, unknown> },
   date: Date
 ): Promise<void> {
+  const prefs = await getNotificationPrefs();
   await Notifications.scheduleNotificationAsync({
     identifier,
     content: {
       ...content,
       categoryIdentifier: 'MEDICINE_DOSE',
-      sound: ALARM_SOUND,
+      sound: prefs.alarmSound ? ALARM_SOUND : undefined,
       sticky: true,
       autoDismiss: false,
       priority: Notifications.AndroidNotificationPriority.MAX,
@@ -148,10 +155,11 @@ export async function cancelDoseLocalNotification(doseId: string): Promise<void>
 export async function applyDoseActionToLocalNotification(
   dose: Parameters<typeof scheduleMedicineLocalNotification>[0],
   action: 'taken' | 'snooze' | 'skip' | 'missed',
-  snoozeMinutes = 15
+  snoozeMinutes?: number
 ): Promise<void> {
   if (action === 'snooze') {
-    await scheduleMedicineLocalNotification(dose, new Date(Date.now() + snoozeMinutes * 60_000));
+    const mins = snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes;
+    await scheduleMedicineLocalNotification(dose, new Date(Date.now() + mins * 60_000));
   } else {
     await cancelDoseLocalNotification(dose.id);
   }

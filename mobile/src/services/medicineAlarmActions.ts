@@ -2,10 +2,10 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { apiRequest } from '../api/client';
+import { getNotificationPrefs } from '../preferences/notificationPrefs';
 import { scheduleMedicineAlarm } from './localNotifications';
 
 const ALARM_ACTION_TASK = 'medicine-alarm-action';
-const SNOOZE_MINUTES = 15;
 const ACTIONS: Record<string, 'taken' | 'snooze' | 'skip'> = { TAKEN: 'taken', SNOOZE: 'snooze', SKIP: 'skip' };
 const handled = new Set<string>();
 
@@ -22,17 +22,18 @@ async function handleAlarmResponse(response: Notifications.NotificationResponse)
   handled.add(key);
 
   await Notifications.dismissNotificationAsync(request.identifier).catch(() => {});
+  const snoozeMins = (await getNotificationPrefs()).snoozeMinutes;
   if (action === 'snooze') {
     await scheduleMedicineAlarm(
       request.identifier,
       { title: request.content.title, body: request.content.body, data: request.content.data ?? {} },
-      new Date(Date.now() + SNOOZE_MINUTES * 60_000)
+      new Date(Date.now() + snoozeMins * 60_000)
     ).catch(() => {});
   }
   try {
     await apiRequest(`/medicines/doses/${data.doseId}/action`, {
       method: 'POST',
-      body: { action, snoozeMinutes: SNOOZE_MINUTES },
+      body: { action, snoozeMinutes: snoozeMins },
     });
   } catch {
     // signed out or server unreachable: the dose stays pending in the app

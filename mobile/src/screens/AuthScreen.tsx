@@ -21,6 +21,7 @@ import {
   InfoNotice,
   LabeledInput,
   PrimaryButton,
+  SectionTitle,
   SelectDropdown,
   useKeyboardHeight,
 } from '../components/CommonUI';
@@ -185,14 +186,10 @@ export function AuthScreen({
             </View>
 
             <Card>
-          <View style={styles.authHeaderRow}>
-            <Text style={styles.authHeading}>
-              {mode === 'login' ? t(lang, 'loginTab') : t(lang, 'registerTab')}
-            </Text>
-            <Text style={styles.authSub}>
-              {mode === 'login' ? t(lang, 'loginSubtitle') : t(lang, 'registerSubtitle')}
-            </Text>
-          </View>
+          <SectionTitle
+            title={mode === 'login' ? t(lang, 'loginTab') : t(lang, 'registerTab')}
+            subtitle={mode === 'login' ? t(lang, 'loginSubtitle') : t(lang, 'registerSubtitle')}
+          />
 
           {error ? <InfoNotice text={error} tone="pink" /> : null}
 
@@ -383,7 +380,7 @@ export function AuthScreen({
       {/* Language Picker Popover */}
       <Modal
         visible={langMenuOpen}
-        animationType="fade"
+        animationType="none"
         transparent
         statusBarTranslucent
         onRequestClose={() => setLangMenuOpen(false)}
@@ -479,7 +476,16 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     ...SHADOWS.dropdown,
   },
-  langPopoverTitle: { fontSize: 12, fontWeight: '700', color: COLORS.inkMuted, marginBottom: 6, paddingHorizontal: 6 },
+  langPopoverTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+    paddingBottom: 8,
+    marginBottom: 6,
+    paddingHorizontal: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
+  },
   langOption: {
     flexDirection: 'row',
     alignItems: 'center',

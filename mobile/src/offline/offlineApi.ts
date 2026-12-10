@@ -4,6 +4,7 @@ import {
   formatLocalizedNotification,
   type Language,
 } from '../i18n/translations';
+import { getCachedNotificationPrefs } from '../preferences/notificationPrefs';
 import { addDays, diffDays, getNowIstTime, getTodayIstDate, makeId } from './dateUtils';
 import {
   buildIuiTimeline,
@@ -263,6 +264,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   const snoozeGraceIso = new Date(Date.parse(nowIso) - 60 * 60_000).toISOString();
   const userLang: Language = ud.user?.language === 'hi' || ud.user?.language === 'mr' ? ud.user.language : 'en';
   const idFmt = (v?: string | null) => String(v || '');
+  const notifPrefs = getCachedNotificationPrefs();
 
   for (const dose of ud.medicineDoses) {
     const med = activeMeds.get(dose.medicineId);
@@ -272,7 +274,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
       dose.scheduledDate === nowDate && dose.scheduledTime <= nowTime && (dose.status === 'pending' || dose.status === 'snoozed');
     const snoozeEnded =
       dose.status === 'snoozed' && !!dose.snoozeUntil && dose.snoozeUntil <= nowIso && dose.snoozeUntil > snoozeGraceIso;
-    if (dueToday || snoozeEnded) {
+    if (notifPrefs.medicineAlarms && (dueToday || snoozeEnded)) {
       if (dose.status === 'snoozed' && dose.snoozeUntil && dose.snoozeUntil > nowIso) continue;
       // A snoozed dose gets its own reminder per snooze, so it is not swallowed by the earlier :due entry
       const dedupe = dose.status === 'snoozed' && dose.snoozeUntil ? `med:${dose.id}:snooze:${dose.snoozeUntil}` : `med:${dose.id}:due`;
@@ -343,6 +345,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   }
 
   for (const appt of ud.appointments) {
+    if (!notifPrefs.appointmentAlerts) break;
     if (appt.status !== 'scheduled' || appt.appointmentDate < nowDate) continue;
     const daysUntil = diffDays(nowDate, appt.appointmentDate);
     if ((appt.reminderOffsets || [5, 4, 3, 0]).includes(daysUntil)) {
@@ -376,6 +379,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
 
   const childNames = new Map(ud.children.map((c) => [c.id, c.name]));
   for (const v of ud.vaccineRecords) {
+    if (!notifPrefs.vaccinationAlerts) break;
     if (v.actualDate) continue;
     const target = v.reminderDate || v.recommendedDate;
     const daysUntil = diffDays(nowDate, target);
@@ -567,6 +571,7 @@ async function executeOfflineRequest<T = any>(
         ...(body.email !== undefined ? { email: body.email } : {}),
         ...(body.language !== undefined ? { language: body.language } : {}),
         ...(body.activeJourney !== undefined ? { activeJourney: body.activeJourney } : {}),
+        ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
       };
       await saveDb(db);
       return { user: ud.user } as T;
@@ -1051,6 +1056,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       hospitalName: body.hospitalName || '',
       medicalHistory: body.medicalHistory || '',
       isJeEndemicDistrict: Boolean(body.isJeEndemicDistrict),
+      avatarUrl: body.avatarUrl || '',
       createdAt: now,
     };
     ud.children.unshift(child);

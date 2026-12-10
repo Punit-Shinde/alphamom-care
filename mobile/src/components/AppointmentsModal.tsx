@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Image,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,7 +12,6 @@ import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import {
   Card,
-  CollapsibleList,
   CollapsibleSection,
   ConfirmDialog,
   DialogHeader,
@@ -24,8 +23,9 @@ import {
   MultiSelectDropdown,
   PillBadge,
   PrimaryButton,
-  SectionTitle,
   SelectDropdown,
+  SubPageHeader,
+  SummaryLinkCard,
 } from './CommonUI';
 import { DatePickerField, TimePickerField } from './DateTimePickers';
 import { upcomingAppointmentsFirst } from '../utils/listOrder';
@@ -238,7 +238,7 @@ export function AppointmentFormModal({
   );
 }
 
-export function AppointmentsManager({
+export function useAppointmentsManager({
   lang,
   defaultType = 'Gynecologist',
   childId = null,
@@ -292,45 +292,126 @@ export function AppointmentsManager({
     onChanged?.();
   };
 
+  return {
+    lang,
+    defaultType,
+    childId,
+    appointments,
+    modalOpen,
+    setModalOpen,
+    editingItem,
+    deleteTargetId,
+    setDeleteTargetId,
+    formatDate,
+    formatTime,
+    load,
+    openNew,
+    openEdit,
+    deleteAppointment,
+    confirmDeleteAppointment,
+    onChanged,
+  };
+}
+
+export type AppointmentsController = ReturnType<typeof useAppointmentsManager>;
+
+export function AppointmentsSummaryCard({
+  ctrl,
+  onPress,
+}: {
+  ctrl: AppointmentsController;
+  onPress: () => void;
+}) {
+  const { lang, appointments } = ctrl;
   return (
-    <Card>
-      <View style={styles.headerRow}>
-        <Image source={ILLUSTRATIONS.doctorAvatar} style={styles.docIllus} resizeMode="cover" />
-        <View style={{ flex: 1 }}>
-          <SectionTitle title={t(lang, 'appointmentsTitle')} subtitle={t(lang, 'appointmentsSub')} />
-        </View>
-        <HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNew} />
-      </View>
+    <SummaryLinkCard
+      title={t(lang, 'appointmentsTitle')}
+      subtitle={t(lang, 'appointmentsSub')}
+      imageSource={ILLUSTRATIONS.doctorAvatar}
+      count={appointments.length}
+      onPress={onPress}
+    />
+  );
+}
 
-      {appointments.length === 0 ? (
-        <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'noItemsYet')} compact />
-      ) : (
-        <CollapsibleList items={upcomingAppointmentsFirst(appointments)} limit={3} renderItem={(a) => (
-          <View style={styles.apptCard}>
-            <View style={styles.rowBetween}>
-              <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="pink" />
-              <Text style={styles.dateText}>
-                {formatDate(a.appointmentDate)} • {formatTime(a.appointmentTime)}
+export function AppointmentsSubPage({
+  ctrl,
+  parentBreadcrumb,
+  onBack,
+}: {
+  ctrl: AppointmentsController;
+  parentBreadcrumb: string;
+  onBack: () => void;
+}) {
+  const { lang, appointments, formatDate, formatTime, openNew, openEdit, deleteAppointment } = ctrl;
+  return (
+    <View style={styles.subPageShell}>
+      <SubPageHeader
+        onBack={onBack}
+        breadcrumbs={[
+          { label: parentBreadcrumb, onPress: onBack },
+          { label: t(lang, 'appointmentsTitle') },
+        ]}
+        subtitle={t(lang, 'appointmentsSub')}
+        right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNew} />}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.subPageScrollBody}
+        showsVerticalScrollIndicator={false}
+      >
+        {appointments.length === 0 ? (
+          <Card style={{ marginBottom: 0 }}>
+            <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'noItemsYet')} compact />
+          </Card>
+        ) : (
+          upcomingAppointmentsFirst(appointments).map((a) => (
+            <View key={a.id} style={styles.apptCard}>
+              <View style={styles.rowBetween}>
+                <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="pink" />
+                <Text style={styles.dateText}>
+                  {formatDate(a.appointmentDate)} • {formatTime(a.appointmentTime)}
+                </Text>
+              </View>
+              <Text style={styles.docText}>Dr. {a.doctorName}</Text>
+              {a.clinicOrHospital ? <Text style={styles.metaText}>{a.clinicOrHospital}</Text> : null}
+              {a.purpose ? <Text style={styles.metaText}>{t(lang, 'purposeLabel')}: {a.purpose}</Text> : null}
+              <Text style={styles.remText}>
+                {t(lang, 'reminderTiming')}:{' '}
+                {a.reminderOffsets.map((o) => (o === 0 ? t(lang, 'rem_0') : t(lang, (`rem_${o}`) as any))).join(', ')}
               </Text>
+              <View style={styles.actionRow}>
+                <TouchableOpacity onPress={() => openEdit(a)} style={[styles.smallBtn, styles.editOutlineBtn]}>
+                  <Text style={styles.smallBtnText}>{t(lang, 'edit')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => deleteAppointment(a.id)} style={[styles.smallBtn, styles.delBtn]}>
+                  <Text style={[styles.smallBtnText, { color: PALETTE.error.dark }]}>{t(lang, 'delete')}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-            <Text style={styles.docText}>Dr. {a.doctorName}</Text>
-            {a.clinicOrHospital ? <Text style={styles.metaText}>{a.clinicOrHospital}</Text> : null}
-            {a.purpose ? <Text style={styles.metaText}>{t(lang, 'purposeLabel')}: {a.purpose}</Text> : null}
-            <Text style={styles.remText}>
-              {t(lang, 'reminderTiming')}: {a.reminderOffsets.map((o) => (o === 0 ? t(lang, 'rem_0') : t(lang, (`rem_${o}`) as any))).join(', ')}
-            </Text>
-            <View style={styles.actionRow}>
-              <TouchableOpacity onPress={() => openEdit(a)} style={styles.smallBtn}>
-                <Text style={styles.smallBtnText}>{t(lang, 'edit')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => deleteAppointment(a.id)} style={[styles.smallBtn, styles.delBtn]}>
-                <Text style={[styles.smallBtnText, { color: COLORS.danger }]}>{t(lang, 'delete')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )} />
-      )}
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
 
+export function AppointmentsModals({ ctrl }: { ctrl: AppointmentsController }) {
+  const {
+    lang,
+    editingItem,
+    defaultType,
+    childId,
+    modalOpen,
+    setModalOpen,
+    load,
+    onChanged,
+    deleteTargetId,
+    setDeleteTargetId,
+    confirmDeleteAppointment,
+  } = ctrl;
+  return (
+    <>
       <AppointmentFormModal
         visible={modalOpen}
         lang={lang}
@@ -352,18 +433,52 @@ export function AppointmentsManager({
         onCancel={() => setDeleteTargetId(null)}
         onConfirm={confirmDeleteAppointment}
       />
-    </Card>
+    </>
+  );
+}
+
+export function AppointmentsManager({
+  lang,
+  defaultType = 'Gynecologist',
+  childId = null,
+  refreshTrigger,
+  onChanged,
+}: {
+  lang: Language;
+  defaultType?: string;
+  childId?: string | null;
+  refreshTrigger?: number;
+  onChanged?: () => void;
+}) {
+  const ctrl = useAppointmentsManager({ lang, defaultType, childId, refreshTrigger, onChanged });
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      {open ? (
+        <AppointmentsSubPage
+          ctrl={ctrl}
+          parentBreadcrumb={t(lang, 'tab_children')}
+          onBack={() => setOpen(false)}
+        />
+      ) : (
+        <AppointmentsSummaryCard ctrl={ctrl} onPress={() => setOpen(true)} />
+      )}
+      <AppointmentsModals ctrl={ctrl} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  docIllus: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.softAqua },
-  emptyText: { fontFamily: FONT_FAMILY.regular, color: COLORS.inkMuted, fontSize: 13 },
+  subPageShell: { flex: 1, backgroundColor: COLORS.appBg },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
   apptCard: {
-    backgroundColor: PALETTE.grey[50],
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.md,
-    padding: 12,
+    padding: 14,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
@@ -373,10 +488,20 @@ const styles = StyleSheet.create({
   docText: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink },
   metaText: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: COLORS.inkMuted, marginTop: 2 },
   remText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.deepTeal, marginTop: 6 },
-  actionRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  smallBtn: { backgroundColor: COLORS.softAqua, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADII.sm },
-  delBtn: { backgroundColor: COLORS.dangerBg },
-  smallBtnText: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  actionRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  smallBtn: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 40,
+    borderRadius: RADII.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editOutlineBtn: { borderWidth: 1.5, borderColor: COLORS.deepTeal },
+  delBtn: { borderWidth: 1.5, borderColor: PALETTE.error.dark },
+  smallBtnText: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
   modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 12 },
   errText: { fontFamily: FONT_FAMILY.semiBold, color: COLORS.danger, marginBottom: 10 },
 });

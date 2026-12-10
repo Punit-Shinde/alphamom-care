@@ -17,9 +17,9 @@ import {
   ConfirmDialog,
   ILLUSTRATIONS,
   KeyboardAwareScrollView,
-  PillBadge,
   PrimaryButton,
   SectionTitle,
+  SubPageHeader,
 } from '../components/CommonUI';
 import { PHARMACY_INFO } from '../constants/pharmacy';
 import { t, type Language } from '../i18n/translations';
@@ -31,9 +31,11 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
  */
 export function PharmacyContactScreen({
   lang,
+  parentBreadcrumb,
   onBack,
 }: {
   lang: Language;
+  parentBreadcrumb?: string;
   onBack: () => void;
 }) {
   const [mapPromptOpen, setMapPromptOpen] = useState(false);
@@ -95,31 +97,20 @@ export function PharmacyContactScreen({
   };
 
   return (
-    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Visible Back Navigation Bar (works across iOS, Android, and Web) */}
-      <View style={styles.backBar}>
-        <TouchableOpacity
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel={t(lang, 'back')}
-          style={styles.backBtn}
-        >
-          <Ionicons name="arrow-back" size={18} color={COLORS.deepTeal} />
-          <Text style={styles.backBtnTxt}>{t(lang, 'back')}</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      {/* Sub-page Back Navigation + Breadcrumbs + Store Header */}
+      <SubPageHeader
+        onBack={onBack}
+        breadcrumbs={[
+          { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
+          { label: t(lang, 'yourPharmacyTitle') },
+        ]}
+        left={<Image source={ILLUSTRATIONS.pharmacy} style={styles.headerIllus} resizeMode="cover" />}
+        title={PHARMACY_INFO.storeName}
+        subtitle={t(lang, 'pharmacySubtitle')}
+      />
 
-      {/* Pharmacy Header Card */}
-      <Card style={styles.heroCard}>
-        <View style={styles.heroRow}>
-          <Image source={ILLUSTRATIONS.pharmacy} style={styles.pharmacyIllus} resizeMode="cover" />
-          <View style={{ flex: 1 }}>
-            <PillBadge label={t(lang, 'yourPharmacyTitle')} tone="teal" />
-            <Text style={styles.storeTitle}>{PHARMACY_INFO.storeName}</Text>
-            <Text style={styles.storeSub}>{t(lang, 'pharmacySubtitle')}</Text>
-          </View>
-        </View>
-      </Card>
+      <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
 
       {/* Contact Details Card */}
       <Card>
@@ -277,43 +268,20 @@ export function PharmacyContactScreen({
         onCancel={() => setMapPromptOpen(false)}
         onConfirm={openGoogleMaps}
       />
-    </KeyboardAwareScrollView>
+      </KeyboardAwareScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 32 },
-  backBar: {
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
-    marginBottom: 10,
-    alignItems: 'flex-start',
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: COLORS.aquaBorder,
-    borderRadius: RADII.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    minHeight: 40,
-  },
-  backBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.deepTeal },
-  heroCard: { borderWidth: 1.5, borderColor: COLORS.aquaBorder },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pharmacyIllus: {
-    width: 60,
-    height: 60,
-    borderRadius: 16,
+  headerIllus: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: COLORS.softAqua,
   },
-  storeTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 20, color: COLORS.deepTeal, marginTop: 4 },
-  storeSub: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 2 },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -348,8 +316,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: PALETTE.grey[200],
   },
   mapFooterText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.ink, flex: 1 },
   mapFooterLink: { fontFamily: FONT_FAMILY.extraBold, fontSize: 12, color: COLORS.deepTeal },

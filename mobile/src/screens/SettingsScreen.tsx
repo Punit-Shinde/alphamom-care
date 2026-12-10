@@ -8,14 +8,23 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Switch } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, setApiBaseUrl, setAppMode, type AppMode } from '../api/client';
-import { cancelAllScheduledMedicineNotifications } from '../services/localNotifications';
+import {
+  cancelAllScheduledMedicineNotifications,
+  initializeNotifications,
+} from '../services/localNotifications';
 import { loadDemoData } from '../services/demoData';
+import {
+  AvatarPickerSection,
+  MOM_AVATAR_PRESETS,
+  ProfileAvatar,
+} from '../components/AvatarMedia';
 import {
   Card,
   CollapsibleSection,
@@ -38,6 +47,13 @@ import {
   type DateFormatPref,
   type TimeFormatPref,
 } from '../preferences/dateTimePrefs';
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  getNotificationPrefs,
+  updateNotificationPrefs,
+  type NotificationPrefs,
+  type SnoozeMinutesPref,
+} from '../preferences/notificationPrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import { PHARMACY_INFO } from '../constants/pharmacy';
 import { PharmacyContactScreen } from './PharmacyContactScreen';
@@ -69,6 +85,7 @@ export function SettingsScreen({
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [activeJourney, setActiveJourney] = useState(user?.activeJourney || 'planning');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || 'preset:mom_hero');
   const [statusMsg, setStatusMsg] = useState('');
   const [disclaimerOpen, setDisclaimerOpen] = useState(false);
   const [disclaimerText, setDisclaimerText] = useState('');
@@ -88,6 +105,7 @@ export function SettingsScreen({
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
 
   const executeLoadDemoData = async () => {
     setDemoConfirmOpen(false);
@@ -107,16 +125,32 @@ export function SettingsScreen({
   useEffect(() => {
     getAppMode().then(setModeState).catch(() => {});
     getApiBaseUrl().then(setServerUrl).catch(() => {});
+    getNotificationPrefs().then(setNotifPrefs).catch(() => {});
     apiRequest<{ text: string }>('/disclaimer', { skipAuth: true })
       .then((res) => setDisclaimerText(res.text))
       .catch(() => {});
   }, []);
 
+  const handleNotifToggle = async (
+    key: 'medicineAlarms' | 'appointmentAlerts' | 'vaccinationAlerts' | 'alarmSound',
+    nextVal: boolean
+  ) => {
+    const updated = await updateNotificationPrefs({ [key]: nextVal });
+    setNotifPrefs(updated);
+    if (key === 'medicineAlarms') {
+      if (!nextVal) {
+        await cancelAllScheduledMedicineNotifications().catch(() => {});
+      } else {
+        await initializeNotifications().catch(() => {});
+      }
+    }
+  };
+
   const saveProfile = async () => {
     setStatusMsg('');
     const res = await apiRequest<{ user: any }>('/account/profile', {
       method: 'PUT',
-      body: { fullName, email, language: lang, activeJourney },
+      body: { fullName, email, language: lang, activeJourney, avatarUrl },
     });
     onUserUpdated(res.user);
     setProfileModalOpen(false);
@@ -341,6 +375,7 @@ export function SettingsScreen({
   };
 
   const handleDeleteAccount = () => {
+    setProfileModalOpen(false);
     setDeleteAccOpen(true);
   };
 
@@ -353,7 +388,13 @@ export function SettingsScreen({
   };
 
   if (pharmacyOpen) {
-    return <PharmacyContactScreen lang={lang} onBack={() => setPharmacyOpen(false)} />;
+    return (
+      <PharmacyContactScreen
+        lang={lang}
+        parentBreadcrumb={t(lang, 'tab_settings')}
+        onBack={() => setPharmacyOpen(false)}
+      />
+    );
   }
 
   return (
@@ -363,7 +404,22 @@ export function SettingsScreen({
       {/* 1. ACCOUNT & PREFERENCES CARD */}
       <Card>
         <View style={styles.profileBanner}>
-          <Image source={ILLUSTRATIONS.heroMotherBaby} style={styles.profileIllus} resizeMode="cover" />
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => {
+              setAvatarUrl(user?.avatarUrl || 'preset:mom_hero');
+              setProfileModalOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t(lang, 'profilePhotoLabel')}
+          >
+            <ProfileAvatar
+              value={user?.avatarUrl || avatarUrl}
+              size={54}
+              borderRadius={16}
+              fallback={ILLUSTRATIONS.heroMotherBaby}
+            />
+          </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={styles.profileNameText}>{fullName || user?.fullName || 'Mom'}</Text>
             <Text style={styles.profileMetaText}>{user?.mobileMasked || ''}</Text>
@@ -374,7 +430,10 @@ export function SettingsScreen({
           <HeaderActionButton
             label={t(lang, 'edit')}
             tone="soft"
-            onPress={() => setProfileModalOpen(true)}
+            onPress={() => {
+              setAvatarUrl(user?.avatarUrl || 'preset:mom_hero');
+              setProfileModalOpen(true);
+            }}
           />
         </View>
 
@@ -421,14 +480,101 @@ export function SettingsScreen({
         />
       </Card>
 
-      {/* 2. DATA, PRIVACY & BACKUP CARD */}
+      {/* 2. NOTIFICATION SETTINGS CARD */}
       <Card>
-        <View style={styles.profileBanner}>
-          <Image source={ILLUSTRATIONS.familyCare} style={styles.profileIllus} resizeMode="cover" />
-          <View style={{ flex: 1 }}>
-            <SectionTitle title={t(lang, 'privacyBackupTitle')} subtitle={t(lang, 'privacyShortSub')} />
+        <SectionTitle
+          title={t(lang, 'notificationSettingsTitle')}
+          subtitle={t(lang, 'notificationSettingsSub')}
+        />
+        {(
+          [
+            {
+              key: 'medicineAlarms',
+              icon: 'alarm-outline',
+              label: t(lang, 'medAlarmsLabel'),
+              sub: t(lang, 'medAlarmsSub'),
+              value: notifPrefs.medicineAlarms,
+            },
+            {
+              key: 'appointmentAlerts',
+              icon: 'calendar-outline',
+              label: t(lang, 'apptRemindersLabel'),
+              sub: t(lang, 'apptRemindersSub'),
+              value: notifPrefs.appointmentAlerts,
+            },
+            {
+              key: 'vaccinationAlerts',
+              icon: 'shield-checkmark-outline',
+              label: t(lang, 'vaxRemindersLabel'),
+              sub: t(lang, 'vaxRemindersSub'),
+              value: notifPrefs.vaccinationAlerts,
+            },
+            {
+              key: 'alarmSound',
+              icon: 'volume-high-outline',
+              label: t(lang, 'alarmSoundLabel'),
+              sub: t(lang, 'alarmSoundSub'),
+              value: notifPrefs.alarmSound,
+            },
+          ] as const
+        ).map((item, idx) => (
+          <View
+            key={item.key}
+            style={[styles.notifSwitchRow, idx > 0 && styles.notifSwitchBorder]}
+          >
+            <View style={styles.notifIconBox}>
+              <Ionicons name={item.icon} size={18} color={COLORS.deepTeal} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.notifTitle}>{item.label}</Text>
+              <Text style={styles.notifSub}>{item.sub}</Text>
+            </View>
+            <Switch
+              value={item.value}
+              onValueChange={(val) => {
+                void handleNotifToggle(item.key, val);
+              }}
+              color={COLORS.deepTeal}
+            />
           </View>
+        ))}
+
+        <View style={{ marginTop: 10 }}>
+          <SelectDropdown
+            label={t(lang, 'snoozeDurationLabel')}
+            value={String(notifPrefs.snoozeMinutes)}
+            options={[
+              { value: '5', label: '5 min' },
+              { value: '10', label: '10 min' },
+              { value: '15', label: '15 min' },
+              { value: '30', label: '30 min' },
+            ]}
+            onChange={async (val) => {
+              const mins = Number(val) as SnoozeMinutesPref;
+              const updated = await updateNotificationPrefs({ snoozeMinutes: mins });
+              setNotifPrefs(updated);
+              setStatusMsg(`${t(lang, 'snoozeDurationLabel')}: ${mins} min`);
+            }}
+          />
+          <PrimaryButton
+            label={t(lang, 'checkNotifPermBtn')}
+            tone="outline"
+            onPress={async () => {
+              const ok = await initializeNotifications();
+              setStatusMsg(ok ? t(lang, 'notifEnabledFeedback') : t(lang, 'notifBlockedFeedback'));
+            }}
+            style={{ marginBottom: 0 }}
+          />
         </View>
+      </Card>
+
+      {/* 3. DATA, PRIVACY & BACKUP CARD */}
+      <Card>
+        <SectionTitle
+          title={t(lang, 'privacyBackupTitle')}
+          subtitle={t(lang, 'privacyShortSub')}
+          left={<Image source={ILLUSTRATIONS.familyCare} style={styles.profileIllus} resizeMode="cover" />}
+        />
         <InfoNotice text={t(lang, 'privacyComplianceBody')} tone="aqua" />
         <PrimaryButton label={t(lang, 'exportBackup')} tone="outline" onPress={handleExportBackup} style={{ marginBottom: 10 }} />
         <PrimaryButton
@@ -499,7 +645,7 @@ export function SettingsScreen({
         </CollapsibleSection>
       </Card>
 
-      {/* 3. PHARMACY & ACCOUNT ACTIONS CARD */}
+      {/* 4. PHARMACY CARD */}
       <Card>
         <TouchableOpacity
           activeOpacity={0.78}
@@ -521,10 +667,15 @@ export function SettingsScreen({
           </View>
           <Ionicons name="chevron-forward" size={20} color={COLORS.deepTeal} />
         </TouchableOpacity>
-        <View style={styles.prefsDivider} />
-        <PrimaryButton label={t(lang, 'logout')} tone="peach" onPress={handleLogout} style={{ marginBottom: 10 }} />
-        <PrimaryButton label={t(lang, 'deleteAccount')} tone="danger" onPress={handleDeleteAccount} />
       </Card>
+
+      {/* 5. LOGOUT ACTION */}
+      <PrimaryButton
+        label={t(lang, 'logout')}
+        tone="danger"
+        onPress={handleLogout}
+        style={{ width: '100%', maxWidth: 520, alignSelf: 'center', marginBottom: 4 }}
+      />
 
       {/* EDIT PROFILE MODAL */}
       <FormModal
@@ -538,6 +689,14 @@ export function SettingsScreen({
           </View>
         }
       >
+        <AvatarPickerSection
+          lang={lang}
+          label={t(lang, 'profilePhotoLabel')}
+          value={avatarUrl}
+          presets={MOM_AVATAR_PRESETS}
+          defaultPresetId="preset:mom_hero"
+          onChange={setAvatarUrl}
+        />
         <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
         <LabeledInput label={t(lang, 'emailOptLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" />
         <SelectDropdown
@@ -545,8 +704,18 @@ export function SettingsScreen({
           value={activeJourney}
           options={JOURNEYS.map((j) => ({ value: j, label: t(lang, (`journey_${j}`) as any) }))}
           onChange={setActiveJourney}
-          style={{ marginBottom: 0 }}
         />
+        <CollapsibleSection
+          title={t(lang, 'advancedAccountTitle')}
+          subtitle={t(lang, 'advancedAccountSub')}
+        >
+          <PrimaryButton
+            label={t(lang, 'deleteAccount')}
+            tone="danger"
+            onPress={handleDeleteAccount}
+            style={{ marginBottom: 8 }}
+          />
+        </CollapsibleSection>
       </FormModal>
 
       <FormModal
@@ -714,4 +883,34 @@ const styles = StyleSheet.create({
   pharmacyLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700] },
   pharmacyName: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16, color: COLORS.deepTeal, marginTop: 1 },
   pharmacySub: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.grey[700], marginTop: 2 },
+  notifSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+  },
+  notifSwitchBorder: {
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.grey[200],
+  },
+  notifIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.softAqua,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  notifTitle: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 13.5,
+    color: COLORS.ink,
+  },
+  notifSub: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 11.5,
+    color: PALETTE.grey[700],
+    marginTop: 1,
+  },
 });

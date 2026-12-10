@@ -37,9 +37,21 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, TYPOGRAPHY } from '../the
 export const ILLUSTRATIONS = {
   heroMotherBaby: require('../../assets/illustrations/hero-mother-baby.jpg'),
   period: require('../../assets/illustrations/module-period.jpg'),
+  periodHistory: require('../../assets/illustrations/period-history.jpg'),
   pregnancy: require('../../assets/illustrations/module-pregnancy.jpg'),
+  ivfCare: require('../../assets/illustrations/ivf-care.jpg'),
+  iuiCare: require('../../assets/illustrations/iui-care.jpg'),
+  pregLogs: require('../../assets/illustrations/preg-logs.jpg'),
   medicine: require('../../assets/illustrations/module-medicine.jpg'),
+  medSchedule: require('../../assets/illustrations/med-schedule.jpg'),
+  medHistory: require('../../assets/illustrations/med-history.jpg'),
   childCare: require('../../assets/illustrations/module-childcare.jpg'),
+  govVaccine: require('../../assets/illustrations/gov-vaccine.jpg'),
+  customVaccine: require('../../assets/illustrations/custom-vaccine.jpg'),
+  vaccineTimeline: require('../../assets/illustrations/vaccine-timeline.jpg'),
+  childGrowth: require('../../assets/illustrations/child-growth.jpg'),
+  devMilestones: require('../../assets/illustrations/dev-milestones.jpg'),
+  pregHistory: require('../../assets/illustrations/preg-history.jpg'),
   doctorAvatar: require('../../assets/illustrations/doctor-avatar.jpg'),
   familyCare: require('../../assets/illustrations/family-care.jpg'),
   pharmacy: require('../../assets/illustrations/module-pharmacy.jpg'),
@@ -169,16 +181,178 @@ export function Card({
   );
 }
 
-export function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+export function SectionTitle({
+  title,
+  subtitle,
+  left,
+  right,
+  divider = true,
+}: {
+  title: string;
+  subtitle?: string;
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  divider?: boolean;
+}) {
   return (
-    <View style={{ marginBottom: 10, flexShrink: 1 }}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {subtitle ? (
-        <Text style={styles.sectionSubtitle} numberOfLines={1} ellipsizeMode="tail">
-          {subtitle}
-        </Text>
-      ) : null}
+    <View style={[styles.sectionHeaderWrap, divider && styles.sectionHeaderDivider]}>
+      {left}
+      <View style={{ flex: 1, flexShrink: 1 }}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {subtitle ? (
+          <Text style={styles.sectionSubtitle} numberOfLines={1} ellipsizeMode="tail">
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {right}
     </View>
+  );
+}
+
+export interface BreadcrumbItem {
+  label: string;
+  onPress?: () => void;
+}
+
+/**
+ * Standard sub-page navigation header featuring an outlined Back button,
+ * interactive breadcrumb trail, optional right badge/action, and header divider.
+ */
+export function SubPageHeader({
+  breadcrumbs,
+  onBack,
+  title,
+  subtitle,
+  left,
+  right,
+  belowHeader,
+}: {
+  breadcrumbs: BreadcrumbItem[];
+  onBack: () => void;
+  title?: string;
+  subtitle?: string;
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  belowHeader?: React.ReactNode;
+}) {
+  const lang = useLanguage();
+  const hasSecondRow = Boolean(title || subtitle || left || right);
+  return (
+    <View style={styles.subPageHeaderSurface}>
+      <View style={styles.subPageHeaderInner}>
+        <View style={styles.subPageTopRow}>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel={t(lang, 'back')}
+            style={styles.subPageBackBtn}
+          >
+            <Ionicons name="arrow-back" size={17} color={COLORS.deepTeal} />
+          </TouchableOpacity>
+
+          <View style={styles.breadcrumbRow} accessibilityRole="header">
+            {breadcrumbs.map((bc, idx) => {
+              const isLast = idx === breadcrumbs.length - 1;
+              return (
+                <React.Fragment key={`${bc.label}-${idx}`}>
+                  {idx > 0 ? (
+                    <Ionicons
+                      name="chevron-forward"
+                      size={12}
+                      color={PALETTE.grey[500]}
+                      style={{ marginHorizontal: 3 }}
+                    />
+                  ) : null}
+                  {bc.onPress && !isLast ? (
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={bc.onPress}
+                      accessibilityRole="button"
+                      style={styles.breadcrumbHit}
+                    >
+                      <Text style={styles.breadcrumbLink} numberOfLines={1}>
+                        {bc.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Text
+                      style={[styles.breadcrumbCurrent, !isLast && styles.breadcrumbLink]}
+                      numberOfLines={1}
+                    >
+                      {bc.label}
+                    </Text>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </View>
+        </View>
+
+        {hasSecondRow ? (
+          <View style={styles.subPageTitleRow}>
+            {left}
+            <View style={{ flex: 1, flexShrink: 1 }}>
+              {title ? (
+                <Text style={styles.subPageTitle} numberOfLines={1} ellipsizeMode="tail">
+                  {title}
+                </Text>
+              ) : null}
+              {subtitle ? (
+                <Text style={styles.subPageSubtitle} numberOfLines={1} ellipsizeMode="tail">
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+            {right}
+          </View>
+        ) : null}
+
+        {belowHeader ? <View style={styles.subPageBelowWrap}>{belowHeader}</View> : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Shared single-expand accordion header bar used in sub-page lists
+ * (renders cleanly with stickyHeaderIndices when expanded).
+ */
+export function AccordionHeaderBar({
+  title,
+  count,
+  indicator,
+  expanded,
+  onPress,
+}: {
+  title: string;
+  count: number;
+  indicator?: React.ReactNode;
+  expanded: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      activeOpacity={0.78}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      style={[styles.accordionHeaderBar, expanded && styles.accordionHeaderBarOpen]}
+    >
+      {indicator}
+      <Text style={styles.accordionHeaderTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      <View style={styles.accordionCountPill}>
+        <Text style={styles.accordionCountTxt}>{count}</Text>
+      </View>
+      <Ionicons
+        name={expanded ? 'chevron-up' : 'chevron-down'}
+        size={16}
+        color={COLORS.deepTeal}
+      />
+    </TouchableOpacity>
   );
 }
 
@@ -299,29 +473,98 @@ export function SegmentedTabs({
   );
 }
 
+/**
+ * Pharmacy-style compact summary navigation card that links to a dedicated sub-page.
+ */
+export function SummaryLinkCard({
+  title,
+  subtitle,
+  imageSource,
+  icon = 'list-outline',
+  count,
+  badgeText,
+  badgeTone = 'teal',
+  onPress,
+}: {
+  title: string;
+  subtitle?: string;
+  imageSource?: ImageSourcePropType;
+  icon?: keyof typeof Ionicons.glyphMap;
+  count?: number;
+  badgeText?: string;
+  badgeTone?: 'teal' | 'peach' | 'pink' | 'blue' | 'cobalt' | 'purple' | 'slate' | 'success' | 'warning' | 'danger' | 'info';
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      activeOpacity={0.82}
+      onPress={onPress}
+      accessibilityRole="button"
+      style={styles.summaryLinkCard}
+    >
+      {imageSource ? (
+        <Image source={imageSource} style={styles.summaryLinkThumb} resizeMode="cover" />
+      ) : (
+        <View style={styles.summaryLinkIconBox}>
+          <Ionicons name={icon} size={20} color={COLORS.deepTeal} />
+        </View>
+      )}
+      <View style={{ flex: 1 }}>
+        <Text style={styles.summaryLinkTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={styles.summaryLinkSub} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {typeof count === 'number' ? (
+        <View style={styles.accordionCountPill}>
+          <Text style={styles.accordionCountTxt}>{count}</Text>
+        </View>
+      ) : badgeText ? (
+        <PillBadge label={badgeText} tone={badgeTone} />
+      ) : null}
+      <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
+    </TouchableOpacity>
+  );
+}
+
 export function JourneyMedicinesCard({
   medicines,
   contexts,
   title,
+  onPress,
 }: {
   medicines: any[];
   contexts: string[];
   title: string;
+  onPress?: () => void;
 }) {
   const { formatTime } = useDateTimePrefs();
   const lang = useLanguage();
   const filtered = medicines.filter(
     (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
   );
+  if (onPress) {
+    return (
+      <SummaryLinkCard
+        title={title}
+        subtitle={t(lang, 'managedInMedModule')}
+        imageSource={ILLUSTRATIONS.medicine}
+        count={filtered.length}
+        onPress={onPress}
+      />
+    );
+  }
   return (
     <Card>
-      <View style={styles.journeyCardHead}>
-        <Image source={ILLUSTRATIONS.medicine} style={styles.miniIllus} resizeMode="cover" />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.sectionTitle}>{title}</Text>
-          <Text style={styles.sectionSubtitle}>{t(lang, 'managedInMedModule')}</Text>
-        </View>
-      </View>
+      <SectionTitle
+        title={title}
+        subtitle={t(lang, 'managedInMedModule')}
+        left={<Image source={ILLUSTRATIONS.medicine} style={styles.miniIllus} resizeMode="cover" />}
+      />
       {filtered.length === 0 ? (
         <Text style={styles.sectionSubtitle}>{t(lang, 'noActiveMedPhase')}</Text>
       ) : (
@@ -338,6 +581,66 @@ export function JourneyMedicinesCard({
         ))
       )}
     </Card>
+  );
+}
+
+export function JourneyMedicinesSubPage({
+  title,
+  medicines,
+  contexts,
+  parentBreadcrumb,
+  onBack,
+}: {
+  title: string;
+  medicines: any[];
+  contexts: string[];
+  parentBreadcrumb: string;
+  onBack: () => void;
+}) {
+  const { formatTime } = useDateTimePrefs();
+  const lang = useLanguage();
+  const filtered = medicines.filter(
+    (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
+  );
+  return (
+    <View style={styles.subPageShell}>
+      <SubPageHeader
+        onBack={onBack}
+        breadcrumbs={[
+          { label: parentBreadcrumb, onPress: onBack },
+          { label: title },
+        ]}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.subPageScrollBody}
+        showsVerticalScrollIndicator={false}
+      >
+        {filtered.length === 0 ? (
+          <Card style={{ marginBottom: 0 }}>
+            <EmptyState
+              imageSource={ILLUSTRATIONS.medicine}
+              title={t(lang, 'noActiveMedPhase')}
+              subtitle={t(lang, 'managedInMedModule')}
+              compact
+            />
+          </Card>
+        ) : (
+          filtered.map((m) => (
+            <View key={m.id} style={styles.subPageMedCard}>
+              <Text style={styles.journeyMedTitle}>
+                {m.medicineName} {m.strength ? `(${m.strength})` : ''}
+              </Text>
+              <Text style={styles.sectionSubtitle}>
+                {m.quantityValue} {m.quantityUnit} •{' '}
+                {translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} •{' '}
+                {(m.reminderTimes || []).map((tm: string) => formatTime(tm)).join(', ')}
+              </Text>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -590,7 +893,7 @@ export function SelectDropdown({
 
       <Modal
         visible={open}
-        animationType="fade"
+        animationType="none"
         transparent
         statusBarTranslucent
         onRequestClose={() => setOpen(false)}
@@ -688,7 +991,7 @@ export function MultiSelectDropdown({
 
       <Modal
         visible={open}
-        animationType="fade"
+        animationType="none"
         transparent
         statusBarTranslucent
         onRequestClose={() => setOpen(false)}
@@ -938,7 +1241,8 @@ export function KeyboardAwareScrollView({
 export function FormModal({
   visible,
   onRequestClose,
-  animationType = 'slide',
+  animationType = 'none',
+  stickyHeaderIndices,
   header,
   footer,
   children,
@@ -946,6 +1250,7 @@ export function FormModal({
   visible: boolean;
   onRequestClose?: () => void;
   animationType?: 'slide' | 'fade' | 'none';
+  stickyHeaderIndices?: number[];
   header?: React.ReactNode;
   footer?: React.ReactNode;
   children?: React.ReactNode;
@@ -975,6 +1280,7 @@ export function FormModal({
               style={styles.formModalBody}
               keyboardShouldPersistTaps="always"
               showsVerticalScrollIndicator={false}
+              stickyHeaderIndices={stickyHeaderIndices}
             >
               {children}
             </ScrollView>
@@ -1068,8 +1374,10 @@ export function ConfirmDialog({
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onCancel} style={styles.confirmCard}>
-        <Dialog.Title style={styles.confirmTitle}>{title}</Dialog.Title>
-        <Dialog.Content>
+        <View style={styles.confirmHeader}>
+          <DialogHeader title={title} />
+        </View>
+        <Dialog.Content style={styles.confirmContent}>
           <Text style={styles.confirmMessage}>{message}</Text>
         </Dialog.Content>
         <Dialog.Actions style={styles.confirmActions}>
@@ -1178,6 +1486,19 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.bold,
     fontSize: 14,
     color: COLORS.ink,
+  },
+  sectionHeaderWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 10,
+  },
+  sectionHeaderDivider: {
+    paddingBottom: 10,
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
   },
   sectionTitle: {
     fontFamily: FONT_FAMILY.bold,
@@ -1354,9 +1675,7 @@ const styles = StyleSheet.create({
   },
   dropdownFooter: {
     marginTop: 10,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: PALETTE.grey[200],
+    paddingTop: 6,
   },
   selectOptionRow: {
     flexDirection: 'row',
@@ -1477,10 +1796,16 @@ const styles = StyleSheet.create({
     borderRadius: RADII.lg,
     ...SHADOWS.dialog,
   },
-  confirmTitle: {
-    fontFamily: FONT_FAMILY.bold,
-    fontSize: 18,
-    color: COLORS.ink,
+  confirmHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
+  },
+  confirmContent: {
+    paddingTop: 12,
+    paddingHorizontal: 20,
   },
   confirmMessage: {
     fontFamily: FONT_FAMILY.regular,
@@ -1491,8 +1816,9 @@ const styles = StyleSheet.create({
   confirmActions: {
     flexDirection: 'row',
     gap: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingBottom: 16,
+    paddingTop: 4,
   },
   formModalOverlay: {
     flex: 1,
@@ -1520,10 +1846,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   formModalFooter: {
-    paddingTop: 12,
-    marginTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: PALETTE.grey[200],
+    paddingTop: 8,
+    marginTop: 8,
   },
   emptyStateBox: {
     alignItems: 'center',
@@ -1556,5 +1880,180 @@ const styles = StyleSheet.create({
     color: COLORS.inkMuted,
     textAlign: 'center',
     lineHeight: 17,
+  },
+  subPageHeaderSurface: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
+  },
+  subPageHeaderInner: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+  },
+  subPageTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  subPageBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    ...SHADOWS.z1,
+  },
+  breadcrumbRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  breadcrumbHit: {
+    paddingVertical: 4,
+  },
+  breadcrumbLink: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 12.5,
+    color: COLORS.deepTeal,
+  },
+  breadcrumbCurrent: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12.5,
+    color: COLORS.ink,
+    flexShrink: 1,
+  },
+  subPageTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 6,
+  },
+  subPageTitle: {
+    fontFamily: FONT_FAMILY.extraBold,
+    fontSize: 16.5,
+    lineHeight: 22,
+    color: COLORS.ink,
+  },
+  subPageSubtitle: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: PALETTE.grey[700],
+    marginTop: 1,
+  },
+  subPageBelowWrap: {
+    marginTop: 8,
+  },
+  accordionHeaderBar: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    marginBottom: 8,
+    zIndex: 2,
+  },
+  accordionHeaderBarOpen: {
+    backgroundColor: COLORS.softAqua,
+    borderColor: COLORS.deepTeal,
+  },
+  accordionHeaderTitle: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.extraBold,
+    fontSize: 13.5,
+    color: COLORS.deepTeal,
+  },
+  accordionCountPill: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    minWidth: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accordionCountTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 11,
+    color: COLORS.deepTeal,
+  },
+  summaryLinkCard: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+    borderRadius: RADII.lg,
+    padding: 13,
+    marginBottom: 12,
+    ...SHADOWS.z1,
+  },
+  summaryLinkThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.softAqua,
+  },
+  summaryLinkIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.softAqua,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summaryLinkTitle: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 14.5,
+    color: COLORS.ink,
+  },
+  summaryLinkSub: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 12,
+    color: PALETTE.grey[700],
+    marginTop: 2,
+  },
+  subPageShell: {
+    flex: 1,
+    backgroundColor: COLORS.appBg,
+  },
+  subPageScrollBody: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 28,
+  },
+  subPageMedCard: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: PALETTE.grey[200],
+    padding: 14,
+    marginBottom: 8,
+    ...SHADOWS.z1,
   },
 });
