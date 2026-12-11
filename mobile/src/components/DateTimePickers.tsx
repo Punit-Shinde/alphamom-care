@@ -13,6 +13,7 @@ import { t, useLanguage } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
 import { DialogHeader, OutlinedPickerField, PrimaryButton } from './CommonUI';
+import { getDetailedTimeTag } from '../utils/listOrder';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -372,6 +373,23 @@ export function ClockPickerModal({
   const isInnerRing = mode === 'hour' && !is12h && (hour24 === 0 || hour24 >= 13 || hour24 === 12);
   const handLen = mode === 'hour' && !is12h && hour24 >= 12 ? INNER_RADIUS : OUTER_RADIUS;
 
+  const tagKeyMap = {
+    morning: 'slotMorning',
+    afternoon: 'slotAfternoon',
+    evening: 'slotEvening',
+    night: 'slotNight',
+    bedtime: 'slotBedtime',
+  } as const;
+  const activeTagKey = tagKeyMap[getDetailedTimeTag(`${String(hour24).padStart(2, '0')}:00`)];
+
+  const TIME_PRESETS: Array<{ hhmm: string; hour24: number; minute: number; key: 'slotMorning' | 'slotAfternoon' | 'slotEvening' | 'slotNight' | 'slotBedtime' }> = [
+    { hhmm: '08:00', hour24: 8, minute: 0, key: 'slotMorning' },
+    { hhmm: '13:00', hour24: 13, minute: 0, key: 'slotAfternoon' },
+    { hhmm: '18:00', hour24: 18, minute: 0, key: 'slotEvening' },
+    { hhmm: '20:30', hour24: 20, minute: 30, key: 'slotNight' },
+    { hhmm: '22:00', hour24: 22, minute: 0, key: 'slotBedtime' },
+  ];
+
   const confirmTime = () => {
     const out = `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
     onSelect(out);
@@ -563,7 +581,28 @@ export function ClockPickerModal({
             ) : null}
           </View>
 
+          <View style={styles.presetRow}>
+            {TIME_PRESETS.map((p) => {
+              const selected = hour24 === p.hour24 && minute === p.minute;
+              return (
+                <TouchableOpacity
+                  key={p.key}
+                  onPress={() => {
+                    setHour24(p.hour24);
+                    setMinute(p.minute);
+                  }}
+                  style={[styles.presetChip, selected && styles.presetChipActive]}
+                >
+                  <Text style={[styles.presetChipTxt, selected && styles.presetChipTxtActive]}>
+                    {t(lang, p.key)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           <Text style={styles.dialHint}>
+            {t(lang, activeTagKey)} •{' '}
             {mode === 'hour'
               ? 'Tap clock face or up/down arrows for Hour'
               : 'Tap clock face or up/down arrows for Minute'}
@@ -924,8 +963,37 @@ const styles = StyleSheet.create({
   dialHint: {
     textAlign: 'center',
     fontSize: 11.5,
-    color: COLORS.inkMuted,
+    fontFamily: FONT_FAMILY.semiBold,
+    color: COLORS.deepTeal,
     marginBottom: 8,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  presetChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
+    backgroundColor: PALETTE.grey[100],
+    borderWidth: 1,
+    borderColor: PALETTE.grey[300],
+  },
+  presetChipActive: {
+    backgroundColor: COLORS.softAqua,
+    borderColor: COLORS.deepTeal,
+  },
+  presetChipTxt: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 11.5,
+    color: PALETTE.grey[700],
+  },
+  presetChipTxtActive: {
+    fontFamily: FONT_FAMILY.bold,
+    color: COLORS.deepTeal,
   },
   dialWrap: {
     alignItems: 'center',

@@ -37,3 +37,41 @@ export function currentMonthFirst<T>(entries: Array<[string, T]>): Array<[string
   const before = entries.filter(([k]) => k < ym).sort(([a], [b]) => b.localeCompare(a));
   return [...ahead, ...before];
 }
+
+export type TimeOfDaySlot = 'morning' | 'afternoon' | 'evening' | 'night';
+export type DetailedTimeTag = 'morning' | 'afternoon' | 'evening' | 'night' | 'bedtime';
+
+export function getTimeOfDaySlot(hhmm?: string | null): TimeOfDaySlot {
+  const hour = Number(String(hhmm || '08:00').split(':')[0]);
+  if (Number.isNaN(hour)) return 'morning';
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 21) return 'evening';
+  return 'night';
+}
+
+export function getDetailedTimeTag(hhmm?: string | null): DetailedTimeTag {
+  const hour = Number(String(hhmm || '08:00').split(':')[0]);
+  if (Number.isNaN(hour)) return 'morning';
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 20) return 'evening';
+  if (hour >= 20 && hour < 22) return 'night';
+  return 'bedtime';
+}
+
+export function groupDosesByTimeOfDay<T extends { scheduledTime?: string | null }>(
+  doses: T[]
+): Array<{ slot: TimeOfDaySlot; items: T[] }> {
+  const buckets: Record<TimeOfDaySlot, T[]> = {
+    morning: [],
+    afternoon: [],
+    evening: [],
+    night: [],
+  };
+  for (const d of doses) {
+    buckets[getTimeOfDaySlot(d.scheduledTime)].push(d);
+  }
+  const order: TimeOfDaySlot[] = ['morning', 'afternoon', 'evening', 'night'];
+  return order.filter((s) => buckets[s].length > 0).map((slot) => ({ slot, items: buckets[slot] }));
+}

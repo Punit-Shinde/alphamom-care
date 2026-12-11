@@ -25,6 +25,7 @@ import {
   SectionTitle,
   SubPageHeader,
 } from '../components/CommonUI';
+import { DoseActionModals, TimeOfDayHeader } from '../components/DoseActionModals';
 import {
   CalendarDaySubPage,
   HomeCalendarCard,
@@ -33,6 +34,7 @@ import {
 } from '../components/HomeCareCalendar';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../i18n/translations';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
+import { useSessionState } from '../preferences/tabSessionState';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import {
   applyDoseActionToLocalNotification,
@@ -40,7 +42,9 @@ import {
   triggerWebOrFallbackToast,
 } from '../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
-import { actionableDosesFirst } from '../utils/listOrder';
+import { actionableDosesFirst, groupDosesByTimeOfDay } from '../utils/listOrder';
+
+let sessionDashCache: any = null;
 
 export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'children' | 'settings';
 
@@ -61,13 +65,18 @@ export function DashboardScreen({
   onOpenPharmacy: () => void;
   onJourneySynced?: (journey: string) => void;
 }) {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any>(() => sessionDashCache);
+  const [loading, setLoading] = useState(() => !sessionDashCache);
   const [refreshing, setRefreshing] = useState(false);
   const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
   const [calendarRefresh, setCalendarRefresh] = useState(0);
-  const [subPage, setSubPage] = useState<'home' | 'attention' | 'calendarDay'>('home');
-  const [expandedAttention, setExpandedAttention] = useState<'pending' | 'missed' | 'vaccines' | null>(null);
+  const [subPage, setSubPage] = useSessionState<'home' | 'attention' | 'calendarDay'>('home_sub_page', 'home');
+  const [expandedAttention, setExpandedAttention] = useSessionState<'pending' | 'missed' | 'vaccines' | null>(
+    'home_attention_section',
+    null
+  );
+  const [skipTarget, setSkipTarget] = useState<any>(null);
+  const [snoozeTarget, setSnoozeTarget] = useState<any>(null);
   const attentionScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const { formatDate, formatTime } = useDateTimePrefs();
   const userJourneyRef = useRef<string | undefined>(user?.activeJourney);
@@ -91,6 +100,7 @@ export function DashboardScreen({
   const loadDashboard = useCallback(async () => {
     try {
       const dash = await apiRequest('/dashboard');
+      sessionDashCache = dash;
       setData(dash);
 
       if (dash?.activeJourney && dash.activeJourney !== userJourneyRef.current) {
@@ -118,13 +128,22 @@ export function DashboardScreen({
     setRefreshing(false);
   };
 
-  const handleDoseAction = async (dose: any, action: 'taken' | 'snooze' | 'skip' | 'missed') => {
+  const handleDoseAction = async (
+    dose: any,
+    action: 'taken' | 'snooze' | 'skip' | 'missed',
+    opts?: { snoozeMinutes?: number; notes?: string }
+  ) => {
     setSafetyMsg(null);
     try {
-      const snoozeMins = action === 'snooze' ? (await getNotificationPrefs()).snoozeMinutes : 15;
+      const snoozeMins =
+        action === 'snooze'
+          ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes)
+          : 15;
+      const body: Record<string, any> = { action, snoozeMinutes: snoozeMins };
+      if (opts?.notes) body.notes = opts.notes;
       const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
-        body: { action, snoozeMinutes: snoozeMins },
+        body,
       });
       if (res.safetyGuidance) {
         setSafetyMsg(res.safetyGuidance);
@@ -361,61 +380,61 @@ export function DashboardScreen({
         </Card>
       );
     } else {
-      for (const d of actionableDosesFirst(pendingDoses)) {
+      for (const group of groupDosesByTimeOfDay(actionableDosesFirst(pendingDoses))) {
         pendingNodes.push(
-          <View key={`att-pend-${d.id}`} style={styles.subPageItemCard}>
-            <View style={styles.subPageCardTop}>
-              <Text style={styles.subPageTime}>{formatTime(d.scheduledTime)}</Text>
-              {d.status === 'snoozed' ? (
-                <PillBadge label={translateStatusLabel(lang, d.status)} tone="warning" />
-              ) : null}
-            </View>
-            <Text style={styles.doseTitle}>
-              {d.medicineName} • {d.quantity} ({d.form})
-            </Text>
-            <Text style={styles.doseMeta}>
-              {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
-            </Text>
-            <View style={styles.doseActions}>
-              <TouchableOpacity
-                onPress={() => handleDoseAction(d, 'taken')}
-                accessibilityRole="button"
-                style={[styles.actBtn, styles.actPrimaryBtn]}
-              >
-                <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => handleDoseAction(d, 'snooze')}
-                accessibilityRole="button"
-                style={[styles.actBtn, styles.actSecondaryBtn]}
-              >
-                <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'snooze')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => handleDoseAction(d, 'skip')}
-                accessibilityRole="button"
-                style={[styles.actBtn, styles.actCancelBtn]}
-              >
-                <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <TimeOfDayHeader
+            key={`att-pend-slot-${group.slot}`}
+            slot={group.slot}
+            lang={lang}
+            count={group.items.length}
+          />
         );
+        for (const d of group.items) {
+          pendingNodes.push(
+            <View key={`att-pend-${d.id}`} style={styles.subPageItemCard}>
+              <View style={styles.subPageCardTop}>
+                <Text style={styles.subPageTime}>{formatTime(d.scheduledTime)}</Text>
+                {d.status === 'snoozed' ? (
+                  <PillBadge label={translateStatusLabel(lang, d.status)} tone="warning" />
+                ) : null}
+              </View>
+              <Text style={styles.doseTitle}>
+                {d.medicineName} • {d.quantity} ({d.form})
+              </Text>
+              <Text style={styles.doseMeta}>
+                {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
+              </Text>
+              {d.notes ? <Text style={styles.doseNote}>{d.notes}</Text> : null}
+              <View style={styles.doseActions}>
+                <TouchableOpacity
+                  onPress={() => handleDoseAction(d, 'taken')}
+                  accessibilityRole="button"
+                  style={[styles.actBtn, styles.actPrimaryBtn]}
+                >
+                  <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+                </TouchableOpacity>
+                {d.status !== 'snoozed' ? (
+                  <TouchableOpacity
+                    onPress={() => setSnoozeTarget(d)}
+                    accessibilityRole="button"
+                    style={[styles.actBtn, styles.actSecondaryBtn]}
+                  >
+                    <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'snooze')}</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={() => setSkipTarget(d)}
+                  accessibilityRole="button"
+                  style={[styles.actBtn, styles.actCancelBtn]}
+                >
+                  <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        }
       }
     }
-    pendingNodes.push(
-      <View key="att-pend-cta" style={styles.subPageFooterBtn}>
-        <PrimaryButton
-          tone="outline"
-          label={t(lang, 'openMedicinesTab')}
-          onPress={() => {
-            setSubPage('home');
-            onOpenMedicineSubTab('today');
-            onNavigateTab('medicines');
-          }}
-        />
-      </View>
-    );
     pushAttentionSection(
       'pending',
       t(lang, 'pendingDoses'),
@@ -451,23 +470,11 @@ export function DashboardScreen({
             <Text style={styles.doseMeta}>
               {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
             </Text>
+            {d.notes ? <Text style={styles.doseNote}>{d.notes}</Text> : null}
           </View>
         );
       }
     }
-    missedNodes.push(
-      <View key="att-miss-cta" style={styles.subPageFooterBtn}>
-        <PrimaryButton
-          tone="outline"
-          label={t(lang, 'openMedicinesTab')}
-          onPress={() => {
-            setSubPage('home');
-            onOpenMedicineSubTab('history');
-            onNavigateTab('medicines');
-          }}
-        />
-      </View>
-    );
     pushAttentionSection(
       'missed',
       t(lang, 'missedDoses'),
@@ -514,18 +521,6 @@ export function DashboardScreen({
         );
       }
     }
-    vaxNodes.push(
-      <View key="att-vax-cta" style={styles.subPageFooterBtn}>
-        <PrimaryButton
-          tone="outline"
-          label={t(lang, 'openChildCareTab')}
-          onPress={() => {
-            setSubPage('home');
-            onNavigateTab('children');
-          }}
-        />
-      </View>
-    );
     pushAttentionSection(
       'vaccines',
       t(lang, 'vaccineDueLabel'),
@@ -552,8 +547,42 @@ export function DashboardScreen({
           stickyHeaderIndices={stickyIndices.length > 0 ? stickyIndices : undefined}
         >
           {nodes}
+          <View style={styles.attentionBottomActions}>
+            <PrimaryButton
+              tone="outline"
+              label={t(lang, 'openMedicinesTab')}
+              onPress={() => {
+                setSubPage('home');
+                onOpenMedicineSubTab('today');
+                onNavigateTab('medicines');
+              }}
+            />
+            <PrimaryButton
+              tone="outline"
+              label={t(lang, 'openChildCareTab')}
+              onPress={() => {
+                setSubPage('home');
+                onNavigateTab('children');
+              }}
+            />
+          </View>
         </ScrollView>
         <HomeCalendarModals cal={cal} />
+        <DoseActionModals
+          lang={lang}
+          skipTarget={skipTarget}
+          snoozeTarget={snoozeTarget}
+          onCloseSkip={() => setSkipTarget(null)}
+          onCloseSnooze={() => setSnoozeTarget(null)}
+          onConfirmSkip={async (dose, reason) => {
+            setSkipTarget(null);
+            if (dose) await handleDoseAction(dose, 'skip', { notes: reason });
+          }}
+          onConfirmSnooze={async (dose, minutes) => {
+            setSnoozeTarget(null);
+            if (dose) await handleDoseAction(dose, 'snooze', { snoozeMinutes: minutes });
+          }}
+        />
       </View>
     );
   }
@@ -839,6 +868,15 @@ const styles = StyleSheet.create({
   doseRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },
   doseTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink },
   doseMeta: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.grey[700], marginTop: 2 },
+  doseNote: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.deepTeal, marginTop: 4 },
+  attentionBottomActions: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    gap: 10,
+    marginTop: 8,
+    marginBottom: 16,
+  },
   doseActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   actBtn: {
     flex: 1,

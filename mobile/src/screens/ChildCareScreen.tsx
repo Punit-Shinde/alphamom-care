@@ -45,25 +45,29 @@ import {
 import { DatePickerField } from '../components/DateTimePickers';
 import { t, translateGenderLabel, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
+import { useSessionState } from '../preferences/tabSessionState';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import { currentMonthFirst, newestFirst, pendingVaccinesFirst } from '../utils/listOrder';
 import { getTodayIstDate } from '../offline/dateUtils';
 
+let sessionChildCache: { children: any[]; vaxByChild: Record<string, any>; growthByChild: Record<string, any> } | null = null;
+
 export function ChildCareScreen({ lang }: { lang: Language }) {
   const { formatDate } = useDateTimePrefs();
-  const [loading, setLoading] = useState(true);
-  const [children, setChildren] = useState<any[]>([]);
-  const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
+  const [selectedChildId, setSelectedChildId] = useSessionState<string | null>('child:selectedId', null);
   const selectedChildIdRef = useRef<string | null>(selectedChildId);
   selectedChildIdRef.current = selectedChildId;
-  const [vaxData, setVaxData] = useState<any>(null);
-  const [growthData, setGrowthData] = useState<any>(null);
-  const [subTab, setSubTab] = useState<'vaccines' | 'growth' | 'appointments'>('vaccines');
-  const [subPage, setSubPage] = useState<
+  const cachedInitId = selectedChildId || sessionChildCache?.children?.[0]?.id || null;
+  const [loading, setLoading] = useState(!sessionChildCache?.children?.length);
+  const [children, setChildren] = useState<any[]>(sessionChildCache?.children ?? []);
+  const [vaxData, setVaxData] = useState<any>(cachedInitId ? (sessionChildCache?.vaxByChild?.[cachedInitId] ?? null) : null);
+  const [growthData, setGrowthData] = useState<any>(cachedInitId ? (sessionChildCache?.growthByChild?.[cachedInitId] ?? null) : null);
+  const [subTab, setSubTab] = useSessionState<'vaccines' | 'growth' | 'appointments'>('child:subTab', 'vaccines');
+  const [subPage, setSubPage] = useSessionState<
     'root' | 'govVaccines' | 'customVaccines' | 'vaxTimeline' | 'growthRecords' | 'devMilestones' | 'appointments'
-  >('root');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'upcoming' | 'due' | 'completed' | 'missed' | 'catchup'>('all');
-  const [growthChartMode, setGrowthChartMode] = useState<'weight' | 'height'>('weight');
+  >('child:subPage', 'root');
+  const [statusFilter, setStatusFilter] = useSessionState<'all' | 'upcoming' | 'due' | 'completed' | 'missed' | 'catchup'>('child:statusFilter', 'all');
+  const [growthChartMode, setGrowthChartMode] = useSessionState<'weight' | 'height'>('child:growthChartMode', 'weight');
   const apptCtrl = useAppointmentsManager({ lang, defaultType: 'Pediatrician', childId: selectedChildId });
 
   useEffect(() => {
@@ -132,6 +136,10 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       ]);
       setVaxData(vRes);
       setGrowthData(gRes);
+      if (sessionChildCache) {
+        sessionChildCache.vaxByChild[cid] = vRes;
+        sessionChildCache.growthByChild[cid] = gRes;
+      }
     } catch {
       // ignore
     }
@@ -142,6 +150,11 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       const res = await apiRequest<{ children: any[] }>('/children');
       const list = res.children || [];
       setChildren(list);
+      sessionChildCache = {
+        children: list,
+        vaxByChild: sessionChildCache?.vaxByChild || {},
+        growthByChild: sessionChildCache?.growthByChild || {},
+      };
       const current = selectedChildIdRef.current;
       const activeId = current && list.some((c) => c.id === current) ? current : list[0]?.id || null;
       if (activeId && activeId !== current) {
@@ -155,7 +168,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     } finally {
       setLoading(false);
     }
-  }, [loadChildDetails]);
+  }, [loadChildDetails, setSelectedChildId]);
 
   useEffect(() => {
     loadChildren();
@@ -495,7 +508,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             onBack={() => setSubPage('root')}
             breadcrumbs={[
               { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-              { label: t(lang, 'govScheduleHeading') },
+              { label: t(lang, 'bcGovVaccines') },
             ]}
             subtitle={t(lang, 'govScheduleShortSub')}
             belowHeader={renderStatusFilterChips()}
@@ -504,7 +517,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             {vaxData?.governmentMetadata ? (
               <InfoNotice
                 text={`${vaxData.governmentMetadata.sourceName} • ${vaxData.governmentMetadata.lastUpdated}`}
-                tone="aqua"
+                tone="info"
               />
             ) : null}
             {govItems.length === 0 ? (
@@ -554,14 +567,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             onBack={() => setSubPage('root')}
             breadcrumbs={[
               { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-              { label: t(lang, 'customScheduleHeading') },
+              { label: t(lang, 'bcCustomVaccines') },
             ]}
             subtitle={t(lang, 'customVaxShortSub')}
             right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} tone="peach" onPress={openNewCustomVaccine} />}
             belowHeader={renderStatusFilterChips()}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
-            <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
+            <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="info" />
             {customItems.length === 0 ? (
               <Card style={{ marginBottom: 0 }}>
                 <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
@@ -644,13 +657,13 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             onBack={() => setSubPage('root')}
             breadcrumbs={[
               { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-              { label: t(lang, 'chronologicalCalendarTitle') },
+              { label: t(lang, 'bcVaccineTimeline') },
             ]}
             subtitle={t(lang, 'timelineShortSub')}
             belowHeader={renderStatusFilterChips()}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
-            <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="peach" />
+            <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="info" />
             {combined.length === 0 ? (
               <Card style={{ marginBottom: 0 }}>
                 <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
@@ -694,13 +707,13 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             onBack={() => setSubPage('root')}
             breadcrumbs={[
               { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-              { label: t(lang, 'growthRecordsTitle') },
+              { label: t(lang, 'bcGrowth') },
             ]}
             subtitle={t(lang, 'growthShortSub')}
             right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={() => setGrowthOpen(true)} />}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
-            <InfoNotice text={t(lang, 'growthDisclaimer')} tone="peach" />
+            <InfoNotice text={t(lang, 'growthDisclaimer')} tone="info" />
             {records.length === 0 ? (
               <Card style={{ marginBottom: 0 }}>
                 <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
@@ -728,7 +741,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
             onBack={() => setSubPage('root')}
             breadcrumbs={[
               { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-              { label: t(lang, 'devMilestonesTitle') },
+              { label: t(lang, 'bcDevMilestones') },
             ]}
             subtitle={t(lang, 'devMilestonesSub')}
           />
@@ -866,7 +879,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           {/* GROWTH TRACKING TAB */}
           {subTab === 'growth' ? (
             <>
-              <InfoNotice text={t(lang, 'growthDisclaimer')} tone="peach" />
+              <InfoNotice text={t(lang, 'growthDisclaimer')} tone="info" />
               <Card>
                 <SectionTitle
                   title={t(lang, 'growthTracking')}
@@ -950,7 +963,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           </View>
         }
       >
-        {childSaveError ? <InfoNotice text={childSaveError} tone="pink" /> : null}
+        {childSaveError ? <InfoNotice text={childSaveError} tone="error" /> : null}
         <AvatarPickerSection
           lang={lang}
           label={t(lang, 'babyPhotoAvatarLabel')}
@@ -1051,7 +1064,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           </View>
         }
       >
-        {vaxSaveError ? <InfoNotice text={vaxSaveError} tone="pink" /> : null}
+        {vaxSaveError ? <InfoNotice text={vaxSaveError} tone="error" /> : null}
         <LabeledInput
           label={t(lang, 'vaccineNameReq')}
           value={vName}

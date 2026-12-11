@@ -226,6 +226,7 @@ export function SubPageHeader({
   subtitle,
   left,
   right,
+  fullWidthAction,
   belowHeader,
 }: {
   breadcrumbs: BreadcrumbItem[];
@@ -234,10 +235,15 @@ export function SubPageHeader({
   subtitle?: string;
   left?: React.ReactNode;
   right?: React.ReactNode;
+  fullWidthAction?: {
+    label: string;
+    onPress: () => void;
+    tone?: 'teal' | 'outline' | 'cancel' | 'danger';
+  };
   belowHeader?: React.ReactNode;
 }) {
   const lang = useLanguage();
-  const hasSecondRow = Boolean(title || subtitle || left || right);
+  const hasSecondRow = Boolean(title || subtitle || left || right || fullWidthAction);
   return (
     <View style={styles.subPageHeaderSurface}>
       <View style={styles.subPageHeaderInner}>
@@ -291,22 +297,33 @@ export function SubPageHeader({
         </View>
 
         {hasSecondRow ? (
-          <View style={styles.subPageTitleRow}>
-            {left}
-            <View style={{ flex: 1, flexShrink: 1 }}>
-              {title ? (
-                <Text style={styles.subPageTitle} numberOfLines={1} ellipsizeMode="tail">
-                  {title}
-                </Text>
-              ) : null}
-              {subtitle ? (
-                <Text style={styles.subPageSubtitle} numberOfLines={1} ellipsizeMode="tail">
-                  {subtitle}
-                </Text>
-              ) : null}
+          fullWidthAction && !title && !subtitle && !left ? (
+            <View style={styles.subPageFullActionRow}>
+              <PrimaryButton
+                label={fullWidthAction.label}
+                tone={fullWidthAction.tone}
+                onPress={fullWidthAction.onPress}
+                style={{ width: '100%' }}
+              />
             </View>
-            {right}
-          </View>
+          ) : (
+            <View style={styles.subPageTitleRow}>
+              {left}
+              <View style={{ flex: 1, flexShrink: 1 }}>
+                {title ? (
+                  <Text style={styles.subPageTitle} numberOfLines={1} ellipsizeMode="tail">
+                    {title}
+                  </Text>
+                ) : null}
+                {subtitle ? (
+                  <Text style={styles.subPageSubtitle} numberOfLines={1} ellipsizeMode="tail">
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              {right}
+            </View>
+          )
         ) : null}
 
         {belowHeader ? <View style={styles.subPageBelowWrap}>{belowHeader}</View> : null}
@@ -1161,17 +1178,19 @@ export function LabeledInput({
 
 export function InfoNotice({
   text,
-  tone = 'aqua',
+  tone = 'info',
 }: {
   text: string;
-  tone?: 'aqua' | 'peach' | 'pink' | 'warning';
+  tone?: 'info' | 'warning' | 'error' | 'success' | 'aqua' | 'peach' | 'pink';
 }) {
+  const semanticTone =
+    tone === 'aqua' ? 'info' : tone === 'peach' ? 'warning' : tone === 'pink' ? 'error' : tone;
   const map = {
-    aqua: { bg: PALETTE.info.lightest, fg: PALETTE.info.darker, icon: 'information-circle-outline' as const },
-    peach: { bg: '#FFF8F2', fg: COLORS.peachDeep, icon: 'sparkles-outline' as const },
-    pink: { bg: PALETTE.error.lightest, fg: PALETTE.error.dark, icon: 'heart-circle-outline' as const },
+    info: { bg: PALETTE.info.lightest, fg: PALETTE.info.darker, icon: 'information-circle-outline' as const },
     warning: { bg: PALETTE.warning.lightest, fg: PALETTE.warning.darker, icon: 'warning-outline' as const },
-  }[tone];
+    error: { bg: PALETTE.error.lightest, fg: PALETTE.error.dark, icon: 'alert-circle-outline' as const },
+    success: { bg: PALETTE.success.lightest, fg: PALETTE.success.darker, icon: 'checkmark-circle-outline' as const },
+  }[semanticTone];
 
   return (
     <Banner
@@ -1915,21 +1934,27 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
+    overflow: 'hidden',
   },
   breadcrumbHit: {
     paddingVertical: 4,
+    flexShrink: 1,
   },
   breadcrumbLink: {
     fontFamily: FONT_FAMILY.semiBold,
     fontSize: 12.5,
     color: COLORS.deepTeal,
+    flexShrink: 1,
   },
   breadcrumbCurrent: {
     fontFamily: FONT_FAMILY.bold,
     fontSize: 12.5,
     color: COLORS.ink,
-    flexShrink: 1,
+    flexShrink: 2,
+  },
+  subPageFullActionRow: {
+    marginTop: 8,
   },
   subPageTitleRow: {
     flexDirection: 'row',

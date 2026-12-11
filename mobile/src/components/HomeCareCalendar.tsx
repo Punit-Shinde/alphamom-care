@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -26,6 +27,7 @@ import {
   SubPageHeader,
 } from './CommonUI';
 import { DatePickerField } from './DateTimePickers';
+import { DoseActionModals } from './DoseActionModals';
 import {
   t,
   translateAppointmentType,
@@ -36,6 +38,8 @@ import {
 import { addDays, diffDays, getTodayIstDate } from '../offline/dateUtils';
 import { generateScheduledOccurrences, type FrequencyType } from '../offline/domainEngines';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
+import { getNotificationPrefs } from '../preferences/notificationPrefs';
+import { useSessionState } from '../preferences/tabSessionState';
 import {
   applyDoseActionToLocalNotification,
   triggerWebOrFallbackToast,
@@ -135,12 +139,14 @@ export function useHomeCareCalendar({
   const mountedRef = useRef(true);
   const today = getTodayIstDate();
 
-  const [calMonth, setCalMonth] = useState(() => {
+  const [calMonth, setCalMonth] = useSessionState<{ year: number; month: number }>('homeCal:month', () => {
     const [year, month] = today.split('-').map(Number);
     return { year, month: month - 1 };
   });
-  const [selectedDate, setSelectedDate] = useState<string>(today);
-  const [activeFilters, setActiveFilters] = useState<LegendFilterKey[]>([]);
+  const [selectedDate, setSelectedDate] = useSessionState<string>('homeCal:selectedDate', today);
+  const [activeFilters, setActiveFilters] = useSessionState<LegendFilterKey[]>('homeCal:filters', []);
+  const [skipTarget, setSkipTarget] = useState<any | null>(null);
+  const [snoozeTarget, setSnoozeTarget] = useState<any | null>(null);
 
   // Domain datasets
   const [fertility, setFertility] = useState<any>(null);
@@ -569,16 +575,28 @@ export function useHomeCareCalendar({
     await onDataChanged();
   };
 
-  const handleDoseAction = async (dose: any, action: 'taken' | 'snooze' | 'skip') => {
+  const handleDoseAction = async (
+    dose: any,
+    action: 'taken' | 'snooze' | 'skip',
+    opts?: { snoozeMinutes?: number; notes?: string }
+  ) => {
     try {
+      const snoozeMins =
+        action === 'snooze'
+          ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes)
+          : 15;
       const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
-        body: { action, snoozeMinutes: 15 },
+        body: {
+          action,
+          snoozeMinutes: snoozeMins,
+          ...(typeof opts?.notes === 'string' && opts.notes.trim() ? { notes: opts.notes.trim() } : {}),
+        },
       });
       if (res.safetyGuidance) {
         triggerWebOrFallbackToast('AlphaMom Care Safety Notice', res.safetyGuidance);
       }
-      await applyDoseActionToLocalNotification(dose, action).catch(() => {});
+      await applyDoseActionToLocalNotification(dose, action, snoozeMins).catch(() => {});
       await loadSelectedDateDoses(selectedDate);
       await onDataChanged();
     } catch (err: any) {
@@ -731,6 +749,7 @@ export function useHomeCareCalendar({
       indicator: React.ReactNode,
       items: React.ReactNode[]
     ) => {
+      if (hasActiveFilter && !activeFilters.includes(key)) return;
       if (items.length === 0) return;
       const isExpanded = expandedLegend === key;
       if (isExpanded) stickyIndices.push(nodes.length);
@@ -944,6 +963,7 @@ export function useHomeCareCalendar({
           <Text style={styles.eventMeta}>
             {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
           </Text>
+          {d.notes ? <Text style={styles.eventMeta}>{d.notes}</Text> : null}
           {selectedDate <= today && (d.status === 'pending' || d.status === 'snoozed') ? (
             <View style={styles.eventActionRow}>
               <TouchableOpacity
@@ -953,15 +973,17 @@ export function useHomeCareCalendar({
               >
                 <Text style={[styles.inlineBtnTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
               </TouchableOpacity>
+              {d.status !== 'snoozed' ? (
+                <TouchableOpacity
+                  onPress={() => setSnoozeTarget(d)}
+                  accessibilityRole="button"
+                  style={[styles.inlineBtn, styles.inlineSecondaryBtn]}
+                >
+                  <Text style={styles.inlineBtnTxt}>{t(lang, 'snooze')}</Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
-                onPress={() => handleDoseAction(d, 'snooze')}
-                accessibilityRole="button"
-                style={[styles.inlineBtn, styles.inlineSecondaryBtn]}
-              >
-                <Text style={styles.inlineBtnTxt}>{t(lang, 'snooze')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => handleDoseAction(d, 'skip')}
+                onPress={() => setSkipTarget(d)}
                 accessibilityRole="button"
                 style={[styles.inlineBtn, styles.inlineCancelBtn]}
               >
@@ -1053,9 +1075,15 @@ export function useHomeCareCalendar({
     setSelectedDate,
     msg,
     activeFilters,
+    setActiveFilters,
     hasActiveFilter,
     toggleLegendFilter,
     clearFilters,
+    skipTarget,
+    setSkipTarget,
+    snoozeTarget,
+    setSnoozeTarget,
+    handleDoseAction,
     showPeriod,
     showOvulation,
     showFertile,
@@ -1129,9 +1157,15 @@ export function HomeCalendarCard({
     setSelectedDate,
     msg,
     activeFilters,
+    setActiveFilters,
     hasActiveFilter,
     toggleLegendFilter,
     clearFilters,
+    skipTarget,
+    setSkipTarget,
+    snoozeTarget,
+    setSnoozeTarget,
+    handleDoseAction,
     showPeriod,
     showOvulation,
     showFertile,
@@ -1231,7 +1265,7 @@ export function HomeCalendarCard({
         </TouchableOpacity>
       </View>
 
-      {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
+      {msg ? <InfoNotice text={msg} tone="success" /> : null}
 
       <View style={styles.calHeaderRow}>
         {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
@@ -1418,17 +1452,26 @@ export function CalendarDaySubPage({
     selectedDate,
     stepSelectedDay,
     jumpToToday,
+    activeFilters,
+    setActiveFilters,
+    hasActiveFilter,
+    clearFilters,
+    selectedDateEventCount,
+    selectedDayCategoryCounts,
     selectedDayTotalAll,
     getDaySubPageContent,
     setLogMenuOpen,
   } = cal;
 
-  const [expandedLegend, setExpandedLegend] = useState<LegendFilterKey | null>(null);
+  const [expandedLegend, setExpandedLegend] = useState<LegendFilterKey | null>(
+    activeFilters.length === 1 ? activeFilters[0] : null
+  );
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
-    setExpandedLegend(null);
-  }, [selectedDate]);
+    setExpandedLegend(activeFilters.length === 1 ? activeFilters[0] : null);
+  }, [selectedDate, activeFilters]);
 
   const handleToggleLegend = (key: LegendFilterKey) => {
     setExpandedLegend((prev) => (prev === key ? null : key));
@@ -1444,6 +1487,76 @@ export function CalendarDaySubPage({
       return '';
     }
   })();
+
+  const filterLegendItems: Array<{
+    key: LegendFilterKey;
+    label: string;
+    indicator: React.ReactNode;
+  }> = [
+    {
+      key: 'period',
+      label: t(lang, 'legendPeriodEst'),
+      indicator: (
+        <View
+          style={[
+            styles.legendSwatch,
+            {
+              backgroundColor: CALENDAR_COLORS.periodBg,
+              borderWidth: 1,
+              borderColor: CALENDAR_COLORS.periodBorder,
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      key: 'fertile',
+      label: t(lang, 'legendFertileEst'),
+      indicator: (
+        <View
+          style={[
+            styles.legendSwatch,
+            {
+              backgroundColor: CALENDAR_COLORS.fertileBg,
+              borderWidth: 1,
+              borderColor: CALENDAR_COLORS.fertileBorder,
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      key: 'ovulation',
+      label: t(lang, 'legendOvulationEst'),
+      indicator: <View style={[styles.legendSwatch, { backgroundColor: CALENDAR_COLORS.ovulationBg }]} />,
+    },
+    {
+      key: 'appointment',
+      label: t(lang, 'legendAppointment'),
+      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} />,
+    },
+    {
+      key: 'vaccination',
+      label: t(lang, 'legendVaccination'),
+      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} />,
+    },
+    {
+      key: 'medicine',
+      label: t(lang, 'legendMedicine'),
+      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} />,
+    },
+    {
+      key: 'milestone',
+      label: t(lang, 'legendMilestone'),
+      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} />,
+    },
+  ];
+
+  const activeFilterSummary = !hasActiveFilter
+    ? t(lang, 'filterAllOption')
+    : activeFilters.length === 1
+      ? filterLegendItems.find((i) => i.key === activeFilters[0])?.label || t(lang, 'calFilterLabel')
+      : `${activeFilters.length} ${t(lang, 'filteredByLabel')}`;
 
   const dayContent = getDaySubPageContent(expandedLegend, handleToggleLegend);
 
@@ -1482,29 +1595,63 @@ export function CalendarDaySubPage({
               </TouchableOpacity>
             </View>
 
-            {selectedDate !== today ? (
+            <View style={styles.subPageRightCluster}>
+              {selectedDate !== today ? (
+                <TouchableOpacity
+                  onPress={jumpToToday}
+                  accessibilityRole="button"
+                  style={styles.jumpTodayBtn}
+                >
+                  <Text style={styles.jumpTodayTxt}>{t(lang, 'todayBtn')}</Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
-                onPress={jumpToToday}
+                onPress={() => setFilterMenuOpen(true)}
                 accessibilityRole="button"
-                style={styles.jumpTodayBtn}
+                accessibilityLabel={t(lang, 'calFilterLabel')}
+                style={[styles.filterDropdownBtn, hasActiveFilter && styles.filterDropdownBtnActive]}
               >
-                <Text style={styles.jumpTodayTxt}>{t(lang, 'todayBtn')}</Text>
+                <Ionicons
+                  name="funnel-outline"
+                  size={13}
+                  color={hasActiveFilter ? '#FFFFFF' : COLORS.deepTeal}
+                />
+                <Text
+                  style={[styles.filterDropdownTxt, hasActiveFilter && styles.filterDropdownTxtActive]}
+                  numberOfLines={1}
+                >
+                  {activeFilterSummary}
+                </Text>
+                <Ionicons
+                  name="chevron-down"
+                  size={13}
+                  color={hasActiveFilter ? '#FFFFFF' : COLORS.deepTeal}
+                />
               </TouchableOpacity>
-            ) : null}
+            </View>
           </View>
         }
       />
 
-      {selectedDayTotalAll === 0 ? (
+      {selectedDateEventCount === 0 ? (
         <View style={styles.subPageEmptyWrap}>
           <Card style={styles.subPageEmptyCard}>
             <EmptyState icon="calendar-outline" title={t(lang, 'noEventsOnDate')} compact />
-            <PrimaryButton
-              label={t(lang, 'logDateBtn')}
-              tone="outline"
-              onPress={() => setLogMenuOpen(true)}
-              style={{ marginTop: 10 }}
-            />
+            {hasActiveFilter && selectedDayTotalAll > 0 ? (
+              <PrimaryButton
+                label={t(lang, 'showAllLabel')}
+                tone="outline"
+                onPress={clearFilters}
+                style={{ marginTop: 10 }}
+              />
+            ) : (
+              <PrimaryButton
+                label={t(lang, 'logDateBtn')}
+                tone="outline"
+                onPress={() => setLogMenuOpen(true)}
+                style={{ marginTop: 10 }}
+              />
+            )}
           </Card>
         </View>
       ) : (
@@ -1519,6 +1666,71 @@ export function CalendarDaySubPage({
           {dayContent.nodes}
         </ScrollView>
       )}
+
+      {/* Legend Filter Dropdown Modal */}
+      <Modal
+        visible={filterMenuOpen}
+        animationType="none"
+        transparent
+        statusBarTranslucent
+        onRequestClose={() => setFilterMenuOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setFilterMenuOpen(false)}
+          style={styles.filterOverlay}
+        >
+          <View style={styles.filterModalCard} onStartShouldSetResponder={() => true}>
+            <View style={styles.filterModalHeader}>
+              <DialogHeader title={t(lang, 'calFilterLabel')} subtitle={formatDate(selectedDate)} />
+            </View>
+            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={() => {
+                  clearFilters();
+                  setFilterMenuOpen(false);
+                }}
+                style={[styles.filterOptionRow, !hasActiveFilter && styles.filterOptionRowActive]}
+              >
+                <Ionicons name="apps-outline" size={16} color={COLORS.deepTeal} />
+                <Text style={[styles.filterOptionTxt, !hasActiveFilter && styles.filterOptionTxtActive]}>
+                  {t(lang, 'filterAllOption')}
+                </Text>
+                <View style={styles.filterOptionBadge}>
+                  <Text style={styles.filterOptionBadgeTxt}>{selectedDayTotalAll}</Text>
+                </View>
+                {!hasActiveFilter ? <Ionicons name="checkmark" size={16} color={COLORS.deepTeal} /> : null}
+              </TouchableOpacity>
+              {filterLegendItems.map((item) => {
+                const isSelected = activeFilters.includes(item.key);
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    activeOpacity={0.78}
+                    onPress={() => {
+                      setActiveFilters([item.key]);
+                      setFilterMenuOpen(false);
+                    }}
+                    style={[styles.filterOptionRow, isSelected && styles.filterOptionRowActive]}
+                  >
+                    {item.indicator}
+                    <Text style={[styles.filterOptionTxt, isSelected && styles.filterOptionTxtActive]}>
+                      {item.label}
+                    </Text>
+                    <View style={styles.filterOptionBadge}>
+                      <Text style={styles.filterOptionBadgeTxt}>
+                        {selectedDayCategoryCounts[item.key]}
+                      </Text>
+                    </View>
+                    {isSelected ? <Ionicons name="checkmark" size={16} color={COLORS.deepTeal} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -1638,7 +1850,7 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
           </>
         }
       >
-        {modalError ? <InfoNotice text={modalError} tone="pink" /> : null}
+        {modalError ? <InfoNotice text={modalError} tone="error" /> : null}
         <DatePickerField
           label={t(lang, 'periodStartDateReq')}
           value={periodStart}
@@ -1707,6 +1919,22 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteApptId(null)}
         onConfirm={confirmDeleteAppt}
+      />
+
+      <DoseActionModals
+        lang={lang}
+        skipTarget={cal.skipTarget}
+        snoozeTarget={cal.snoozeTarget}
+        onCloseSkip={() => cal.setSkipTarget(null)}
+        onCloseSnooze={() => cal.setSnoozeTarget(null)}
+        onConfirmSkip={(dose, reason) => {
+          cal.setSkipTarget(null);
+          void cal.handleDoseAction(dose, 'skip', { notes: reason });
+        }}
+        onConfirmSnooze={(dose, minutes) => {
+          cal.setSnoozeTarget(null);
+          void cal.handleDoseAction(dose, 'snooze', { snoozeMinutes: minutes });
+        }}
       />
     </>
   );
@@ -2025,4 +2253,89 @@ const styles = StyleSheet.create({
   modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 8 },
   modalDeleteLink: { marginTop: 14, alignItems: 'center', paddingVertical: 6 },
   modalDeleteTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.danger },
+  subPageRightCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  filterDropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    minHeight: 32,
+    maxWidth: 142,
+    borderRadius: RADII.sm,
+    borderWidth: 1.5,
+    borderColor: COLORS.aquaBorder,
+    backgroundColor: COLORS.softAqua,
+  },
+  filterDropdownBtnActive: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
+  },
+  filterDropdownTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12,
+    color: COLORS.deepTeal,
+    flexShrink: 1,
+  },
+  filterDropdownTxtActive: {
+    color: '#FFFFFF',
+  },
+  filterOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(20,26,33,0.45)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  filterModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.lg,
+    padding: 16,
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+  },
+  filterModalHeader: {
+    paddingBottom: 10,
+    marginBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
+  },
+  filterOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: RADII.sm,
+    marginBottom: 4,
+  },
+  filterOptionRowActive: {
+    backgroundColor: COLORS.softAqua,
+  },
+  filterOptionTxt: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 13.5,
+    color: COLORS.ink,
+  },
+  filterOptionTxtActive: {
+    fontFamily: FONT_FAMILY.bold,
+    color: COLORS.deepTeal,
+  },
+  filterOptionBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: RADII.pill,
+    backgroundColor: PALETTE.grey[100],
+  },
+  filterOptionBadgeTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 11,
+    color: PALETTE.grey[700],
+  },
 });

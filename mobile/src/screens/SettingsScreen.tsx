@@ -54,6 +54,7 @@ import {
   type NotificationPrefs,
   type SnoozeMinutesPref,
 } from '../preferences/notificationPrefs';
+import { clearTabSessionState } from '../preferences/tabSessionState';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import { PHARMACY_INFO } from '../constants/pharmacy';
 import { PharmacyContactScreen } from './PharmacyContactScreen';
@@ -371,6 +372,7 @@ export function SettingsScreen({
     }
     await cancelAllScheduledMedicineNotifications().catch(() => {});
     await clearAuthToken();
+    clearTabSessionState();
     onLoggedOut();
   };
 
@@ -384,6 +386,7 @@ export function SettingsScreen({
     setDeleteAccOpen(false);
     await cancelAllScheduledMedicineNotifications().catch(() => {});
     await clearAuthToken();
+    clearTabSessionState();
     onLoggedOut();
   };
 
@@ -399,7 +402,7 @@ export function SettingsScreen({
 
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {statusMsg ? <InfoNotice text={statusMsg} tone="aqua" /> : null}
+      {statusMsg ? <InfoNotice text={statusMsg} tone="success" /> : null}
 
       {/* 1. ACCOUNT & PREFERENCES CARD */}
       <Card>
@@ -735,7 +738,7 @@ export function SettingsScreen({
             <DialogHeader title={t(lang, 'exportBackupModalTitle')} subtitle={t(lang, 'privacyShortSub')} />
             {backupModalMsg ? (
               <View style={{ marginTop: 8 }}>
-                <InfoNotice text={backupModalMsg} tone="aqua" />
+                <InfoNotice text={backupModalMsg} tone="success" />
               </View>
             ) : null}
           </>
@@ -804,7 +807,7 @@ export function SettingsScreen({
           </View>
         }
       >
-        {restoreError ? <InfoNotice text={restoreError} tone="pink" /> : null}
+        {restoreError ? <InfoNotice text={restoreError} tone="error" /> : null}
         <PrimaryButton
           label={restoreFileLabel ? `${restoreFileLabel}` : t(lang, 'chooseJsonFileBtn')}
           tone="outline"

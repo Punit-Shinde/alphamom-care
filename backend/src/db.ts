@@ -165,6 +165,7 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       doctor_name TEXT NOT NULL DEFAULT '',
       notes_encrypted TEXT,
       status TEXT NOT NULL DEFAULT 'active',
+      status_reason TEXT NOT NULL DEFAULT '',
       journey_context TEXT NOT NULL DEFAULT 'general',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -317,6 +318,7 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
 
   try { db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE children ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE medicines ADD COLUMN status_reason TEXT NOT NULL DEFAULT ''"); } catch {}
 
   return db;
 }

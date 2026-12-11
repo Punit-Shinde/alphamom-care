@@ -230,8 +230,13 @@ export function createMedicineRouter(db: DatabaseSync) {
     const med = db.prepare('SELECT * FROM medicines WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!);
     if (!med) return res.status(404).json({ error: 'Medicine not found' });
 
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
     const now = new Date().toISOString();
-    db.prepare(`UPDATE medicines SET status = 'paused', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
+    db.prepare(`UPDATE medicines SET status = 'paused', status_reason = ?, updated_at = ? WHERE id = ?`).run(
+      reason,
+      now,
+      String(req.params.id)
+    );
     syncMedicineDoses(db, String(req.params.id));
 
     const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
@@ -242,8 +247,13 @@ export function createMedicineRouter(db: DatabaseSync) {
     const med = db.prepare('SELECT * FROM medicines WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
     if (!med) return res.status(404).json({ error: 'Medicine not found' });
 
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
     const now = new Date().toISOString();
-    db.prepare(`UPDATE medicines SET status = 'active', updated_at = ? WHERE id = ?`).run(now, String(req.params.id));
+    db.prepare(`UPDATE medicines SET status = 'active', status_reason = ?, updated_at = ? WHERE id = ?`).run(
+      reason,
+      now,
+      String(req.params.id)
+    );
     syncMedicineDoses(db, String(req.params.id));
 
     const updated = db.prepare('SELECT * FROM medicines WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
@@ -284,6 +294,7 @@ export function createMedicineRouter(db: DatabaseSync) {
          FROM medicine_doses d
          JOIN medicines m ON m.id = d.medicine_id
          WHERE d.user_id = ? AND d.scheduled_date = ?
+           AND (m.status = 'active' OR d.status IN ('taken', 'skipped', 'missed'))
          ORDER BY d.scheduled_time ASC`
       )
       .all(req.userId!, targetDate) as Array<Record<string, unknown>>;
@@ -585,6 +596,7 @@ function formatMedicineRow(row: Record<string, unknown>) {
     doctorName: String(row.doctor_name || ''),
     notes: decryptText(row.notes_encrypted as string | null) || '',
     status: String(row.status),
+    statusReason: String(row.status_reason || ''),
     journeyContext: String(row.journey_context || 'general'),
     createdAt: row.created_at,
     updatedAt: row.updated_at,

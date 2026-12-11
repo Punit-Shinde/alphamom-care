@@ -191,7 +191,7 @@ export function AuthScreen({
             subtitle={mode === 'login' ? t(lang, 'loginSubtitle') : t(lang, 'registerSubtitle')}
           />
 
-          {error ? <InfoNotice text={error} tone="pink" /> : null}
+          {error ? <InfoNotice text={error} tone="error" /> : null}
 
           <LabeledInput
             label={t(lang, 'mobileNumber')}
@@ -219,7 +219,7 @@ export function AuthScreen({
           ) : (
             <View style={{ marginTop: 6 }}>
               {devOtp ? (
-                <InfoNotice text={`${t(lang, 'devOtpNotice')} ${devOtp}`} tone="aqua" />
+                <InfoNotice text={`${t(lang, 'devOtpNotice')} ${devOtp}`} tone="info" />
               ) : null}
               <LabeledInput
                 label={t(lang, 'enterOtp')}

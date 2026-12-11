@@ -153,6 +153,7 @@ export function createDashboardRouter(db: DatabaseSync) {
       scheduledDate: String(d.scheduled_date),
       scheduledTime: String(d.scheduled_time),
       status: String(d.status),
+      notes: String(d.notes || ''),
     });
 
     return res.json({

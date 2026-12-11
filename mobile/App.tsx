@@ -55,6 +55,7 @@ import { PharmacyContactScreen } from './src/screens/PharmacyContactScreen';
 import { PHARMACY_INFO } from './src/constants/pharmacy';
 import { PregnancyIvfScreen } from './src/screens/PregnancyIvfScreen';
 import { getNotificationPrefs } from './src/preferences/notificationPrefs';
+import { clearTabSessionState } from './src/preferences/tabSessionState';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   initializeNotifications,
@@ -255,6 +256,7 @@ function MainAppShell({
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
   const [homeResetKey, setHomeResetKey] = useState(0);
   const [medResetKey, setMedResetKey] = useState(0);
+  const [medShortcutSeq, setMedShortcutSeq] = useState(0);
   const drawerWidth = Dimensions.get('window').width;
   const slideAnim = useRef(new Animated.Value(drawerWidth)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -324,8 +326,8 @@ function MainAppShell({
     { key: 'home', icon: 'home-outline', activeIcon: 'home', labelKey: 'tab_home' },
     { key: 'fertility', icon: 'flower-outline', activeIcon: 'flower', labelKey: 'tab_fertility' },
     { key: 'pregnancy', icon: 'heart-outline', activeIcon: 'heart', labelKey: 'tab_pregnancy' },
-    { key: 'medicines', icon: 'medkit-outline', activeIcon: 'medkit', labelKey: 'tab_medicines' },
     { key: 'children', icon: 'happy-outline', activeIcon: 'happy', labelKey: 'nav_children' },
+    { key: 'medicines', icon: 'medkit-outline', activeIcon: 'medkit', labelKey: 'tab_medicines' },
   ];
 
   const accountActive = !pharmacyOpen && activeTab === 'settings';
@@ -414,7 +416,13 @@ function MainAppShell({
         {pharmacyOpen ? (
           <PharmacyContactScreen
             lang={lang}
-            parentBreadcrumb={activeTab === 'settings' ? t(lang, 'tab_settings') : t(lang, 'tab_home')}
+            parentBreadcrumb={
+              activeTab === 'settings'
+                ? t(lang, 'tab_settings')
+                : activeTab === 'medicines'
+                  ? t(lang, 'bcMedicines')
+                  : t(lang, 'tab_home')
+            }
             onBack={() => setPharmacyOpen(false)}
           />
         ) : activeTab === 'home' ? (
@@ -429,6 +437,7 @@ function MainAppShell({
             onOpenMedicineSubTab={(sub) => {
               setPharmacyOpen(false);
               setMedSubTab(sub);
+              setMedShortcutSeq((s) => s + 1);
             }}
             onOpenPharmacy={() => setPharmacyOpen(true)}
             onJourneySynced={(journey) => {
@@ -445,6 +454,7 @@ function MainAppShell({
           <MedicineScreen
             lang={lang}
             initialSubTab={medSubTab}
+            medShortcutSeq={medShortcutSeq}
             medResetKey={medResetKey}
             activeJourney={user?.activeJourney}
             onOpenPharmacy={() => setPharmacyOpen(true)}
@@ -459,6 +469,7 @@ function MainAppShell({
             onUserUpdated={setUser}
             onLoggedOut={() => {
               setPharmacyOpen(false);
+              clearTabSessionState();
               setUser(null);
             }}
             onOpenPharmacy={() => setPharmacyOpen(true)}
@@ -479,10 +490,10 @@ function MainAppShell({
                 key={item.key}
                 onPress={() => {
                   setPharmacyOpen(false);
-                  if (item.key === 'home') {
+                  if (item.key === 'home' && activeTab === 'home') {
                     setHomeResetKey((k) => k + 1);
                   }
-                  if (item.key === 'medicines') {
+                  if (item.key === 'medicines' && activeTab === 'medicines') {
                     setMedSubTab('today');
                     setMedResetKey((k) => k + 1);
                   }

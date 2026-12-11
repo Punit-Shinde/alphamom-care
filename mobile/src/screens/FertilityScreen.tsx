@@ -36,6 +36,7 @@ import { DatePickerField } from '../components/DateTimePickers';
 import { t, type Language } from '../i18n/translations';
 import { getTodayIstDate } from '../offline/dateUtils';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
+import { useSessionState } from '../preferences/tabSessionState';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
 type DraftCycle = { startDate: string; endDate: string };
@@ -54,7 +55,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [fertility, setFertility] = useState<any>(sessionFertilityCache?.fertility ?? null);
   const [medicines, setMedicines] = useState<any[]>(sessionFertilityCache?.medicines ?? []);
-  const [subPage, setSubPage] = useState<'root' | 'periodHistory' | 'medicines'>('root');
+  const [subPage, setSubPage] = useSessionState<'root' | 'periodHistory' | 'medicines'>('fertility:subPage', 'root');
+  const [overviewExplain, setOverviewExplain] = useState<'avgCycle' | 'entries' | 'pattern' | null>(null);
 
   useEffect(() => {
     if (subPage === 'root') return;
@@ -370,22 +372,20 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           <SubPageHeader
             onBack={() => setSubPage('root')}
             breadcrumbs={[
-              { label: t(lang, 'tab_fertility'), onPress: () => setSubPage('root') },
+              { label: t(lang, 'tab_period'), onPress: () => setSubPage('root') },
               { label: t(lang, 'periodHistoryTitle') },
             ]}
-            right={
-              <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
-                onPress={() => openAddPeriodModal()}
-              />
-            }
+            fullWidthAction={{
+              label: `+ ${t(lang, 'logPeriod')}`,
+              onPress: () => openAddPeriodModal(),
+            }}
           />
           <ScrollView
             style={{ flex: 1 }}
             contentContainerStyle={styles.subPageScrollBody}
             showsVerticalScrollIndicator={false}
           >
-            <InfoNotice text={t(lang, 'careCalendarSub')} tone="aqua" />
+            <InfoNotice text={t(lang, 'careCalendarSub')} tone="info" />
             {periodHistory.length === 0 ? (
               <Card style={{ marginBottom: 0 }}>
                 <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
@@ -411,10 +411,10 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         </View>
       ) : subPage === 'medicines' ? (
         <JourneyMedicinesSubPage
-          title={`${t(lang, 'sub_fertility')} • ${t(lang, 'mod_medicines')}`}
+          title={t(lang, 'bcMedicines')}
           medicines={medicines}
           contexts={['pre_pregnancy']}
-          parentBreadcrumb={t(lang, 'tab_fertility')}
+          parentBreadcrumb={t(lang, 'tab_period')}
           onBack={() => setSubPage('root')}
         />
       ) : (
@@ -425,8 +425,8 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           <PrimaryButton label={t(lang, 'retry')} onPress={() => void loadAll(true)} />
         </Card>
       ) : null}
-      {msg ? <InfoNotice text={msg} tone="aqua" /> : null}
-      {errorMsg ? <InfoNotice text={errorMsg} tone="pink" /> : null}
+      {msg ? <InfoNotice text={msg} tone="success" /> : null}
+      {errorMsg ? <InfoNotice text={errorMsg} tone="error" /> : null}
 
       {!hasPeriods ? (
         /* INITIAL SETUP VIEW: Shown when zero period entries exist yet */
@@ -448,7 +448,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               title={t(lang, 'logLast5Cycles')}
               subtitle={t(lang, 'selectStartEndDates')}
             />
-            <InfoNotice text={t(lang, 'logRecentPeriodsSub')} tone="aqua" />
+            <InfoNotice text={t(lang, 'logRecentPeriodsSub')} tone="info" />
 
             {draftCycles.map((cycle, index) => (
               <View key={index} style={styles.draftCycleBox}>
@@ -502,7 +502,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
 
             <InfoNotice
               text={t(lang, 'after2CyclesNote')}
-              tone="aqua"
+              tone="info"
             />
             <SelectDropdown
               label={t(lang, 'irregularPeriod')}
@@ -552,28 +552,43 @@ export function FertilityScreen({ lang }: { lang: Language }) {
               }
             />
             <View style={styles.overviewGrid}>
-              <View style={[styles.overviewBox, { backgroundColor: '#FEF4F6' }]}>
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={() => setOverviewExplain('avgCycle')}
+                accessibilityRole="button"
+                style={[styles.overviewBox, { backgroundColor: '#FEF4F6' }]}
+              >
                 <Ionicons name="water" size={18} color={COLORS.pinkDeep} />
                 <Text style={styles.overviewVal}>{fertility?.profile?.avgCycleLength || 28} {t(lang, 'daysShort')}</Text>
                 <Text style={styles.overviewLbl}>{t(lang, 'avgCycleShort')}</Text>
-              </View>
-              <View style={[styles.overviewBox, { backgroundColor: COLORS.softAqua }]}>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={() => setOverviewExplain('entries')}
+                accessibilityRole="button"
+                style={[styles.overviewBox, { backgroundColor: COLORS.softAqua }]}
+              >
                 <Ionicons name="calendar-outline" size={18} color={COLORS.deepTeal} />
                 <Text style={styles.overviewVal}>{periodHistory.length} {t(lang, 'loggedWord')}</Text>
                 <Text style={styles.overviewLbl}>{t(lang, 'loggedShort')}</Text>
-              </View>
-              <View style={[styles.overviewBox, { backgroundColor: PALETTE.success.lightest }]}>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={() => setOverviewExplain('pattern')}
+                accessibilityRole="button"
+                style={[styles.overviewBox, { backgroundColor: PALETTE.success.lightest }]}
+              >
                 <Ionicons name="repeat" size={18} color={PALETTE.success.dark} />
                 <Text style={styles.overviewVal}>{irregular ? t(lang, 'irregularShort') : t(lang, 'regularShort')}</Text>
                 <Text style={styles.overviewLbl}>{t(lang, 'cyclePatternShort')}</Text>
-              </View>
+              </TouchableOpacity>
             </View>
 
             {showSettings ? (
               <View style={styles.settingsBox}>
                 <InfoNotice
                   text={t(lang, 'after2CyclesNote')}
-                  tone="aqua"
+                  tone="info"
                 />
                 <SelectDropdown
                   label={t(lang, 'irregularPeriod')}
@@ -596,7 +611,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
                 subtitle={t(lang, 'fertilityWindowSub')}
                 right={<PillBadge label={t(lang, 'estimatesOnlyLabel')} tone="pink" />}
               />
-              <InfoNotice text={t(lang, 'estimatesNotMedical')} tone="pink" />
+              <InfoNotice text={t(lang, 'estimatesNotMedical')} tone="info" />
               <View style={styles.windowGrid}>
                 <View style={[styles.windowTile, { backgroundColor: COLORS.lavender }]}>
                   <Ionicons name="flower-outline" size={18} color={COLORS.lavenderDeep} />
@@ -669,7 +684,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           </>
         }
       >
-        {modalError ? <InfoNotice text={modalError} tone="pink" /> : null}
+        {modalError ? <InfoNotice text={modalError} tone="error" /> : null}
         <DatePickerField
           label={t(lang, 'periodStartDateReq')}
           value={periodStart}
@@ -717,6 +732,87 @@ export function FertilityScreen({ lang }: { lang: Language }) {
         onCancel={() => setDeleteTargetId(null)}
         onConfirm={executeDeletePeriod}
       />
+
+      {/* CYCLE OVERVIEW METRIC EXPLANATION MODAL */}
+      <FormModal
+        visible={Boolean(overviewExplain)}
+        onRequestClose={() => setOverviewExplain(null)}
+        header={
+          <DialogHeader
+            title={
+              overviewExplain === 'avgCycle'
+                ? t(lang, 'avgCycleShort')
+                : overviewExplain === 'entries'
+                  ? t(lang, 'loggedShort')
+                  : t(lang, 'cyclePatternShort')
+            }
+            subtitle={t(lang, 'whatThisMeansTitle')}
+          />
+        }
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {overviewExplain === 'entries' ? (
+              <PrimaryButton
+                label={t(lang, 'periodHistoryTitle')}
+                tone="outline"
+                onPress={() => {
+                  setOverviewExplain(null);
+                  setSubPage('periodHistory');
+                }}
+                style={{ flex: 1 }}
+              />
+            ) : (
+              <PrimaryButton
+                label={t(lang, 'editPattern')}
+                tone="outline"
+                onPress={() => {
+                  setOverviewExplain(null);
+                  setShowSettings(true);
+                }}
+                style={{ flex: 1 }}
+              />
+            )}
+            <PrimaryButton label={t(lang, 'close')} tone="cancel" onPress={() => setOverviewExplain(null)} style={{ flex: 1 }} />
+          </View>
+        }
+      >
+        {overviewExplain === 'avgCycle' ? (
+          <View style={styles.explainBox}>
+            <Text style={styles.bold}>
+              {fertility?.profile?.avgCycleLength || 28} {t(lang, 'daysShort')}
+            </Text>
+            <Text style={styles.explainBody}>
+              Average cycle length measures the number of days from the start of one period (Day 1) to the day before your next period begins. Most typical cycles fall between 21 and 35 days (default 28 days until 2+ cycles are logged).
+            </Text>
+            <Text style={styles.explainBody}>
+              AlphaMom Care uses your average cycle length to estimate your upcoming period start date, fertile window, and ovulation day.
+            </Text>
+          </View>
+        ) : null}
+        {overviewExplain === 'entries' ? (
+          <View style={styles.explainBox}>
+            <Text style={styles.bold}>
+              {periodHistory.length} {t(lang, 'loggedWord')}
+            </Text>
+            <Text style={styles.explainBody}>
+              This counts the total period cycles you have saved in the tracker. Logging at least 2 or more full cycles helps compute your true personal cycle length instead of relying solely on the 28-day default.
+            </Text>
+            <Text style={styles.explainBody}>
+              Tap any entry in Logged Period History to update dates or notes as your cycle changes.
+            </Text>
+          </View>
+        ) : null}
+        {overviewExplain === 'pattern' ? (
+          <View style={styles.explainBox}>
+            <Text style={styles.bold}>
+              {irregular ? t(lang, 'irregularCyclesLabel') : t(lang, 'regularCycles')}
+            </Text>
+            <Text style={styles.explainBody}>
+              Regular cycles follow a consistent length each month, making estimated ovulation and fertile windows steadier. Irregular cycles vary noticeably from month to month (common with PCOS, stress, or postpartum recovery), so calendar estimates should be treated as broad guides only and confirmed with your doctor.
+            </Text>
+          </View>
+        ) : null}
+      </FormModal>
     </>
   );
 }
@@ -823,5 +919,15 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.bold,
     fontSize: 12.5,
     color: COLORS.danger,
+  },
+  explainBox: {
+    gap: 10,
+    paddingBottom: 6,
+  },
+  explainBody: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: PALETTE.grey[700],
   },
 });

@@ -1,0 +1,333 @@
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ConfirmDialog, DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from './CommonUI';
+import { t, type Language } from '../i18n/translations';
+import { getNotificationPrefs } from '../preferences/notificationPrefs';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import type { TimeOfDaySlot } from '../utils/listOrder';
+
+export const SNOOZE_CHOICES = [5, 10, 15, 20, 25, 30] as const;
+
+const SKIP_PRESET_KEYS = [
+  'skipReason_sideEffects',
+  'skipReason_doctorAdvised',
+  'skipReason_outOfStock',
+  'skipReason_forgot',
+  'skipReason_other',
+] as const;
+
+export function TimeOfDayHeader({
+  slot,
+  lang,
+  count,
+}: {
+  slot: TimeOfDaySlot;
+  lang: Language;
+  count: number;
+}) {
+  const cfg: Record<
+    TimeOfDaySlot,
+    { labelKey: 'slotMorning' | 'slotAfternoon' | 'slotEvening' | 'slotNight'; icon: keyof typeof Ionicons.glyphMap; color: string }
+  > = {
+    morning: { labelKey: 'slotMorning', icon: 'sunny-outline', color: '#D97706' },
+    afternoon: { labelKey: 'slotAfternoon', icon: 'partly-sunny-outline', color: '#0E7490' },
+    evening: { labelKey: 'slotEvening', icon: 'cloudy-night-outline', color: COLORS.pinkDeep },
+    night: { labelKey: 'slotNight', icon: 'moon-outline', color: '#4F46E5' },
+  };
+  const meta = cfg[slot];
+  return (
+    <View style={styles.slotHeaderRow}>
+      <Ionicons name={meta.icon} size={15} color={meta.color} />
+      <Text style={styles.slotHeaderTxt}>{t(lang, meta.labelKey)}</Text>
+      <View style={styles.slotCountBadge}>
+        <Text style={styles.slotCountTxt}>{count}</Text>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Shared modal pair triggered when tapping "Skip" or "Snooze" on any dose card.
+ */
+export function DoseActionModals({
+  lang,
+  skipTarget,
+  missedTarget,
+  snoozeTarget,
+  lateTakenTarget,
+  onCloseSkip,
+  onCloseMissed,
+  onCloseSnooze,
+  onCloseLateTaken,
+  onConfirmSkip,
+  onConfirmMissed,
+  onConfirmSnooze,
+  onConfirmLateTaken,
+}: {
+  lang: Language;
+  skipTarget: any | null;
+  missedTarget?: any | null;
+  snoozeTarget: any | null;
+  lateTakenTarget?: any | null;
+  onCloseSkip: () => void;
+  onCloseMissed?: () => void;
+  onCloseSnooze: () => void;
+  onCloseLateTaken?: () => void;
+  onConfirmSkip: (dose: any, reason: string) => void | Promise<void>;
+  onConfirmMissed?: (dose: any, reason: string) => void | Promise<void>;
+  onConfirmSnooze: (dose: any, minutes: number) => void | Promise<void>;
+  onConfirmLateTaken?: (dose: any) => void | Promise<void>;
+}) {
+  const [selectedPreset, setSelectedPreset] = useState<string>('');
+  const [customReason, setCustomReason] = useState<string>('');
+  const [snoozeMinutes, setSnoozeMinutes] = useState<number>(15);
+
+  const reasonMode: 'skip' | 'missed' | null = skipTarget ? 'skip' : missedTarget ? 'missed' : null;
+  const reasonTarget = skipTarget || missedTarget || null;
+
+  useEffect(() => {
+    if (reasonTarget) {
+      setSelectedPreset('');
+      setCustomReason('');
+    }
+  }, [reasonTarget]);
+
+  useEffect(() => {
+    if (snoozeTarget) {
+      getNotificationPrefs()
+        .then((p) => setSnoozeMinutes(p.snoozeMinutes || 15))
+        .catch(() => setSnoozeMinutes(15));
+    }
+  }, [snoozeTarget]);
+
+  const handleCloseReason = () => {
+    if (reasonMode === 'missed') onCloseMissed?.();
+    else onCloseSkip();
+  };
+
+  const handleConfirmReason = () => {
+    if (!reasonTarget || !reasonMode) return;
+    const parts = [selectedPreset, customReason.trim()].filter(Boolean);
+    const note = parts.join(' — ');
+    if (reasonMode === 'missed') {
+      onConfirmMissed?.(reasonTarget, note);
+    } else {
+      onConfirmSkip(reasonTarget, note);
+    }
+  };
+
+  return (
+    <>
+      <FormModal
+        visible={Boolean(reasonTarget)}
+        onRequestClose={handleCloseReason}
+        header={
+          <DialogHeader
+            title={t(lang, reasonMode === 'missed' ? 'missedReasonTitle' : 'skipReasonTitle')}
+            subtitle={
+              reasonTarget?.medicineName
+                ? `${reasonTarget.medicineName} • ${t(lang, reasonMode === 'missed' ? 'missedReasonSub' : 'skipReasonSub')}`
+                : t(lang, reasonMode === 'missed' ? 'missedReasonSub' : 'skipReasonSub')
+            }
+          />
+        }
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={handleCloseReason} style={{ flex: 1 }} />
+            <PrimaryButton
+              label={t(lang, reasonMode === 'missed' ? 'missedConfirmBtn' : 'skipConfirmBtn')}
+              tone="danger"
+              onPress={handleConfirmReason}
+              style={{ flex: 1 }}
+            />
+          </View>
+        }
+      >
+        <View style={styles.chipGrid}>
+          {SKIP_PRESET_KEYS.map((key) => {
+            const label = t(lang, key);
+            const active = selectedPreset === label;
+            return (
+              <TouchableOpacity
+                key={key}
+                activeOpacity={0.78}
+                onPress={() => setSelectedPreset((prev) => (prev === label ? '' : label))}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.choiceChip, active && styles.choiceChipActive]}
+              >
+                <Text style={[styles.choiceChipTxt, active && styles.choiceChipTxtActive]}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <LabeledInput
+          label={t(lang, 'skipReasonLabel')}
+          value={customReason}
+          onChangeText={setCustomReason}
+          placeholder={t(lang, 'skipReasonPlaceholder')}
+          multiline
+        />
+      </FormModal>
+
+      <FormModal
+        visible={Boolean(snoozeTarget)}
+        onRequestClose={onCloseSnooze}
+        header={
+          <DialogHeader
+            title={t(lang, 'snoozeTitle')}
+            subtitle={snoozeTarget?.medicineName ? `${snoozeTarget.medicineName} • ${t(lang, 'snoozeSub')}` : t(lang, 'snoozeSub')}
+          />
+        }
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={onCloseSnooze} style={{ flex: 1 }} />
+            <PrimaryButton
+              label={`${t(lang, 'snoozeConfirmBtn')} (${snoozeMinutes} min)`}
+              onPress={() => {
+                if (snoozeTarget) onConfirmSnooze(snoozeTarget, snoozeMinutes);
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        }
+      >
+        <View style={styles.snoozeGrid}>
+          {SNOOZE_CHOICES.map((mins) => {
+            const active = snoozeMinutes === mins;
+            return (
+              <TouchableOpacity
+                key={mins}
+                activeOpacity={0.78}
+                onPress={() => setSnoozeMinutes(mins)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.snoozeTile, active && styles.snoozeTileActive]}
+              >
+                <Ionicons name="time-outline" size={16} color={active ? '#FFFFFF' : COLORS.deepTeal} />
+                <Text style={[styles.snoozeTileTxt, active && styles.snoozeTileTxtActive]}>{mins} min</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </FormModal>
+
+      <FormModal
+        visible={Boolean(lateTakenTarget)}
+        onRequestClose={() => onCloseLateTaken?.()}
+        header={
+          <DialogHeader
+            title={t(lang, 'lateTakenTitle')}
+            subtitle={lateTakenTarget?.medicineName || undefined}
+          />
+        }
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => onCloseLateTaken?.()} style={{ flex: 1 }} />
+            <PrimaryButton
+              label={t(lang, 'lateTakenConfirm')}
+              onPress={() => {
+                if (lateTakenTarget) onConfirmLateTaken?.(lateTakenTarget);
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        }
+      >
+        <InfoNotice text={t(lang, 'lateTakenMsg')} tone="warning" />
+      </FormModal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  slotHeaderRow: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  slotHeaderTxt: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.extraBold,
+    fontSize: 13,
+    color: COLORS.ink,
+  },
+  slotCountBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+  },
+  slotCountTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 11,
+    color: COLORS.deepTeal,
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 14,
+  },
+  choiceChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADII.pill,
+    backgroundColor: PALETTE.grey[100],
+    borderWidth: 1,
+    borderColor: PALETTE.grey[300],
+  },
+  choiceChipActive: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
+  },
+  choiceChipTxt: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 12.5,
+    color: PALETTE.grey[700],
+  },
+  choiceChipTxtActive: {
+    color: '#FFFFFF',
+    fontFamily: FONT_FAMILY.bold,
+  },
+  snoozeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 8,
+  },
+  snoozeTile: {
+    width: '31%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 1.5,
+    borderColor: COLORS.aquaBorder,
+  },
+  snoozeTileActive: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
+  },
+  snoozeTileTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 13.5,
+    color: COLORS.deepTeal,
+  },
+  snoozeTileTxtActive: {
+    color: '#FFFFFF',
+  },
+});

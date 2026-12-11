@@ -910,6 +910,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       doctorName: String(body.doctorName || ''),
       notes: String(body.notes || ''),
       status: 'active',
+      statusReason: '',
       journeyContext: body.journeyContext || 'general',
       createdAt: now,
       updatedAt: now,
@@ -924,7 +925,12 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const targetDate = query.get('date') || getTodayIstDate();
     const medMap = new Map(ud.medicines.map((m) => [m.id, m]));
     const doses = ud.medicineDoses
-      .filter((d) => d.scheduledDate === targetDate && medMap.has(d.medicineId))
+      .filter((d) => {
+        if (d.scheduledDate !== targetDate) return false;
+        const m = medMap.get(d.medicineId);
+        if (!m) return false;
+        return m.status === 'active' || d.status === 'taken' || d.status === 'skipped' || d.status === 'missed';
+      })
       .sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime))
       .map((d) => formatDose(d, medMap.get(d.medicineId)));
     return { date: targetDate, doses } as T;
@@ -953,6 +959,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       dose.status = body.action === 'skip' ? 'skipped' : body.action;
       dose.snoozeUntil = null;
     }
+    if (typeof body.notes === 'string') {
+      dose.notes = body.notes;
+    }
     dose.actionAt = now;
     await saveDb(db);
     return {
@@ -979,6 +988,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const med = ud.medicines.find((m) => m.id === id);
     if (!med) throw new Error('Medicine not found');
     med.status = 'paused';
+    med.statusReason = typeof body?.reason === 'string' ? body.reason.trim() : '';
     syncMedicineDosesLocal(ud, id);
     await saveDb(db);
     return { medicine: med } as T;
@@ -989,6 +999,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const med = ud.medicines.find((m) => m.id === id);
     if (!med) throw new Error('Medicine not found');
     med.status = 'active';
+    med.statusReason = typeof body?.reason === 'string' ? body.reason.trim() : '';
     syncMedicineDosesLocal(ud, id);
     await saveDb(db);
     return { medicine: med, upcomingDoses: upcomingDosesLocal(ud, id) } as T;
