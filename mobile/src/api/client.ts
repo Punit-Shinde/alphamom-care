@@ -134,9 +134,38 @@ export async function setStoredLanguage(lang: 'en' | 'hi' | 'mr'): Promise<void>
   return setStoredValue(LANG_KEY, lang);
 }
 
+type MutationListener = (path: string, method: string) => void;
+const mutationListeners = new Set<MutationListener>();
+
+/** Runs after every successful write (POST/PUT/PATCH/DELETE), e.g. to refresh what depends on the data. */
+export function onApiMutation(listener: MutationListener): () => void {
+  mutationListeners.add(listener);
+  return () => {
+    mutationListeners.delete(listener);
+  };
+}
+
 export async function apiRequest<T = any>(
   path: string,
   options: { method?: string; body?: unknown; skipAuth?: boolean } = {}
+): Promise<T> {
+  const result = await apiRequestOnce<T>(path, options);
+  const method = (options.method || 'GET').toUpperCase();
+  if (method !== 'GET') {
+    for (const listener of mutationListeners) {
+      try {
+        listener(path, method);
+      } catch {
+        // a listener must never break the request
+      }
+    }
+  }
+  return result;
+}
+
+async function apiRequestOnce<T>(
+  path: string,
+  options: { method?: string; body?: unknown; skipAuth?: boolean }
 ): Promise<T> {
   const mode = await getAppMode();
   const token = options.skipAuth ? null : await getAuthToken();

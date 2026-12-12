@@ -1,3 +1,12 @@
+import { CareBotButton } from './src/components/ai/CareBotButton';
+import { HealthInsightsScreen } from './src/screens/HealthInsightsScreen';
+import { setAiState, useAiState } from './src/ai/store';
+import { CareChatSheet } from './src/components/ai/CareChatSheet';
+import { initModelRuntime } from './src/ai/model/modelRuntime';
+import { initBotFlagSync } from './src/ai/botFlags';
+import { NotificationDetailDialog, type NotificationTarget } from './src/components/NotificationDetailDialog';
+import { invalidateHealthSnapshot } from './src/ai/tools/snapshot';
+import { clearInsightsCache } from './src/ai/useInsights';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -36,7 +45,7 @@ import {
   getStoredLanguage,
   setStoredLanguage,
 } from './src/api/client';
-import { AlphaMomLoader, AlphaMomLogo, ILLUSTRATIONS, PillBadge, PrimaryButton } from './src/components/CommonUI';
+import { AlphaMomLoader, AlphaMomLogo, DialogHeader, FormModal, ILLUSTRATIONS, PillBadge, PrimaryButton } from './src/components/CommonUI';
 import { ProfileAvatar } from './src/components/AvatarMedia';
 import {
   formatLocalizedNotification,
@@ -78,7 +87,7 @@ export default function App() {
     void setCachedUser(u);
   }, []);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
-  const [medSubTab, setMedSubTab] = useState<'today' | 'list' | 'history' | 'family'>('today');
+  const [medSubTab, setMedSubTab] = useState<'today' | 'list' | 'history' | 'family' | 'appointments'>('today');
   const [liveAlert, setLiveAlert] = useState<any>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -236,14 +245,14 @@ function MainAppShell({
   lang: Language;
   user: any;
   activeTab: MainTab;
-  medSubTab: 'today' | 'list' | 'history' | 'family';
+  medSubTab: 'today' | 'list' | 'history' | 'family' | 'appointments';
   liveAlert: any;
   notifications: any[];
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
   refreshNotifications: () => Promise<void>;
   setActiveTab: (t: MainTab) => void;
-  setMedSubTab: (s: 'today' | 'list' | 'history' | 'family') => void;
+  setMedSubTab: (s: 'today' | 'list' | 'history' | 'family' | 'appointments') => void;
   setLiveAlert: (a: any) => void;
   handleChangeLang: (l: Language) => void;
   setUser: (u: any) => void;
@@ -254,11 +263,17 @@ function MainAppShell({
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
+  const insightsOpen = useAiState((s) => s.insightsOpen);
+  useEffect(() => {
+    initModelRuntime();
+    initBotFlagSync();
+  }, []);
   const [homeResetKey, setHomeResetKey] = useState(0);
   const [medResetKey, setMedResetKey] = useState(0);
   const [medShortcutSeq, setMedShortcutSeq] = useState(0);
   const openAllMedicines = () => {
     setPharmacyOpen(false);
+    setAiState({ insightsOpen: false });
     setMedSubTab('list');
     setMedShortcutSeq((s) => s + 1);
     setActiveTab('medicines');
@@ -299,6 +314,25 @@ function MainAppShell({
         useNativeDriver: true,
       }),
     ]).start(() => setDrawerOpen(false));
+  };
+
+  const [openNotif, setOpenNotif] = useState<any | null>(null);
+  const [confirmMarkAll, setConfirmMarkAll] = useState(false);
+  const openNotification = (n: any) => {
+    setOpenNotif(n);
+    if (n.status !== 'read') void markRead(n.id);
+    if (liveAlert?.id === n.id) setLiveAlert(null);
+  };
+  const goToNotificationTarget = (target: NotificationTarget) => {
+    setOpenNotif(null);
+    if (drawerOpen) closeDrawer();
+    setPharmacyOpen(false);
+    setAiState({ insightsOpen: false });
+    if (target.tab === 'medicines') {
+      setMedSubTab(target.sub);
+      setMedShortcutSeq((s) => s + 1);
+    }
+    setActiveTab(target.tab);
   };
 
   const markRead = async (id: string) => {
@@ -343,13 +377,14 @@ function MainAppShell({
       <StatusBar style="dark" />
       <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
         <View style={styles.headerBrand}>
-          <AlphaMomLogo size={40} variant="mark" />
+          <AlphaMomLogo size={36} variant="mark" />
           <View style={styles.headerTitles}>
             <Text style={styles.topTitle} numberOfLines={1}>{t(lang, 'appName')}</Text>
             <Text style={styles.topSub} numberOfLines={1}>{t(lang, 'tagline')}</Text>
           </View>
         </View>
         <View style={styles.headerActions}>
+          <CareBotButton lang={lang} />
           <TouchableOpacity
             onPress={() => {
               void refreshNotifications();
@@ -369,6 +404,7 @@ function MainAppShell({
           <TouchableOpacity
             onPress={() => {
               setPharmacyOpen(false);
+              setAiState({ insightsOpen: false });
               setActiveTab('settings');
             }}
             accessibilityRole="button"
@@ -397,10 +433,10 @@ function MainAppShell({
         const locAlert = formatLocalizedNotification(liveAlert, lang, formatDate, formatTime);
         return (
           <View style={styles.liveBanner}>
-            <View style={{ flex: 1 }}>
+            <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.8} onPress={() => openNotification(liveAlert)}>
               <Text style={styles.liveBannerTitle}>{locAlert.title}</Text>
               <Text style={styles.liveBannerBody}>{locAlert.body}</Text>
-            </View>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={async () => {
                 try {
@@ -419,7 +455,9 @@ function MainAppShell({
       })() : null}
 
       <View style={{ flex: 1 }}>
-        {pharmacyOpen ? (
+        {insightsOpen ? (
+          <HealthInsightsScreen lang={lang} onBack={() => setAiState({ insightsOpen: false })} />
+        ) : pharmacyOpen ? (
           <PharmacyContactScreen
             lang={lang}
             parentBreadcrumb={
@@ -438,10 +476,12 @@ function MainAppShell({
             homeResetKey={homeResetKey}
             onNavigateTab={(tab) => {
               setPharmacyOpen(false);
+              setAiState({ insightsOpen: false });
               setActiveTab(tab);
             }}
             onOpenMedicineSubTab={(sub) => {
               setPharmacyOpen(false);
+              setAiState({ insightsOpen: false });
               setMedSubTab(sub);
               setMedShortcutSeq((s) => s + 1);
             }}
@@ -475,13 +515,20 @@ function MainAppShell({
             onUserUpdated={setUser}
             onLoggedOut={() => {
               setPharmacyOpen(false);
+              setAiState({ insightsOpen: false });
               clearTabSessionState();
+              // Analytics caches hold the previous user's records.
+              invalidateHealthSnapshot();
+              clearInsightsCache();
+              setAiState({ chatOpen: false, insightsOpen: false, seedPrompt: null });
               setUser(null);
             }}
             onOpenPharmacy={() => setPharmacyOpen(true)}
           />
         )}
       </View>
+
+      <CareChatSheet lang={lang} />
 
       <View style={[styles.bottomNav, { paddingBottom: bottomInset }]}>
         <ScrollView
@@ -496,6 +543,7 @@ function MainAppShell({
                 key={item.key}
                 onPress={() => {
                   setPharmacyOpen(false);
+                  setAiState({ insightsOpen: false });
                   if (item.key === 'home' && activeTab === 'home') {
                     setHomeResetKey((k) => k + 1);
                   }
@@ -551,7 +599,7 @@ function MainAppShell({
                 </Text>
               </View>
               {unreadCount > 0 ? (
-                <TouchableOpacity onPress={markAllRead} style={styles.markAllBtn}>
+                <TouchableOpacity onPress={() => setConfirmMarkAll(true)} style={styles.markAllBtn}>
                   <Text style={styles.markAllText}>{t(lang, 'markAllRead')}</Text>
                 </TouchableOpacity>
               ) : null}
@@ -572,9 +620,7 @@ function MainAppShell({
                   return (
                     <TouchableOpacity
                       key={n.id}
-                      onPress={() => {
-                        if (isUnread) void markRead(n.id);
-                      }}
+                      onPress={() => openNotification(n)}
                       style={[styles.drawerItem, isUnread && styles.drawerItemUnread]}
                     >
                       <Image source={notificationIllustration(n.category)} style={styles.drawerItemIllus} resizeMode="cover" />
@@ -620,6 +666,36 @@ function MainAppShell({
           </Animated.View>
         </Animated.View>
       </Modal>
+
+      {/* A plain Modal (not a Paper Portal) so it shows above the notification drawer's Modal. */}
+      <FormModal
+        visible={confirmMarkAll}
+        onRequestClose={() => setConfirmMarkAll(false)}
+        header={<DialogHeader title={t(lang, 'markAllReadConfirmTitle')} />}
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setConfirmMarkAll(false)} style={{ flex: 1 }} />
+            <PrimaryButton
+              label={t(lang, 'markAllReadConfirmBtn')}
+              onPress={async () => {
+                await markAllRead();
+                setConfirmMarkAll(false);
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        }
+      >
+        <Text style={[styles.drawerItemBody, { fontSize: 14, lineHeight: 21, color: COLORS.ink }]}>{t(lang, 'markAllReadConfirmMsg').replace('{n}', String(unreadCount))}</Text>
+      </FormModal>
+
+      <NotificationDetailDialog
+        lang={lang}
+        notification={openNotif}
+        onClose={() => setOpenNotif(null)}
+        onOpen={goToNotificationTarget}
+        onChanged={refreshNotifications}
+      />
     </View>
   );
 }
@@ -655,7 +731,7 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   bellBtn: {
     width: 40,

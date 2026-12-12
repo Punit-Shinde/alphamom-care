@@ -253,6 +253,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
         existingKeys.add(dedupe);
         const meta = {
           kind: 'medicine_due',
+          doseId: dose.id,
           medicineName: med.medicineName,
           quantity: `${med.quantityValue} ${med.quantityUnit}`,
           displayForm: med.displayForm,
@@ -284,6 +285,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
           existingKeys.add(fKey);
           const meta = {
             kind: 'medicine_followup',
+            doseId: dose.id,
             medicineName: med.medicineName,
             scheduledTime: dose.scheduledTime,
             foodInstruction: med.foodInstruction,
@@ -365,6 +367,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
         const meta = {
           kind: 'vaccination',
           vaxKind: kind,
+          vaccineId: v.id,
+          childId: v.childId,
           vaccineName: v.vaccineName,
           childName: childNames.get(v.childId) || 'Child',
           recommendedDate: v.recommendedDate,

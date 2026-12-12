@@ -42,6 +42,9 @@ import {
   triggerWebOrFallbackToast,
 } from '../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
+import { InsightsHomeCard } from '../components/ai/InsightsHomeCard';
+import { setAiState } from '../ai/store';
+import { botFlagsFromDashboard } from '../ai/botFlags';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../utils/listOrder';
 
 let sessionDashCache: any = null;
@@ -166,6 +169,12 @@ export function DashboardScreen({
     (v: any) => v.status === 'due' || v.status === 'missed'
   ).length;
   const allCaughtUp = pendingDoses.length === 0 && missedCount === 0 && dueVaxCount === 0;
+  const overdueVaxCount = upcomingVaccinations.filter((v: any) => v.status === 'missed').length;
+
+  // Feed the header bot: missed/overdue -> alert, dose due soon -> reminder, new pregnancy week -> milestone.
+  useEffect(() => {
+    if (data) setAiState({ flags: botFlagsFromDashboard(data) });
+  }, [data]);
 
   const openAttentionSubPage = (section: 'pending' | 'missed' | 'vaccines') => {
     setExpandedAttention(section);
@@ -683,6 +692,11 @@ export function DashboardScreen({
 
       {/* 3. CARE CALENDAR HUB */}
       <HomeCalendarCard cal={cal} onOpenDaySubPage={() => setSubPage('calendarDay')} />
+
+      {/* 4. HEALTH INSIGHTS & AI ENTRY */}
+      <View style={styles.shellSection}>
+        <InsightsHomeCard lang={lang} refreshKey={data} />
+      </View>
 
       {/* 4. SUPPORT & UTILITIES FOOTER */}
       <View style={[styles.shellSection, styles.utilityRow]}>

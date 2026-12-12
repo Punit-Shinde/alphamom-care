@@ -57,6 +57,9 @@ import {
 import { clearTabSessionState } from '../preferences/tabSessionState';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import { PHARMACY_INFO } from '../constants/pharmacy';
+import { ai } from '../ai/i18n';
+import { formatBytes } from '../ai/model/catalog';
+import { modelManager, useModelState } from '../ai/model/modelRuntime';
 import { PharmacyContactScreen } from './PharmacyContactScreen';
 
 const JOURNEYS = [
@@ -83,6 +86,7 @@ export function SettingsScreen({
   onLoggedOut: () => void;
   onOpenPharmacy?: () => void;
 }) {
+  const aiModel = useModelState();
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [activeJourney, setActiveJourney] = useState(user?.activeJourney || 'planning');
@@ -579,6 +583,15 @@ export function SettingsScreen({
           left={<Image source={ILLUSTRATIONS.familyCare} style={styles.profileIllus} resizeMode="cover" />}
         />
         <InfoNotice text={t(lang, 'privacyComplianceBody')} tone="aqua" />
+        <InfoNotice text={ai(lang, 'aiPrivacyNote')} tone="aqua" />
+        {['installed', 'ready', 'paused'].includes(aiModel.status) ? (
+          <PrimaryButton
+            label={`${ai(lang, 'removeModel')}${aiModel.model ? ` (${formatBytes(aiModel.model.sizeBytes)})` : ''}`}
+            tone="cancel"
+            onPress={() => void modelManager.removeModel()}
+            style={{ marginBottom: 10 }}
+          />
+        ) : null}
         <PrimaryButton label={t(lang, 'exportBackup')} tone="outline" onPress={handleExportBackup} style={{ marginBottom: 10 }} />
         <PrimaryButton
           label={t(lang, 'restoreBackup')}

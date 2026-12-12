@@ -1,0 +1,6 @@
+{
+  "name": "litert-lm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Expo module: on-device LLM inference with Google LiteRT-LM (Android)."
+}

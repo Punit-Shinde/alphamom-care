@@ -110,7 +110,7 @@ const RESUME_REASON_KEYS = [
   'skipReason_other',
 ] as const;
 
-type MedSubTab = 'today' | 'list' | 'history' | 'family';
+type MedSubTab = 'today' | 'list' | 'history' | 'family' | 'appointments';
 
 function journeyToMedContext(activeJourney?: string): string {
   switch (activeJourney) {
@@ -138,6 +138,10 @@ let sessionMedCache: {
   familyData: any;
 } | null = null;
 
+// Last shortcut (from Home, a notification, etc.) already applied. Kept outside the component so a
+// shortcut that mounts this screen still opens its sub-page, but a later remount does not repeat it.
+let appliedShortcutSeq = 0;
+
 export function MedicineScreen({
   lang,
   initialSubTab = 'today',
@@ -160,7 +164,6 @@ export function MedicineScreen({
   );
   const [expandedMedGroup, setExpandedMedGroup] = useSessionState<'active' | 'paused' | 'completed' | null>('med:expandedGroup', 'active');
   const medAllScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const lastShortcutSeqRef = useRef<number>(medShortcutSeq);
 
   const formatTimeWithTag = useCallback(
     (hhmm: string) => {
@@ -272,9 +275,9 @@ export function MedicineScreen({
   const [revokeTarget, setRevokeTarget] = useState<any | null>(null);
 
   useEffect(() => {
-    if (medShortcutSeq > 0 && medShortcutSeq !== lastShortcutSeqRef.current) {
-      lastShortcutSeqRef.current = medShortcutSeq;
-      if (initialSubTab === 'family' || initialSubTab === 'history' || initialSubTab === 'today') {
+    if (medShortcutSeq > 0 && medShortcutSeq !== appliedShortcutSeq) {
+      appliedShortcutSeq = medShortcutSeq;
+      if (initialSubTab === 'family' || initialSubTab === 'history' || initialSubTab === 'today' || initialSubTab === 'appointments') {
         setSubPage(initialSubTab);
       } else if (initialSubTab === 'list') {
         setSubPage('all');

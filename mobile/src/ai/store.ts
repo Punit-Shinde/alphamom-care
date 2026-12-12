@@ -1,0 +1,116 @@
+import { useSyncExternalStore } from 'react';
+
+/** Bot images available in assets/bot. */
+export type BotMood =
+  | 'idle'
+  | 'waving'
+  | 'thinking'
+  | 'analyzing'
+  | 'alert'
+  | 'medReminder'
+  | 'milestone'
+  | 'question'
+  | 'sleeping';
+
+export type ModelStatus =
+  | 'unsupported' // no native engine in this build (Expo Go, web, iOS for now)
+  | 'not_installed'
+  | 'downloading'
+  | 'paused'
+  | 'verifying'
+  | 'installed'
+  | 'loading'
+  | 'ready'
+  | 'error';
+
+export type ChatActivity = 'none' | 'thinking' | 'streaming';
+
+export interface AiState {
+  chatOpen: boolean;
+  /** Prompt to send as soon as the chat opens (from Insights "Ask about these charts"). */
+  seedPrompt: string | null;
+  insightsOpen: boolean;
+  modelStatus: ModelStatus;
+  activity: ChatActivity;
+  /** Health flags pushed by Home after it loads, used for the header bot mood. */
+  flags: {
+    missedToday: number;
+    overdueVaccines: number;
+    milestoneToday: boolean;
+    /** Scheduled times (IST minutes) of today's pending doses; "due soon" is worked out against the clock. */
+    pendingDoseMinutes: number[];
+  };
+  /** IST minutes since midnight, refreshed every minute so time-based moods change on their own. */
+  nowMinutes: number;
+  /** The bot waves until this time (ms), e.g. right after the app opens. */
+  greetUntil: number;
+}
+
+export function istMinutesNow(): number {
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return ist.getUTCHours() * 60 + ist.getUTCMinutes();
+}
+
+let state: AiState = {
+  chatOpen: false,
+  seedPrompt: null,
+  insightsOpen: false,
+  modelStatus: 'unsupported',
+  activity: 'none',
+  flags: { missedToday: 0, overdueVaccines: 0, milestoneToday: false, pendingDoseMinutes: [] },
+  nowMinutes: istMinutesNow(),
+  greetUntil: 0,
+};
+const listeners = new Set<() => void>();
+
+export function getAiState() {
+  return state;
+}
+
+export function setAiState(patch: Partial<AiState> | ((s: AiState) => Partial<AiState>)) {
+  const next = typeof patch === 'function' ? patch(state) : patch;
+  state = { ...state, ...next };
+  listeners.forEach((l) => l());
+}
+
+export function subscribeAi(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useAiState<T>(select: (s: AiState) => T): T {
+  return useSyncExternalStore(subscribeAi, () => select(state), () => select(state));
+}
+
+export function openCareChat(seedPrompt?: string) {
+  setAiState({ chatOpen: true, seedPrompt: seedPrompt ?? null });
+}
+
+export function closeCareChat() {
+  setAiState({ chatOpen: false, seedPrompt: null });
+}
+
+const NIGHT_START = 22 * 60;
+const NIGHT_END = 6 * 60;
+
+/**
+ * Header bot mood, in priority order:
+ * 1. what the chat is doing (thinking / analysing),
+ * 2. model download or loading (thinking),
+ * 3. greeting right after opening or returning to the app (waving, a few seconds),
+ * 4. health alerts: a dose due within 30 min (medReminder), missed doses or overdue vaccines (alert),
+ * 5. good news: a new pregnancy week today (milestone),
+ * 6. night 10 pm to 6 am IST (sleeping),
+ * 7. otherwise idle.
+ */
+export function deriveBotMood(s: AiState): BotMood {
+  if (s.activity === 'thinking') return 'thinking';
+  if (s.activity === 'streaming') return 'analyzing';
+  if (s.modelStatus === 'downloading' || s.modelStatus === 'verifying' || s.modelStatus === 'loading') return 'thinking';
+  if (Date.now() < s.greetUntil) return 'waving';
+  if (s.flags.pendingDoseMinutes.some((m) => m - s.nowMinutes >= -15 && m - s.nowMinutes <= 30)) return 'medReminder';
+  if (s.flags.missedToday > 0 || s.flags.overdueVaccines > 0) return 'alert';
+  if (s.flags.milestoneToday) return 'milestone';
+  if (s.nowMinutes >= NIGHT_START || s.nowMinutes < NIGHT_END) return 'sleeping';
+  return 'idle';
+}
