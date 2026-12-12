@@ -1,8 +1,8 @@
 node_modules/
 .expo/
 dist/
-android/
-ios/
+/mobile/android/
+/mobile/ios/
 backend/data/*.sqlite*
 backend/dist/
 backend/.env

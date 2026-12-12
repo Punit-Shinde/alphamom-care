@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.litertlm'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.litertlm"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // Needs Kotlin 2.3+ in the app build (set through expo-build-properties in app.json).
+  implementation "com.google.ai.edge.litertlm:litertlm-android:0.20.1"
+}
