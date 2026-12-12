@@ -147,7 +147,7 @@ class LiteRTLMModule : Module() {
       }
       worker.execute {
         try {
-          conversation.sendMessageStream(Message.user(text), StreamCallback(sessionId))
+          conversation.sendMessageAsync(Message.user(text), StreamCallback(sessionId))
           promise.resolve(null)
         } catch (t: Throwable) {
           promise.reject("ERR_SEND", t.message ?: "Send failed", t)
@@ -169,7 +169,7 @@ class LiteRTLMModule : Module() {
               val o = arr.getJSONObject(i)
               Content.ToolResponse(o.getString("name"), parseJsonValue(o.optString("responseJson", "null")))
             }
-          conversation.sendMessageStream(Message.tool(Contents.of(responses)), StreamCallback(sessionId))
+          conversation.sendMessageAsync(Message.tool(Contents.of(responses)), StreamCallback(sessionId))
           promise.resolve(null)
         } catch (t: Throwable) {
           promise.reject("ERR_SEND", t.message ?: "Send failed", t)
@@ -231,7 +231,8 @@ class LiteRTLMModule : Module() {
   /** Streams one model turn to JS. A turn ends either with tool calls or with the answer. */
   private inner class StreamCallback(private val sessionId: String) : MessageCallback {
     private val toolCalls = mutableListOf<Map<String, Any?>>()
-    private var finishReason: String? = null
+    // LiteRT-LM 0.20 reports no finish reason; JS treats null as a normal stop.
+    private val finishReason: String? = null
 
     override fun onMessage(message: Message) {
       if (message.toolCalls.isNotEmpty()) {
@@ -240,7 +241,6 @@ class LiteRTLMModule : Module() {
         }
         return
       }
-      message.finishReason?.let { finishReason = it }
       val text = message.toString()
       if (text.isNotEmpty()) sendEvent("onToken", mapOf("sessionId" to sessionId, "text" to text))
     }
