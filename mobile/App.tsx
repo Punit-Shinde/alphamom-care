@@ -257,6 +257,12 @@ function MainAppShell({
   const [homeResetKey, setHomeResetKey] = useState(0);
   const [medResetKey, setMedResetKey] = useState(0);
   const [medShortcutSeq, setMedShortcutSeq] = useState(0);
+  const openAllMedicines = () => {
+    setPharmacyOpen(false);
+    setMedSubTab('list');
+    setMedShortcutSeq((s) => s + 1);
+    setActiveTab('medicines');
+  };
   const drawerWidth = Dimensions.get('window').width;
   const slideAnim = useRef(new Animated.Value(drawerWidth)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -447,9 +453,9 @@ function MainAppShell({
             }}
           />
         ) : activeTab === 'fertility' ? (
-          <FertilityScreen lang={lang} />
+          <FertilityScreen lang={lang} onManageMedicines={openAllMedicines} />
         ) : activeTab === 'pregnancy' ? (
-          <PregnancyIvfScreen lang={lang} activeJourney={user?.activeJourney} />
+          <PregnancyIvfScreen lang={lang} activeJourney={user?.activeJourney} onManageMedicines={openAllMedicines} />
         ) : activeTab === 'medicines' ? (
           <MedicineScreen
             lang={lang}

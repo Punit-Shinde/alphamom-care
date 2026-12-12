@@ -353,7 +353,7 @@ export function AppointmentsSubPage({
           { label: t(lang, 'appointmentsTitle') },
         ]}
         subtitle={t(lang, 'appointmentsSub')}
-        right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNew} />}
+        fullWidthAction={{ label: `+ ${t(lang, 'addAppointment')}`, onPress: openNew }}
       />
       <ScrollView
         style={{ flex: 1 }}
@@ -385,7 +385,7 @@ export function AppointmentsSubPage({
                   <Text style={styles.smallBtnText}>{t(lang, 'edit')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => deleteAppointment(a.id)} style={[styles.smallBtn, styles.delBtn]}>
-                  <Text style={[styles.smallBtnText, { color: PALETTE.error.dark }]}>{t(lang, 'delete')}</Text>
+                  <Text style={[styles.smallBtnText, { color: PALETTE.error.darker }]}>{t(lang, 'delete')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -490,18 +490,16 @@ const styles = StyleSheet.create({
   remText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.deepTeal, marginTop: 6 },
   actionRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   smallBtn: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    minHeight: 40,
+    minHeight: 38,
     borderRadius: RADII.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  editOutlineBtn: { borderWidth: 1.5, borderColor: COLORS.deepTeal },
-  delBtn: { borderWidth: 1.5, borderColor: PALETTE.error.dark },
-  smallBtnText: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
+  editOutlineBtn: { backgroundColor: COLORS.softAqua },
+  delBtn: { backgroundColor: PALETTE.error.lighter },
+  smallBtnText: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
   modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 12 },
   errText: { fontFamily: FONT_FAMILY.semiBold, color: COLORS.danger, marginBottom: 10 },
 });

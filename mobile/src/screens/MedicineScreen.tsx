@@ -203,6 +203,7 @@ export function MedicineScreen({
     }
   );
   const [history, setHistory] = useState<any[]>(sessionMedCache?.history ?? []);
+  const [historyTotal, setHistoryTotal] = useState<number>(sessionMedCache?.history?.length ?? 0);
   const [familyData, setFamilyData] = useState<any>(
     sessionMedCache?.familyData ?? { caregivers: [], monitoringPatients: [], alerts: [] }
   );
@@ -286,7 +287,7 @@ export function MedicineScreen({
       const [tRes, mRes, hRes, fRes] = await Promise.all([
         apiRequest<{ doses: any[] }>('/medicines/doses/today'),
         apiRequest<{ active: any[]; paused: any[]; completedOrDiscontinued: any[] }>('/medicines'),
-        apiRequest<{ history: any[] }>('/medicines/history'),
+        apiRequest<{ history: any[]; total?: number }>('/medicines/history'),
         apiRequest('/family'),
       ]);
       const nextToday = tRes.doses || [];
@@ -294,6 +295,7 @@ export function MedicineScreen({
       setTodayDoses(nextToday);
       setMedicines(mRes);
       setHistory(nextHistory);
+      setHistoryTotal(typeof hRes.total === 'number' ? hRes.total : nextHistory.length);
       setFamilyData(fRes);
       sessionMedCache = {
         todayDoses: nextToday,
@@ -697,15 +699,13 @@ export function MedicineScreen({
               { label: t(lang, 'bcToday') },
             ]}
             subtitle={t(lang, 'todayDosesSub')}
-            right={
-              <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
-                onPress={() => {
-                  resetForm();
-                  setFormOpen(true);
-                }}
-              />
-            }
+            fullWidthAction={{
+              label: `+ ${t(lang, 'addMedicineBtn')}`,
+              onPress: () => {
+                resetForm();
+                setFormOpen(true);
+              },
+            }}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
             {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
@@ -735,6 +735,7 @@ export function MedicineScreen({
                         {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
                       </Text>
                       {d.notes ? <Text style={styles.meta}>{d.notes}</Text> : null}
+                      {d.status !== 'taken' ? (
                       <View style={styles.actRow}>
                         {d.status !== 'taken' ? (
                           <TouchableOpacity
@@ -751,7 +752,7 @@ export function MedicineScreen({
                             <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
                           </TouchableOpacity>
                         ) : null}
-                        {d.status !== 'snoozed' ? (
+                        {(d.status === 'pending' || d.status === 'snoozed') && d.status !== 'snoozed' ? (
                           <TouchableOpacity
                             onPress={() => setSnoozeTarget(d)}
                             accessibilityRole="button"
@@ -760,7 +761,7 @@ export function MedicineScreen({
                             <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'snooze')}</Text>
                           </TouchableOpacity>
                         ) : null}
-                        {d.status !== 'skipped' ? (
+                        {(d.status === 'pending' || d.status === 'snoozed') && d.status !== 'skipped' ? (
                           <TouchableOpacity
                             onPress={() => setSkipTarget(d)}
                             accessibilityRole="button"
@@ -769,7 +770,7 @@ export function MedicineScreen({
                             <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
                           </TouchableOpacity>
                         ) : null}
-                        {d.status !== 'missed' ? (
+                        {(d.status === 'pending' || d.status === 'snoozed') && d.status !== 'missed' ? (
                           <TouchableOpacity
                             onPress={() => setMissedTarget(d)}
                             accessibilityRole="button"
@@ -779,6 +780,7 @@ export function MedicineScreen({
                           </TouchableOpacity>
                         ) : null}
                       </View>
+                      ) : null}
                     </View>
                   ))}
                 </React.Fragment>
@@ -946,10 +948,9 @@ export function MedicineScreen({
                   activeOpacity={0.78}
                   onPress={() => setRevokeTarget(cg)}
                   accessibilityRole="button"
-                  accessibilityLabel={t(lang, 'revokeAccess')}
-                  style={styles.revokeFabBtn}
+                  style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
                 >
-                  <Ionicons name="trash-outline" size={17} color={COLORS.danger} />
+                  <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'revokeAccess')}</Text>
                 </TouchableOpacity>
               </View>
             ))
@@ -1038,7 +1039,7 @@ export function MedicineScreen({
         title={t(lang, 'quickMedicineHistory')}
         subtitle={t(lang, 'historyDosesSub')}
         imageSource={ILLUSTRATIONS.medHistory}
-        count={history.length}
+        count={historyTotal}
         onPress={() => setSubPage('history')}
       />
       <SummaryLinkCard
@@ -1594,17 +1595,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-  },
-  revokeFabBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.dangerBg,
-    borderWidth: 1,
-    borderColor: '#F5C2C0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
   },
   doseCard: {
     backgroundColor: PALETTE.grey[50],

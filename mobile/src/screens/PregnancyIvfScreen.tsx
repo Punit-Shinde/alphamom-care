@@ -57,7 +57,15 @@ function journeyToSub(activeJourney?: string): SubSection {
   return 'pregnancy';
 }
 
-export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; activeJourney?: string }) {
+export function PregnancyIvfScreen({
+  lang,
+  activeJourney,
+  onManageMedicines,
+}: {
+  lang: Language;
+  activeJourney?: string;
+  onManageMedicines?: () => void;
+}) {
   const { formatDate, formatDateTime } = useDateTimePrefs();
   const [sub, setSub] = useSessionState<SubSection>('preg:sub', () => journeyToSub(activeJourney));
   const [subPage, setSubPage] = useSessionState<
@@ -437,6 +445,7 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
           contexts={cfg.contexts}
           parentBreadcrumb={t(lang, 'tab_pregnancy')}
           onBack={() => setSubPage('root')}
+          onManage={onManageMedicines}
         />
       );
     }
@@ -451,15 +460,13 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
               { label: t(lang, 'bcIvfHistory') },
             ]}
             subtitle={t(lang, 'ivfHistorySub')}
-            right={
-              <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
-                onPress={() => {
-                  resetIvfForm();
-                  setIvfModalOpen(true);
-                }}
-              />
-            }
+            fullWidthAction={{
+              label: t(lang, 'logIvfCycle'),
+              onPress: () => {
+                resetIvfForm();
+                setIvfModalOpen(true);
+              },
+            }}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
             {ivfCycles.length === 0 ? (
@@ -525,17 +532,15 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
               { label: t(lang, 'sub_transfer') },
             ]}
             subtitle={latestTransferCycle?.clinicName ? `${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName}` : t(lang, 'transferSub')}
-            right={
-              <HeaderActionButton
-                label={latestTransferCycle ? t(lang, 'edit') : `+ ${t(lang, 'add')}`}
-                tone={latestTransferCycle ? 'soft' : 'teal'}
-                onPress={() => {
-                  if (latestTransferCycle) loadIvfForEdit(latestTransferCycle);
-                  else resetIvfForm();
-                  setTransferModalOpen(true);
-                }}
-              />
-            }
+            fullWidthAction={{
+              label: latestTransferCycle ? t(lang, 'editTransferDetails') : `+ ${t(lang, 'addTransferDetails')}`,
+              tone: latestTransferCycle ? 'outline' : 'teal',
+              onPress: () => {
+                if (latestTransferCycle) loadIvfForEdit(latestTransferCycle);
+                else resetIvfForm();
+                setTransferModalOpen(true);
+              },
+            }}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
             {!latestTransferCycle ? (
@@ -572,15 +577,13 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
               { label: t(lang, 'bcIuiHistory') },
             ]}
             subtitle={t(lang, 'iuiHistorySub')}
-            right={
-              <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
-                onPress={() => {
-                  resetIuiForm();
-                  setIuiModalOpen(true);
-                }}
-              />
-            }
+            fullWidthAction={{
+              label: t(lang, 'logIuiCycle'),
+              onPress: () => {
+                resetIuiForm();
+                setIuiModalOpen(true);
+              },
+            }}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
             {iuiCycles.length === 0 ? (
@@ -632,10 +635,10 @@ export function PregnancyIvfScreen({ lang, activeJourney }: { lang: Language; ac
               { label: t(lang, 'pregnancyHistoryTitle') },
             ]}
             subtitle={t(lang, 'pregHistorySub')}
-            right={
-              pregData?.activePregnancy ? (
-                <HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={() => setActivateModalOpen(true)} />
-              ) : undefined
+            fullWidthAction={
+              pregData?.activePregnancy
+                ? { label: `+ ${t(lang, 'startNewPregnancy')}`, onPress: () => setActivateModalOpen(true) }
+                : undefined
             }
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>

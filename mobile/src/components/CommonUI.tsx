@@ -200,7 +200,7 @@ export function SectionTitle({
       <View style={{ flex: 1, flexShrink: 1 }}>
         <Text style={styles.sectionTitle}>{title}</Text>
         {subtitle ? (
-          <Text style={styles.sectionSubtitle} numberOfLines={1} ellipsizeMode="tail">
+          <Text style={styles.sectionSubtitle} numberOfLines={2} ellipsizeMode="tail">
             {subtitle}
           </Text>
         ) : null}
@@ -296,34 +296,33 @@ export function SubPageHeader({
           </View>
         </View>
 
-        {hasSecondRow ? (
-          fullWidthAction && !title && !subtitle && !left ? (
-            <View style={styles.subPageFullActionRow}>
-              <PrimaryButton
-                label={fullWidthAction.label}
-                tone={fullWidthAction.tone}
-                onPress={fullWidthAction.onPress}
-                style={{ width: '100%' }}
-              />
+        {hasSecondRow && (title || subtitle || left || right) ? (
+          <View style={styles.subPageTitleRow}>
+            {left}
+            <View style={{ flex: 1, flexShrink: 1 }}>
+              {title ? (
+                <Text style={styles.subPageTitle} numberOfLines={2} ellipsizeMode="tail">
+                  {title}
+                </Text>
+              ) : null}
+              {subtitle ? (
+                <Text style={styles.subPageSubtitle} numberOfLines={2} ellipsizeMode="tail">
+                  {subtitle}
+                </Text>
+              ) : null}
             </View>
-          ) : (
-            <View style={styles.subPageTitleRow}>
-              {left}
-              <View style={{ flex: 1, flexShrink: 1 }}>
-                {title ? (
-                  <Text style={styles.subPageTitle} numberOfLines={1} ellipsizeMode="tail">
-                    {title}
-                  </Text>
-                ) : null}
-                {subtitle ? (
-                  <Text style={styles.subPageSubtitle} numberOfLines={1} ellipsizeMode="tail">
-                    {subtitle}
-                  </Text>
-                ) : null}
-              </View>
-              {right}
-            </View>
-          )
+            {right}
+          </View>
+        ) : null}
+        {fullWidthAction ? (
+          <View style={styles.subPageFullActionRow}>
+            <PrimaryButton
+              label={fullWidthAction.label}
+              tone={fullWidthAction.tone}
+              onPress={fullWidthAction.onPress}
+              style={{ width: '100%' }}
+            />
+          </View>
         ) : null}
 
         {belowHeader ? <View style={styles.subPageBelowWrap}>{belowHeader}</View> : null}
@@ -358,7 +357,7 @@ export function AccordionHeaderBar({
       style={[styles.accordionHeaderBar, expanded && styles.accordionHeaderBarOpen]}
     >
       {indicator}
-      <Text style={styles.accordionHeaderTitle} numberOfLines={1}>
+      <Text style={styles.accordionHeaderTitle} numberOfLines={2}>
         {title}
       </Text>
       <View style={styles.accordionCountPill}>
@@ -385,7 +384,7 @@ export function DialogHeader({
     <View style={{ flexShrink: 1 }}>
       <Text style={styles.dialogHeaderTitle}>{title}</Text>
       {subtitle ? (
-        <Text style={styles.dialogHeaderSub} numberOfLines={1} ellipsizeMode="tail">
+        <Text style={styles.dialogHeaderSub} numberOfLines={2} ellipsizeMode="tail">
           {subtitle}
         </Text>
       ) : null}
@@ -527,11 +526,11 @@ export function SummaryLinkCard({
         </View>
       )}
       <View style={{ flex: 1 }}>
-        <Text style={styles.summaryLinkTitle} numberOfLines={1}>
+        <Text style={styles.summaryLinkTitle} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={styles.summaryLinkSub} numberOfLines={1}>
+          <Text style={styles.summaryLinkSub} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
@@ -607,12 +606,14 @@ export function JourneyMedicinesSubPage({
   contexts,
   parentBreadcrumb,
   onBack,
+  onManage,
 }: {
   title: string;
   medicines: any[];
   contexts: string[];
   parentBreadcrumb: string;
   onBack: () => void;
+  onManage?: () => void;
 }) {
   const { formatTime } = useDateTimePrefs();
   const lang = useLanguage();
@@ -627,6 +628,10 @@ export function JourneyMedicinesSubPage({
           { label: parentBreadcrumb, onPress: onBack },
           { label: title },
         ]}
+        subtitle={t(lang, 'managedInMedModule')}
+        fullWidthAction={
+          onManage ? { label: t(lang, 'manageMedicinesBtn'), tone: 'outline', onPress: onManage } : undefined
+        }
       />
       <ScrollView
         style={{ flex: 1 }}

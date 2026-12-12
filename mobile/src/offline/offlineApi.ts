@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError } from '../api/errors';
 import {
   formatLocalizedNotification,
@@ -25,33 +24,7 @@ import {
   type FoodInstruction,
   type FrequencyType,
 } from './domainEngines';
-
-const DB_KEY = 'alphamom_offline_db_v1';
-
-interface OfflineUserData {
-  user: any;
-  fertilityProfile: any | null;
-  periodCycles: any[];
-  ivfCycles: any[];
-  iuiCycles: any[];
-  pregnancies: any[];
-  medicines: any[];
-  medicineDoses: any[];
-  familyLinks: any[];
-  familyAlerts: any[];
-  children: any[];
-  vaccineRecords: any[];
-  growthRecords: any[];
-  appointments: any[];
-  notifications: any[];
-}
-
-interface OfflineDatabase {
-  otpSessions: Record<string, { mobile: string; otp: string; purpose: string; expiresAt: number }>;
-  tokens: Record<string, string>; // token -> userId
-  usersByMobile: Record<string, string>; // normalizedMobile -> userId
-  userData: Record<string, OfflineUserData>;
-}
+import { loadDb, saveDb, type OfflineUserData } from './storage';
 
 function normalizeMobile(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -64,22 +37,6 @@ function normalizeMobile(raw: string): string {
 function maskMobile(m: string): string {
   if (m.length <= 4) return '****';
   return `${m.slice(0, 3)}******${m.slice(-4)}`;
-}
-
-async function loadDb(): Promise<OfflineDatabase> {
-  const raw = await AsyncStorage.getItem(DB_KEY);
-  if (!raw) {
-    return { otpSessions: {}, tokens: {}, usersByMobile: {}, userData: {} };
-  }
-  try {
-    return JSON.parse(raw) as OfflineDatabase;
-  } catch {
-    return { otpSessions: {}, tokens: {}, usersByMobile: {}, userData: {} };
-  }
-}
-
-async function saveDb(db: OfflineDatabase): Promise<void> {
-  await AsyncStorage.setItem(DB_KEY, JSON.stringify(db));
 }
 
 function createEmptyUserData(user: any): OfflineUserData {
@@ -245,7 +202,21 @@ function normalizeBackupRow(raw: any): any {
   return out;
 }
 
+/** Marks active medicines past their end date as completed; returns true if any changed. */
+function completeEndedMedicines(ud: OfflineUserData): boolean {
+  const today = getTodayIstDate();
+  let changed = false;
+  for (const m of ud.medicines) {
+    if (m.status === 'active' && m.endDate < today) {
+      m.status = 'completed';
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate(), nowTime = getNowIstTime()) {
+  completeEndedMedicines(ud);
   const nowIso = new Date().toISOString();
   const existingKeys = new Set(ud.notifications.map((n) => n.dedupeKey));
   const summary = {
@@ -483,7 +454,7 @@ async function executeOfflineRequest<T = any>(
     } as T;
   }
 
-  const db = await loadDb();
+  const db = await loadDb(options.token);
 
   if (pathname === '/auth/request-otp' && method === 'POST') {
     const mobile = normalizeMobile(String(body.mobile || ''));
@@ -873,10 +844,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
 
   // Medicines
   if (pathname === '/medicines' && method === 'GET') {
-    const today = getTodayIstDate();
-    for (const m of ud.medicines) {
-      if (m.status === 'active' && m.endDate < today) m.status = 'completed';
-    }
+    if (completeEndedMedicines(ud)) await saveDb(db);
     return {
       active: ud.medicines.filter((m) => m.status === 'active'),
       paused: ud.medicines.filter((m) => m.status === 'paused'),
@@ -938,12 +906,11 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
 
   if (pathname === '/medicines/history' && method === 'GET') {
     const medMap = new Map(ud.medicines.map((m) => [m.id, m]));
-    const history = ud.medicineDoses
+    const all = ud.medicineDoses
       .filter((d) => medMap.has(d.medicineId) && ['taken', 'skipped', 'missed'].includes(d.status))
-      .sort((a, b) => `${b.scheduledDate}${b.scheduledTime}`.localeCompare(`${a.scheduledDate}${a.scheduledTime}`))
-      .slice(0, 100)
-      .map((d) => formatDose(d, medMap.get(d.medicineId)));
-    return { history } as T;
+      .sort((a, b) => `${b.scheduledDate}${b.scheduledTime}`.localeCompare(`${a.scheduledDate}${a.scheduledTime}`));
+    const history = all.slice(0, 100).map((d) => formatDose(d, medMap.get(d.medicineId)));
+    return { history, total: all.length } as T;
   }
 
   if (pathname.startsWith('/medicines/doses/') && pathname.endsWith('/action') && method === 'POST') {

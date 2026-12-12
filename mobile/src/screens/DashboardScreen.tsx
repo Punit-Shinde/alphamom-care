@@ -694,7 +694,7 @@ export function DashboardScreen({
         >
           <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.utilityTitle} numberOfLines={1}>{t(lang, 'yourPharmacyTitle')}</Text>
+            <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
             <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
@@ -711,7 +711,7 @@ export function DashboardScreen({
         >
           <Image source={ILLUSTRATIONS.familyCare} style={styles.utilityThumb} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.utilityTitle} numberOfLines={1}>{t(lang, 'familyAlertsShort')}</Text>
+            <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'familyAlertsShort')}</Text>
             <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'quickMedicineHistory')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />

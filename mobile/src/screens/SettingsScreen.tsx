@@ -673,12 +673,9 @@ export function SettingsScreen({
       </Card>
 
       {/* 5. LOGOUT ACTION */}
-      <PrimaryButton
-        label={t(lang, 'logout')}
-        tone="danger"
-        onPress={handleLogout}
-        style={{ width: '100%', maxWidth: 520, alignSelf: 'center', marginBottom: 4 }}
-      />
+      <Card>
+        <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} style={{ width: '100%' }} />
+      </Card>
 
       {/* EDIT PROFILE MODAL */}
       <FormModal

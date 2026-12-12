@@ -3,6 +3,8 @@ import * as Notifications from 'expo-notifications';
 import { getCachedNotificationPrefs, getNotificationPrefs } from '../preferences/notificationPrefs';
 
 const MEDICINE_ALARM_CHANNEL = 'medicine-alarm';
+/** Android fixes a channel's sound once created, so "alarm sound off" needs its own channel. */
+const MEDICINE_SILENT_CHANNEL = 'medicine-alarm-silent';
 const ALARM_SOUND = 'dose_alarm.wav';
 
 Notifications.setNotificationHandler({
@@ -51,11 +53,20 @@ export async function initializeNotifications(): Promise<boolean> {
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       lightColor: '#5BB5B5',
     });
+    await Notifications.setNotificationChannelAsync(MEDICINE_SILENT_CHANNEL, {
+      name: 'Medicine reminders (no sound)',
+      description: 'Used when the alarm sound is turned off',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: null,
+      vibrationPattern: [0, 800, 400, 800],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      lightColor: '#5BB5B5',
+    });
   }
 
   await Notifications.setNotificationCategoryAsync('MEDICINE_DOSE', [
     { identifier: 'TAKEN', buttonTitle: 'Taken', options: { opensAppToForeground: false } },
-    { identifier: 'SNOOZE', buttonTitle: 'Snooze 15m', options: { opensAppToForeground: false } },
+    { identifier: 'SNOOZE', buttonTitle: 'Snooze', options: { opensAppToForeground: false } },
     { identifier: 'SKIP', buttonTitle: 'Skip', options: { opensAppToForeground: false } },
   ]);
 
@@ -119,7 +130,8 @@ export async function scheduleMedicineAlarm(
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date,
-      channelId: Platform.OS === 'android' ? MEDICINE_ALARM_CHANNEL : undefined,
+      channelId:
+        Platform.OS === 'android' ? (prefs.alarmSound ? MEDICINE_ALARM_CHANNEL : MEDICINE_SILENT_CHANNEL) : undefined,
     },
   });
 }

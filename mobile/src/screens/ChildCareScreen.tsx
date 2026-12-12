@@ -570,7 +570,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               { label: t(lang, 'bcCustomVaccines') },
             ]}
             subtitle={t(lang, 'customVaxShortSub')}
-            right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} tone="peach" onPress={openNewCustomVaccine} />}
+            fullWidthAction={{ label: `+ ${t(lang, 'addCustomVaccine')}`, onPress: openNewCustomVaccine }}
             belowHeader={renderStatusFilterChips()}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
@@ -710,7 +710,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               { label: t(lang, 'bcGrowth') },
             ]}
             subtitle={t(lang, 'growthShortSub')}
-            right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={() => setGrowthOpen(true)} />}
+            fullWidthAction={{ label: `+ ${t(lang, 'addMeasurement')}`, onPress: () => setGrowthOpen(true) }}
           />
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
             <InfoNotice text={t(lang, 'growthDisclaimer')} tone="info" />

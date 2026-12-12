@@ -319,7 +319,15 @@ export function createMedicineRouter(db: DatabaseSync) {
       )
       .all(req.userId!, limit) as Array<Record<string, unknown>>;
 
-    return res.json({ history: rows.map(formatDoseRow) });
+    const totalRow = db
+      .prepare(
+        `SELECT COUNT(*) AS total FROM medicine_doses d
+         JOIN medicines m ON m.id = d.medicine_id
+         WHERE d.user_id = ? AND d.status IN ('taken', 'skipped', 'missed')`
+      )
+      .get(req.userId!) as { total: number };
+
+    return res.json({ history: rows.map(formatDoseRow), total: Number(totalRow.total) });
   });
 
   router.post('/medicines/doses/:doseId/action', (req: AuthenticatedRequest, res) => {

@@ -48,7 +48,7 @@ let sessionFertilityCache: { token: string | null; fertility: any; medicines: an
  * - Caches loaded fertility data per session token so revisiting the tab renders immediately.
  * - Uses settled requests + timeout guard so slow secondary requests never trap the screen in loading.
  */
-export function FertilityScreen({ lang }: { lang: Language }) {
+export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; onManageMedicines?: () => void }) {
   const { formatDate } = useDateTimePrefs();
   const mountedRef = useRef(true);
   const [loading, setLoading] = useState(!sessionFertilityCache?.fertility);
@@ -416,6 +416,7 @@ export function FertilityScreen({ lang }: { lang: Language }) {
           contexts={['pre_pregnancy']}
           parentBreadcrumb={t(lang, 'tab_period')}
           onBack={() => setSubPage('root')}
+          onManage={onManageMedicines}
         />
       ) : (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>

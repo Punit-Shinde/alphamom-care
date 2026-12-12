@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" fill="none">
+  <defs>
+    <linearGradient id="visorGrad" x1="120" y1="69" x2="120" y2="121" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#175251" />
+      <stop offset="100%" stop-color="#0E3B3A" />
+    </linearGradient>
+  </defs>
+
+  <ellipse id="GroundShadow" cx="120" cy="208" rx="34" ry="6.5" fill="#1F4345" />
+
+  <g id="BotRig">
+    <g id="PropFX">
+      <ellipse cx="112" cy="26" rx="44" ry="11" transform="rotate(-14 112 26)" stroke="#7AA4A6" stroke-width="2.5" stroke-dasharray="6 6" />
+      <circle cx="148" cy="20" r="5.5" fill="#6FF7BE" />
+      <circle cx="148" cy="20" r="9" fill="#6FF7BE" fill-opacity="0.28" />
+      <path d="M56 54 L59 61 L66 64 L59 67 L56 74 L53 67 L46 64 L53 61 Z" fill="#77B9AD" />
+      <path d="M182 34 L185 41 L192 44 L185 47 L182 54 L179 47 L172 44 L179 41 Z" fill="#77B9AD" />
+    </g>
+
+    <g id="RightArm">
+      <path d="M156 138 C172 142, 180 162, 174 174 C169 182, 159 176, 154 162 Z" fill="#FFFFFF" stroke="#154B4D" stroke-width="4.5" stroke-linejoin="round" />
+    </g>
+
+    <g id="Torso">
+      <path d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z" fill="#FFFFFF" stroke="#154B4D" stroke-width="4.5" stroke-linejoin="round" />
+    </g>
+
+    <g id="Head" transform="rotate(-6 120 128)">
+      <path d="M104 46 C104 37, 136 37, 136 46 Z" fill="#D6ECEE" stroke="#154B4D" stroke-width="4.5" stroke-linejoin="round" />
+      <rect x="46" y="84" width="14" height="28" rx="7" fill="#D6ECEE" stroke="#154B4D" stroke-width="4.5" />
+      <rect x="180" y="84" width="14" height="28" rx="7" fill="#D6ECEE" stroke="#154B4D" stroke-width="4.5" />
+      <path d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z" fill="#FFFFFF" stroke="#154B4D" stroke-width="4.5" stroke-linejoin="round" />
+
+      <g id="Visor">
+        <path d="M90 69 H150 C164 69, 171 78, 171 95 C171 112, 161 122, 146 121 C134 120, 128 115, 120 115 C112 115, 106 120, 94 121 C79 122, 69 112, 69 95 C69 78, 76 69, 90 69 Z" fill="url(#visorGrad)" />
+      </g>
+
+      <g id="Eyes">
+        <ellipse cx="95" cy="94" rx="10" ry="12.5" fill="#6FF7BE" fill-opacity="0.25" />
+        <ellipse cx="145" cy="94" rx="10" ry="12.5" fill="#6FF7BE" fill-opacity="0.25" />
+        <ellipse cx="95" cy="94" rx="7.5" ry="10" fill="#6FF7BE" />
+        <ellipse cx="145" cy="94" rx="7.5" ry="10" fill="#6FF7BE" />
+      </g>
+    </g>
+
+    <g id="LeftArm">
+      <ellipse cx="101" cy="146" rx="16" ry="9.5" transform="rotate(-42 101 146)" fill="#FFFFFF" stroke="#154B4D" stroke-width="4.5" />
+    </g>
+  </g>
+</svg>

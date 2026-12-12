@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# full-size bot artwork (resized copies live in assets/bot)
+/assets/bot-assets
