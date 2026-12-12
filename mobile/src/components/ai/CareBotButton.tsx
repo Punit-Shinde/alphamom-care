@@ -1,22 +1,20 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, AppState, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useEffect } from 'react';
+import { AppState, StyleSheet, TouchableOpacity } from 'react-native';
 import { deriveBotMood, istMinutesNow, openCareChat, setAiState, useAiState } from '../../ai/store';
 import { ai } from '../../ai/i18n';
 import type { Language } from '../../i18n/translations';
-import { BotAvatar } from './BotAvatar';
+import { CareBotVector } from './CareBotVector';
 
 const GREET_MS = 4000;
 
 /**
- * 40x40 header bot (no background circle) left of the notification bell.
+ * Header bot (36px vector in a 40px touch target, no background circle) left of the notification bell.
  * Its face follows the app state: waving on open, thinking/analysing while the AI works,
  * med reminder / alert / milestone from today's records, sleeping at night, idle otherwise.
  * See deriveBotMood for the order.
  */
 export function CareBotButton({ lang }: { lang: Language }) {
   const mood = useAiState(deriveBotMood);
-  const fade = useRef(new Animated.Value(1)).current;
-  const lastMood = useRef(mood);
 
   useEffect(() => {
     let greetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -39,14 +37,6 @@ export function CareBotButton({ lang }: { lang: Language }) {
     };
   }, []);
 
-  // Short dip-and-return so a mood change is noticeable but calm.
-  useEffect(() => {
-    if (lastMood.current === mood) return;
-    lastMood.current = mood;
-    fade.setValue(0.25);
-    Animated.timing(fade, { toValue: 1, duration: 280, useNativeDriver: true }).start();
-  }, [mood, fade]);
-
   return (
     <TouchableOpacity
       onPress={() => openCareChat()}
@@ -54,9 +44,7 @@ export function CareBotButton({ lang }: { lang: Language }) {
       accessibilityLabel={ai(lang, 'botLabel')}
       style={styles.btn}
     >
-      <Animated.View style={{ opacity: fade }}>
-        <BotAvatar mood={mood} size={40} />
-      </Animated.View>
+      <CareBotVector mood={mood} size={36} />
     </TouchableOpacity>
   );
 }

@@ -18,11 +18,11 @@ import { useCareChat, type ChatMessage } from '../../ai/chat/useCareChat';
 import { ai, type AiKey } from '../../ai/i18n';
 import { formatBytes } from '../../ai/model/catalog';
 import { modelManager, useModelState } from '../../ai/model/modelRuntime';
-import { closeCareChat, deriveBotMood, setAiState, useAiState } from '../../ai/store';
+import { closeCareChat, setAiState, useAiState, type BotMood } from '../../ai/store';
 import type { Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 import { PrimaryButton } from '../CommonUI';
-import { BotAvatar } from './BotAvatar';
+import { CareBotVector } from './CareBotVector';
 import { PercentBar } from './charts';
 
 const QUICK_PROMPTS: AiKey[] = ['qp_cycles', 'qp_meds', 'qp_visit', 'qp_child'];
@@ -30,7 +30,6 @@ const QUICK_PROMPTS: AiKey[] = ['qp_cycles', 'qp_meds', 'qp_visit', 'qp_child'];
 export function CareChatSheet({ lang }: { lang: Language }) {
   const open = useAiState((s) => s.chatOpen);
   const seedPrompt = useAiState((s) => s.seedPrompt);
-  const mood = useAiState(deriveBotMood);
   const model = useModelState();
   const insets = useSafeAreaInsets();
   const chat = useCareChat(lang);
@@ -41,8 +40,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
 
   // Warm the engine as soon as the sheet opens so the first answer is not delayed.
   useEffect(() => {
-    if (open && !chat.mock && model.status === 'installed') void modelManager.ensureEngine();
-  }, [open, chat.mock, model.status]);
+    if (open && !chat.mock && model.status === 'installed' && !model.error) void modelManager.ensureEngine();
+  }, [open, chat.mock, model.status, model.error]);
 
   // "Ask about these charts" opens the sheet with a question to send right away.
   useEffect(() => {
@@ -64,8 +63,6 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     void chat.send(q);
   };
 
-  const headerMood = chat.messages.length === 0 && chatReady && mood === 'idle' ? 'waving' : mood;
-
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={closeCareChat} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={closeCareChat} accessibilityLabel={ai(lang, 'close')} />
@@ -73,7 +70,6 @@ export function CareChatSheet({ lang }: { lang: Language }) {
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 10) }]}>
           <View style={styles.grabber} />
           <View style={styles.header}>
-            <BotAvatar mood={headerMood} size={44} />
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{ai(lang, 'chatTitle')}</Text>
               <Text style={styles.sub}>{ai(lang, 'chatSub')}</Text>
@@ -90,20 +86,23 @@ export function CareChatSheet({ lang }: { lang: Language }) {
 
           {!chatReady ? (
             <SetupPanel lang={lang} />
+          ) : !chat.mock && model.status === 'loading' ? (
+            <StatusPanel mood="thinking" title={ai(lang, 'loadingModel')}>
+              <ActivityIndicator size="small" color={COLORS.deepTeal} />
+            </StatusPanel>
+          ) : !chat.mock && model.error === 'loadFailed' ? (
+            <StatusPanel mood="alert" title={ai(lang, 'startFailedTitle')} body={ai(lang, 'errorReply')}>
+              <PrimaryButton label={ai(lang, 'retry')} onPress={() => modelManager.ensureEngine()} style={{ width: '100%' }} />
+            </StatusPanel>
           ) : (
             <>
-              {model.status === 'loading' ? (
-                <View style={styles.loadingBar}>
-                  <ActivityIndicator size="small" color={COLORS.deepTeal} />
-                  <Text style={styles.loadingTxt}>{ai(lang, 'loadingModel')}</Text>
-                </View>
-              ) : null}
-              {model.error === 'loadFailed' && !chat.mock ? (
-                <Text style={styles.errorTxt}>{ai(lang, 'errorReply')}</Text>
-              ) : null}
               <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={styles.msgList} keyboardShouldPersistTaps="handled">
                 {chat.messages.length === 0 ? (
                   <>
+                    {/* Waiting for the first question; leaves once a message is sent, returns on New chat */}
+                    <View style={styles.emptyBot}>
+                      <CareBotVector mood="question" size={120} />
+                    </View>
                     <Bubble message={{ id: 'hello', role: 'assistant', text: ai(lang, 'chatHello') }} lang={lang} />
                     <View style={styles.chips}>
                       {QUICK_PROMPTS.map((k) => (
@@ -205,16 +204,38 @@ function SimpleMarkdown({ text }: { text: string }) {
   );
 }
 
+/**
+ * Every full-sheet state in the chat (not available, setup/download, starting, failed) uses
+ * this one layout: bot, title, text and actions, centered in the sheet.
+ */
+function StatusPanel({
+  mood,
+  title,
+  body,
+  children,
+}: {
+  mood: BotMood;
+  title: string;
+  body?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.setup}>
+      <CareBotVector mood={mood} size={120} />
+      <Text style={styles.setupTitle}>{title}</Text>
+      {body ? <Text style={styles.setupBody}>{body}</Text> : null}
+      {children}
+    </ScrollView>
+  );
+}
+
 function SetupPanel({ lang }: { lang: Language }) {
   const s = useModelState();
   const size = s.model ? formatBytes(s.model.sizeBytes) : '';
 
   if (s.status === 'unsupported') {
     return (
-      <ScrollView contentContainerStyle={styles.setup}>
-        <BotAvatar mood="sleeping" size={120} />
-        <Text style={styles.setupTitle}>{ai(lang, 'unsupportedTitle')}</Text>
-        <Text style={styles.setupBody}>{ai(lang, 'unsupportedBody')}</Text>
+      <StatusPanel mood="sleeping" title={ai(lang, 'unsupportedTitle')} body={ai(lang, 'unsupportedBody')}>
         <PrimaryButton
           label={ai(lang, 'openInsights')}
           onPress={() => {
@@ -223,7 +244,7 @@ function SetupPanel({ lang }: { lang: Language }) {
           }}
           style={{ width: '100%' }}
         />
-      </ScrollView>
+      </StatusPanel>
     );
   }
 
@@ -240,10 +261,7 @@ function SetupPanel({ lang }: { lang: Language }) {
 
   const busy = s.status === 'downloading' || s.status === 'verifying';
   return (
-    <ScrollView contentContainerStyle={styles.setup}>
-      <BotAvatar mood={busy ? 'thinking' : 'sleeping'} size={120} />
-      <Text style={styles.setupTitle}>{ai(lang, 'setupTitle')}</Text>
-      <Text style={styles.setupBody}>{ai(lang, 'setupBody', { size })}</Text>
+    <StatusPanel mood={busy ? 'thinking' : errorText ? 'alert' : 'sleeping'} title={ai(lang, 'setupTitle')} body={ai(lang, 'setupBody', { size })}>
       {s.model ? <Text style={styles.setupNote}>{ai(lang, 'wifiNote')}</Text> : null}
       {errorText ? <Text style={styles.errorTxt}>{errorText}</Text> : null}
 
@@ -278,7 +296,7 @@ function SetupPanel({ lang }: { lang: Language }) {
           ) : null}
         </View>
       ) : null}
-    </ScrollView>
+    </StatusPanel>
   );
 }
 
@@ -307,6 +325,7 @@ const styles = StyleSheet.create({
   sub: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.grey[700] },
   iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.softAqua },
   msgList: { padding: 14, gap: 10 },
+  emptyBot: { alignItems: 'center', paddingTop: 28, paddingBottom: 8 },
   bubble: { maxWidth: '88%', borderRadius: 16, paddingHorizontal: 13, paddingVertical: 10 },
   userBubble: { alignSelf: 'flex-end', backgroundColor: COLORS.deepTeal, borderBottomRightRadius: 4 },
   botBubble: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderBottomLeftRadius: 4, borderWidth: 1, borderColor: PALETTE.grey[200] },
@@ -338,7 +357,8 @@ const styles = StyleSheet.create({
   loadingBar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, justifyContent: 'center' },
   loadingTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: COLORS.deepTeal },
   errorTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 13, color: PALETTE.error.dark, textAlign: 'center', paddingHorizontal: 16 },
-  setup: { alignItems: 'center', padding: 20, gap: 12 },
+  // Centered in the sheet both ways; still scrolls when the content is taller than the sheet
+  setup: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20, paddingBottom: 48, gap: 12 },
   setupTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink, textAlign: 'center' },
   setupBody: { fontFamily: FONT_FAMILY.regular, fontSize: 14, lineHeight: 21, color: PALETTE.grey[700], textAlign: 'center' },
   setupNote: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[600], textAlign: 'center' },

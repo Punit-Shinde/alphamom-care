@@ -3,7 +3,7 @@ import { HealthInsightsScreen } from './src/screens/HealthInsightsScreen';
 import { setAiState, useAiState } from './src/ai/store';
 import { CareChatSheet } from './src/components/ai/CareChatSheet';
 import { initModelRuntime } from './src/ai/model/modelRuntime';
-import { initBotFlagSync } from './src/ai/botFlags';
+import { countUnreadAlerts, initBotFlagSync } from './src/ai/botFlags';
 import { NotificationDetailDialog, type NotificationTarget } from './src/components/NotificationDetailDialog';
 import { invalidateHealthSnapshot } from './src/ai/tools/snapshot';
 import { clearInsightsCache } from './src/ai/useInsights';
@@ -125,6 +125,11 @@ export default function App() {
       }
     })();
   }, []);
+
+  // The header bot shows its alert face only while action-needed notifications are unread
+  useEffect(() => {
+    setAiState({ unreadAlerts: countUnreadAlerts(notifications) });
+  }, [notifications]);
 
   const refreshNotifications = useCallback(async () => {
     try {

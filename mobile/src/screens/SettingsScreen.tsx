@@ -20,6 +20,7 @@ import {
   initializeNotifications,
 } from '../services/localNotifications';
 import { loadDemoData } from '../services/demoData';
+import { BotPlayground } from '../components/ai/BotPlayground';
 import {
   AvatarPickerSection,
   MOM_AVATAR_PRESETS,
@@ -107,6 +108,7 @@ export function SettingsScreen({
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
+  const [botPlayOpen, setBotPlayOpen] = useState(false);
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -658,6 +660,8 @@ export function SettingsScreen({
             style={{ marginBottom: 10 }}
           />
           {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
+          <PrimaryButton label={t(lang, 'botPlayBtn')} tone="outline" onPress={() => setBotPlayOpen(true)} style={{ marginBottom: 10 }} />
+          <BotPlayground lang={lang} visible={botPlayOpen} onClose={() => setBotPlayOpen(false)} />
         </CollapsibleSection>
       </Card>
 

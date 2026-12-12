@@ -8,13 +8,27 @@ export function botFlagsFromDashboard(dash: any): AiState['flags'] {
     .map((d: any) => String(d?.scheduledTime || '').split(':').map(Number))
     .filter(([h, m]: number[]) => Number.isFinite(h) && Number.isFinite(m))
     .map(([h, m]: number[]) => h * 60 + m);
-  const vaccines: any[] = dash?.upcomingVaccinations || [];
   return {
-    missedToday: (dash?.missedMedicineDoses || []).length,
-    overdueVaccines: vaccines.filter((v) => v?.status === 'missed').length,
     milestoneToday: dash?.pregnancySummary?.gestationalDay === 0,
     pendingDoseMinutes,
   };
+}
+
+/**
+ * A notification that asks for action: a dose still unconfirmed after its time, or a
+ * vaccine that is due or missed. Plain dose reminders and appointment reminders are not
+ * alerts (the bot has its own medicine-reminder face for doses due now).
+ */
+export function isAttentionNotification(n: any): boolean {
+  const key = String(n?.dedupe_key || n?.dedupeKey || '');
+  if (key.startsWith('med:') && key.endsWith(':followup')) return true;
+  if (key.startsWith('vax:') && (key.includes(':missed:') || key.includes(':due:'))) return true;
+  return false;
+}
+
+/** How many unread notifications need action. */
+export function countUnreadAlerts(list: any[]): number {
+  return list.filter((n) => n?.status !== 'read' && isAttentionNotification(n)).length;
 }
 
 // Writes that never change doses, vaccines or pregnancy facts.

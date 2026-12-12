@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" fill="none">
+  <defs>
+  <linearGradient id="visorGrad" x1="96" y1="66" x2="140" y2="124" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#1D7570" />
+    <stop offset="0.55" stop-color="#145F5C" />
+    <stop offset="1" stop-color="#0E4645" />
+  </linearGradient>
+  <linearGradient id="visorGloss" x1="120" y1="70" x2="120" y2="92" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16" />
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+  </linearGradient>
+  <radialGradient id="eyeGlow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#6FF7BE" stop-opacity="0.55" />
+    <stop offset="0.55" stop-color="#6FF7BE" stop-opacity="0.18" />
+    <stop offset="1" stop-color="#6FF7BE" stop-opacity="0" />
+  </radialGradient>
+  <radialGradient id="fxGlow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#6FF7BE" stop-opacity="0.5" />
+    <stop offset="1" stop-color="#6FF7BE" stop-opacity="0" />
+  </radialGradient>
+  <radialGradient id="groundGrad" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#1B3C41" />
+    <stop offset="0.88" stop-color="#1B3C41" />
+    <stop offset="1" stop-color="#1B3C41" stop-opacity="0" />
+  </radialGradient>
+  <linearGradient id="earGrad" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#E4F3F4" />
+    <stop offset="1" stop-color="#BFDCDF" />
+  </linearGradient>
+<clipPath id="shellClip33">
+<path d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z" />
+    </clipPath>
+<clipPath id="shellClip34">
+<path d="M84 138 C68 142, 60 162, 66 174 C71 182, 81 176, 86 162 Z" />
+    </clipPath>
+<clipPath id="shellClip35">
+<path d="M154 136 C168 122, 186 114, 193 122 C199 129, 188 144, 158 149 Z" />
+    </clipPath>
+<clipPath id="shellClip36">
+<path d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z" />
+
+      </clipPath>
+</defs>
+<ellipse id="GroundShadow" cx="120" cy="211" rx="41" ry="6.5" fill="url(#groundGrad)" />
+
+  <g id="BotRig">
+    <g id="LeftArm">
+      <path d="M84 138 C68 142, 60 162, 66 174 C71 182, 81 176, 86 162 Z" fill="#FDFEFE" />
+    <g clip-path="url(#shellClip34)">
+<path d="M84 138 C68 142, 60 162, 66 174 C71 182, 81 176, 86 162 Z" fill="#CFE4E7" />
+    <g transform="translate(2.5 -4)">
+<path d="M84 138 C68 142, 60 162, 66 174 C71 182, 81 176, 86 162 Z" fill="#FDFEFE" />
+    </g>
+</g>
+<path d="M84 138 C68 142, 60 162, 66 174 C71 182, 81 176, 86 162 Z" fill="none" stroke="#17585B" stroke-width="3.42" stroke-linejoin="round" />
+    </g>
+
+    <g id="RightArm">
+      <path d="M154 136 C168 122, 186 114, 193 122 C199 129, 188 144, 158 149 Z" fill="#FDFEFE" />
+    <g clip-path="url(#shellClip35)">
+<path d="M154 136 C168 122, 186 114, 193 122 C199 129, 188 144, 158 149 Z" fill="#CFE4E7" />
+    <g transform="translate(2.5 -4)">
+<path d="M154 136 C168 122, 186 114, 193 122 C199 129, 188 144, 158 149 Z" fill="#FDFEFE" />
+    </g>
+</g>
+<path d="M154 136 C168 122, 186 114, 193 122 C199 129, 188 144, 158 149 Z" fill="none" stroke="#17585B" stroke-width="3.42" stroke-linejoin="round" />
+    </g>
+
+    <g id="PropFX">
+      <path d="M197 109 C202 114, 204 121, 203 128" fill="none" stroke="#7BA6A8" stroke-width="3" stroke-linecap="round" />
+      <path d="M205 104 C211 111, 214 120, 212 130" fill="none" stroke="#7BA6A8" stroke-width="3" stroke-linecap="round" />
+    </g>
+
+    <g id="Torso">
+      <path d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z" fill="#FDFEFE" />
+    <g clip-path="url(#shellClip33)">
+<path d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z" fill="#CFE4E7" />
+    <g transform="translate(-3 -7)">
+<path d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z" fill="#FDFEFE" />
+    </g>
+<ellipse cx="120" cy="136" rx="44" ry="9" fill="#CFE4E7" />
+</g>
+<path d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z" fill="none" stroke="#17585B" stroke-width="3.42" stroke-linejoin="round" />
+    </g>
+
+    <g id="Head" transform="rotate(-8 120 128) translate(120 139) scale(1.08 1.16) translate(-120 -139) rotate(-6 120 128)">
+      <path d="M104 46 C104 37, 136 37, 136 46 Z" fill="url(#earGrad)" stroke="#17585B" stroke-width="3.42" stroke-linejoin="round" />
+      <rect x="46" y="84" width="14" height="28" rx="7" fill="url(#earGrad)" stroke="#17585B" stroke-width="3.42" />
+      <rect x="180" y="84" width="14" height="28" rx="7" fill="url(#earGrad)" stroke="#17585B" stroke-width="3.42" />
+      <path d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z" fill="#FDFEFE" />
+
+      <g clip-path="url(#shellClip36)">
+<path d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z" fill="#CFE4E7" />
+
+      <g transform="translate(-2 -9)">
+<path d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z" fill="#FDFEFE" />
+
+      </g>
+</g>
+<path d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z" fill="none" stroke="#17585B" stroke-width="3.42" stroke-linejoin="round" />
+
+      <g id="Visor">
+        <path d="M90 69 H150 C164 69, 171 78, 171 95 C171 112, 161 122, 146 121 C134 120, 128 115, 120 115 C112 115, 106 120, 94 121 C79 122, 69 112, 69 95 C69 78, 76 69, 90 69 Z" fill="url(#visorGrad)" />
+      <path d="M90 72 H150 C160 72, 166 77, 167.5 86 C150 82, 106 82, 72.5 86 C74 77, 80 72, 90 72 Z" fill="url(#visorGloss)" />
+</g>
+
+      <g id="Eyes">
+        <ellipse cx="145" cy="94" rx="19" ry="17" fill="url(#eyeGlow)" />
+<ellipse cx="95" cy="94" rx="19" ry="17" fill="url(#eyeGlow)" />
+<path d="M84 96 C88 87, 102 87, 106 96" fill="none" stroke="#6FF7BE" stroke-opacity="0.28" stroke-width="11" stroke-linecap="round" />
+        <path d="M134 96 C138 87, 152 87, 156 96" fill="none" stroke="#6FF7BE" stroke-opacity="0.28" stroke-width="11" stroke-linecap="round" />
+        <path d="M84 96 C88 87, 102 87, 106 96" fill="none" stroke="#6FF7BE" stroke-width="6.5" stroke-linecap="round" />
+        <path d="M134 96 C138 87, 152 87, 156 96" fill="none" stroke="#6FF7BE" stroke-width="6.5" stroke-linecap="round" />
+      </g>
+    </g>
+  </g>
+</svg>

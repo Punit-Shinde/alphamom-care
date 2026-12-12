@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** Bot images available in assets/bot. */
+/** Bot poses drawn by CareBotVector. */
 export type BotMood =
   | 'idle'
   | 'waving'
@@ -34,12 +34,16 @@ export interface AiState {
   activity: ChatActivity;
   /** Health flags pushed by Home after it loads, used for the header bot mood. */
   flags: {
-    missedToday: number;
-    overdueVaccines: number;
     milestoneToday: boolean;
     /** Scheduled times (IST minutes) of today's pending doses; "due soon" is worked out against the clock. */
     pendingDoseMinutes: number[];
   };
+  /**
+   * Unread notifications that need action (unconfirmed dose follow-ups, vaccines due or
+   * missed). Drives the alert face, so it clears as soon as those notifications are read,
+   * in step with the bell.
+   */
+  unreadAlerts: number;
   /** IST minutes since midnight, refreshed every minute so time-based moods change on their own. */
   nowMinutes: number;
   /** The bot waves until this time (ms), e.g. right after the app opens. */
@@ -57,7 +61,8 @@ let state: AiState = {
   insightsOpen: false,
   modelStatus: 'unsupported',
   activity: 'none',
-  flags: { missedToday: 0, overdueVaccines: 0, milestoneToday: false, pendingDoseMinutes: [] },
+  flags: { milestoneToday: false, pendingDoseMinutes: [] },
+  unreadAlerts: 0,
   nowMinutes: istMinutesNow(),
   greetUntil: 0,
 };
@@ -109,7 +114,7 @@ export function deriveBotMood(s: AiState): BotMood {
   if (s.modelStatus === 'downloading' || s.modelStatus === 'verifying' || s.modelStatus === 'loading') return 'thinking';
   if (Date.now() < s.greetUntil) return 'waving';
   if (s.flags.pendingDoseMinutes.some((m) => m - s.nowMinutes >= -15 && m - s.nowMinutes <= 30)) return 'medReminder';
-  if (s.flags.missedToday > 0 || s.flags.overdueVaccines > 0) return 'alert';
+  if (s.unreadAlerts > 0) return 'alert';
   if (s.flags.milestoneToday) return 'milestone';
   if (s.nowMinutes >= NIGHT_START || s.nowMinutes < NIGHT_END) return 'sleeping';
   return 'idle';
