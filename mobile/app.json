@@ -2,7 +2,6 @@
   "expo": {
     "name": "AlphaMom Care",
     "slug": "alphamom-care",
-    "owner": "punit_shinde",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -78,7 +77,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "d0d29da9-da40-45f5-a732-9bf356c07f21"
+        "projectId": "7cdb3c8d-b679-45e6-8f32-b1e7670a4de2"
       }
     }
   }
