@@ -30,6 +30,8 @@ export interface AiState {
   /** Prompt to send as soon as the chat opens (from Insights "Ask about these charts"). */
   seedPrompt: string | null;
   insightsOpen: boolean;
+  /** Alphi's play page: opened by holding Alphi in the header, or from Settings. */
+  playgroundOpen: boolean;
   modelStatus: ModelStatus;
   activity: ChatActivity;
   /** Health flags pushed by Home after it loads, used for the header bot mood. */
@@ -59,6 +61,7 @@ let state: AiState = {
   chatOpen: false,
   seedPrompt: null,
   insightsOpen: false,
+  playgroundOpen: false,
   modelStatus: 'unsupported',
   activity: 'none',
   flags: { milestoneToday: false, pendingDoseMinutes: [] },

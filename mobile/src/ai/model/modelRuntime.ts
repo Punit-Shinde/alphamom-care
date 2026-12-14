@@ -20,6 +20,9 @@ export const modelManager = createModelManager({
   },
 });
 
+// Until init runs the header must not treat the phone as unable to run Alphi.
+setAiState({ modelStatus: modelManager.getState().status });
+
 let started = false;
 /** Call once after login. Safe to call again. */
 export function initModelRuntime() {

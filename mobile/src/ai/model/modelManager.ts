@@ -1,5 +1,5 @@
 import type { ModelStatus } from '../store';
-import { formatBytes, modelUrl, pickModelForRam, type ModelSpec } from './catalog';
+import { fitsRam, formatBytes, MODELS, modelUrl, pickModelForRam, type ModelSpec } from './catalog';
 
 /**
  * Download, verify and load the on-device model. Written against small interfaces so the
@@ -46,7 +46,12 @@ export type ModelError = 'lowRam' | 'lowDisk' | 'downloadFailed' | 'checksumFail
 
 export interface ModelState {
   status: ModelStatus;
+  /** The model picked by the user (downloaded or downloading); null until they choose one. */
   model: ModelSpec | null;
+  /** Ids of the models this phone has enough memory for. */
+  fits: string[];
+  /** The largest model that fits: suggested in the picker. */
+  suggestedId: string | null;
   progress: number;
   bytesWritten: number;
   error: ModelError;
@@ -76,14 +81,24 @@ export function createModelManager(deps: {
 }) {
   const { fs, kv, engine } = deps;
   const ramGb = deps.totalMemory ? Math.round((deps.totalMemory / 1024 ** 3) * 10) / 10 : null;
-  const model = pickModelForRam(deps.totalMemory);
+  const fits = MODELS.filter((m) => fitsRam(m, deps.totalMemory)).map((m) => m.id);
+  const suggested = pickModelForRam(deps.totalMemory);
   const dir = `${fs.documentDirectory ?? ''}models/`;
-  const fileUri = model ? `${dir}${model.file}` : '';
-  const partUri = `${fileUri}.part`;
+  // The user picks the model, so these change when they do.
+  let model: ModelSpec | null = null;
+  let fileUri = '';
+  let partUri = '';
+  const useModel = (m: ModelSpec | null) => {
+    model = m;
+    fileUri = m ? `${dir}${m.file}` : '';
+    partUri = m ? `${fileUri}.part` : '';
+  };
 
   let state: ModelState = {
     status: engine ? 'not_installed' : 'unsupported',
-    model,
+    model: null,
+    fits,
+    suggestedId: suggested?.id ?? null,
     progress: 0,
     bytesWritten: 0,
     error: null,
@@ -124,16 +139,22 @@ export function createModelManager(deps: {
 
   async function init() {
     if (!engine) return set({ status: 'unsupported' });
-    if (!model) return set({ status: 'not_installed', error: 'lowRam', errorDetail: ramGb != null ? String(ramGb) : null });
+    // Too little memory for even the smallest model: same as no AI on this phone, no download offered.
+    if (fits.length === 0) return set({ status: 'unsupported', error: 'lowRam', errorDetail: ramGb != null ? String(ramGb) : null });
     const saved = await load();
-    if (saved && saved.modelId !== model.id) {
-      // RAM tier changed (restored backup to another phone): drop the old file.
+    const savedModel = saved ? MODELS.find((m) => m.id === saved.modelId) ?? null : null;
+    if (saved && (!savedModel || !fits.includes(savedModel.id))) {
+      // Unknown model or too big for this phone (backup restored to another phone): drop the old file.
+      if (savedModel) useModel(savedModel);
       await removeModel();
       return;
     }
+    if (!savedModel) return set({ status: 'not_installed', model: null, progress: 0, bytesWritten: 0 });
+    useModel(savedModel);
+    set({ model: savedModel });
     const info = await fs.getInfoAsync(fileUri);
-    if (saved?.installed && info.exists && info.size === model.sizeBytes) {
-      return set({ status: 'installed', progress: 1, bytesWritten: model.sizeBytes, error: null });
+    if (saved?.installed && info.exists && info.size === savedModel.sizeBytes) {
+      return set({ status: 'installed', progress: 1, bytesWritten: savedModel.sizeBytes, error: null });
     }
     if (saved?.resumeData) {
       return set({ status: 'paused', error: null });
@@ -193,16 +214,23 @@ export function createModelManager(deps: {
     set({ status: 'installed', progress: 1, bytesWritten: model.sizeBytes, error: null });
   }
 
-  async function startDownload() {
-    if (!engine || !model || task) return;
+  /** Starts downloading the chosen model (Lite or Full). Ignored while another download runs. */
+  async function startDownload(modelId?: string) {
+    if (!engine || task) return;
     if (state.status === 'paused') return resumeDownload();
-    set({ error: null, errorDetail: null, progress: 0, bytesWritten: 0 });
+    const chosen = MODELS.find((m) => m.id === (modelId ?? model?.id ?? state.suggestedId));
+    if (!chosen || !fits.includes(chosen.id)) {
+      set({ error: 'lowRam', errorDetail: ramGb != null ? String(ramGb) : null });
+      return;
+    }
+    useModel(chosen);
+    set({ model: chosen, error: null, errorDetail: null, progress: 0, bytesWritten: 0 });
     if (!(await preflight())) return;
     await fs.makeDirectoryAsync(dir, { intermediates: true }).catch(() => undefined);
     await fs.deleteAsync(partUri, { idempotent: true });
-    task = fs.createDownloadResumable(modelUrl(model), partUri, {}, onProgress);
+    task = fs.createDownloadResumable(modelUrl(chosen), partUri, {}, onProgress);
     set({ status: 'downloading' });
-    await save({ modelId: model.id, installed: false });
+    await save({ modelId: chosen.id, installed: false });
     try {
       await finish(await task.downloadAsync());
     } catch {
@@ -241,15 +269,19 @@ export function createModelManager(deps: {
     const current = task;
     task = null;
     if (current) await current.cancelAsync().catch(() => undefined);
-    await fs.deleteAsync(partUri, { idempotent: true });
+    if (partUri) await fs.deleteAsync(partUri, { idempotent: true });
     await save(null);
-    set({ status: engine ? 'not_installed' : 'unsupported', progress: 0, bytesWritten: 0, error: null });
+    // Back to the size picker
+    useModel(null);
+    set({ status: engine ? 'not_installed' : 'unsupported', model: null, progress: 0, bytesWritten: 0, error: null });
   }
 
+  /** Deletes the model file; the user can then pick Lite or Full again. */
   async function removeModel() {
     if (engine?.isEngineReady()) await engine.releaseEngine().catch(() => undefined);
+    const installed = fileUri;
     await cancelDownload();
-    if (fileUri) await fs.deleteAsync(fileUri, { idempotent: true });
+    if (installed) await fs.deleteAsync(installed, { idempotent: true });
     set({ backend: null });
   }
 

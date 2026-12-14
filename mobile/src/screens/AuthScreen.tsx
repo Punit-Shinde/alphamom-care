@@ -330,7 +330,8 @@ export function AuthScreen({
         ) : null}
       </FormModal>
 
-      {/* Terms & Consent Modal (Header & consent checkboxes pinned; only terms body scrolls) */}
+      {/* Terms & Consent Modal: the consent boxes sit at the end of the terms and scroll with
+          them, so they are ticked after reading; only the hint and buttons stay pinned. */}
       <FormModal
         visible={termsOpen}
         onRequestClose={() => setTermsOpen(false)}
@@ -342,18 +343,6 @@ export function AuthScreen({
         }
         footer={
           <View style={styles.termsChecks}>
-            <TouchableOpacity onPress={() => setDpdpConsent(!dpdpConsent)} style={styles.checkRow}>
-              <View style={[styles.checkbox, dpdpConsent && styles.checkboxChecked]}>
-                {dpdpConsent ? <Text style={styles.checkMark}>✓</Text> : null}
-              </View>
-              <Text style={styles.checkText}>{t(lang, 'dpdpConsentLabel')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setDisclaimerAccepted(!disclaimerAccepted)} style={styles.checkRow}>
-              <View style={[styles.checkbox, disclaimerAccepted && styles.checkboxChecked]}>
-                {disclaimerAccepted ? <Text style={styles.checkMark}>✓</Text> : null}
-              </View>
-              <Text style={styles.checkText}>{t(lang, 'disclaimerAcceptLabel')}</Text>
-            </TouchableOpacity>
             {!dpdpConsent || !disclaimerAccepted ? (
               <Text style={styles.termsHint}>{t(lang, 'scrollToAcceptTerms')}</Text>
             ) : null}
@@ -375,6 +364,20 @@ export function AuthScreen({
         }
       >
         <Text style={styles.disclaimerBody}>{disclaimerText}</Text>
+        <View style={styles.termsEndChecks}>
+          <TouchableOpacity onPress={() => setDpdpConsent(!dpdpConsent)} style={styles.checkRow}>
+            <View style={[styles.checkbox, dpdpConsent && styles.checkboxChecked]}>
+              {dpdpConsent ? <Text style={styles.checkMark}>✓</Text> : null}
+            </View>
+            <Text style={styles.checkText}>{t(lang, 'dpdpConsentLabel')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setDisclaimerAccepted(!disclaimerAccepted)} style={styles.checkRow}>
+            <View style={[styles.checkbox, disclaimerAccepted && styles.checkboxChecked]}>
+              {disclaimerAccepted ? <Text style={styles.checkMark}>✓</Text> : null}
+            </View>
+            <Text style={styles.checkText}>{t(lang, 'disclaimerAcceptLabel')}</Text>
+          </TouchableOpacity>
+        </View>
       </FormModal>
 
       {/* Language Picker Popover */}
@@ -528,6 +531,7 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   modalTitle: { flex: 1, fontFamily: FONT_FAMILY.extraBold, fontSize: 16.5, color: COLORS.deepTeal },
   termsChecks: { gap: 2 },
+  termsEndChecks: { marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: PALETTE.grey[200], gap: 2 },
   termsHint: { fontSize: 12, color: PALETTE.grey[700], marginBottom: 6 },
   disclaimerBody: { fontSize: 13, lineHeight: 20, color: COLORS.ink },
 });

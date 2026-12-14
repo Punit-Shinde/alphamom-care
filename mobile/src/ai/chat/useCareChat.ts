@@ -6,6 +6,7 @@ import { setAiState } from '../store';
 import { loadHealthSnapshot } from '../tools/snapshot';
 import { createDevMockEngine, createNativeEngine, isMockAiEnabled } from './engines';
 import { CareChatSession } from './orchestrator';
+import { deleteChat, listChats, loadChat, newChatId, saveChat, type ChatSummary } from './history';
 
 export interface ChatMessage {
   id: string;
@@ -15,16 +16,51 @@ export interface ChatMessage {
   pending?: boolean;
 }
 
+// Time-based so ids never clash with messages loaded from saved history
 let seq = 0;
-const nextId = () => `m${++seq}`;
+const nextId = () => `m${Date.now().toString(36)}-${++seq}`;
 
 /** Chat state for the sheet. One session object lives as long as the sheet's owner. */
 export function useCareChat(lang: Language) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
+  const [chatId, setChatId] = useState(newChatId);
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  /** Set by a new question; opening an old chat must not move it to the top of the list. */
+  const dirtyRef = useRef(false);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const sessionRef = useRef<CareChatSession | null>(null);
   const langRef = useRef(lang);
   const mock = isMockAiEnabled();
+  const refreshChats = useCallback(async () => setChats(await listChats()), []);
+
+  // Opening the app continues the most recent chat; older ones are in the history list.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const list = await listChats();
+      if (!alive) return;
+      setChats(list);
+      const latest = list[0];
+      if (!latest) return;
+      const saved = await loadChat(latest.id);
+      if (!alive) return;
+      if (messagesRef.current.length) return; // a question was already sent in a new chat
+      setChatId(latest.id);
+      setMessages(saved);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Save finished turns (not every streamed token) of the open chat.
+  useEffect(() => {
+    if (busy || !dirtyRef.current) return;
+    dirtyRef.current = false;
+    void saveChat(chatId, messages).then(refreshChats);
+  }, [messages, busy, chatId, refreshChats]);
 
   const getSession = useCallback((): CareChatSession | null => {
     if (sessionRef.current && langRef.current === lang) return sessionRef.current;
@@ -60,6 +96,7 @@ export function useCareChat(lang: Language) {
       const session = getSession();
       if (!session) return;
       const answerId = nextId();
+      dirtyRef.current = true;
       setMessages((m) => [
         ...m,
         { id: nextId(), role: 'user', text: q },
@@ -74,6 +111,7 @@ export function useCareChat(lang: Language) {
       });
       if (result.error && !result.text) update({ text: ai(lang, 'errorReply'), error: true, pending: false });
       else update({ text: result.text || (result.cancelled ? '…' : ai(lang, 'errorReply')), pending: false });
+      dirtyRef.current = true;
       setBusy(false);
     },
     [busy, getSession, lang, mock]
@@ -83,10 +121,34 @@ export function useCareChat(lang: Language) {
     void sessionRef.current?.cancel();
   }, []);
 
+  /** Starts an empty chat; the current one stays in the history list. */
   const newChat = useCallback(async () => {
     await sessionRef.current?.reset();
+    dirtyRef.current = false;
     setMessages([]);
+    setChatId(newChatId());
   }, []);
 
-  return { messages, busy, send, stop, newChat, mock };
+  /** Opens a saved chat. Alphi starts a fresh conversation in the model, the messages are shown. */
+  const openChat = useCallback(
+    async (id: string) => {
+      if (busy) return;
+      await sessionRef.current?.reset();
+      dirtyRef.current = false;
+      setMessages(await loadChat(id));
+      setChatId(id);
+    },
+    [busy]
+  );
+
+  const removeChat = useCallback(
+    async (id: string) => {
+      await deleteChat(id);
+      await refreshChats();
+      if (id === chatId) await newChat();
+    },
+    [chatId, newChat, refreshChats]
+  );
+
+  return { messages, busy, send, stop, newChat, openChat, removeChat, refreshChats, chats, chatId, mock };
 }

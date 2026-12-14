@@ -52,6 +52,10 @@ const SHELL = "#FFFFFF";
 const POD = "#D6ECEE";
 const MINT = "#6FF7BE";
 const ALERT = COLORS.danger; // notification badge red
+/** Colours of the small effects drawn around the bot (wave arcs, Zzz, sparkles, halo). */
+const FX_ON_LIGHT = { wave: "#7BA6A8", zzz: "#6F9A9C", spark: "#77B9AD", halo: "#7AA4A6" };
+/** Light versions so the effects stay visible over a dark backdrop. */
+const FX_ON_DARK = { wave: "#E4F4F4", zzz: "#E4F4F4", spark: "#C9FBE6", halo: "#D2ECEC" };
 const SW = 4.5;
 /**
  * The square of the artboard that fills the component's box: just the bot's own body
@@ -150,8 +154,9 @@ const FX = {
   },
   ripples: (p: number) => {
     "worklet";
+    // Fades in, grows and fades fully out, so the restart at p = 0 is invisible
     const s = 0.9 + 0.22 * p;
-    return { transform: [{ scale: s }], opacity: 1 - 0.35 * p };
+    return { transform: [{ scale: s }], opacity: Math.min(1, 4 * p) * (1 - p) };
   },
   twinkle: (p: number, k: number) => {
     "worklet";
@@ -167,10 +172,6 @@ const FX = {
   question: (p: number, k: number) => {
     "worklet";
     return { transform: [{ translateY: -3 * k * Math.sin(p * Math.PI * 2) }] };
-  },
-  questionGlow: (p: number) => {
-    "worklet";
-    return { opacity: 0.18 + 0.2 * Math.abs(Math.sin(p * Math.PI * 2)) };
   },
   orbit: (p: number, k: number) => {
     "worklet";
@@ -332,6 +333,30 @@ function useMotionAllowed() {
 
 const sine = Easing.inOut(Easing.sin);
 
+/**
+ * Extra motion driven from outside (the playground's touch play), added on top of the pose:
+ * lift (artboard units, negative is up), lean / head /
+ * leftArm / rightArm (degrees).
+ */
+export interface BotTouch {
+  lift: SharedValue<number>;
+  lean: SharedValue<number>;
+  head: SharedValue<number>;
+  leftArm: SharedValue<number>;
+  rightArm: SharedValue<number>;
+}
+
+/** Artboard geometry the touch play needs to know which part was touched. */
+export const BOT_GEOMETRY = {
+  frame: FRAME,
+  leftShoulder: { x: 82, y: 140 },
+  rightShoulder: { x: 158, y: 140 },
+  /** Resting arm direction from shoulder to hand. */
+  leftRest: { x: -16, y: 34 },
+  rightRest: { x: 16, y: 34 },
+  neckY: 128,
+} as const;
+
 export const CareBotVector = React.memo(function CareBotVector({
   mood,
   size = 34,
@@ -339,9 +364,18 @@ export const CareBotVector = React.memo(function CareBotVector({
   hasUnreadAlert,
   style,
   accessibilityLabel,
+  still = false,
+  touch,
+  onDark = false,
 }: {
   mood: BotMood;
   size?: number;
+  /** Draws the pose without any motion, e.g. small previews in a picker. */
+  still?: boolean;
+  /** Motion from touch play, added on top of the pose. */
+  touch?: BotTouch;
+  /** Drawn over a dark backdrop: effects use light colours. */
+  onDark?: boolean;
   onPress?: () => void;
   /** Shows the alert pose while something unread needs attention. */
   hasUnreadAlert?: boolean;
@@ -351,10 +385,17 @@ export const CareBotVector = React.memo(function CareBotVector({
   const pose: BotMood =
     hasUnreadAlert && (mood === "idle" || mood === "sleeping") ? "alert" : mood;
   const { active, reduce } = useMotionAllowed();
-  const animate = active && !reduce;
+  const animate = active && !reduce && !still;
   const k = size / FRAME.side; // artboard units -> px
+  const fx = onDark ? FX_ON_DARK : FX_ON_LIGHT;
 
   const hoverY = useSharedValue(0);
+  const none = useSharedValue(0);
+  const tLift = touch?.lift ?? none;
+  const tLean = touch?.lean ?? none;
+  const tHead = touch?.head ?? none;
+  const tLeft = touch?.leftArm ?? none;
+  const tRight = touch?.rightArm ?? none;
   const bodyScale = useSharedValue(1);
   const headRotate = useSharedValue(HEAD_TILT[pose] ?? 0);
   const leftArmRotate = useSharedValue(0);
@@ -417,23 +458,35 @@ export const CareBotVector = React.memo(function CareBotVector({
       return;
     }
 
+    // withRepeat restarts each cycle from the value it began at. A pose change cancels the old
+    // loop mid-motion (e.g. half-way up), so a loop started there would snap back up every
+    // cycle. Easing to the rest value first makes every cycle start and end at the same point.
+    const fromRest = (rest: number, loop: number) =>
+      withSequence(withTiming(rest, { duration: 180, easing: sine }), loop);
+
     const bob = (v: SharedValue<number>, amp: number, ms: number) => {
-      v.value = withRepeat(
-        withSequence(
-          withTiming(amp, { duration: ms, easing: sine }),
-          withTiming(0, { duration: ms, easing: sine }),
+      v.value = fromRest(
+        0,
+        withRepeat(
+          withSequence(
+            withTiming(amp, { duration: ms, easing: sine }),
+            withTiming(0, { duration: ms, easing: sine }),
+          ),
+          -1,
         ),
-        -1,
       );
     };
     if (pose === "milestone") {
-      hoverY.value = withRepeat(
-        withSequence(
-          withTiming(-10, { duration: 260, easing: Easing.out(Easing.quad) }),
-          withSpring(0, { damping: 7, stiffness: 180 }),
-          withDelay(500, withTiming(0, { duration: 1 })),
+      hoverY.value = fromRest(
+        0,
+        withRepeat(
+          withSequence(
+            withTiming(-10, { duration: 260, easing: Easing.out(Easing.quad) }),
+            withSpring(0, { damping: 7, stiffness: 180 }),
+            withDelay(500, withTiming(0, { duration: 1 })),
+          ),
+          -1,
         ),
-        -1,
       );
     } else if (pose === "alert") bob(hoverY, -4, 300);
     else if (pose === "sleeping") bob(hoverY, -3, 1800);
@@ -441,12 +494,15 @@ export const CareBotVector = React.memo(function CareBotVector({
 
     bodyScale.value =
       pose === "alert"
-        ? withRepeat(
-            withSequence(
-              withTiming(1.05, { duration: 300, easing: sine }),
-              withTiming(1, { duration: 300, easing: sine }),
+        ? fromRest(
+            1,
+            withRepeat(
+              withSequence(
+                withTiming(1.05, { duration: 300, easing: sine }),
+                withTiming(1, { duration: 300, easing: sine }),
+              ),
+              -1,
             ),
-            -1,
           )
         : withTiming(1, { duration: 200 });
 
@@ -487,12 +543,15 @@ export const CareBotVector = React.memo(function CareBotVector({
     }
 
     eyeScaleY.value = BLINKS[pose]
-      ? withRepeat(
-          withSequence(
-            withDelay(3800, withTiming(0.12, { duration: 90 })),
-            withTiming(1, { duration: 110 }),
+      ? fromRest(
+          1,
+          withRepeat(
+            withSequence(
+              withDelay(3800, withTiming(0.12, { duration: 90 })),
+              withTiming(1, { duration: 110 }),
+            ),
+            -1,
           ),
-          -1,
         )
       : withTiming(1, { duration: 120 });
 
@@ -518,21 +577,28 @@ export const CareBotVector = React.memo(function CareBotVector({
   ]);
 
   // ---- Animated styles (all plain view transforms/opacity) ----
-  const shadowStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: (34 + hoverY.value * 0.9) / 34 }],
-    opacity: 1 + hoverY.value * 0.05,
-  }));
+  const shadowStyle = useAnimatedStyle(() => {
+    const up = hoverY.value + tLift.value; // the shadow shrinks as the bot rises
+    return {
+      transform: [{ scaleX: Math.max(0.35, (34 + up * 0.9) / 34) }],
+      opacity: Math.max(0.15, 1 + up * 0.05),
+    };
+  });
   const bodyStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: hoverY.value * k }, { scale: bodyScale.value }],
+    transform: [
+      { translateY: (hoverY.value + tLift.value) * k },
+      { rotate: `${tLean.value}deg` },
+      { scale: bodyScale.value }, // touch play never stretches the body: it stays solid
+    ],
   }));
   const headStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${headRotate.value}deg` }],
+    transform: [{ rotate: `${headRotate.value + tHead.value}deg` }],
   }));
   const leftArmStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${leftArmRotate.value}deg` }],
+    transform: [{ rotate: `${leftArmRotate.value + tLeft.value}deg` }],
   }));
   const rightArmStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rightArmRotate.value}deg` }],
+    transform: [{ rotate: `${rightArmRotate.value + tRight.value}deg` }],
   }));
   const blinkStyle = useAnimatedStyle(() => ({
     transform: [{ scaleY: eyeScaleY.value }],
@@ -615,13 +681,13 @@ export const CareBotVector = React.memo(function CareBotVector({
               <Art size={size}>
                 <Path
                   d="M197 109 C202 114, 204 121, 203 128"
-                  stroke="#7BA6A8"
+                  stroke={fx.wave}
                   strokeWidth={3}
                   strokeLinecap="round"
                 />
                 <Path
                   d="M205 104 C211 111, 214 120, 212 130"
-                  stroke="#7BA6A8"
+                  stroke={fx.wave}
                   strokeWidth={3}
                   strokeLinecap="round"
                 />
@@ -1049,7 +1115,7 @@ export const CareBotVector = React.memo(function CareBotVector({
                 rx={44}
                 ry={11}
                 transform="rotate(-14 112 26)"
-                stroke="#7AA4A6"
+                stroke={fx.halo}
                 strokeWidth={2.5}
                 strokeDasharray="6 6"
               />
@@ -1064,11 +1130,11 @@ export const CareBotVector = React.memo(function CareBotVector({
               <Art size={size}>
                 <Path
                   d="M56 54 L59 61 L66 64 L59 67 L56 74 L53 67 L46 64 L53 61 Z"
-                  fill="#77B9AD"
+                  fill={fx.spark}
                 />
                 <Path
                   d="M182 34 L185 41 L192 44 L185 47 L182 54 L179 47 L172 44 L179 41 Z"
-                  fill="#77B9AD"
+                  fill={fx.spark}
                 />
               </Art>
             </Driven>
@@ -1116,14 +1182,14 @@ export const CareBotVector = React.memo(function CareBotVector({
               <Art size={size}>
                 <Path
                   d="M174 44 H185 L174 56 H185"
-                  stroke="#6F9A9C"
+                  stroke={fx.zzz}
                   strokeWidth={3.2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <Path
                   d="M190 26 H204 L190 41 H204"
-                  stroke="#6F9A9C"
+                  stroke={fx.zzz}
                   strokeWidth={3.6}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -1132,14 +1198,9 @@ export const CareBotVector = React.memo(function CareBotVector({
             </Driven>
           </Layer>
 
-          {/* Question: glowing ? with sparkles */}
+          {/* Question: ? with sparkles, no circle behind it */}
           <Layer bit={L.fxQuestion} blend={blend}>
             <Driven make={FX.question}>
-              <Driven make={FX.questionGlow}>
-                <Art size={size}>
-                  <Circle cx={188} cy={38} r={18} fill={MINT} />
-                </Art>
-              </Driven>
               <Art size={size}>
                 <Path
                   d="M180 30 C180 21, 196 21, 196 30 C196 36, 188 38, 188 45"
@@ -1174,11 +1235,11 @@ export const CareBotVector = React.memo(function CareBotVector({
               <Art size={size}>
                 <Path
                   d="M166 36 L168 41 L173 43 L168 45 L166 50 L164 45 L159 43 L164 41 Z"
-                  fill="#77B9AD"
+                  fill={fx.spark}
                 />
                 <Path
                   d="M204 54 L206 59 L211 61 L206 63 L204 68 L202 63 L197 61 L202 59 Z"
-                  fill="#77B9AD"
+                  fill={fx.spark}
                 />
               </Art>
             </Driven>

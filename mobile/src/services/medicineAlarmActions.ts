@@ -40,12 +40,22 @@ async function handleAlarmResponse(response: Notifications.NotificationResponse)
   }
 }
 
+// Runs at startup from index.ts. Expo Go lacks some of these native pieces, so each one is
+// guarded: a missing one must never stop the app from opening.
 if (Platform.OS !== 'web') {
-  TaskManager.defineTask<Notifications.NotificationTaskPayload>(ALARM_ACTION_TASK, async ({ data }) => {
-    if (data && 'actionIdentifier' in data) await handleAlarmResponse(data);
-  });
-  Notifications.registerTaskAsync(ALARM_ACTION_TASK).catch(() => {});
-  Notifications.addNotificationResponseReceivedListener((response) => {
-    void handleAlarmResponse(response);
-  });
+  try {
+    TaskManager.defineTask<Notifications.NotificationTaskPayload>(ALARM_ACTION_TASK, async ({ data }) => {
+      if (data && 'actionIdentifier' in data) await handleAlarmResponse(data);
+    });
+    Promise.resolve(Notifications.registerTaskAsync(ALARM_ACTION_TASK)).catch(() => {});
+  } catch (e) {
+    console.warn('[alarm actions] background task unavailable:', e instanceof Error ? e.message : e);
+  }
+  try {
+    Notifications.addNotificationResponseReceivedListener((response) => {
+      void handleAlarmResponse(response);
+    });
+  } catch (e) {
+    console.warn('[alarm actions] response listener unavailable:', e instanceof Error ? e.message : e);
+  }
 }

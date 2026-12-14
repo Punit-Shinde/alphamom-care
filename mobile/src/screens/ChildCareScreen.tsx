@@ -46,7 +46,7 @@ import { DatePickerField } from '../components/DateTimePickers';
 import { t, translateGenderLabel, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { useSessionState } from '../preferences/tabSessionState';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../theme';
 import { currentMonthFirst, newestFirst, pendingVaccinesFirst } from '../utils/listOrder';
 import { getTodayIstDate } from '../offline/dateUtils';
 
@@ -1168,8 +1168,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: 32 },
-  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   subPageItemCard: {
     width: '100%',
     maxWidth: 520,

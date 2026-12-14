@@ -19,7 +19,7 @@ import {
 } from '../components/CommonUI';
 import { t, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../theme';
 
 export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack: () => void }) {
   const { data, loading, error, reload } = useInsights(0, true);
@@ -244,7 +244,7 @@ function KV({ k, v }: { k: string; v: string }) {
 
 const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: COLORS.appBg },
-  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 96 },
+  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE + 70 },
   statRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   stat: { flex: 1, backgroundColor: COLORS.softAqua, borderRadius: RADII.sm, paddingVertical: 10, alignItems: 'center' },
   statVal: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17, color: COLORS.deepTeal },
@@ -266,7 +266,8 @@ const styles = StyleSheet.create({
   apptWhenTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: COLORS.deepTeal },
   askLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 10, borderRadius: RADII.pill, backgroundColor: COLORS.softAqua },
   askLinkTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
-  stickyWrap: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
+  // Sits just above the floating bottom navigation
+  stickyWrap: { position: 'absolute', left: 0, right: 0, bottom: NAV_CLEARANCE - 8, alignItems: 'center' },
   stickyPill: {
     flexDirection: 'row',
     alignItems: 'center',

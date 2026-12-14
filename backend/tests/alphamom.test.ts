@@ -590,5 +590,37 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     assert.equal(backup.data.periodCycles[0].notes, 'ok');
     assert.deepEqual(backup.data.ivfCycles[0].follicleRecords, [{ size: '18' }]);
     assert.deepEqual(backup.data.medicines[0].reminderTimes, ['23:59']);
+
+    // Restoring a backup into a new account while the old one still exists: ids collide, rows get new ids
+    const kid = await api(baseUrl, '/children', {
+      method: 'POST',
+      token: attacker.token,
+      body: { name: 'Kid2', dob: '2025-02-01', gender: 'male', isJeEndemicDistrict: false },
+    });
+    const kidId = kid.data.child?.id ?? kid.data.id;
+    const full = await api(baseUrl, '/account/backup', { token: attacker.token });
+    const fresh = await registerUser(baseUrl, '9876500004', 'Fresh');
+    const moved = await api(baseUrl, '/account/restore', { method: 'POST', token: fresh.token, body: full.data });
+    assert.equal(moved.status, 200);
+    const m = moved.data.restoredCounts;
+    assert.equal(m.periodCycles, 1);
+    assert.equal(m.medicines, 1);
+    assert.equal(m.children, 1);
+    assert.ok(m.vaccineRecords > 0);
+    const kidOwner = db.prepare('SELECT user_id FROM children WHERE id = ?').get(kidId) as { user_id: string };
+    const copies = db.prepare('SELECT COUNT(*) AS c FROM children WHERE id <> ? AND user_id <> ?').get(kidId, kidOwner.user_id) as { c: number };
+    assert.ok(copies.c >= 1);
+    const vax = db
+      .prepare('SELECT COUNT(*) AS c FROM vaccine_records v JOIN children c ON c.id = v.child_id WHERE v.user_id <> c.user_id')
+      .get() as { c: number };
+    assert.equal(vax.c, 0); // every restored vaccine points at the new account's own child
+    const medDoses = db
+      .prepare('SELECT COUNT(*) AS c FROM medicine_doses d JOIN medicines m ON m.id = d.medicine_id WHERE d.user_id <> m.user_id')
+      .get() as { c: number };
+    assert.equal(medDoses.c, 0);
+
+    // Restoring the same backup again into the same account adds nothing
+    const again = await api(baseUrl, '/account/restore', { method: 'POST', token: fresh.token, body: full.data });
+    assert.equal(Object.values(again.data.restoredCounts as Record<string, number>).reduce((a, b) => a + b, 0), 0);
   });
 });

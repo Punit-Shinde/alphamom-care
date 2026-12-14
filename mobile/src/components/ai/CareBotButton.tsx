@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { AppState, StyleSheet, TouchableOpacity } from 'react-native';
+import { AppState, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { deriveBotMood, istMinutesNow, openCareChat, setAiState, useAiState } from '../../ai/store';
 import { ai } from '../../ai/i18n';
 import type { Language } from '../../i18n/translations';
@@ -15,6 +15,7 @@ const GREET_MS = 4000;
  */
 export function CareBotButton({ lang }: { lang: Language }) {
   const mood = useAiState(deriveBotMood);
+  const chatOpen = useAiState((s) => s.chatOpen);
 
   useEffect(() => {
     let greetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -37,9 +38,16 @@ export function CareBotButton({ lang }: { lang: Language }) {
     };
   }, []);
 
+  // While the chat is open Alphi stands above the chat instead; keep the space so the header does not shift.
+  if (chatOpen) return <View style={styles.btn} />;
+
   return (
     <TouchableOpacity
+      // Always the chat: where Alphi cannot run, the chat explains why and links to Health Insights
       onPress={() => openCareChat()}
+      // Press and hold: Alphi's play page
+      onLongPress={() => setAiState({ playgroundOpen: true })}
+      delayLongPress={450}
       accessibilityRole="button"
       accessibilityLabel={ai(lang, 'botLabel')}
       style={styles.btn}

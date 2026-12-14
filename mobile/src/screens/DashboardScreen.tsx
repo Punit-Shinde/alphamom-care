@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useDoseChangeRefresh } from '../services/doseRefresh';
 import { apiRequest } from '../api/client';
 import { ProfileAvatar } from '../components/AvatarMedia';
 import {
@@ -41,7 +42,7 @@ import {
   scheduleMedicineLocalNotification,
   triggerWebOrFallbackToast,
 } from '../services/localNotifications';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../theme';
 import { InsightsHomeCard } from '../components/ai/InsightsHomeCard';
 import { setAiState } from '../ai/store';
 import { botFlagsFromDashboard } from '../ai/botFlags';
@@ -123,6 +124,12 @@ export function DashboardScreen({
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  // A dose marked from the alarm notification (or anywhere else) must leave the pending list here too.
+  useDoseChangeRefresh(() => {
+    void loadDashboard();
+    setCalendarRefresh((n) => n + 1);
+  });
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -750,11 +757,11 @@ export function DashboardScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: 28 },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
   subPageScrollContent: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 28,
+    paddingBottom: NAV_CLEARANCE,
   },
   subPageItemCard: {
     width: '100%',

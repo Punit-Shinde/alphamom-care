@@ -25,6 +25,8 @@ export type LiteRTEvents = {
 };
 
 export interface LiteRTLMNative {
+  /** False on 32-bit phones: LiteRT-LM ships 64-bit native libraries only. */
+  isDeviceSupported(): boolean;
   /** Hex SHA-256 of a local file, computed natively in streaming chunks. */
   sha256File(path: string): Promise<string>;
   initializeEngine(options: { modelPath: string; preferGpu: boolean; maxNumTokens: number }): Promise<{ backend: 'gpu' | 'cpu' }>;
@@ -45,8 +47,20 @@ export interface LiteRTLMNative {
   addListener<K extends keyof LiteRTEvents>(event: K, listener: LiteRTEvents[K]): EventSubscription;
 }
 
-const native: LiteRTLMNative | null =
+const loaded: LiteRTLMNative | null =
   Platform.OS === 'android' ? requireOptionalNativeModule<LiteRTLMNative>('LiteRTLM') : null;
+
+/** The module is in the build but this phone cannot run it (32-bit Android). */
+export const deviceCannotRunAi: boolean = (() => {
+  try {
+    return loaded != null && loaded.isDeviceSupported() === false;
+  } catch {
+    return false;
+  }
+})();
+
+// A phone that cannot run the engine is treated like a build without it: no download is offered.
+const native: LiteRTLMNative | null = deviceCannotRunAi ? null : loaded;
 
 export function getLiteRTLM(): LiteRTLMNative | null {
   return native;

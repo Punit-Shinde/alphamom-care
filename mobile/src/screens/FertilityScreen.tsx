@@ -37,7 +37,7 @@ import { t, type Language } from '../i18n/translations';
 import { getTodayIstDate } from '../offline/dateUtils';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { useSessionState } from '../preferences/tabSessionState';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../theme';
 
 type DraftCycle = { startDate: string; endDate: string };
 
@@ -821,8 +821,8 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.appBg },
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: 32 },
-  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   subPageRowCard: {
     width: '100%',
     maxWidth: 520,

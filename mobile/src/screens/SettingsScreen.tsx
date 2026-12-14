@@ -20,13 +20,13 @@ import {
   initializeNotifications,
 } from '../services/localNotifications';
 import { loadDemoData } from '../services/demoData';
-import { BotPlayground } from '../components/ai/BotPlayground';
 import {
   AvatarPickerSection,
   MOM_AVATAR_PRESETS,
   ProfileAvatar,
 } from '../components/AvatarMedia';
 import {
+  AlphaMomLogo,
   Card,
   CollapsibleSection,
   ConfirmDialog,
@@ -56,12 +56,14 @@ import {
   type SnoozeMinutesPref,
 } from '../preferences/notificationPrefs';
 import { clearTabSessionState } from '../preferences/tabSessionState';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../theme';
 import { PHARMACY_INFO } from '../constants/pharmacy';
 import { ai } from '../ai/i18n';
 import { formatBytes } from '../ai/model/catalog';
 import { modelManager, useModelState } from '../ai/model/modelRuntime';
 import { PharmacyContactScreen } from './PharmacyContactScreen';
+import { AboutScreen } from './AboutScreen';
+import { openCareChat, setAiState } from '../ai/store';
 
 const JOURNEYS = [
   'planning',
@@ -107,8 +109,8 @@ export function SettingsScreen({
   const [appMode, setModeState] = useState<AppMode>('offline');
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
-  const [botPlayOpen, setBotPlayOpen] = useState(false);
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -198,13 +200,7 @@ export function SettingsScreen({
         return;
       }
 
-      // Write full JSON cache file and open full export modal (Save / Share / Copy)
-      if (FileSystem.cacheDirectory) {
-        const tempUri = `${FileSystem.cacheDirectory}${fileName}`;
-        await FileSystem.writeAsStringAsync(tempUri, json, {
-          encoding: FileSystem.EncodingType.UTF8,
-        });
-      }
+      // Open the export modal (Save / Share / Copy). No file is written until the user picks one.
       setBackupPreview(json);
     } catch (e) {
       setStatusMsg(e instanceof Error ? e.message : 'Failed to export backup');
@@ -243,8 +239,8 @@ export function SettingsScreen({
   const handleShareBackupFile = async () => {
     if (!backupPreview) return;
     setBackupModalMsg('');
+    const targetUri = `${FileSystem.cacheDirectory || FileSystem.documentDirectory}${backupFileName}`;
     try {
-      const targetUri = `${FileSystem.cacheDirectory || FileSystem.documentDirectory}${backupFileName}`;
       await FileSystem.writeAsStringAsync(targetUri, backupPreview, {
         encoding: FileSystem.EncodingType.UTF8,
       });
@@ -260,6 +256,9 @@ export function SettingsScreen({
       });
     } catch (e) {
       setBackupModalMsg(e instanceof Error ? e.message : 'Failed to share backup file.');
+    } finally {
+      // The share sheet has returned: drop the unencrypted health data from the app's storage
+      await FileSystem.deleteAsync(targetUri, { idempotent: true }).catch(() => {});
     }
   };
 
@@ -395,6 +394,10 @@ export function SettingsScreen({
     clearTabSessionState();
     onLoggedOut();
   };
+
+  if (aboutOpen) {
+    return <AboutScreen lang={lang} onBack={() => setAboutOpen(false)} />;
+  }
 
   if (pharmacyOpen) {
     return (
@@ -594,6 +597,18 @@ export function SettingsScreen({
             style={{ marginBottom: 10 }}
           />
         ) : null}
+        {['installed', 'ready'].includes(aiModel.status) && aiModel.fits.length > 1 ? (
+          <PrimaryButton
+            label={ai(lang, 'changeModel')}
+            tone="outline"
+            onPress={async () => {
+              // Removing the current model brings back the Lite / Full picker in the chat.
+              await modelManager.removeModel();
+              openCareChat();
+            }}
+            style={{ marginBottom: 10 }}
+          />
+        ) : null}
         <PrimaryButton label={t(lang, 'exportBackup')} tone="outline" onPress={handleExportBackup} style={{ marginBottom: 10 }} />
         <PrimaryButton
           label={t(lang, 'restoreBackup')}
@@ -660,8 +675,7 @@ export function SettingsScreen({
             style={{ marginBottom: 10 }}
           />
           {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
-          <PrimaryButton label={t(lang, 'botPlayBtn')} tone="outline" onPress={() => setBotPlayOpen(true)} style={{ marginBottom: 10 }} />
-          <BotPlayground lang={lang} visible={botPlayOpen} onClose={() => setBotPlayOpen(false)} />
+          <PrimaryButton label={t(lang, 'botPlayBtn')} tone="outline" onPress={() => setAiState({ playgroundOpen: true })} style={{ marginBottom: 10 }} />
         </CollapsibleSection>
       </Card>
 
@@ -689,10 +703,28 @@ export function SettingsScreen({
         </TouchableOpacity>
       </Card>
 
-      {/* 5. LOGOUT ACTION */}
+      {/* 5. ABOUT CARD */}
       <Card>
-        <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} style={{ width: '100%' }} />
+        <TouchableOpacity
+          activeOpacity={0.78}
+          onPress={() => setAboutOpen(true)}
+          accessibilityRole="button"
+          style={styles.pharmacyRow}
+        >
+          <View style={styles.aboutIcon}>
+            <AlphaMomLogo size={40} variant="mark" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pharmacyLabel}>{t(lang, 'aboutTitle')}</Text>
+            <Text style={styles.pharmacyName}>{t(lang, 'appName')}</Text>
+            <Text style={styles.pharmacySub}>{t(lang, 'aboutSub')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={COLORS.deepTeal} />
+        </TouchableOpacity>
       </Card>
+
+      {/* 6. LOGOUT ACTION (no card around it) */}
+      <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} style={{ width: '100%', marginBottom: 16 }} />
 
       {/* EDIT PROFILE MODAL */}
       <FormModal
@@ -867,7 +899,7 @@ export function SettingsScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
   profileBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   profileIllus: { width: 52, height: 52, borderRadius: 16, backgroundColor: COLORS.softAqua },
   profileNameText: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16.5, color: COLORS.ink },
@@ -891,6 +923,7 @@ const styles = StyleSheet.create({
   backupCodeBox: { backgroundColor: PALETTE.grey[100], padding: 10, borderRadius: RADII.sm },
   disclaimerText: { fontFamily: FONT_FAMILY.regular, fontSize: 13, lineHeight: 20, color: PALETTE.text.primary },
   pharmacyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  aboutIcon: { width: 56, height: 56, borderRadius: 14, backgroundColor: COLORS.softAqua, alignItems: 'center', justifyContent: 'center' },
   pharmacyIllus: {
     width: 52,
     height: 52,

@@ -215,3 +215,9 @@ export const PAPER_THEME: MD3Theme = {
     errorContainer: COLORS.dangerBg,
   },
 };
+
+/**
+ * Space at the bottom of every page so its last item scrolls clear of the floating bottom
+ * navigation, which sits over the page without a background strip.
+ */
+export const NAV_CLEARANCE = 108;

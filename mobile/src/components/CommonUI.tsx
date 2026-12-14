@@ -243,7 +243,7 @@ export function SubPageHeader({
   belowHeader?: React.ReactNode;
 }) {
   const lang = useLanguage();
-  const hasSecondRow = Boolean(title || subtitle || left || right || fullWidthAction);
+  const hasSecondRow = Boolean(title || left || right || fullWidthAction);
   return (
     <View style={styles.subPageHeaderSurface}>
       <View style={styles.subPageHeaderInner}>
@@ -296,18 +296,13 @@ export function SubPageHeader({
           </View>
         </View>
 
-        {hasSecondRow && (title || subtitle || left || right) ? (
+        {hasSecondRow && (title || left || right) ? (
           <View style={styles.subPageTitleRow}>
             {left}
             <View style={{ flex: 1, flexShrink: 1 }}>
               {title ? (
                 <Text style={styles.subPageTitle} numberOfLines={2} ellipsizeMode="tail">
                   {title}
-                </Text>
-              ) : null}
-              {subtitle ? (
-                <Text style={styles.subPageSubtitle} numberOfLines={2} ellipsizeMode="tail">
-                  {subtitle}
                 </Text>
               ) : null}
             </View>

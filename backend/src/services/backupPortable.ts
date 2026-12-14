@@ -206,15 +206,24 @@ function insertPortableRow(
   return Number(info.changes);
 }
 
+function derivedId(uid: string, oldId: string): string {
+  const h = crypto.createHash('sha256').update(`${uid}:${oldId}`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+
 function restoreTable(
   db: DatabaseSync,
+  uid: string,
   table: string,
   rows: unknown,
   forced: (raw: Record<string, unknown>) => Record<string, unknown> | null,
-  onInserted?: (raw: Record<string, unknown>) => void
+  onInserted?: (id: string) => void,
+  idMap?: Map<string, string>
 ): number {
   if (!Array.isArray(rows)) return 0;
   const columns = tableColumns(db, table);
+  const hasId = columns.some((c) => c.pk && c.name === 'id');
+  const ownerOf = hasId ? db.prepare(`SELECT user_id FROM ${table} WHERE id = ?`) : null;
   let count = 0;
   for (const item of rows) {
     if (!item || typeof item !== 'object') continue;
@@ -222,10 +231,26 @@ function restoreTable(
     const f = forced(raw);
     if (!f) continue;
     try {
+      // Ids are unique across all users: a row whose id another account holds (an export from an
+      // old account on this server) gets a new id, so it is restored instead of silently skipped.
+      const oldId = hasId ? readColumn(raw, 'id') : undefined;
+      if (typeof oldId === 'string' && oldId) {
+        const owner = ownerOf!.get(oldId) as { user_id: string } | undefined;
+        if (owner?.user_id === uid) continue; // already have it
+        if (owner) {
+          // Same old id always maps to the same new id for this account, so restoring twice adds nothing
+          const newId = derivedId(uid, oldId);
+          idMap?.set(oldId, newId);
+          const mine = ownerOf!.get(newId) as { user_id: string } | undefined;
+          if (mine) continue;
+          f.id = newId;
+        }
+      }
       const changes = insertPortableRow(db, table, columns, raw, f);
       if (changes > 0) {
         count += changes;
-        onInserted?.(raw);
+        const finalId = typeof f.id === 'string' ? f.id : oldId;
+        if (typeof finalId === 'string') onInserted?.(finalId);
       }
     } catch {
       // Row is missing required fields or is otherwise invalid: skip it
@@ -267,6 +292,10 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
   };
   const pick = (raw: Record<string, unknown>, camel: string, snake: string) =>
     raw[camel] !== undefined ? raw[camel] : raw[snake];
+  // Old id -> new id, for children and medicines that had to take a new id
+  const childIds = new Map<string, string>();
+  const medicineIds = new Map<string, string>();
+  const remap = (map: Map<string, string>, v: unknown) => (typeof v === 'string' && map.has(v) ? map.get(v) : v);
 
   const ownsChild = (childId: unknown) =>
     typeof childId === 'string' &&
@@ -280,36 +309,42 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
   db.exec('BEGIN');
   try {
     if (b.fertilityProfile && typeof b.fertilityProfile === 'object') {
-      counts.fertilityProfile = restoreTable(db, 'fertility_profiles', [b.fertilityProfile], () => ({ user_id: uid }));
+      counts.fertilityProfile = restoreTable(db, uid, 'fertility_profiles', [b.fertilityProfile], () => ({ user_id: uid }));
     }
     const userOnly = () => ({ user_id: uid });
-    counts.periodCycles = restoreTable(db, 'period_cycles', b.periodCycles, userOnly);
-    counts.ivfCycles = restoreTable(db, 'ivf_cycles', b.ivfCycles, userOnly);
-    counts.iuiCycles = restoreTable(db, 'iui_cycles', b.iuiCycles, userOnly);
+    counts.periodCycles = restoreTable(db, uid, 'period_cycles', b.periodCycles, userOnly);
+    counts.ivfCycles = restoreTable(db, uid, 'ivf_cycles', b.ivfCycles, userOnly);
+    counts.iuiCycles = restoreTable(db, uid, 'iui_cycles', b.iuiCycles, userOnly);
     // Only one pregnancy may be active: a restored one becomes history if the account already has one
     const hasActivePregnancy = () =>
       !!db.prepare('SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1').get(uid);
-    counts.pregnancies = restoreTable(db, 'pregnancies', b.pregnancies, () =>
+    counts.pregnancies = restoreTable(db, uid, 'pregnancies', b.pregnancies, () =>
       hasActivePregnancy() ? { user_id: uid, is_active: 0 } : userOnly()
     );
-    counts.children = restoreTable(db, 'children', b.children, userOnly);
-    counts.medicines = restoreTable(db, 'medicines', b.medicines, userOnly, (raw) => {
-      if (typeof raw.id === 'string') restoredMedicineIds.push(raw.id);
-    });
-    counts.medicineDoses = restoreTable(db, 'medicine_doses', b.medicineDoses, (raw) => {
-      const medId = pick(raw, 'medicineId', 'medicine_id');
+    counts.children = restoreTable(db, uid, 'children', b.children, userOnly, undefined, childIds);
+    counts.medicines = restoreTable(
+      db,
+      uid,
+      'medicines',
+      b.medicines,
+      userOnly,
+      (id) => restoredMedicineIds.push(id),
+      medicineIds
+    );
+    counts.medicineDoses = restoreTable(db, uid, 'medicine_doses', b.medicineDoses, (raw) => {
+      const medId = remap(medicineIds, pick(raw, 'medicineId', 'medicine_id'));
       return ownsMedicine(medId) ? { user_id: uid, medicine_id: medId } : null;
     });
-    counts.vaccineRecords = restoreTable(db, 'vaccine_records', b.vaccineRecords, (raw) => {
-      const childId = pick(raw, 'childId', 'child_id');
+    counts.vaccineRecords = restoreTable(db, uid, 'vaccine_records', b.vaccineRecords, (raw) => {
+      const childId = remap(childIds, pick(raw, 'childId', 'child_id'));
       return ownsChild(childId) ? { user_id: uid, child_id: childId } : null;
     });
-    counts.growthRecords = restoreTable(db, 'growth_records', b.growthRecords, (raw) => {
-      const childId = pick(raw, 'childId', 'child_id');
+    counts.growthRecords = restoreTable(db, uid, 'growth_records', b.growthRecords, (raw) => {
+      const childId = remap(childIds, pick(raw, 'childId', 'child_id'));
       return ownsChild(childId) ? { user_id: uid, child_id: childId } : null;
     });
-    counts.appointments = restoreTable(db, 'appointments', b.appointments, (raw) => {
-      const childId = pick(raw, 'childId', 'child_id');
+    counts.appointments = restoreTable(db, uid, 'appointments', b.appointments, (raw) => {
+      const childId = remap(childIds, pick(raw, 'childId', 'child_id'));
       return { user_id: uid, child_id: childId && ownsChild(childId) ? childId : null };
     });
 

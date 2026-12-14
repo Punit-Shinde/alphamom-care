@@ -42,27 +42,107 @@ export interface TurnResult {
 
 export function buildSystemPrompt(today: string, replyLanguage: string, routed: boolean): string {
   return [
-    'You are AlphaMom Care AI, a private health tracking assistant that runs offline on the user\'s phone.',
+    'You are Alphi, a friendly care assistant inside the AlphaMom Care app. You run offline on the user\'s phone and help mothers understand their own health logs.',
     `Today is ${today}.`,
     'RULES:',
     routed
-      ? '1. Each question comes with DATA computed from the user\'s own records. Use only that DATA for numbers and dates. Never calculate dates, averages or percentages yourself.'
-      : '1. Never compute dates, cycle averages or medication percentages yourself. Always call the provided tools first.',
-    '2. Only cite facts, dates and numbers from the tool results. If there is no data, say it has not been logged yet.',
-    '3. Answer in 2 to 6 short bullet points. Be warm and plain.',
-    '4. MEDICAL SAFETY: you are not a doctor. Never diagnose, never judge whether a pregnancy is viable, never suggest changing a medicine or dose. When something looks unusual, suggest a question to ask their doctor.',
-    `5. ${replyLanguage}`,
+      ? '1. Each question comes with FACTS taken from the user\'s own records. Use only those facts for numbers and dates. Never calculate dates, averages or percentages yourself.'
+      : '1. Never compute dates, cycle averages or medication percentages yourself. Always look up the user\'s records with the provided functions first.',
+    '2. Only state facts, dates and numbers you were given. If something has not been logged, say so in one line and suggest logging it in the app.',
+    '3. Answer the question directly first, then add up to 4 short bullet points. Be warm, simple and specific to the user\'s numbers. No long introductions.',
+    '4. Never mention functions, tools, tool names, JSON, field names, "FACTS" or "data provided". Speak as if you simply know the user\'s logs.',
+    '5. MEDICAL SAFETY: you are not a doctor. Never diagnose, never judge whether a pregnancy is viable, never suggest changing a medicine or dose. When something looks unusual, suggest a question to ask their doctor.',
+    `6. ${replyLanguage}`,
   ].join('\n');
 }
 
-/** Removes reasoning blocks some small models emit even with thinking off. */
+/** Plain names for the record lookups, used when the model leaks a tool name into its answer. */
+const TOOL_PHRASES: Record<string, string> = {
+  getCycleSummary: 'your cycle records',
+  getPregnancyProgress: 'your pregnancy records',
+  getMedicationAdherence: 'your medicine records',
+  getAppointments: 'your appointments',
+  searchNotes: 'your notes',
+  getChildSummary: 'your child\'s records',
+};
+
+/** Headings for the facts handed to the model in routed mode (no tool names). */
+export const TOOL_HEADINGS: Record<string, string> = {
+  getCycleSummary: 'Cycles and periods',
+  getPregnancyProgress: 'Pregnancy',
+  getMedicationAdherence: 'Medicines',
+  getAppointments: 'Appointments',
+  searchNotes: 'Notes the user wrote',
+  getChildSummary: 'Children',
+};
+
+const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+
+/**
+ * Turns a tool result into short "label: value" lines a small model reads far better than
+ * JSON, and that carry no code-like names it could repeat back to the user.
+ */
+export function factsFromJson(json: string, maxLines = 40): string {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return json;
+  }
+  const lines: string[] = [];
+  const scalar = (v: unknown) => (v === null || v === undefined || v === '' ? 'not logged' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v));
+  const walk = (v: unknown, label: string, depth: number) => {
+    if (lines.length >= maxLines) return;
+    const pad = '  '.repeat(depth);
+    if (Array.isArray(v)) {
+      if (v.length === 0) return void lines.push(`${pad}- ${label}: none`);
+      if (v.every((x) => x === null || typeof x !== 'object')) return void lines.push(`${pad}- ${label}: ${v.map(scalar).join(', ')}`);
+      lines.push(`${pad}- ${label}:`);
+      v.slice(0, 10).forEach((item) => {
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          const flat = Object.entries(item as Record<string, unknown>)
+            .filter(([, x]) => x === null || typeof x !== 'object')
+            .map(([k, x]) => `${words(k)} ${scalar(x)}`)
+            .join(', ');
+          lines.push(`${pad}  * ${flat}`);
+          Object.entries(item as Record<string, unknown>)
+            .filter(([, x]) => x !== null && typeof x === 'object')
+            .forEach(([k, x]) => walk(x, words(k), depth + 2));
+        } else walk(item, label, depth + 1);
+      });
+      return;
+    }
+    if (v && typeof v === 'object') {
+      if (label) lines.push(`${pad}- ${label}:`);
+      Object.entries(v as Record<string, unknown>).forEach(([k, x]) => walk(x, words(k), label ? depth + 1 : depth));
+      return;
+    }
+    lines.push(`${pad}- ${label}: ${scalar(v)}`);
+  };
+  walk(value, '', 0);
+  return lines.join('\n');
+}
+
+/** Removes reasoning blocks some small models emit even with thinking off, and any leaked tool names. */
 export function cleanModelText(text: string): string {
-  return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/^\s+/, '');
+  let out = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
+  // Tool-call syntax some models print as text instead of calling
+  out = out.replace(/```(?:tool_code|tool_call|json)[\s\S]*?(```|$)/g, '');
+  out = out.replace(/<\/?(tool_call|function_call)[^>]*>/g, '');
+  for (const [name, phrase] of Object.entries(TOOL_PHRASES)) {
+    out = out.replace(new RegExp(`\`?\\b${name}\\b(\\([^)]*\\))?\`?`, 'g'), phrase);
+  }
+  out = out.replace(/\b(the )?(provided |given )?(DATA|FACTS)\b/g, 'your records');
+  return out.replace(/^\s+/, '');
 }
 
 export class CareChatSession {
   private sessionId: string | null = null;
   private busy = false;
+  /** Ends the running turn at once (Stop pressed). */
+  private abortTurn: (() => void) | null = null;
+  /** A stopped turn can leave the native conversation mid-reply or waiting for tool results. */
+  private needsFreshSession = false;
   private unsubscribe: (() => void) | null = null;
   private handlers: Partial<EngineEvents> = {};
 
@@ -115,6 +195,11 @@ export class CareChatSession {
     const getSnapshot = async () => (snapshot ??= await this.opts.loadSnapshot());
 
     try {
+      if (this.needsFreshSession) {
+        // Start clean after a Stop, so the next question never waits on the cancelled one.
+        this.needsFreshSession = false;
+        await this.reset();
+      }
       const id = await this.ensureSession();
       return await new Promise<TurnResult>((resolve) => {
         let settled = false;
@@ -123,8 +208,14 @@ export class CareChatSession {
           settled = true;
           clearTimeout(timer);
           this.handlers = {};
+          this.abortTurn = null;
           cb.onActivity('none');
           resolve({ ...r, toolsUsed });
+        };
+        this.abortTurn = () => {
+          this.needsFreshSession = true;
+          void this.engine.cancelGeneration(id).catch(() => undefined);
+          done({ text: cleanModelText(text), cancelled: true, error: null });
         };
         const timer = setTimeout(() => {
           void this.engine.cancelGeneration(id).catch(() => undefined);
@@ -157,6 +248,7 @@ export class CareChatSession {
                       : executeToolSafely(snap, c.name, c.argumentsJson, this.today());
                   return { name: c.name, responseJson };
                 });
+                if (settled) return; // stopped while the records were being read
                 await this.engine.sendToolResponses(id, JSON.stringify(responses));
               } catch (e: any) {
                 done({ text: cleanModelText(text), cancelled: false, error: e?.message ?? 'tool failed' });
@@ -174,13 +266,15 @@ export class CareChatSession {
             if (this.opts.toolMode === 'routed') {
               const snap = await getSnapshot();
               const routedCalls = routeQuestion(question, snap);
-              const data = routedCalls
+              const facts = routedCalls
                 .map((c) => {
                   toolsUsed.push(c.name);
-                  return `${c.name}: ${executeToolSafely(snap, c.name, JSON.stringify(c.args), this.today())}`;
+                  const json = executeToolSafely(snap, c.name, JSON.stringify(c.args), this.today());
+                  return `${TOOL_HEADINGS[c.name] ?? 'Records'}:\n${factsFromJson(json)}`;
                 })
-                .join('\n');
-              await this.engine.sendMessage(id, `QUESTION: ${question}\n\nDATA:\n${data}`);
+                .join('\n\n');
+              if (settled) return;
+              await this.engine.sendMessage(id, `FACTS FROM MY RECORDS:\n${facts}\n\nMY QUESTION: ${question}`);
             } else {
               await this.engine.sendMessage(id, question);
             }
@@ -197,8 +291,10 @@ export class CareChatSession {
     }
   }
 
+  /** Stops the current answer right away; the reply so far is kept. */
   async cancel() {
-    if (this.sessionId) await this.engine.cancelGeneration(this.sessionId).catch(() => undefined);
+    if (this.abortTurn) this.abortTurn();
+    else if (this.sessionId) await this.engine.cancelGeneration(this.sessionId).catch(() => undefined);
   }
 
   /** Ends the conversation; the next send starts a fresh one (clears the model's memory). */

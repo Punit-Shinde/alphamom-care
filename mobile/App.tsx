@@ -2,11 +2,13 @@ import { CareBotButton } from './src/components/ai/CareBotButton';
 import { HealthInsightsScreen } from './src/screens/HealthInsightsScreen';
 import { setAiState, useAiState } from './src/ai/store';
 import { CareChatSheet } from './src/components/ai/CareChatSheet';
+import { BotPlayground } from './src/components/ai/BotPlayground';
 import { initModelRuntime } from './src/ai/model/modelRuntime';
 import { countUnreadAlerts, initBotFlagSync } from './src/ai/botFlags';
 import { NotificationDetailDialog, type NotificationTarget } from './src/components/NotificationDetailDialog';
 import { invalidateHealthSnapshot } from './src/ai/tools/snapshot';
 import { clearInsightsCache } from './src/ai/useInsights';
+import { clearChatHistory } from './src/ai/chat/history';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -45,7 +47,7 @@ import {
   getStoredLanguage,
   setStoredLanguage,
 } from './src/api/client';
-import { AlphaMomLoader, AlphaMomLogo, DialogHeader, FormModal, ILLUSTRATIONS, PillBadge, PrimaryButton } from './src/components/CommonUI';
+import { AlphaMomLoader, AlphaMomLogo, DialogHeader, FormModal, ILLUSTRATIONS, PillBadge, PrimaryButton, useKeyboardHeight } from './src/components/CommonUI';
 import { ProfileAvatar } from './src/components/AvatarMedia';
 import {
   formatLocalizedNotification,
@@ -70,7 +72,7 @@ import {
   initializeNotifications,
   triggerWebOrFallbackToast,
 } from './src/services/localNotifications';
-import { COLORS, FONT_FAMILY, PALETTE, PAPER_THEME, SHADOWS } from './src/theme';
+import { COLORS, FONT_FAMILY, PAPER_THEME, SHADOWS } from './src/theme';
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -269,6 +271,7 @@ function MainAppShell({
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
   const insightsOpen = useAiState((s) => s.insightsOpen);
+  const playgroundOpen = useAiState((s) => s.playgroundOpen);
   useEffect(() => {
     initModelRuntime();
     initBotFlagSync();
@@ -376,6 +379,9 @@ function MainAppShell({
   ];
 
   const accountActive = !pharmacyOpen && activeTab === 'settings';
+
+  // The nav floats over the page, so it steps aside while typing in a form
+  const hideDock = useKeyboardHeight() > 0;
 
   return (
     <View style={[styles.container, { paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -525,7 +531,8 @@ function MainAppShell({
               // Analytics caches hold the previous user's records.
               invalidateHealthSnapshot();
               clearInsightsCache();
-              setAiState({ chatOpen: false, insightsOpen: false, seedPrompt: null });
+              void clearChatHistory();
+              setAiState({ chatOpen: false, insightsOpen: false, playgroundOpen: false, seedPrompt: null });
               setUser(null);
             }}
             onOpenPharmacy={() => setPharmacyOpen(true)}
@@ -534,8 +541,16 @@ function MainAppShell({
       </View>
 
       <CareChatSheet lang={lang} />
+      <BotPlayground
+        lang={lang}
+        visible={playgroundOpen}
+        onClose={() => setAiState({ playgroundOpen: false })}
+      />
 
-      <View style={[styles.bottomNav, { paddingBottom: bottomInset }]}>
+      {/* The nav floats over the page with no strip of background behind it; pages leave
+          NAV_CLEARANCE of space at the bottom so their last item scrolls clear. */}
+      <View style={[styles.bottomDock, hideDock && { display: 'none' }]} pointerEvents="box-none">
+      <View style={[styles.bottomNav, { marginBottom: bottomInset }]}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -559,22 +574,23 @@ function MainAppShell({
                   setActiveTab(item.key);
                 }}
                 style={styles.navBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t(lang, item.labelKey)}
+                accessibilityState={{ selected: active }}
               >
-                <Ionicons
-                  name={active ? item.activeIcon : item.icon}
-                  size={21}
-                  color={active ? COLORS.deepTeal : COLORS.inkMuted}
-                />
-                <Text
-                  style={[styles.navText, active && styles.navTextActive]}
-                  numberOfLines={1}
-                >
-                  {t(lang, item.labelKey)}
-                </Text>
+                {/* Icons only; the active tab gets a soft circle since there is no label */}
+                <View style={[styles.navIconWrap, active && styles.navIconActive]}>
+                  <Ionicons
+                    name={active ? item.activeIcon : item.icon}
+                    size={22}
+                    color={active ? COLORS.deepTeal : COLORS.inkMuted}
+                  />
+                </View>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
+      </View>
       </View>
 
       {/* NOTIFICATION DRAWER (SLIDES FROM RIGHT) */}
@@ -775,9 +791,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeDotText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
+  bottomDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bottomNav: {
     backgroundColor: '#FFFFFF',
-    paddingTop: 10,
+    marginHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: '#0F2A2E',
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
   bottomNavContent: {
     flexGrow: 1,
@@ -787,15 +813,24 @@ const styles = StyleSheet.create({
   navBtn: {
     flexGrow: 1,
     flexShrink: 0,
-    minWidth: 68,
+    minWidth: 56,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
   },
-  navText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700], textAlign: 'center' },
-  navTextActive: { color: COLORS.deepTeal, fontFamily: FONT_FAMILY.bold },
+  // Fixed size that never shrinks, so the active background is always a full circle
+  navIconWrap: {
+    width: 44,
+    height: 44,
+    minHeight: 44,
+    flexShrink: 0,
+    borderRadius: 999,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navIconActive: { backgroundColor: COLORS.softAqua },
   drawerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(30,52,59,0.45)',

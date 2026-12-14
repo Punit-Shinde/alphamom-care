@@ -55,15 +55,19 @@ export function modelUrl(m: ModelSpec): string {
     : `https://huggingface.co/${m.repo}/resolve/main/${m.file}`;
 }
 
-/**
- * Picks the largest model the phone can hold. Android reports total RAM slightly under the
- * marketing number (an "8 GB" phone shows ~7.4 GB), so tiers allow 10% slack.
- */
-export function pickModelForRam(totalRamBytes: number | null | undefined): ModelSpec | null {
-  if (!totalRamBytes) return null;
-  const gb = totalRamBytes / 1024 ** 3;
-  return MODELS.find((m) => gb >= m.minRamGb * 0.9) ?? null;
+/** Phones report total RAM slightly under the marketing number (an "8 GB" phone shows ~7.4 GB). */
+export function fitsRam(m: ModelSpec, totalRamBytes: number | null | undefined): boolean {
+  if (!totalRamBytes) return false;
+  return totalRamBytes / 1024 ** 3 >= m.minRamGb * 0.9;
 }
+
+/** The largest model the phone can hold: the one suggested first. */
+export function pickModelForRam(totalRamBytes: number | null | undefined): ModelSpec | null {
+  return MODELS.find((m) => fitsRam(m, totalRamBytes)) ?? null;
+}
+
+/** The smallest model: shown as Lite. Every other model is Full. */
+export const LITE_MODEL_ID = MODELS[MODELS.length - 1].id;
 
 export function formatBytes(n: number): string {
   if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`;

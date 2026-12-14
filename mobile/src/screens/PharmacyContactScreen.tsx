@@ -23,7 +23,7 @@ import {
 } from '../components/CommonUI';
 import { PHARMACY_INFO } from '../constants/pharmacy';
 import { t, type Language } from '../i18n/translations';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../theme';
 
 /**
  * Contact page for the user's linked pharmacy: one-tap call, WhatsApp and email,
@@ -275,7 +275,7 @@ export function PharmacyContactScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
   headerIllus: {
     width: 44,
     height: 44,

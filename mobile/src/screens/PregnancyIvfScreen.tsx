@@ -36,7 +36,7 @@ import { DatePickerField, TimePickerField } from '../components/DateTimePickers'
 import { t, translateStatusLabel, type Language } from '../i18n/translations';
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { getTabSessionValue, setTabSessionValue, useSessionState } from '../preferences/tabSessionState';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../theme';
 import { newestFirst } from '../utils/listOrder';
 import { getTodayIstDate } from '../offline/dateUtils';
 
@@ -1282,8 +1282,8 @@ export function PregnancyIvfScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: 32 },
-  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   subPageItemCard: {
     width: '100%',
     maxWidth: 520,

@@ -44,7 +44,7 @@ import {
   applyDoseActionToLocalNotification,
   triggerWebOrFallbackToast,
 } from '../services/localNotifications';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../theme';
 import type { MainTab } from '../screens/DashboardScreen';
 
 const MONTH_NAMES = [
@@ -2001,7 +2001,7 @@ const styles = StyleSheet.create({
   subPageScrollContent: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 28,
+    paddingBottom: NAV_CLEARANCE,
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   monthBar: {

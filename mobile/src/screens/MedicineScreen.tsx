@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useDoseChangeRefresh } from '../services/doseRefresh';
 import { apiRequest } from '../api/client';
 import {
   AccordionHeaderBar,
@@ -54,7 +55,7 @@ import {
   cancelMedicineLocalNotifications,
   scheduleUpcomingMedicineDoses,
 } from '../services/localNotifications';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../theme';
 import { actionableDosesFirst, getDetailedTimeTag, groupDosesByTimeOfDay } from '../utils/listOrder';
 import { getTodayIstDate } from '../offline/dateUtils';
 
@@ -316,6 +317,11 @@ export function MedicineScreen({
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  // Keeps Today in step with Taken / Skip pressed on the alarm notification.
+  useDoseChangeRefresh(() => {
+    void loadAll();
+  });
 
   const apptCtrl = useAppointmentsManager({ lang, defaultType: 'Other', onChanged: loadAll });
 
@@ -1573,8 +1579,8 @@ export function MedicineScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: 32 },
-  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
+  subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   subPageItemCard: {
     width: '100%',
     maxWidth: 520,
