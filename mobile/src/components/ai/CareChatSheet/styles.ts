@@ -8,7 +8,7 @@ export const styles = StyleSheet.create({
   },
   sheetWrap: { flex: 1, justifyContent: "flex-end" },
   sheet: {
-    height: "78%",
+    height: "90%",
     flexShrink: 1,
     backgroundColor: COLORS.appBg,
     borderTopLeftRadius: RADII.lg,
@@ -114,6 +114,16 @@ export const styles = StyleSheet.create({
     backgroundColor: PALETTE.grey[200],
   },
   historyBtnDanger: { backgroundColor: PALETTE.error.main },
+  historyBtnSave: { backgroundColor: COLORS.ink },
+  historyInput: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 14,
+    color: COLORS.ink,
+    borderBottomWidth: 1.5,
+    borderBottomColor: COLORS.aquaBorder,
+    paddingVertical: 6,
+  },
   historyBtnTxt: {
     fontFamily: FONT_FAMILY.bold,
     fontSize: 12.5,

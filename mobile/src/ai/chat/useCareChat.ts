@@ -6,7 +6,7 @@ import { setAiState } from '../store';
 import { loadHealthSnapshot } from '../tools/snapshot';
 import { createDevMockEngine, createNativeEngine, isMockAiEnabled } from './engines';
 import { CareChatSession } from './orchestrator';
-import { deleteChat, listChats, loadChat, newChatId, saveChat, type ChatSummary } from './history';
+import { deleteChat, listChats, loadChat, newChatId, renameChat as renameSavedChat, saveChat, type ChatSummary } from './history';
 
 export interface ChatMessage {
   id: string;
@@ -150,5 +150,13 @@ export function useCareChat(lang: Language) {
     [chatId, newChat, refreshChats]
   );
 
-  return { messages, busy, send, stop, newChat, openChat, removeChat, refreshChats, chats, chatId, mock };
+  const renameChat = useCallback(
+    async (id: string, title: string) => {
+      await renameSavedChat(id, title);
+      await refreshChats();
+    },
+    [refreshChats]
+  );
+
+  return { messages, busy, send, stop, newChat, openChat, removeChat, renameChat, refreshChats, chats, chatId, mock };
 }

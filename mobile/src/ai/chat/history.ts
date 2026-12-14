@@ -19,7 +19,12 @@ export interface ChatSummary {
   title: string;
   updatedAt: number;
   count: number;
+  /** Set when the user named the chat: later saves keep their name. */
+  renamed?: boolean;
 }
+
+/** Longest name a chat can be given. */
+export const MAX_TITLE_LENGTH = 60;
 
 export function newChatId(): string {
   return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -27,7 +32,7 @@ export function newChatId(): string {
 
 function titleOf(messages: ChatMessage[]): string {
   const first = messages.find((m) => m.role === 'user')?.text.trim() ?? '';
-  return first.length > 60 ? `${first.slice(0, 57)}…` : first;
+  return first.length > MAX_TITLE_LENGTH ? `${first.slice(0, MAX_TITLE_LENGTH - 3)}…` : first;
 }
 
 async function readIndex(): Promise<ChatSummary[]> {
@@ -85,14 +90,37 @@ export async function saveChat(id: string, messages: ChatMessage[]): Promise<voi
     const done = messages.filter((m) => !m.pending).slice(-MAX_SAVED_MESSAGES);
     if (!done.some((m) => m.role === 'user')) return;
     await AsyncStorage.setItem(CHAT_KEY(id), JSON.stringify(done));
-    const index = (await readIndex()).filter((c) => c.id !== id);
-    index.unshift({ id, title: titleOf(done), updatedAt: Date.now(), count: done.length });
+    const all = await readIndex();
+    const before = all.find((c) => c.id === id);
+    const index = all.filter((c) => c.id !== id);
+    const named = before?.renamed ? { title: before.title, renamed: true } : { title: titleOf(done) };
+    index.unshift({ id, ...named, updatedAt: Date.now(), count: done.length });
     index.sort((a, b) => b.updatedAt - a.updatedAt);
     const dropped = index.splice(MAX_SAVED_CHATS);
     await writeIndex(index);
     await Promise.all(dropped.map((c) => AsyncStorage.removeItem(CHAT_KEY(c.id))));
   } catch {
     // storage full or unavailable: the chat still works, it just is not kept
+  }
+}
+
+/** Names a chat. An empty name goes back to the first question. Does not move it in the list. */
+export async function renameChat(id: string, title: string): Promise<void> {
+  try {
+    const name = title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH);
+    const index = await readIndex();
+    const chat = index.find((c) => c.id === id);
+    if (!chat) return;
+    if (name) {
+      chat.title = name;
+      chat.renamed = true;
+    } else {
+      chat.title = titleOf(await loadChat(id));
+      delete chat.renamed;
+    }
+    await writeIndex(index);
+  } catch {
+    // storage unavailable: the old name stays
   }
 }
 

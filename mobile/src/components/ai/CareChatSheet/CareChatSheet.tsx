@@ -164,6 +164,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                 void chat.openChat(id);
               }}
               onDelete={(id) => void chat.removeChat(id)}
+              onRename={(id, title) => void chat.renameChat(id, title)}
             />
           ) : (
             <>
