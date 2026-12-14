@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { CareBotVector } from '../ai/CareBotVector';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
@@ -11,6 +12,17 @@ import { TOURS } from './tours';
 const DIM = 'rgba(16, 32, 36, 0.64)';
 const PAD = 6;
 const CARD_GAP = 14;
+/** Round as far as the target allows: icons become circles, buttons pills, cards keep their content. */
+const MAX_HOLE_RADIUS = 28;
+
+/** The whole screen with a rounded-rectangle hole cut out (even-odd fill). */
+function dimWithHole(w: number, h: number, x: number, y: number, hw: number, hh: number, r: number): string {
+  return (
+    `M0 0H${w}V${h}H0Z ` +
+    `M${x + r} ${y}H${x + hw - r}A${r} ${r} 0 0 1 ${x + hw} ${y + r}V${y + hh - r}A${r} ${r} 0 0 1 ${x + hw - r} ${y + hh}` +
+    `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + hh - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`
+  );
+}
 
 /**
  * Drawn inside the app's own view tree (not a Modal): a Modal is a separate Android window whose
@@ -99,6 +111,7 @@ export function TourOverlay({ lang }: { lang: Language }) {
         height: rect.height + PAD * 2,
       }
     : null;
+  const holeRadius = hole ? Math.min(hole.width / 2, hole.height / 2, MAX_HOLE_RADIUS) : 0;
   // The card goes on the roomier side of the target
   const below = hole ? hole.top + hole.height / 2 < height / 2 : false;
   const cardPos = hole
@@ -115,11 +128,15 @@ export function TourOverlay({ lang }: { lang: Language }) {
     >
       {hole ? (
         <>
-          <View style={[styles.dim, { left: 0, right: 0, top: 0, height: hole.top }]} />
-          <View style={[styles.dim, { left: 0, right: 0, top: hole.top + hole.height, bottom: 0 }]} />
-          <View style={[styles.dim, { left: 0, width: hole.left, top: hole.top, height: hole.height }]} />
-          <View style={[styles.dim, { left: hole.left + hole.width, right: 0, top: hole.top, height: hole.height }]} />
-          <View pointerEvents="none" style={[styles.ring, hole]} />
+          {/* The shade is drawn with a rounded hole; the four plain views only catch taps around it */}
+          <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={width} height={height}>
+            <Path d={dimWithHole(width, height, hole.left, hole.top, hole.width, hole.height, holeRadius)} fill={DIM} fillRule="evenodd" />
+          </Svg>
+          <View collapsable={false} style={[styles.blocker, { left: 0, right: 0, top: 0, height: hole.top }]} />
+          <View collapsable={false} style={[styles.blocker, { left: 0, right: 0, top: hole.top + hole.height, bottom: 0 }]} />
+          <View collapsable={false} style={[styles.blocker, { left: 0, width: hole.left, top: hole.top, height: hole.height }]} />
+          <View collapsable={false} style={[styles.blocker, { left: hole.left + hole.width, right: 0, top: hole.top, height: hole.height }]} />
+          <View pointerEvents="none" style={[styles.ring, hole, { borderRadius: holeRadius }]} />
         </>
       ) : (
         <View style={[styles.dim, StyleSheet.absoluteFill]} />
@@ -179,9 +196,9 @@ const styles = StyleSheet.create({
   // Above the floating nav and header, which sit in the same view tree
   layer: { zIndex: 1000, elevation: 1000 },
   dim: { position: 'absolute', backgroundColor: DIM },
+  blocker: { position: 'absolute' },
   ring: {
     position: 'absolute',
-    borderRadius: RADII.md,
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },

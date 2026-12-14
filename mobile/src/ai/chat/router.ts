@@ -11,19 +11,62 @@ export interface RoutedCall {
 
 const has = (q: string, words: string[]) => words.some((w) => q.includes(w));
 
-const CYCLE = ['cycle', 'period', 'menstru', 'ovulat', 'fertil', 'pms', 'lmp', 'पीरियड', 'माहवारी', 'मासिक', 'चक्र', 'पाळी', 'ओव्ह्यु', 'ओव्यू'];
-const MEDS = ['medic', 'medicine', 'tablet', 'dose', 'pill', 'vitamin', 'streak', 'adherence', 'missed', 'skip', 'दवा', 'दवाई', 'गोली', 'खुराक', 'औषध', 'गोळी', 'डोस'];
-const VISIT = ['appointment', 'visit', 'doctor', 'checkup', 'check-up', 'scan', 'ob ', 'obgyn', 'gyn', 'अपॉइंटमेंट', 'डॉक्टर', 'मुलाकात', 'भेट', 'तपासणी'];
-const PREG = ['pregnan', 'trimester', 'due date', 'edd', 'baby size', 'week', 'weight', 'bp', 'blood pressure', 'गर्भ', 'प्रेग्नेंसी', 'तिमाही', 'गरोदर', 'वजन'];
+// Each list: English; English words spelled in Devanagari (how people mix them); Hindi and Marathi;
+// then Hindi and Marathi typed in Roman letters. Very short Roman words are left out: they match inside others.
+const CYCLE = [
+  'cycle', 'period', 'menstru', 'ovulat', 'fertil', 'pms', 'lmp',
+  'पीरियड', 'पिरियड', 'पीरिअड', 'साइकिल', 'सायकल', 'साईकल', 'ओव्हुलेशन', 'ओव्यूलेशन', 'ओवुलेशन', 'फर्टाइल', 'फर्टिलिटी', 'फर्टिलाइल', 'पीएमएस',
+  'माहवारी', 'मासिक', 'चक्र', 'पाळी', 'एमसी', 'ओव्ह्यु', 'ओव्यू', 'अंडोत्सर्ग', 'उपजाऊ', 'प्रजनन',
+  'mahwari', 'mahavari', 'masik', 'paali', 'chakra',
+];
+const MEDS = [
+  'medic', 'medicine', 'tablet', 'dose', 'pill', 'vitamin', 'streak', 'adherence', 'missed', 'skip', 'injection', 'capsule', 'supplement',
+  'मेडिसिन', 'मेडिसीन', 'मेडिकेशन', 'टैबलेट', 'टॅबलेट', 'टेबलेट', 'डोज़', 'डोज', 'डोस', 'पिल', 'विटामिन', 'व्हिटॅमिन', 'स्ट्रीक', 'मिस', 'स्किप', 'इंजेक्शन', 'कैप्सूल', 'कॅप्सूल', 'सप्लीमेंट',
+  'दवा', 'दवाई', 'दवाइयाँ', 'गोली', 'गोलियाँ', 'खुराक', 'औषध', 'गोळी', 'गोळ्या',
+  'dawa', 'dawai', 'davai', 'goli', 'golya', 'aushadh', 'khurak',
+];
+const VISIT = [
+  'appointment', 'visit', 'doctor', 'checkup', 'check-up', 'scan', 'ob ', 'obgyn', 'gyn', 'clinic', 'hospital', 'sonography', 'ultrasound',
+  'अपॉइंटमेंट', 'अपॉइन्टमेंट', 'अपोइंटमेंट', 'डॉक्टर', 'डॉक्टरां', 'डॉक्टरला', 'डाक्टर', 'चेकअप', 'चेक-अप', 'विज़िट', 'विजिट', 'व्हिजिट', 'स्कैन', 'स्कॅन', 'सोनोग्राफी', 'अल्ट्रासाउंड', 'क्लिनिक', 'हॉस्पिटल', 'गायनैक', 'गायनॅक',
+  'मुलाकात', 'भेट', 'तपासणी', 'जाँच', 'जांच',
+  'daktar', 'doctr', 'mulakat', 'tapasni', 'jaanch',
+];
+const PREG = [
+  'pregnan', 'trimester', 'due date', 'edd', 'baby size', 'week', 'weight', 'bp', 'blood pressure', 'delivery', 'kick',
+  'प्रेग्नेंसी', 'प्रेगनेंसी', 'प्रेग्नन्सी', 'प्रेग्नंसी', 'प्रेग्नेंट', 'ट्राइमेस्टर', 'ट्रायमेस्टर', 'ड्यू डेट', 'डिलीवरी', 'डिलिव्हरी', 'वीक', 'वेट', 'बीपी', 'ब्लड प्रेशर', 'किक',
+  'गर्भ', 'तिमाही', 'गरोदर', 'वजन', 'प्रसूति', 'प्रसूती', 'हफ्ते', 'हफ़्ते', 'आठवड',
+  'garbh', 'garodar', 'hafte', 'aathavda', 'vajan', 'wajan',
+];
 // Questions about which medicines there are, rather than how doses went
-const MED_LIST = ['which medic', 'what medic', 'my medic', 'list', 'taking', 'prescri', 'schedule', 'today', 'कौन सी दवा', 'कौनसी', 'सूची', 'कोणती', 'यादी'];
-const TREATMENT = ['ivf', 'iui', 'embryo', 'transfer', 'retrieval', 'egg', 'stimulation', 'trigger', 'insemination', 'beta', 'hcg', 'आईवीएफ', 'आयवीएफ', 'भ्रूण'];
-const CHILD = ['vaccin', 'child', 'kid', 'son', 'daughter', 'growth', 'immuni', 'टीका', 'टीके', 'बच्च', 'शिशु', 'लस', 'बाळ', 'मूल'];
-const SYMPTOMS = ['cramp', 'pain', 'nause', 'vomit', 'headache', 'bleed', 'spotting', 'flow', 'fever', 'tired', 'fatigue', 'mood', 'acne', 'bloat', 'dizzy', 'travel'];
-const NOTES = ['note', 'wrote', 'symptom', 'नोट', 'लक्षण', 'नोंद'];
+const MED_LIST = [
+  'which medic', 'what medic', 'my medic', 'list', 'taking', 'prescri', 'schedule', 'today',
+  'लिस्ट', 'शेड्यूल', 'शेड्युल', 'प्रिस्क्रिप्शन', 'टुडे', 'आज',
+  'कौन सी', 'कौनसी', 'कौन-सी', 'सूची', 'कोणती', 'कोणत्या', 'यादी', 'कितनी', 'किती',
+  'kaun si', 'konti', 'kontya', 'yaadi',
+];
+const TREATMENT = [
+  'ivf', 'iui', 'embryo', 'transfer', 'retrieval', 'egg', 'stimulation', 'trigger', 'insemination', 'beta', 'hcg', 'follicle', 'treatment',
+  'आईवीएफ', 'आयवीएफ', 'आई.वी.एफ', 'आईयूआई', 'आययूआय', 'एम्ब्रियो', 'एम्ब्र्यो', 'ट्रांसफर', 'ट्रान्सफर', 'रिट्रीवल', 'एग', 'एग्ज', 'स्टिमुलेशन', 'ट्रिगर', 'बीटा', 'एचसीजी', 'फॉलिकल', 'ट्रीटमेंट',
+  'भ्रूण', 'अंडे', 'अंडी', 'उपचार',
+];
+const CHILD = [
+  'vaccin', 'child', 'kid', 'son', 'daughter', 'growth', 'immuni',
+  'वैक्सीन', 'वैक्सिन', 'व्हॅक्सिन', 'व्हॅक्सीन', 'चाइल्ड', 'किड', 'ग्रोथ', 'हाइट', 'हाईट',
+  'टीका', 'टीके', 'बच्च', 'शिशु', 'बेटा', 'बेटी', 'लस', 'लसी', 'बाळ', 'मूल', 'मुलगा', 'मुलगी', 'लेकरू',
+  'bachha', 'baccha', 'bacche', 'baal', 'mulga', 'mulgi', 'teeka', 'tika',
+];
+const SYMPTOMS = [
+  'cramp', 'pain', 'nause', 'vomit', 'headache', 'bleed', 'spotting', 'flow', 'fever', 'tired', 'fatigue', 'mood', 'acne', 'bloat', 'dizzy', 'travel',
+  'क्रैम्प', 'क्रॅम्प', 'पेन', 'स्पॉटिंग', 'ब्लीडिंग', 'फ्लो', 'फीवर', 'मूड', 'एक्ने', 'पिंपल', 'ब्लोटिंग', 'उल्टी', 'उलटी',
+  'दर्द', 'दुखणे', 'दुख', 'वेदना', 'मरोड़', 'मळमळ', 'जी मिचला', 'सिरदर्द', 'डोकेदुखी', 'खून', 'रक्तस्राव', 'बुखार', 'ताप', 'थकान', 'थकवा', 'चक्कर', 'मुंहासे', 'मुरुम', 'सूजन', 'पेट फूल',
+  'dard', 'dukh', 'ulti', 'bukhar', 'thakan', 'thakva', 'chakkar',
+];
+const NOTES = ['note', 'wrote', 'symptom', 'नोट', 'सिम्पटम', 'सिम्टम', 'लक्षण', 'नोंद', 'लिखा', 'लिहिल'];
 const PREPARE = [
   'prepare', 'next visit', 'questions for', 'summary for', 'points for', 'what should i ask', 'ask my doctor', 'ask the doctor', 'discuss with', 'tell my doctor', 'tell the doctor',
-  'तैयार', 'तयार', 'क्या पूछ', 'काय विचार', 'डॉक्टर को बता', 'डॉक्टरांना सांग',
+  'तैयार', 'तयार', 'प्रिपेयर', 'प्रिपेअर', 'पॉइंट्स', 'पॉईंट्स', 'समरी', 'सारांश',
+  'क्या पूछ', 'क्या बोल', 'काय विचार', 'काय सांग', 'डॉक्टर को बता', 'डॉक्टर से पूछ', 'डॉक्टरांना सांग', 'डॉक्टरांना विचार', 'डॉक्टरला सांग', 'डॉक्टरला विचार',
+  'kya puch', 'kya pooch', 'kay vichar', 'kay sang',
 ];
 const PREP_NOTE_DAYS = 60;
 /** A visit summary reads more of the history than a normal question. */
@@ -63,12 +106,12 @@ export function routeQuestion(question: string, snapshot?: HealthSnapshot): Rout
     if (!calls.some((c) => c.name === name)) calls.push({ name, args });
   };
 
-  const monthsMatch = q.match(/(\d{1,2})\s*(months?|cycles?|महीन|महिन)/);
+  const monthsMatch = q.match(/(\d{1,2})\s*(months?|cycles?|महीन|महिन|मंथ|साइकिल|सायकल|mahine|mahin)/);
   if (has(q, PREPARE)) return routePrepare(snapshot);
 
-  const daysMatch = q.match(/(\d{1,3})\s*(days?|दिन|दिवस)/);
-  const weeksMatch = q.match(/(\d{1,2})\s*(weeks?|सप्ताह|आठवड)/);
-  const days = daysMatch ? Number(daysMatch[1]) : weeksMatch ? Number(weeksMatch[1]) * 7 : /week|सप्ताह|आठवड/.test(q) ? 7 : 30;
+  const daysMatch = q.match(/(\d{1,3})\s*(days?|डेज़|डेज|डे|दिन|दिवस|din|divas)/);
+  const weeksMatch = q.match(/(\d{1,2})\s*(weeks?|वीक|हफ्त|हफ़्त|सप्ताह|आठवड|hafte|hafta)/);
+  const days = daysMatch ? Number(daysMatch[1]) : weeksMatch ? Number(weeksMatch[1]) * 7 : /week|वीक|हफ्त|हफ़्त|सप्ताह|आठवड|hafta|hafte/.test(q) ? 7 : 30;
 
   // A medicine named in the question narrows adherence to it.
   const medName = (snapshot?.medicines ?? [])
@@ -81,14 +124,14 @@ export function routeQuestion(question: string, snapshot?: HealthSnapshot): Rout
   if (has(q, TREATMENT)) add('getTreatmentCycles', { limit: 2 });
   if (has(q, MEDS) || medName) {
     // Both views: the list answers "what am I taking", adherence answers "how am I doing"
-    if (has(q, MED_LIST) || !/missed|skip|streak|adherence|taken|छूट|चुक/.test(q)) {
+    if (has(q, MED_LIST) || !/miss|skip|streak|adherence|taken|मिस|स्किप|स्ट्रीक|छूट|चुक|बुडाल|ली गई|घेतल/.test(q)) {
       add('getMedicines', { status: 'active', ...(medName ? { medicationName: medName } : {}) });
     }
     add('getMedicationAdherence', { days, ...(medName ? { medicationName: medName } : {}) });
   }
   if (has(q, PREG) && !has(q, CHILD)) add('getPregnancyProgress', {});
   if (has(q, CHILD)) add('getChildSummary', {});
-  if (has(q, VISIT)) add('getAppointments', { status: /past|last|previous|पिछल|मागील/.test(q) ? 'past' : 'upcoming', limit: 3 });
+  if (has(q, VISIT)) add('getAppointments', { status: /past|last|previous|पिछल|पिछले|मागील|मागच|लास्ट|पास्ट|गयी|झालेल|pichl|magch/.test(q) ? 'past' : 'upcoming', limit: 3 });
 
   const symptom = SYMPTOMS.find((s) => q.includes(s));
   if (symptom) add('searchNotes', { keyword: symptom });

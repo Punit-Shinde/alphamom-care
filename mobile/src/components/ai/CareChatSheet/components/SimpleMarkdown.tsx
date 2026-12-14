@@ -23,7 +23,9 @@ export function SimpleMarkdown({ text }: { text: string }) {
         return bullet ? (
           <View key={i} style={{ flexDirection: 'row', gap: 6 }}>
             <Text style={styles.botTxt}>•</Text>
-            <Text style={[styles.botTxt, { flex: 1 }]}>{rendered}</Text>
+            {/* flexShrink, not flex: 1. The bubble sizes to its content, and a zero-basis text
+                inside it gets measured too short, so streamed lines spill out of the bubble. */}
+            <Text style={[styles.botTxt, { flexShrink: 1 }]}>{rendered}</Text>
           </View>
         ) : (
           <Text key={i} style={styles.botTxt}>
