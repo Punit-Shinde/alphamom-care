@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
 import { diffDays } from '../services/dateUtils.js';
@@ -110,7 +111,7 @@ export function createChildRouter(db: DatabaseSync) {
         .get(String(req.params.childId), req.userId!) as Record<string, unknown> | undefined;
       if (!existing) return res.status(404).json({ error: 'Child profile not found' });
 
-      const p = childSchema.partial().parse(req.body);
+      const p = patchOf(childSchema).parse(req.body);
       const now = new Date().toISOString();
       const nextDob = p.dob ?? String(existing.dob);
       const nextJe = p.isJeEndemicDistrict !== undefined ? p.isJeEndemicDistrict : Boolean(existing.is_je_endemic_district);
@@ -255,7 +256,7 @@ export function createChildRouter(db: DatabaseSync) {
         });
       }
 
-      const p = customVaccineSchema.partial().parse(req.body);
+      const p = patchOf(customVaccineSchema).parse(req.body);
       const now = new Date().toISOString();
       const recDate = p.recommendedDate ?? String(existing.recommended_date);
       const actualDate = existing.actual_date ? String(existing.actual_date) : null;

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
 import { addDays } from '../services/dateUtils.js';
@@ -283,7 +284,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
     try {
       const existing = db.prepare('SELECT * FROM ivf_cycles WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
       if (!existing) return res.status(404).json({ error: 'IVF cycle not found' });
-      const p = ivfSchema.partial().parse(req.body);
+      const p = patchOf(ivfSchema).parse(req.body);
       const now = new Date().toISOString();
 
       const transferDate = p.embryoTransferDate !== undefined ? p.embryoTransferDate : (existing.embryo_transfer_date as string | null);
@@ -414,7 +415,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
     try {
       const existing = db.prepare('SELECT * FROM iui_cycles WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
       if (!existing) return res.status(404).json({ error: 'IUI cycle not found' });
-      const p = iuiSchema.partial().parse(req.body);
+      const p = patchOf(iuiSchema).parse(req.body);
       const now = new Date().toISOString();
       const procDate = p.iuiProcedureDate !== undefined ? p.iuiProcedureDate : (existing.iui_procedure_date as string | null);
       const testDate =

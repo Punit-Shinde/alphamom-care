@@ -142,11 +142,24 @@ export function hashTokenId(jti: string): string {
 }
 
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+let lastPrune = 0;
 
-export function createRateLimiter(maxRequests: number, windowMs: number) {
+/** Drops expired buckets now and then, so the map does not grow with every IP ever seen. */
+function pruneRateBuckets(now: number) {
+  if (now - lastPrune < 60_000) return;
+  lastPrune = now;
+  for (const [key, entry] of rateBuckets) if (now > entry.resetAt) rateBuckets.delete(key);
+}
+
+/**
+ * Fixed-window limit per client IP. `scope` names the bucket; without it each path counts on
+ * its own. Behind a reverse proxy set TRUST_PROXY so req.ip is the real client, not the proxy.
+ */
+export function createRateLimiter(maxRequests: number, windowMs: number, scope?: string) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const key = `${req.ip || 'local'}:${req.path}`;
+    const key = `${req.ip || 'local'}:${scope ?? req.path}`;
     const now = Date.now();
+    pruneRateBuckets(now);
     const entry = rateBuckets.get(key);
     if (!entry || now > entry.resetAt) {
       rateBuckets.set(key, { count: 1, resetAt: now + windowMs });

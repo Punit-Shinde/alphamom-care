@@ -211,6 +211,10 @@ function derivedId(uid: string, oldId: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
+/** Most rows one restore may bring per table; dose history is the only table that grows daily. */
+const DEFAULT_MAX_RESTORE_ROWS = 2000;
+const MAX_RESTORE_ROWS: Record<string, number> = { medicines: 300, medicine_doses: 50000 };
+
 function restoreTable(
   db: DatabaseSync,
   uid: string,
@@ -221,6 +225,11 @@ function restoreTable(
   idMap?: Map<string, string>
 ): number {
   if (!Array.isArray(rows)) return 0;
+  const limit = MAX_RESTORE_ROWS[table] ?? DEFAULT_MAX_RESTORE_ROWS;
+  if (rows.length > limit) {
+    // A real backup stays far below these; a huge one would block the server while it inserts
+    throw new Error(`Backup has too many ${table.replace(/_/g, ' ')} (${rows.length}, limit ${limit}).`);
+  }
   const columns = tableColumns(db, table);
   const hasId = columns.some((c) => c.pk && c.name === 'id');
   const ownerOf = hasId ? db.prepare(`SELECT user_id FROM ${table} WHERE id = ?`) : null;

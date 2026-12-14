@@ -66,6 +66,10 @@ export function createAuthRouter(db: DatabaseSync) {
   });
 
   router.post('/auth/request-otp', otpLimiter, (req, res) => {
+    if (config.isProduction && config.smsProvider === 'console') {
+      // No SMS gateway yet, and production never logs OTPs: there is no way to deliver one
+      return res.status(503).json({ error: 'OTP delivery is not configured on this server.' });
+    }
     try {
       const parsed = requestOtpSchema.parse(req.body);
       const normalized = normalizeIndianMobile(parsed.mobile);
@@ -86,8 +90,8 @@ export function createAuthRouter(db: DatabaseSync) {
          VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
       ).run(sessionId, mHash, hash, salt, parsed.purpose, expiresAt, now.toISOString());
 
-      // No SMS gateway is integrated yet: the 'console' provider only logs the OTP (refused in production)
-      if (config.smsProvider === 'console') {
+      // No SMS gateway is integrated yet: the 'console' provider only logs the OTP, in development only
+      if (config.smsProvider === 'console' && !config.isProduction) {
         console.log(`[AlphaMom Care OTP] Mobile ${maskMobile(normalized)} -> OTP: ${otp}`);
       }
 

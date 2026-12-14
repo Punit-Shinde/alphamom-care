@@ -658,8 +658,12 @@ export function SettingsScreen({
                 tone="outline"
                 onPress={async () => {
                   if (serverUrl.trim()) {
-                    await setApiBaseUrl(serverUrl.trim());
-                    setStatusMsg(`API Server URL updated to ${serverUrl.trim()}`);
+                    try {
+                      await setApiBaseUrl(serverUrl.trim());
+                      setStatusMsg(`API Server URL updated to ${serverUrl.trim()}`);
+                    } catch (e) {
+                      setStatusMsg(e instanceof Error ? e.message : 'Invalid server address');
+                    }
                   }
                 }}
                 style={{ marginBottom: 12 }}

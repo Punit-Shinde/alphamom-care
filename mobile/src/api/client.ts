@@ -120,7 +120,17 @@ export async function getApiBaseUrl(): Promise<string> {
   return custom || getDefaultApiUrl();
 }
 
+/**
+ * Plain http is only for development and preview builds (a LAN test server). Release builds
+ * need https, so the login token and health data are never sent unencrypted.
+ */
+export function isAllowedApiUrl(url: string): boolean {
+  if (/^https:\/\//i.test(url)) return true;
+  return /^http:\/\//i.test(url) && (__DEV__ || process.env.EXPO_PUBLIC_ALLOW_HTTP_API === 'true');
+}
+
 export async function setApiBaseUrl(url: string): Promise<void> {
+  if (!isAllowedApiUrl(url)) throw new Error('The server address must start with https://');
   return setStoredValue(API_URL_KEY, url.replace(/\/+$/, ''));
 }
 

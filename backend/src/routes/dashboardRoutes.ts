@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import { createRateLimiter } from '../security.js';
 import { addDays, getTodayIstDate } from '../services/dateUtils.js';
 import { formatFoodInstructionLabel, type FoodInstruction } from '../services/medicineScheduler.js';
 import { runNotificationTick } from '../services/notificationEngine.js';
@@ -187,7 +188,8 @@ export function createDashboardRouter(db: DatabaseSync) {
 
   // Always runs at the real current time: a caller-supplied date would let any user mark every
   // user's future doses as missed.
-  router.post('/notifications/tick', (_req: AuthenticatedRequest, res) => {
+  // Runs the reminder job for every user, so callers may only nudge it now and then
+  router.post('/notifications/tick', createRateLimiter(3, 60_000, 'notifications-tick'), (_req: AuthenticatedRequest, res) => {
     const summary = runNotificationTick(db);
     return res.json({ summary });
   });

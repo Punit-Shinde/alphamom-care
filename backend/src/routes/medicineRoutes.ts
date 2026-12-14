@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import {
   decryptText,
@@ -15,6 +16,7 @@ import {
   ALLOWED_FOOD_INSTRUCTIONS,
   ALLOWED_FREQUENCY_TYPES,
   formatFoodInstructionLabel,
+  MAX_REMINDER_TIMES,
   MISSED_DOSE_SAFETY_MESSAGE,
   syncMedicineDoses,
   validateFrequencyAndTimes,
@@ -59,7 +61,7 @@ const createMedicineSchema = z.object({
     })
     .optional()
     .default({}),
-  reminderTimes: z.array(z.string().regex(/^\d{2}:\d{2}$/)).min(1),
+  reminderTimes: z.array(z.string().regex(/^\d{2}:\d{2}$/)).min(1).max(MAX_REMINDER_TIMES),
   doctorName: z.string().max(150).optional().default(''),
   notes: z.string().max(1000).optional().default(''),
   journeyContext: z
@@ -165,7 +167,7 @@ export function createMedicineRouter(db: DatabaseSync) {
         .get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
       if (!existing) return res.status(404).json({ error: 'Medicine not found' });
 
-      const p = createMedicineSchema.partial().parse(req.body);
+      const p = patchOf(createMedicineSchema).parse(req.body);
       const nextForm = p.form ?? String(existing.form);
       const nextCustomForm = p.customForm !== undefined ? p.customForm : String(existing.custom_form);
       if (nextForm === 'Other' && !nextCustomForm.trim()) {

@@ -63,6 +63,9 @@ export interface ScheduledOccurrence {
   scheduledAt: string;
 }
 
+/** Upper bound on reminder times per medicine: each one becomes a dose row per day. */
+export const MAX_REMINDER_TIMES = 12;
+
 export function validateFrequencyAndTimes(input: MedicineScheduleInput): void {
   if (!ALLOWED_FREQUENCY_TYPES.includes(input.frequencyType)) {
     throw new Error(`Unsupported frequency type: ${String(input.frequencyType)}`);
@@ -72,6 +75,9 @@ export function validateFrequencyAndTimes(input: MedicineScheduleInput): void {
   }
   if (!input.reminderTimes.length) {
     throw new Error('At least one reminder time is required.');
+  }
+  if (input.reminderTimes.length > MAX_REMINDER_TIMES) {
+    throw new Error(`At most ${MAX_REMINDER_TIMES} reminder times are allowed.`);
   }
   for (const t of input.reminderTimes) {
     if (!/^\d{2}:\d{2}$/.test(t)) {

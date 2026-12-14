@@ -623,4 +623,72 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     const again = await api(baseUrl, '/account/restore', { method: 'POST', token: fresh.token, body: full.data });
     assert.equal(Object.values(again.data.restoredCounts as Record<string, number>).reduce((a, b) => a + b, 0), 0);
   });
+  it('Security: reminder cap, restore row cap, tick limit, no stack traces', async () => {
+    const { token } = await registerUser(baseUrl, '9876500011', 'Sec');
+    const today = getTodayIstDate();
+    const manyTimes = Array.from({ length: 13 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+    const med = await api(baseUrl, '/medicines', {
+      method: 'POST',
+      token,
+      body: {
+        medicineName: 'Flood',
+        strength: '1 mg',
+        form: 'Tablet',
+        quantityValue: '1',
+        quantityUnit: 'Tablet',
+        startDate: today,
+        endDate: addDays(today, 30),
+        foodInstruction: 'after_food',
+        frequencyType: 'once_daily',
+        reminderTimes: manyTimes,
+      },
+    });
+    assert.equal(med.status, 400);
+    assert.match(String(med.data.error), /too_big|At most/);
+
+    // A partial update keeps fields it does not send (Zod 4 .partial() would reset them to defaults)
+    const ok = await api(baseUrl, '/medicines', {
+      method: 'POST',
+      token,
+      body: {
+        medicineName: 'Iron',
+        strength: '1 mg',
+        form: 'Tablet',
+        quantityValue: '1',
+        quantityUnit: 'Tablet',
+        startDate: today,
+        endDate: addDays(today, 5),
+        foodInstruction: 'after_food',
+        frequencyType: 'once_daily',
+        reminderTimes: ['09:00'],
+        doctorName: 'Dr. Rao',
+      },
+    });
+    assert.equal(ok.status, 201, JSON.stringify(ok.data));
+    const upd = await api(baseUrl, `/medicines/${ok.data.medicine.id}`, { method: 'PUT', token, body: { strength: '2 mg' } });
+    assert.equal(upd.status, 200);
+    const row = db.prepare('SELECT doctor_name, strength FROM medicines WHERE id = ?').get(ok.data.medicine.id) as Record<string, string>;
+    assert.equal(row.doctor_name, 'Dr. Rao');
+    assert.equal(row.strength, '2 mg');
+
+    const backup = await api(baseUrl, '/account/backup', { token });
+    const huge = { ...backup.data, periodCycles: Array.from({ length: 2001 }, () => ({})) };
+    const restore = await api(baseUrl, '/account/restore', { method: 'POST', token, body: huge });
+    assert.equal(restore.status, 400);
+    assert.match(String(restore.data.error), /too many/);
+
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i++) codes.push((await api(baseUrl, '/notifications/tick', { method: 'POST', token, body: {} })).status);
+    assert.deepEqual(codes, [200, 200, 200, 429]);
+
+    const bad = await fetch(`${baseUrl}/children`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: '{not json',
+    });
+    assert.equal(bad.status, 400);
+    const text = await bad.text();
+    assert.doesNotMatch(text, /at .*\.(js|ts):\d+/);
+    assert.equal(JSON.parse(text).error, 'Invalid JSON body.');
+  });
 });

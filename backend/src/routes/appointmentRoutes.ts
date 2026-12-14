@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptText, encryptText } from '../security.js';
 
@@ -93,7 +94,7 @@ export function createAppointmentRouter(db: DatabaseSync) {
         .get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
       if (!existing) return res.status(404).json({ error: 'Appointment not found' });
 
-      const p = appointmentSchema.partial().parse(req.body);
+      const p = patchOf(appointmentSchema).parse(req.body);
       if (p.childId && !userOwnsChild(db, req.userId!, p.childId)) {
         return res.status(400).json({ error: 'Child not found' });
       }

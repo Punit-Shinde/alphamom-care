@@ -15,12 +15,24 @@ if (isProduction) {
   if (process.env.EXPOSE_DEV_OTP === 'true') {
     throw new Error('EXPOSE_DEV_OTP=true is not allowed in production.');
   }
-  // Only the 'console' provider exists (it logs the OTP to the server log), so OTP login cannot
-  // work in production until a real SMS gateway is integrated.
-  throw new Error('No SMS gateway is integrated: OTP login cannot run in production yet.');
+}
+
+// Outside production the keys below fall back to values written in this file, which anyone with
+// the repo can read. Say so loudly, so a server deployed without NODE_ENV=production is noticed.
+if (!isProduction) {
+  const fallback = ['JWT_SECRET', 'ENCRYPTION_KEY', 'OTP_PEPPER'].filter((k) => !process.env[k]);
+  if (fallback.length && process.env.NODE_ENV !== 'test') {
+    console.warn(
+      `[AlphaMom Care] WARNING: using built-in development keys for ${fallback.join(', ')}. ` +
+        'Never run a real server like this: set NODE_ENV=production and real secrets.'
+    );
+  }
 }
 
 export const config = {
+  isProduction,
+  /** Set when the server sits behind a reverse proxy, so rate limits see the real client IP. */
+  trustProxy: process.env.TRUST_PROXY || '',
   port: Number(process.env.PORT || 4500),
   dbPath: process.env.DB_PATH || path.resolve(process.cwd(), 'data', 'alphamom.sqlite'),
   jwtSecret: process.env.JWT_SECRET || crypto.createHash('sha256').update(defaultMasterSecret + ':jwt').digest('hex'),
