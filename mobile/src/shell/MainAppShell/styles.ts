@@ -89,6 +89,8 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 6,
   },
+  // Wraps each nav button for the app tour; grows like the button did on its own
+  navTarget: { flexGrow: 1, flexShrink: 0 },
   navBtn: {
     flexGrow: 1,
     flexShrink: 0,

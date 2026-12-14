@@ -24,6 +24,9 @@ import { useModelState } from '../../ai/model/modelRuntime';
 import { PharmacyContactScreen } from '../PharmacyContactScreen';
 import { AboutScreen } from '../AboutScreen';
 import { AboutCard } from './components/AboutCard';
+import { HelpCard } from './components/HelpCard';
+import { HelpScreen } from '../HelpScreen';
+import type { TourId } from '../../components/Tour';
 import { BackupExportModal } from './components/BackupExportModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { EditProfileModal } from './components/EditProfileModal';
@@ -42,6 +45,8 @@ export function SettingsScreen({
   onUserUpdated,
   onLoggedOut,
   onOpenPharmacy,
+  onStartTour,
+  onReplayAllTours,
 }: {
   lang: Language;
   user: any;
@@ -49,6 +54,10 @@ export function SettingsScreen({
   onUserUpdated: (u: any) => void;
   onLoggedOut: () => void;
   onOpenPharmacy?: () => void;
+  /** Opens a tour's page and plays it (from Get help). */
+  onStartTour: (id: TourId) => void;
+  /** Forgets every seen tour and starts again from Home. */
+  onReplayAllTours: () => void;
 }) {
   const aiModel = useModelState();
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -83,6 +92,7 @@ export function SettingsScreen({
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
@@ -178,6 +188,23 @@ export function SettingsScreen({
     onLoggedOut();
   };
 
+  if (helpOpen) {
+    return (
+      <HelpScreen
+        lang={lang}
+        onBack={() => setHelpOpen(false)}
+        onStartTour={(id) => {
+          setHelpOpen(false);
+          onStartTour(id);
+        }}
+        onReplayAll={() => {
+          setHelpOpen(false);
+          onReplayAllTours();
+        }}
+      />
+    );
+  }
+
   if (aboutOpen) {
     return <AboutScreen lang={lang} onBack={() => setAboutOpen(false)} />;
   }
@@ -256,7 +283,10 @@ export function SettingsScreen({
         setAboutOpen={setAboutOpen}
       />
 
-      {/* 6. LOGOUT ACTION (no card around it) */}
+      {/* 6. GET HELP CARD: app tours and Ask Alphi */}
+      <HelpCard lang={lang} onOpen={() => setHelpOpen(true)} />
+
+      {/* 7. LOGOUT ACTION (no card around it) */}
       <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} style={{ width: '100%', marginBottom: 16 }} />
 
       {/* EDIT PROFILE MODAL */}

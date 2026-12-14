@@ -1,0 +1,136 @@
+import { useSyncExternalStore } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isTourPageEmpty } from './emptyChecks';
+import { TOURS, type TourId } from './tours';
+
+/**
+ * The tour showing now, and which tours this user has seen.
+ *
+ * A page's tour plays by itself only when both hold: the page has no data of the user's yet (see
+ * emptyChecks) and this user has not seen that tour before. Seen tours are kept per user on the
+ * phone; a tour counts as seen when it ends, finished or skipped. So existing users with data get
+ * no tours, new users get each tour once, and an unused page does not nag on every launch.
+ */
+interface TourState {
+  ready: boolean;
+  active: { id: TourId; step: number } | null;
+}
+
+const KEY_PREFIX = 'alphamom_tours_seen_v1:';
+let storageKey: string | null = null;
+let seen = new Set<TourId>();
+let state: TourState = { ready: false, active: null };
+const listeners = new Set<() => void>();
+/** Pages already checked (and maybe toured) this session: each is checked once, not on every tap. */
+const playedThisSession = new Set<TourId>();
+/** Tours still to play after the current one ("Replay all"). */
+let queue: TourId[] = [];
+/** Opens a tour's page and starts it; set by the app shell, which owns navigation. */
+let player: ((id: TourId) => void) | null = null;
+
+function set(next: Partial<TourState>) {
+  state = { ...state, ...next };
+  listeners.forEach((l) => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export function useTourState<T>(select: (s: TourState) => T): T {
+  return useSyncExternalStore(subscribe, () => select(state));
+}
+
+function markSeen(id: TourId) {
+  if (seen.has(id)) return;
+  seen.add(id);
+  if (storageKey) void AsyncStorage.setItem(storageKey, JSON.stringify([...seen])).catch(() => {});
+}
+
+/** Loads which tours this user has seen. Call when the signed-in user changes. */
+export async function initTours(userId: string | null | undefined): Promise<void> {
+  const key = KEY_PREFIX + (userId || 'guest');
+  if (key === storageKey) return;
+  storageKey = key;
+  seen = new Set();
+  playedThisSession.clear();
+  set({ ready: false, active: null });
+  let saved: TourId[] = [];
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (raw) saved = (JSON.parse(raw) as string[]).filter((id): id is TourId => id in TOURS);
+  } catch {
+    // unreadable: treat every tour as unseen
+  }
+  if (storageKey !== key) return;
+  seen = new Set(saved);
+  set({ ready: true });
+}
+
+export function setTourPlayer(fn: ((id: TourId) => void) | null) {
+  player = fn;
+}
+
+export function startTour(id: TourId) {
+  playedThisSession.add(id);
+  set({ active: { id, step: 0 } });
+}
+
+/** Plays a page's tour if this user has not seen it and the page is still empty. */
+export async function startTourIfEmpty(id: TourId): Promise<void> {
+  if (!state.ready || state.active || seen.has(id) || playedThisSession.has(id)) return;
+  playedThisSession.add(id);
+  const empty = await isTourPageEmpty(id);
+  if (empty && !state.active) set({ active: { id, step: 0 } });
+}
+
+/** Plays tours one after another, opening each one's page ("Replay all"). */
+export function playTours(ids: TourId[]) {
+  const [first, ...rest] = ids;
+  if (!first || !player) return;
+  queue = rest;
+  player(first);
+}
+
+export function nextTourStep() {
+  const a = state.active;
+  if (!a) return;
+  if (a.step + 1 < TOURS[a.id].steps.length) set({ active: { ...a, step: a.step + 1 } });
+  else endTour(true);
+}
+
+export function prevTourStep() {
+  const a = state.active;
+  if (a && a.step > 0) set({ active: { ...a, step: a.step - 1 } });
+}
+
+/**
+ * Ends the tour. Finishing moves on to the next queued tour, or to the tour's follow-up (Home
+ * leads into Alphi) when that one still qualifies. Skipping stops everything.
+ */
+export function endTour(finished = false) {
+  const a = state.active;
+  if (!a) return;
+  markSeen(a.id);
+  set({ active: null });
+  if (!finished) {
+    queue = [];
+    return;
+  }
+  const next = queue.shift();
+  if (next) {
+    player?.(next);
+    return;
+  }
+  const then = TOURS[a.id].then;
+  if (then) void startTourIfEmpty(then);
+}
+
+/** Hides any tour on logout; the next user's seen tours load through initTours. */
+export function resetTourSession() {
+  queue = [];
+  playedThisSession.clear();
+  storageKey = null;
+  set({ active: null, ready: false });
+}

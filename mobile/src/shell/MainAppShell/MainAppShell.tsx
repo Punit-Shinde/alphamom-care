@@ -12,6 +12,18 @@ import { apiRequest } from '../../api/client';
 import { BotPlayground } from '../../components/ai/BotPlayground';
 import { CareChatSheet } from '../../components/ai/CareChatSheet';
 import { useKeyboardHeight } from '../../components/CommonUI';
+import {
+  initTours,
+  playTours,
+  resetTourSession,
+  setTourPlayer,
+  startTour,
+  TOUR_ORDER,
+  TOURS,
+  TourOverlay,
+  useFirstVisitTour,
+  type TourId,
+} from '../../components/Tour';
 import { NotificationDetailDialog, type NotificationTarget } from '../../components/NotificationDetailDialog';
 import { t, type Language } from '../../i18n/translations';
 import { clearTabSessionState } from '../../preferences/tabSessionState';
@@ -84,6 +96,26 @@ export function MainAppShell({
     setActiveTab('medicines');
   };
   const { slideAnim, fadeAnim, closeDrawer } = useDrawerAnimation(drawerOpen, setDrawerOpen);
+
+  // Each main page plays its tour when opened while it is empty and this user has not seen it
+  useEffect(() => {
+    void initTours(user?.id);
+  }, [user?.id]);
+  useFirstVisitTour(pharmacyOpen || insightsOpen ? null : activeTab);
+  /** Replays a tour from Get help: open its page first so the tour points at the right things. */
+  const playTour = (id: TourId) => {
+    setPharmacyOpen(false);
+    setAiState({ insightsOpen: false, chatOpen: false, playgroundOpen: false });
+    if (drawerOpen) closeDrawer();
+    const tab = TOURS[id].tab;
+    if (tab) setActiveTab(tab);
+    setTimeout(() => startTour(id), 500);
+  };
+  // The tour store opens pages through this when tours play one after another
+  useEffect(() => {
+    setTourPlayer(playTour);
+    return () => setTourPlayer(null);
+  });
 
   const [openNotif, setOpenNotif] = useState<any | null>(null);
   const [confirmMarkAll, setConfirmMarkAll] = useState(false);
@@ -223,9 +255,12 @@ export function MainAppShell({
               clearInsightsCache();
               void clearChatHistory();
               setAiState({ chatOpen: false, insightsOpen: false, playgroundOpen: false, seedPrompt: null });
+              resetTourSession();
               setUser(null);
             }}
             onOpenPharmacy={() => setPharmacyOpen(true)}
+            onStartTour={playTour}
+            onReplayAllTours={() => playTours(TOUR_ORDER)}
           />
         )}
       </View>
@@ -284,6 +319,9 @@ export function MainAppShell({
         onOpen={goToNotificationTarget}
         onChanged={refreshNotifications}
       />
+
+      {/* Last so it covers the header and the floating nav */}
+      <TourOverlay lang={lang} />
     </View>
   );
 }

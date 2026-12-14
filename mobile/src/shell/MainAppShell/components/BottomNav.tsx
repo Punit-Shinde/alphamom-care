@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { setAiState } from '../../../ai/store';
+import { TourTarget } from '../../../components/Tour';
 import { t, type Language } from '../../../i18n/translations';
 import type { MainTab } from '../../../screens/DashboardScreen';
 import { COLORS } from '../../../theme';
@@ -34,47 +35,44 @@ export function BottomNav({
 }) {
   return (
     <View style={[styles.bottomDock, hideDock && { display: 'none' }]} pointerEvents="box-none">
-    <View style={[styles.bottomNav, { marginBottom: bottomInset }]}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.bottomNavContent}
-      >
-        {navItems.map((item) => {
-          const active = !pharmacyOpen && activeTab === item.key;
-          return (
-            <TouchableOpacity
-              key={item.key}
-              onPress={() => {
-                setPharmacyOpen(false);
-                setAiState({ insightsOpen: false });
-                if (item.key === 'home' && activeTab === 'home') {
-                  setHomeResetKey((k) => k + 1);
-                }
-                if (item.key === 'medicines' && activeTab === 'medicines') {
-                  setMedSubTab('today');
-                  setMedResetKey((k) => k + 1);
-                }
-                setActiveTab(item.key);
-              }}
-              style={styles.navBtn}
-              accessibilityRole="button"
-              accessibilityLabel={t(lang, item.labelKey)}
-              accessibilityState={{ selected: active }}
-            >
-              {/* Icons only; the active tab gets a soft circle since there is no label */}
-              <View style={[styles.navIconWrap, active && styles.navIconActive]}>
-                <Ionicons
-                  name={active ? item.activeIcon : item.icon}
-                  size={22}
-                  color={active ? COLORS.deepTeal : COLORS.inkMuted}
-                />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-    </View>
+      <TourTarget id="nav" style={[styles.bottomNav, { marginBottom: bottomInset }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bottomNavContent}>
+          {navItems.map((item) => {
+            const active = !pharmacyOpen && activeTab === item.key;
+            return (
+              <TourTarget key={item.key} id={`nav.${item.key}` as const} style={styles.navTarget}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setPharmacyOpen(false);
+                    setAiState({ insightsOpen: false });
+                    if (item.key === 'home' && activeTab === 'home') {
+                      setHomeResetKey((k) => k + 1);
+                    }
+                    if (item.key === 'medicines' && activeTab === 'medicines') {
+                      setMedSubTab('today');
+                      setMedResetKey((k) => k + 1);
+                    }
+                    setActiveTab(item.key);
+                  }}
+                  style={styles.navBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(lang, item.labelKey)}
+                  accessibilityState={{ selected: active }}
+                >
+                  {/* Icons only; the active tab gets a soft circle since there is no label */}
+                  <View style={[styles.navIconWrap, active && styles.navIconActive]}>
+                    <Ionicons
+                      name={active ? item.activeIcon : item.icon}
+                      size={22}
+                      color={active ? COLORS.deepTeal : COLORS.inkMuted}
+                    />
+                  </View>
+                </TouchableOpacity>
+              </TourTarget>
+            );
+          })}
+        </ScrollView>
+      </TourTarget>
     </View>
   );
 }
