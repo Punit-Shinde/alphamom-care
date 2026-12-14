@@ -417,6 +417,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 10,
     marginBottom: 14,
+    // Alphi is drawn after the bubble and its effects (waves, ?, hearts, halo) and hops
+    // reach outside its box, so lift the bubble above it or they paint over the text.
+    zIndex: 2,
   },
   // A square turned 45 degrees with only its lower two edges drawn: the arrow under the bubble
   bubbleArrow: {

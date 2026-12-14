@@ -6,8 +6,9 @@ import {
   Path,
   Rect,
 } from "react-native-svg";
-import { OUTLINE, POD, SHELL, SW, L } from "../constants";
+import { OUTLINE, POD, SHADE, SHELL, L } from "../constants";
 import { Art, Layer, Moving } from "../layers";
+import { Shaded } from "./Shaded";
 import type { AnimStyle, Blend } from "../types";
 
 /** Ground shadow under the hovering bot. */
@@ -34,12 +35,12 @@ export function Torso({
 }) {
   return (
     <Art size={size}>
-      <Path
-        d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z"
-        fill={SHELL}
-        stroke={OUTLINE}
-        strokeWidth={SW}
-        strokeLinejoin="round"
+      <Shaded
+        id="cbTorso"
+        dx={-3}
+        dy={-7}
+        shape={(p) => <Path d="M84 134 C82 164, 96 186, 120 186 C144 186, 158 164, 156 134 Z" {...p} />}
+        extra={<Ellipse cx={120} cy={136} rx={44} ry={9} fill={SHADE} />}
       />
     </Art>
   );
@@ -82,25 +83,17 @@ export function Cradle({
             strokeLinecap="round"
           />
         </G>
-        <Ellipse
-          cx={97}
-          cy={161}
-          rx={14}
-          ry={8.5}
-          transform="rotate(14 97 161)"
-          fill={SHELL}
-          stroke={OUTLINE}
-          strokeWidth={SW}
+        <Shaded
+          id="cbCradleL"
+          dx={1.5}
+          dy={-3}
+          shape={(p) => <Ellipse cx={97} cy={161} rx={14} ry={8.5} transform="rotate(14 97 161)" {...p} />}
         />
-        <Ellipse
-          cx={143}
-          cy={161}
-          rx={14}
-          ry={8.5}
-          transform="rotate(-14 143 161)"
-          fill={SHELL}
-          stroke={OUTLINE}
-          strokeWidth={SW}
+        <Shaded
+          id="cbCradleR"
+          dx={-1.5}
+          dy={-3}
+          shape={(p) => <Ellipse cx={143} cy={161} rx={14} ry={8.5} transform="rotate(-14 143 161)" {...p} />}
         />
       </Art>
     </Layer>
@@ -174,13 +167,12 @@ export function Clipboard({
             strokeLinecap="round"
           />
         </G>
-        <Circle
-          cx={182}
-          cy={162}
-          r={8}
-          fill={SHELL}
-          stroke={OUTLINE}
+        <Shaded
+          id="cbClipHand"
+          dx={-1.5}
+          dy={-2.5}
           strokeWidth={4}
+          shape={(p) => <Circle cx={182} cy={162} r={8} {...p} />}
         />
       </Art>
     </Layer>

@@ -5,9 +5,10 @@ import {
   Rect,
   Stop,
 } from "react-native-svg";
-import { OUTLINE, POD, SHELL, SW } from "../constants";
+import { OUTLINE, POD, SW } from "../constants";
 import { Art, Moving } from "../layers";
 import { Eyes } from "./Eyes";
+import { Shaded } from "./Shaded";
 import type { AnimStyle, Blend } from "../types";
 
 export function Head({
@@ -64,12 +65,16 @@ export function Head({
           stroke={OUTLINE}
           strokeWidth={SW}
         />
-        <Path
-          d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z"
-          fill={SHELL}
-          stroke={OUTLINE}
-          strokeWidth={SW}
-          strokeLinejoin="round"
+        <Shaded
+          id="cbHead"
+          dx={-2}
+          dy={-9}
+          shape={(p) => (
+            <Path
+              d="M120 45 C164 45, 186 68, 186 98 C186 126, 162 141, 134 139 C124 138.2, 116 138.2, 106 139 C78 141, 54 126, 54 98 C54 68, 76 45, 120 45 Z"
+              {...p}
+            />
+          )}
         />
         <Path
           d="M90 69 H150 C164 69, 171 78, 171 95 C171 112, 161 122, 146 121 C134 120, 128 115, 120 115 C112 115, 106 120, 94 121 C79 122, 69 112, 69 95 C69 78, 76 69, 90 69 Z"

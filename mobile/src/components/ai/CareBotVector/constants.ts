@@ -4,6 +4,8 @@ import { COLORS } from "../../../theme";
 export const OUTLINE = "#154B4D";
 export const SHELL = "#FFFFFF";
 export const POD = "#D6ECEE";
+/** Soft pale-teal shading on the white shell (matches the PNG set). */
+export const SHADE = "#CFE4E7";
 export const MINT = "#6FF7BE";
 export const ALERT = COLORS.danger; // notification badge red
 /** Colours of the small effects drawn around the bot (wave arcs, Zzz, sparkles, halo). */
