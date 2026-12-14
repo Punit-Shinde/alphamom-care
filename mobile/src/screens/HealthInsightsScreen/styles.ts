@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../../theme';
 
 export const styles = StyleSheet.create({
+  loaderCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   shell: { flex: 1, backgroundColor: COLORS.appBg },
   scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE + 70 },
   statRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },

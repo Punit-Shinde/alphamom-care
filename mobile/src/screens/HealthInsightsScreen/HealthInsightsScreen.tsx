@@ -47,7 +47,6 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
   );
 
   const body = () => {
-    if (!data && loading) return <AlphaMomLoader />;
     if (!data && error) {
       return (
         <Card>
@@ -218,9 +217,16 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
         breadcrumbs={[{ label: t(lang, 'tab_home'), onPress: onBack }, { label: ai(lang, 'insightsTitle') }]}
         subtitle={ai(lang, 'insightsSub')}
       />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {body()}
-      </ScrollView>
+      {!data && loading ? (
+        // Centred in the page like the other pages' loaders, not at the top of the scroll
+        <View style={styles.loaderCenter}>
+          <AlphaMomLoader />
+        </View>
+      ) : (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          {body()}
+        </ScrollView>
+      )}
       <View style={styles.stickyWrap} pointerEvents="box-none">
         <TouchableOpacity
           onPress={() => openCareChat(insightsSeedPrompt(lang, 'all'))}

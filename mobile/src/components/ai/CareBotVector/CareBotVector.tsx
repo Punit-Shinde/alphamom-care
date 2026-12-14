@@ -53,8 +53,11 @@ export const CareBotVector = React.memo(function CareBotVector({
   still?: boolean;
   /** Motion from touch play, added on top of the pose. */
   touch?: BotTouch;
-  /** Drawn over a dark backdrop: effects use light colours. */
-  onDark?: boolean;
+  /**
+   * Light effect colours for a dark backdrop. 'top': only the effects above the head (Zzz,
+   * sparkles, thinking halo) are over the dark part, e.g. the bot rising out of the chat header.
+   */
+  onDark?: boolean | 'top';
   onPress?: () => void;
   /** Shows the alert pose while something unread needs attention. */
   hasUnreadAlert?: boolean;
@@ -66,7 +69,12 @@ export const CareBotVector = React.memo(function CareBotVector({
   const { active, reduce } = useMotionAllowed();
   const animate = active && !reduce && !still;
   const k = size / FRAME.side; // artboard units -> px
-  const fx = onDark ? FX_ON_DARK : FX_ON_LIGHT;
+  const fx =
+    onDark === 'top'
+      ? { ...FX_ON_LIGHT, zzz: FX_ON_DARK.zzz, spark: FX_ON_DARK.spark, halo: FX_ON_DARK.halo }
+      : onDark
+        ? FX_ON_DARK
+        : FX_ON_LIGHT;
   const {
     rig,
     blend,

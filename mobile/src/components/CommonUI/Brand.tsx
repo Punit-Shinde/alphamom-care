@@ -48,12 +48,12 @@ export function AlphaMomLoader({
   label = 'AlphaMom Care',
   subtitle,
   size = 78,
-  showText = true,
+  showText = false,
 }: {
   label?: string;
   subtitle?: string;
   size?: number;
-  /** false shows only the animated logo; `label` is still read out by screen readers */
+  /** Page loading shows only the animated logo (the default); `label` is still read out by screen readers */
   showText?: boolean;
 }) {
   const pulse = useRef(new Animated.Value(0)).current;

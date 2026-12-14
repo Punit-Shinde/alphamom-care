@@ -97,11 +97,16 @@ export function CareChatSheet({ lang }: { lang: Language }) {
         style={[styles.sheetWrap, { paddingTop: insets.top }, androidKb > 0 && { paddingBottom: androidKb }]}
         pointerEvents="box-none"
       >
-        <View style={styles.botAbove} pointerEvents="none">
-          <CareBotVector mood={botMood} size={84} onDark />
-        </View>
         <View style={[styles.sheet, { paddingBottom: androidKb > 0 ? 10 : Math.max(insets.bottom, 10) }]}>
           <View style={styles.header}>
+            {/* Alphi sits beside its name in a circle it pops out of at the top; the header bot
+                hides while the chat is open */}
+            <View style={styles.avatar} pointerEvents="none">
+              <View style={styles.avatarCircle} />
+              <View style={styles.avatarBot}>
+                <CareBotVector mood={botMood} size={70} onDark="top" />
+              </View>
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{ai(lang, 'chatTitle')}</Text>
               <Text style={styles.sub}>{ai(lang, 'chatSub')}</Text>
