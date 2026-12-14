@@ -92,9 +92,13 @@ export function getCycleSummary(s: HealthSnapshot, args: { months?: number }, to
     .filter((d) => d <= 15);
 
   const cycle = stats(intervals);
-  const last = all[all.length - 1];
-  const avgForPrediction = cycle?.avg ?? Number(s.fertilityProfile?.avgCycleLength) ?? 28;
-  const predictedNextStart = last ? addDays(last.startDate, Math.round(avgForPrediction || 28)) : null;
+  // Users who set up Fertility with only a last period date have a profile but no logged cycles;
+  // the Fertility page shows estimates from it, so the summary must too.
+  const profileLmp = isIso(s.fertilityProfile?.lmpDate) && s.fertilityProfile.lmpDate <= today ? s.fertilityProfile.lmpDate : null;
+  const lastLogged = all[all.length - 1];
+  const lastStart = lastLogged && (!profileLmp || lastLogged.startDate >= profileLmp) ? lastLogged.startDate : profileLmp;
+  const avgForPrediction = cycle?.avg ?? (Number(s.fertilityProfile?.avgCycleLength) || 28);
+  const predictedNextStart = lastStart ? addDays(lastStart, Math.round(avgForPrediction || 28)) : null;
 
   return {
     windowMonths: months,
@@ -102,8 +106,10 @@ export function getCycleSummary(s: HealthSnapshot, args: { months?: number }, to
     cycleLengthDays: cycle,
     regularity: !cycle ? 'not_enough_data' : cycle.max - cycle.min <= 7 ? 'regular' : 'irregular',
     avgPeriodDurationDays: durations.length ? round1(durations.reduce((a, b) => a + b, 0) / durations.length) : null,
-    lastPeriodStart: last?.startDate ?? null,
-    daysSinceLastPeriod: last ? diffDays(last.startDate, today) : null,
+    periodsLoggedInTotal: all.length,
+    fertilityProfileSetUp: Boolean(s.fertilityProfile),
+    lastPeriodStart: lastStart,
+    daysSinceLastPeriod: lastStart ? diffDays(lastStart, today) : null,
     predictedNextStart,
     predictionIsEstimate: true,
     recentNotes: inWindow
@@ -244,6 +250,57 @@ export function getMedicationAdherence(
     overall: { ...totals, adherencePercent: pct(totals) },
     activeMedicines: s.medicines.filter((m) => m.status === 'active' && matches(m)).length,
     medications: medications.slice(0, 8),
+    // New or pending-only medicines have no taken/skipped/missed dose yet but still exist
+    medicinesWithNoDoseHistoryInWindow: s.medicines
+      .filter((m) => matches(m) && !per.has(m.id))
+      .map((m) => str(m.medicineName))
+      .slice(0, 8),
+  };
+}
+
+// 3b. Medicine list --------------------------------------------------------------------
+
+export function getMedicines(
+  s: HealthSnapshot,
+  args: { status?: 'active' | 'all'; medicationName?: string },
+  today = getTodayIstDate()
+) {
+  const status = args?.status === 'all' ? 'all' : 'active';
+  const query = str(args?.medicationName).trim().toLowerCase();
+  const list = s.medicines
+    .filter((m) => status === 'all' || m.status === 'active' || m.status === 'paused')
+    .filter(
+      (m) =>
+        !query ||
+        str(m?.medicineName).toLowerCase().includes(query) ||
+        str(m?.brandName).toLowerCase().includes(query)
+    );
+  const todays = new Map<string, any[]>();
+  for (const d of s.medicineDoses) {
+    if (d?.scheduledDate !== today) continue;
+    const l = todays.get(d.medicineId) ?? [];
+    l.push(d);
+    todays.set(d.medicineId, l);
+  }
+  const counts = (st: string) => s.medicines.filter((m) => m.status === st).length;
+  return {
+    showing: status,
+    totals: { active: counts('active'), paused: counts('paused'), completed: counts('completed'), discontinued: counts('discontinued') },
+    medicines: list.slice(0, 10).map((m) => ({
+      name: str(m.medicineName),
+      brand: str(m.brandName) || null,
+      strength: str(m.strength) || null,
+      form: str(m.displayForm || m.form) || null,
+      status: str(m.status),
+      times: arr(m.reminderTimes),
+      frequency: str(m.frequencyType).replace(/_/g, ' '),
+      food: str(m.foodInstructionLabel || m.foodInstruction).replace(/_/g, ' ') || null,
+      from: isIso(m.startDate) ? m.startDate : null,
+      until: isIso(m.endDate) ? m.endDate : null,
+      today: (todays.get(m.id) ?? [])
+        .sort((a, b) => str(a.scheduledTime).localeCompare(str(b.scheduledTime)))
+        .map((d) => `${str(d.scheduledTime)} ${str(d.status)}`),
+    })),
   };
 }
 
@@ -314,7 +371,8 @@ export function searchNotes(
   args: { keyword?: string; startDate?: string; endDate?: string }
 ) {
   const terms = str(args?.keyword).toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
-  if (terms.length === 0) return { keyword: str(args?.keyword), matches: [], totalMatches: 0, error: 'Keyword is required' };
+  // No keyword is allowed only with a start date: "everything I noted since then"
+  if (terms.length === 0 && !isIso(args?.startDate)) return { keyword: str(args?.keyword), matches: [], totalMatches: 0, error: 'Keyword or startDate is required' };
   const from = isIso(args?.startDate) ? args.startDate : '0000-00-00';
   const to = isIso(args?.endDate) ? args.endDate : '9999-99-99';
 
@@ -331,9 +389,47 @@ export function searchNotes(
     totalMatches: hits.length,
     matches: hits.slice(0, 8).map((h) => {
       const lower = h.text.toLowerCase();
-      const at = Math.max(0, lower.indexOf(terms[0]) - 30);
+      const at = terms.length ? Math.max(0, lower.indexOf(terms[0]) - 30) : 0;
       return { date: h.date, source: h.source, snippet: clip((at > 0 ? '…' : '') + h.text.slice(at), 100) };
     }),
+  };
+}
+
+// 5b. IVF and IUI -----------------------------------------------------------------------
+
+export function getTreatmentCycles(s: HealthSnapshot, args: { limit?: number }) {
+  const limit = clampInt(args?.limit, 1, 5, 2);
+  const byStart = (a: any, b: any) => str(b.startDate).localeCompare(str(a.startDate));
+  const date = (v: unknown) => (isIso(v) ? v : null);
+  return {
+    ivfCycleCount: s.ivfCycles.length,
+    iuiCycleCount: s.iuiCycles.length,
+    ivf: [...s.ivfCycles].sort(byStart).slice(0, limit).map((c) => ({
+      started: date(c.startDate),
+      status: str(c.status) || null,
+      clinic: str(c.clinicName) || null,
+      doctor: str(c.doctorName) || null,
+      stimulationStart: date(c.stimulationStartDate),
+      eggRetrieval: date(c.eggRetrievalDate),
+      eggsRetrieved: c.eggsRetrieved ?? null,
+      embryosFrozen: c.embryosFrozen ?? null,
+      embryoTransfer: date(c.embryoTransferDate),
+      embryoAge: str(c.embryoAge) && c.embryoAge !== 'none' ? c.embryoAge : null,
+      transferType: str(c.transferType) || null,
+      betaHcgTest: date(c.betaHcgDate),
+      betaHcgResult: str(c.betaHcgResult) || null,
+      notes: clip(str(c.notes), 70) || null,
+    })),
+    iui: [...s.iuiCycles].sort(byStart).slice(0, limit).map((c) => ({
+      started: date(c.startDate),
+      status: str(c.status) || null,
+      clinic: str(c.clinicName) || null,
+      triggerInjection: date(c.triggerInjectionDate),
+      procedure: date(c.iuiProcedureDate),
+      pregnancyTest: date(c.pregnancyTestDate),
+      pregnancyTestResult: str(c.pregnancyTestResult) || null,
+      notes: clip(str(c.notes), 70) || null,
+    })),
   };
 }
 
@@ -419,6 +515,25 @@ export const HEALTH_TOOL_SCHEMAS: ToolSchema[] = [
     },
   },
   {
+    name: 'getMedicines',
+    description: 'The medicines the user has added: name, strength, times, how often, dates, status, and today\'s doses.',
+    parameters: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['active', 'all'], description: 'active (default) or all including finished' },
+        medicationName: { type: 'string', description: 'Optional medicine or brand name filter' },
+      },
+    },
+  },
+  {
+    name: 'getTreatmentCycles',
+    description: 'IVF and IUI cycles: start, stimulation, egg retrieval, embryo transfer, trigger, procedure and test dates.',
+    parameters: {
+      type: 'object',
+      properties: { limit: { type: 'number', description: 'Latest cycles of each kind, default 2' } },
+    },
+  },
+  {
     name: 'getAppointments',
     description: 'Upcoming or past doctor appointments with date, type, doctor, clinic and purpose.',
     parameters: {
@@ -436,11 +551,11 @@ export const HEALTH_TOOL_SCHEMAS: ToolSchema[] = [
     parameters: {
       type: 'object',
       properties: {
-        keyword: { type: 'string', description: 'Word or phrase to search for' },
+        keyword: { type: 'string', description: 'Word or phrase to search for. Leave empty with a startDate to list all recent notes.' },
         startDate: { type: 'string', description: 'Optional YYYY-MM-DD' },
         endDate: { type: 'string', description: 'Optional YYYY-MM-DD' },
       },
-      required: ['keyword'],
+      required: [],
     },
   },
   {
@@ -457,6 +572,8 @@ export type ToolName =
   | 'getCycleSummary'
   | 'getPregnancyProgress'
   | 'getMedicationAdherence'
+  | 'getMedicines'
+  | 'getTreatmentCycles'
   | 'getAppointments'
   | 'searchNotes'
   | 'getChildSummary';
@@ -465,6 +582,8 @@ export const HEALTH_TOOLS: Record<ToolName, (s: HealthSnapshot, args: any, today
   getCycleSummary,
   getPregnancyProgress,
   getMedicationAdherence,
+  getMedicines,
+  getTreatmentCycles,
   getAppointments,
   searchNotes,
   getChildSummary,

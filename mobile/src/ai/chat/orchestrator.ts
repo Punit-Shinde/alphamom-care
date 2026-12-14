@@ -61,6 +61,8 @@ const TOOL_PHRASES: Record<string, string> = {
   getCycleSummary: 'your cycle records',
   getPregnancyProgress: 'your pregnancy records',
   getMedicationAdherence: 'your medicine records',
+  getMedicines: 'your medicine list',
+  getTreatmentCycles: 'your IVF and IUI records',
   getAppointments: 'your appointments',
   searchNotes: 'your notes',
   getChildSummary: 'your child\'s records',
@@ -70,7 +72,9 @@ const TOOL_PHRASES: Record<string, string> = {
 export const TOOL_HEADINGS: Record<string, string> = {
   getCycleSummary: 'Cycles and periods',
   getPregnancyProgress: 'Pregnancy',
-  getMedicationAdherence: 'Medicines',
+  getMedicationAdherence: 'Doses taken, skipped and missed',
+  getMedicines: 'Medicines added',
+  getTreatmentCycles: 'IVF and IUI cycles',
   getAppointments: 'Appointments',
   searchNotes: 'Notes the user wrote',
   getChildSummary: 'Children',
@@ -266,11 +270,13 @@ export class CareChatSession {
             if (this.opts.toolMode === 'routed') {
               const snap = await getSnapshot();
               const routedCalls = routeQuestion(question, snap);
+              // The small model has a short context: more sections means fewer lines from each
+              const linesEach = routedCalls.length > 3 ? 18 : 40;
               const facts = routedCalls
                 .map((c) => {
                   toolsUsed.push(c.name);
                   const json = executeToolSafely(snap, c.name, JSON.stringify(c.args), this.today());
-                  return `${TOOL_HEADINGS[c.name] ?? 'Records'}:\n${factsFromJson(json)}`;
+                  return `${TOOL_HEADINGS[c.name] ?? 'Records'}:\n${factsFromJson(json, linesEach)}`;
                 })
                 .join('\n\n');
               if (settled) return;
