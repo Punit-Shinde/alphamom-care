@@ -1,0 +1,1 @@
+export { PharmacyContactScreen } from './PharmacyContactScreen';

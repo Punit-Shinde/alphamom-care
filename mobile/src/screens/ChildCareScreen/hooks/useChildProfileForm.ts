@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { Keyboard } from 'react-native';
+import { apiRequest } from '../../../api/client';
+import { getTodayIstDate } from '@shared/dateUtils';
+import { parseOptionalNumber } from '../utils';
+
+export function useChildProfileForm({
+  setSelectedChildId,
+  loadChildren,
+  loadChildDetails,
+}: {
+  setSelectedChildId: (id: string | null) => void;
+  loadChildren: () => Promise<void>;
+  loadChildDetails: (cid: string) => Promise<void>;
+}) {
+  // Child Profile Modal
+  const [childModalOpen, setChildModalOpen] = useState(false);
+  const [editingChildId, setEditingChildId] = useState<string | null>(null);
+  const [cName, setCName] = useState('');
+  const [cDob, setCDob] = useState(getTodayIstDate());
+  const [cGender, setCGender] = useState<'female' | 'male' | 'other' | ''>('');
+  const [cWeight, setCWeight] = useState('');
+  const [cHeight, setCHeight] = useState('');
+  const [cBlood, setCBlood] = useState('');
+  const [cPed, setCPed] = useState('');
+  const [cHosp, setCHosp] = useState('');
+  const [cHist, setCHist] = useState('');
+  const [cJeEndemic, setCJeEndemic] = useState(false);
+  const [cAvatarUrl, setCAvatarUrl] = useState('preset:baby_classic');
+  const [childErrors, setChildErrors] = useState<Record<string, string>>({});
+  const [childSaveError, setChildSaveError] = useState('');
+  const [savingChild, setSavingChild] = useState(false);
+
+  const openNewChild = () => {
+    setEditingChildId(null);
+    setCName('');
+    setCDob(getTodayIstDate());
+    setCGender('');
+    setCWeight('');
+    setCHeight('');
+    setCBlood('');
+    setCPed('');
+    setCHosp('');
+    setCHist('');
+    setCJeEndemic(false);
+    setCAvatarUrl('preset:baby_classic');
+    setChildErrors({});
+    setChildSaveError('');
+    setChildModalOpen(true);
+  };
+
+  const openEditChild = (ch: any) => {
+    setEditingChildId(ch.id);
+    setCName(ch.name);
+    setCDob(ch.dob);
+    setCGender(ch.gender || '');
+    setCWeight(ch.birthWeightKg ? String(ch.birthWeightKg) : '');
+    setCHeight(ch.birthHeightCm ? String(ch.birthHeightCm) : '');
+    setCBlood(ch.bloodGroup || '');
+    setCPed(ch.pediatricianName || '');
+    setCHosp(ch.hospitalName || '');
+    setCHist(ch.medicalHistory || '');
+    setCJeEndemic(Boolean(ch.isJeEndemicDistrict));
+    setCAvatarUrl(ch.avatarUrl || 'preset:baby_classic');
+    setChildErrors({});
+    setChildSaveError('');
+    setChildModalOpen(true);
+  };
+
+  const saveChild = async () => {
+    Keyboard.dismiss();
+    setChildSaveError('');
+    const errs: Record<string, string> = {};
+    if (!cName.trim()) errs.cName = 'Child Name is required.';
+    if (!cDob.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(cDob.trim())) {
+      errs.cDob = 'Please select a valid Date of Birth.';
+    }
+    const parsedWeight = parseOptionalNumber(cWeight);
+    if (parsedWeight === 'invalid' || (typeof parsedWeight === 'number' && (parsedWeight < 0.3 || parsedWeight > 25))) {
+      errs.cWeight = 'Enter valid weight in kg (e.g., 3.2).';
+    }
+    const parsedHeight = parseOptionalNumber(cHeight);
+    if (parsedHeight === 'invalid' || (typeof parsedHeight === 'number' && (parsedHeight < 20 || parsedHeight > 150))) {
+      errs.cHeight = 'Enter valid height in cm (e.g., 50).';
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setChildErrors(errs);
+      return;
+    }
+    setChildErrors({});
+    setSavingChild(true);
+    try {
+      const payload = {
+        name: cName.trim(),
+        dob: cDob.trim(),
+        gender: cGender,
+        birthWeightKg: parsedWeight === 'invalid' ? null : parsedWeight,
+        birthHeightCm: parsedHeight === 'invalid' ? null : parsedHeight,
+        bloodGroup: cBlood.trim(),
+        pediatricianName: cPed.trim(),
+        hospitalName: cHosp.trim(),
+        medicalHistory: cHist.trim(),
+        isJeEndemicDistrict: cJeEndemic,
+        avatarUrl: cAvatarUrl,
+      };
+      let savedId = editingChildId;
+      if (editingChildId) {
+        await apiRequest(`/children/${editingChildId}`, { method: 'PUT', body: payload });
+      } else {
+        const res = await apiRequest<{ child: any }>('/children', { method: 'POST', body: payload });
+        savedId = res.child?.id || null;
+        if (savedId) setSelectedChildId(savedId);
+      }
+      setChildModalOpen(false);
+      await loadChildren();
+      if (savedId) await loadChildDetails(savedId);
+    } catch (e) {
+      setChildSaveError(e instanceof Error ? e.message : 'Failed to save child profile');
+    } finally {
+      setSavingChild(false);
+    }
+  };
+
+  return {
+    childModalOpen,
+    setChildModalOpen,
+    editingChildId,
+    cName,
+    setCName,
+    cDob,
+    setCDob,
+    cGender,
+    setCGender,
+    cWeight,
+    setCWeight,
+    cHeight,
+    setCHeight,
+    cBlood,
+    setCBlood,
+    cPed,
+    setCPed,
+    cHosp,
+    setCHosp,
+    cHist,
+    setCHist,
+    cJeEndemic,
+    setCJeEndemic,
+    cAvatarUrl,
+    setCAvatarUrl,
+    childErrors,
+    setChildErrors,
+    childSaveError,
+    savingChild,
+    openNewChild,
+    openEditChild,
+    saveChild,
+  };
+}
+
+export type ChildProfileForm = ReturnType<typeof useChildProfileForm>;

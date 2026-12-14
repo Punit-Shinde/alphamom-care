@@ -1,0 +1,78 @@
+import React from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Card, EmptyState, ILLUSTRATIONS, SubPageHeader } from '../../../components/CommonUI';
+import { t, type Language } from '../../../i18n/translations';
+import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
+import { COLORS } from '../../../theme';
+import type { IuiForm } from '../hooks/useIuiForm';
+import { styles } from '../styles';
+import type { SubPage } from '../utils';
+
+export function IuiHistoryPage({
+  lang,
+  iuiCycles,
+  iui,
+  setSubPage,
+}: {
+  lang: Language;
+  iuiCycles: any[];
+  iui: IuiForm;
+  setSubPage: (page: SubPage) => void;
+}) {
+  const { formatDate, formatDateTime } = useDateTimePrefs();
+  const { resetIuiForm, setIuiModalOpen, loadIuiForEdit } = iui;
+  return (
+    <View style={styles.container}>
+      <SubPageHeader
+        onBack={() => setSubPage('root')}
+        breadcrumbs={[
+          { label: t(lang, 'tab_pregnancy'), onPress: () => setSubPage('root') },
+          { label: t(lang, 'bcIuiHistory') },
+        ]}
+        subtitle={t(lang, 'iuiHistorySub')}
+        fullWidthAction={{
+          label: t(lang, 'logIuiCycle'),
+          onPress: () => {
+            resetIuiForm();
+            setIuiModalOpen(true);
+          },
+        }}
+      />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+        {iuiCycles.length === 0 ? (
+          <Card style={{ marginBottom: 0 }}>
+            <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
+          </Card>
+        ) : (
+          iuiCycles.map((c) => (
+            <View key={c.id} style={styles.subPageItemCard}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.bold, { flex: 1 }]}>
+                  {formatDate(c.startDate)} • {c.clinicName || t(lang, 'clinicName')}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    loadIuiForEdit(c);
+                    setIuiModalOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  style={styles.smallBtn}
+                >
+                  <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
+                </TouchableOpacity>
+              </View>
+              {(c.timeline || []).map((step: any) => (
+                <View key={step.key} style={styles.stepRow}>
+                  <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
+                  <Text style={styles.stepLabel}>
+                    {step.label}: {step.date ? formatDateTime(step.date) : t(lang, 'pendingLabel')}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}

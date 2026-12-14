@@ -7,7 +7,7 @@ import { formatLocalizedNotification, t, translateCategoryLabel, type Language }
 import { useDateTimePrefs } from '../preferences/dateTimePrefs';
 import { applyDoseActionToLocalNotification } from '../services/localNotifications';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
-import { getTodayIstDate } from '../offline/dateUtils';
+import { getTodayIstDate } from '@shared/dateUtils';
 import { COLORS } from '../theme';
 
 export type NotificationTarget =

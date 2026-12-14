@@ -1,0 +1,90 @@
+import React from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import {
+  Card,
+  EmptyState,
+  ILLUSTRATIONS,
+  InfoNotice,
+  PillBadge,
+  SubPageHeader,
+} from '../../../components/CommonUI';
+import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
+import { COLORS } from '../../../theme';
+import { currentMonthFirst } from '../../../utils/listOrder';
+import { styles } from '../styles';
+import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
+import { StatusFilterChips } from './StatusFilterChips';
+
+export function VaccineTimelinePage({
+  lang,
+  vaxData,
+  statusFilter,
+  setStatusFilter,
+  setSubPage,
+}: {
+  lang: Language;
+  vaxData: any;
+  statusFilter: VaccineStatusFilter;
+  setStatusFilter: (next: VaccineStatusFilter) => void;
+  setSubPage: (next: ChildSubPage) => void;
+}) {
+  const { formatDate } = useDateTimePrefs();
+  const gov = filterList(vaxData?.governmentSchedule || [], statusFilter).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeGovNis') }));
+  const custom = filterList(vaxData?.customVaccines || [], statusFilter).map((v: any) => ({ ...v, groupLabel: t(lang, 'badgeCustom') }));
+  const combined = [...gov, ...custom].sort((a, b) => a.recommendedDate.localeCompare(b.recommendedDate));
+
+  const byMonth = new Map<string, any[]>();
+  for (const item of combined) {
+    const ym = item.recommendedDate.slice(0, 7);
+    if (!byMonth.has(ym)) byMonth.set(ym, []);
+    byMonth.get(ym)!.push(item);
+  }
+
+  return (
+    <View style={styles.container}>
+      <SubPageHeader
+        onBack={() => setSubPage('root')}
+        breadcrumbs={[
+          { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
+          { label: t(lang, 'bcVaccineTimeline') },
+        ]}
+        subtitle={t(lang, 'timelineShortSub')}
+        belowHeader={<StatusFilterChips lang={lang} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />}
+      />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+        <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="info" />
+        {combined.length === 0 ? (
+          <Card style={{ marginBottom: 0 }}>
+            <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+          </Card>
+        ) : (
+          currentMonthFirst(Array.from(byMonth.entries())).map(([ym, items]) => (
+            <View key={ym} style={[styles.subPageItemCard, { marginBottom: 12 }]}>
+              <Text style={[styles.bold, { color: COLORS.deepTeal, marginBottom: 8 }]}>{ym}</Text>
+              {items.map((v: any) => (
+                <View key={v.id} style={styles.vaxCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { flexShrink: 1, flexGrow: 1 }]}>{v.vaccineName}</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                      <PillBadge label={v.groupLabel} tone={v.sourceType === 'government' ? 'teal' : 'peach'} />
+                      {v.isCatchUp ? <PillBadge label={t(lang, 'badgeCatchUp')} tone="warning" /> : null}
+                      <PillBadge
+                        label={translateStatusLabel(lang, v.status)}
+                        tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'teal'}
+                      />
+                    </View>
+                  </View>
+                  <Text style={styles.meta}>
+                    {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel})
+                    {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}

@@ -2,11 +2,14 @@ import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { createRateLimiter } from '../security.js';
-import { addDays, getTodayIstDate } from '../services/dateUtils.js';
-import { formatFoodInstructionLabel, type FoodInstruction } from '../services/medicineScheduler.js';
+import { addDays, getTodayIstDate } from '../../../shared/src/dateUtils.js';
+import {
+  formatFoodInstructionLabel,
+  type FoodInstruction,
+} from '../../../shared/src/medicineSchedule.js';
 import { runNotificationTick } from '../services/notificationEngine.js';
-import { calculateFertilityEstimates, calculatePregnancyProgress } from '../services/pregnancyEngine.js';
-import { classifyVaccineStatus } from '../services/vaccinationData.js';
+import { calculateFertilityEstimates, calculatePregnancyProgress } from '../../../shared/src/pregnancyEngine.js';
+import { classifyVaccineStatus } from '../../../shared/src/vaccinationData.js';
 import { formatAppointmentRow } from './appointmentRoutes.js';
 
 export function createDashboardRouter(db: DatabaseSync) {

@@ -2,15 +2,15 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { APPOINTMENT_TYPES } from '../routes/appointmentRoutes.js';
 import { decryptText, encryptJson, encryptText } from '../security.js';
-import { formatDateOnly, parseDateOnly } from './dateUtils.js';
+import { formatDateOnly, parseDateOnly } from '../../../shared/src/dateUtils.js';
 import {
   ALLOWED_FOOD_INSTRUCTIONS,
   ALLOWED_FREQUENCY_TYPES,
-  syncMedicineDoses,
   validateFrequencyAndTimes,
   type FrequencyConfig,
   type FrequencyType,
-} from './medicineScheduler.js';
+} from '../../../shared/src/medicineSchedule.js';
+import { syncMedicineDoses } from './medicineScheduler.js';
 
 /**
  * Portable backup format: camelCase keys and plaintext values, the same shape the offline

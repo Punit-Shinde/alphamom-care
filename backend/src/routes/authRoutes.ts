@@ -3,7 +3,7 @@ import express, { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../constants/disclaimer.js';
+import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../../../shared/src/disclaimer.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { buildPortableBackup, restorePortableBackup } from '../services/backupPortable.js';
 import {

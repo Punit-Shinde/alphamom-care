@@ -7,15 +7,15 @@ import { createApp } from '../src/app.js';
 import {
   ALLOWED_FREQUENCY_TYPES,
   generateScheduledOccurrences,
-} from '../src/services/medicineScheduler.js';
+} from '../../shared/src/medicineSchedule.js';
 import { runNotificationTick } from '../src/services/notificationEngine.js';
-import { addDays, getTodayIstDate } from '../src/services/dateUtils.js';
+import { addDays, getTodayIstDate } from '../../shared/src/dateUtils.js';
 import {
   buildIuiTimeline,
   buildIvfTimeline,
   calculateFertilityEstimates,
   calculatePregnancyProgress,
-} from '../src/services/pregnancyEngine.js';
+} from '../../shared/src/pregnancyEngine.js';
 
 // Tests log in through the dev OTP path, which is opt-in.
 config.exposeDevOtp = true;

@@ -1,0 +1,95 @@
+import React from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Card,
+  EmptyState,
+  ILLUSTRATIONS,
+  InfoNotice,
+  PillBadge,
+  SubPageHeader,
+} from '../../../components/CommonUI';
+import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
+import { pendingVaccinesFirst } from '../../../utils/listOrder';
+import { getTodayIstDate } from '@shared/dateUtils';
+import type { CompleteVaccineForm } from '../hooks/useCompleteVaccineForm';
+import { styles } from '../styles';
+import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
+import { StatusFilterChips } from './StatusFilterChips';
+
+export function GovVaccinesPage({
+  lang,
+  selectedChild,
+  vaxData,
+  statusFilter,
+  setStatusFilter,
+  setSubPage,
+  completeForm,
+}: {
+  lang: Language;
+  selectedChild: any;
+  vaxData: any;
+  statusFilter: VaccineStatusFilter;
+  setStatusFilter: (next: VaccineStatusFilter) => void;
+  setSubPage: (next: ChildSubPage) => void;
+  completeForm: CompleteVaccineForm;
+}) {
+  const { formatDate } = useDateTimePrefs();
+  const { setCompleteModalVax, setActualDate, setCompClinic, setCompDoc } = completeForm;
+  const govItems = pendingVaccinesFirst(filterList(vaxData?.governmentSchedule || [], statusFilter));
+  return (
+    <View style={styles.container}>
+      <SubPageHeader
+        onBack={() => setSubPage('root')}
+        breadcrumbs={[
+          { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
+          { label: t(lang, 'bcGovVaccines') },
+        ]}
+        subtitle={t(lang, 'govScheduleShortSub')}
+        belowHeader={<StatusFilterChips lang={lang} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />}
+      />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+        {vaxData?.governmentMetadata ? (
+          <InfoNotice
+            text={`${vaxData.governmentMetadata.sourceName} • ${vaxData.governmentMetadata.lastUpdated}`}
+            tone="info"
+          />
+        ) : null}
+        {govItems.length === 0 ? (
+          <Card style={{ marginBottom: 0 }}>
+            <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+          </Card>
+        ) : (
+          govItems.map((v: any) => (
+            <View key={v.id} style={styles.subPageItemCard}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName}</Text>
+                <PillBadge
+                  label={translateStatusLabel(lang, v.status)}
+                  tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
+                />
+              </View>
+              <Text style={styles.meta}>
+                {v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
+                {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
+              </Text>
+              {v.status !== 'completed' ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setCompleteModalVax(v);
+                    setActualDate(getTodayIstDate());
+                    setCompClinic(selectedChild.hospitalName || '');
+                    setCompDoc(selectedChild.pediatricianName || '');
+                  }}
+                  style={styles.completeBtn}
+                >
+                  <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}

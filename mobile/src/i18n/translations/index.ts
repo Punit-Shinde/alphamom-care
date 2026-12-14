@@ -1,0 +1,214 @@
+import React, { createContext, useContext } from 'react';
+
+export type Language = 'en' | 'hi' | 'mr';
+
+export const LanguageContext = createContext<Language>('en');
+
+export function useLanguage(): Language {
+  return useContext(LanguageContext);
+}
+
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  en: 'English',
+  hi: 'हिन्दी (Hindi)',
+  mr: 'मराठी (Marathi)',
+};
+
+import { en } from './en';
+import { hi } from './hi';
+import { mr } from './mr';
+
+export const TRANSLATIONS: Record<Language, typeof en> = { en, hi, mr };
+
+export function t(lang: Language, key: keyof typeof en): string {
+  // ?? keeps intentionally empty translations (e.g. hi/mr notifInDaysPrefix) instead of falling back to English
+  return TRANSLATIONS[lang]?.[key] ?? en[key] ?? String(key);
+}
+
+export function translateFoodInstruction(
+  lang: Language,
+  instruction?: string | null,
+  fallback?: string
+): string {
+  if (instruction === 'before_food') return t(lang, 'beforeFood');
+  if (instruction === 'after_food') return t(lang, 'afterFood');
+  if (instruction === 'no_instruction') return t(lang, 'noFoodInstruction');
+  return fallback || '';
+}
+
+export function translateStatusLabel(lang: Language, status?: string | null): string {
+  const s = String(status || '').toLowerCase();
+  if (s === 'upcoming') return t(lang, 'status_upcoming');
+  if (s === 'due') return t(lang, 'status_due');
+  if (s === 'completed') return t(lang, 'status_completed');
+  if (s === 'missed') return t(lang, 'status_missed');
+  if (s === 'taken') return t(lang, 'status_taken');
+  if (s === 'skipped') return t(lang, 'status_skipped');
+  if (s === 'snoozed') return t(lang, 'status_snoozed');
+  if (s === 'pending') return t(lang, 'status_pending');
+  return String(status || '').toUpperCase();
+}
+
+export function translateGenderLabel(lang: Language, gender?: string | null): string {
+  const g = String(gender || '').toLowerCase();
+  if (g === 'female') return t(lang, 'genderFemale');
+  if (g === 'male') return t(lang, 'genderMale');
+  if (g === 'other') return t(lang, 'genderOther');
+  return gender || '';
+}
+
+export function translateAppointmentType(lang: Language, apptType?: string | null): string {
+  const raw = String(apptType || '');
+  const key = `apptType_${raw.replace(/\s+/g, '_')}` as keyof typeof en;
+  if (en[key]) return t(lang, key);
+  return raw;
+}
+
+export function translateCategoryLabel(lang: Language, category?: string | null): string {
+  const c = String(category || '').toLowerCase();
+  if (c === 'medicine') return t(lang, 'catMedicine');
+  if (c === 'vaccination') return t(lang, 'catVaccination');
+  if (c === 'appointment') return t(lang, 'catAppointment');
+  return t(lang, 'catAlert');
+}
+
+function inferLegacyMeta(n: any): any | null {
+  const title = String(n?.title || '');
+  const body = String(n?.body || '');
+
+  const vaxMatch = /^(Vaccination Due Today|Upcoming Vaccination|Missed Vaccination Alert):\s*(.+)$/.exec(title);
+  if (vaxMatch) {
+    const vaxKind =
+      vaxMatch[1] === 'Vaccination Due Today'
+        ? 'due'
+        : vaxMatch[1] === 'Missed Vaccination Alert'
+        ? 'missed'
+        : 'upcoming';
+    const bMatch = /^Child:\s*(.+?)\s*•\s*Recommended:\s*(\S+)$/.exec(body);
+    return {
+      kind: 'vaccination',
+      vaxKind,
+      vaccineName: vaxMatch[2],
+      childName: bMatch ? bMatch[1] : 'Child',
+      recommendedDate: bMatch ? bMatch[2] : '',
+    };
+  }
+
+  const apptMatch = /^Doctor Appointment \((Today|In (\d+) days?)\):\s*Dr\.\s*(.+)$/.exec(title);
+  if (apptMatch) {
+    const daysUntil = apptMatch[1] === 'Today' ? 0 : Number(apptMatch[2] || 0);
+    const bMatch = /^(.+?)\s+on\s+(\d{4}-\d{2}-\d{2})\s+at\s+(\d{1,2}:\d{2})$/.exec(body);
+    return {
+      kind: 'appointment',
+      daysUntil,
+      doctorName: apptMatch[3],
+      appointmentType: bMatch ? bMatch[1] : '',
+      appointmentDate: bMatch ? bMatch[2] : '',
+      appointmentTime: bMatch ? bMatch[3] : '',
+    };
+  }
+
+  const medMatch = /^Medicine Reminder:\s*(.+)$/.exec(title);
+  if (medMatch) {
+    const bMatch = /^(.+?)\s*\((.+?)\)\s*•\s*(\d{1,2}:\d{2})\s*•\s*(.+)$/.exec(body);
+    const fLabel = bMatch ? bMatch[4].trim() : '';
+    const foodInstruction =
+      fLabel === 'Before Food'
+        ? 'before_food'
+        : fLabel === 'After Food'
+        ? 'after_food'
+        : fLabel === 'No Food Instruction'
+        ? 'no_instruction'
+        : undefined;
+    return {
+      kind: 'medicine_due',
+      medicineName: medMatch[1],
+      quantity: bMatch ? bMatch[1].trim() : '',
+      displayForm: bMatch ? bMatch[2].trim() : '',
+      scheduledTime: bMatch ? bMatch[3].trim() : '',
+      foodInstruction,
+      foodInstructionLabel: fLabel,
+    };
+  }
+
+  const followMatch = /^Unconfirmed Dose:\s*(.+)$/.exec(title);
+  if (followMatch) {
+    const bMatch = /^Scheduled at\s+(\d{1,2}:\d{2})\s+\((.+?)\)/.exec(body);
+    const fLabel = bMatch ? bMatch[2].trim() : '';
+    const foodInstruction =
+      fLabel === 'Before Food'
+        ? 'before_food'
+        : fLabel === 'After Food'
+        ? 'after_food'
+        : fLabel === 'No Food Instruction'
+        ? 'no_instruction'
+        : undefined;
+    return {
+      kind: 'medicine_followup',
+      medicineName: followMatch[1],
+      scheduledTime: bMatch ? bMatch[1].trim() : '',
+      foodInstruction,
+      foodInstructionLabel: fLabel,
+    };
+  }
+
+  return null;
+}
+
+export function formatLocalizedNotification(
+  n: any,
+  lang: Language,
+  formatDate: (d?: string | null) => string,
+  formatTime: (tm?: string | null) => string
+): { title: string; body: string } {
+  const m = n?.meta && typeof n.meta === 'object' ? n.meta : inferLegacyMeta(n);
+  if (!m) {
+    return { title: String(n?.title || ''), body: String(n?.body || '') };
+  }
+
+  if (m.kind === 'medicine_due') {
+    const food = translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel);
+    const tm = formatTime(m.scheduledTime);
+    return {
+      title: `${t(lang, 'notifMedTitle')}: ${m.medicineName || ''}`,
+      body: `${m.quantity || ''} (${m.displayForm || ''}) • ${tm} • ${food}`,
+    };
+  }
+
+  if (m.kind === 'medicine_followup') {
+    const food = translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel);
+    const tm = formatTime(m.scheduledTime);
+    return {
+      title: `${t(lang, 'notifUnconfirmedTitle')}: ${m.medicineName || ''}`,
+      body: `${t(lang, 'notifScheduledAt')} ${tm} (${food}). ${t(lang, 'notifFollowupHint')}`,
+    };
+  }
+
+  if (m.kind === 'appointment') {
+    const d = Number(m.daysUntil ?? 0);
+    const whenLabel =
+      d === 0
+        ? t(lang, 'notifToday')
+        : `${t(lang, 'notifInDaysPrefix')} ${d} ${d === 1 ? t(lang, 'notifDayWord') : t(lang, 'notifDaysWord')}`.trim();
+    const typeLabel = translateAppointmentType(lang, m.appointmentType);
+    return {
+      title: `${t(lang, 'notifApptTitle')} (${whenLabel}): Dr. ${m.doctorName || ''}`,
+      body: `${typeLabel} • ${formatDate(m.appointmentDate)} ${t(lang, 'notifOnWord')} ${formatTime(m.appointmentTime)}`.trim(),
+    };
+  }
+
+  if (m.kind === 'vaccination') {
+    const heading =
+      m.vaxKind === 'missed'
+        ? t(lang, 'notifVaxMissed')
+        : m.vaxKind === 'due'
+        ? t(lang, 'notifVaxDueToday')
+        : t(lang, 'notifVaxUpcoming');
+    return {
+      title: `${heading}: ${m.vaccineName || ''}`,
+      body: `${t(lang, 'notifChildLabel')}: ${m.childName || ''} • ${t(lang, 'notifRecommendedLabel')}: ${formatDate(m.recommendedDate)}`,
+    };
+  }
+
+  return { title: String(n?.title || ''), body: String(n?.body || '') };
+}

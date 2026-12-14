@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { addDays, diffDays, getNowIstTime, getTodayIstDate } from './dateUtils.js';
-import { formatFoodInstructionLabel, topUpMedicineDoses, type FoodInstruction } from './medicineScheduler.js';
+import { addDays, diffDays, getNowIstTime, getTodayIstDate } from '../../../shared/src/dateUtils.js';
+import {
+  formatFoodInstructionLabel,
+  type FoodInstruction,
+} from '../../../shared/src/medicineSchedule.js';
+import { topUpMedicineDoses } from './medicineScheduler.js';
 
 export interface NotificationTickResult {
   queuedMedicines: number;

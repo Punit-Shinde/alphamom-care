@@ -1,4 +1,4 @@
-import { getTodayIstDate } from '../../offline/dateUtils';
+import { getTodayIstDate } from '@shared/dateUtils';
 import { executeToolSafely, HEALTH_TOOL_SCHEMAS, type HealthSnapshot } from '../tools/healthTools';
 import { routeQuestion } from './router';
 

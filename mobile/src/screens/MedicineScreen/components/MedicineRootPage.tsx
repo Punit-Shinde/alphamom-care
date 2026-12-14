@@ -1,0 +1,94 @@
+import React from 'react';
+import { Image, Text, View } from 'react-native';
+import {
+  Card,
+  HeaderActionButton,
+  ILLUSTRATIONS,
+  InfoNotice,
+  KeyboardAwareScrollView,
+  SummaryLinkCard,
+} from '../../../components/CommonUI';
+import { AppointmentsSummaryCard } from '../../../components/AppointmentsModal';
+import { PHARMACY_INFO } from '../../../constants/pharmacy';
+import { t, type Language } from '../../../i18n/translations';
+import { styles } from '../styles';
+
+export function MedicineRootPage({
+  lang,
+  safetyMsg,
+  todayCount,
+  totalMedsCount,
+  historyTotal,
+  totalFamilyCount,
+  apptCtrl,
+  onAddMedicine,
+  onOpenSubPage,
+  onOpenPharmacy,
+}: {
+  lang: Language;
+  safetyMsg: string | null;
+  todayCount: number;
+  totalMedsCount: number;
+  historyTotal: number;
+  totalFamilyCount: number;
+  apptCtrl: React.ComponentProps<typeof AppointmentsSummaryCard>['ctrl'];
+  onAddMedicine: () => void;
+  onOpenSubPage: (page: 'today' | 'all' | 'history' | 'family' | 'appointments') => void;
+  onOpenPharmacy: () => void;
+}) {
+  return (
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Card style={styles.heroCard}>
+        <View style={styles.heroRow}>
+          <Image source={ILLUSTRATIONS.medicine} style={styles.heroIllus} resizeMode="cover" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroTitle}>{t(lang, 'mod_medicines')}</Text>
+            <Text style={styles.muted}>{t(lang, 'medHeaderSub')}</Text>
+          </View>
+          <HeaderActionButton
+            label={`+ ${t(lang, 'add')}`}
+            onPress={onAddMedicine}
+          />
+        </View>
+      </Card>
+
+      {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
+
+      <SummaryLinkCard
+        title={t(lang, 'todaysMedicines')}
+        subtitle={t(lang, 'todayDosesSub')}
+        imageSource={ILLUSTRATIONS.medicine}
+        count={todayCount}
+        onPress={() => onOpenSubPage('today')}
+      />
+      <SummaryLinkCard
+        title={t(lang, 'allMedicinesTab')}
+        subtitle={t(lang, 'medHeaderSub')}
+        imageSource={ILLUSTRATIONS.medSchedule}
+        count={totalMedsCount}
+        onPress={() => onOpenSubPage('all')}
+      />
+      <SummaryLinkCard
+        title={t(lang, 'quickMedicineHistory')}
+        subtitle={t(lang, 'historyDosesSub')}
+        imageSource={ILLUSTRATIONS.medHistory}
+        count={historyTotal}
+        onPress={() => onOpenSubPage('history')}
+      />
+      <SummaryLinkCard
+        title={t(lang, 'authorizedFamilyTitle')}
+        subtitle={t(lang, 'familyShortSub')}
+        imageSource={ILLUSTRATIONS.familyCare}
+        count={totalFamilyCount}
+        onPress={() => onOpenSubPage('family')}
+      />
+      <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => onOpenSubPage('appointments')} />
+      <SummaryLinkCard
+        title={t(lang, 'yourPharmacyTitle')}
+        subtitle={PHARMACY_INFO.storeName}
+        imageSource={ILLUSTRATIONS.pharmacy}
+        onPress={onOpenPharmacy}
+      />
+    </KeyboardAwareScrollView>
+  );
+}

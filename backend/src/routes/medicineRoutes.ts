@@ -11,18 +11,18 @@ import {
   maskMobile,
   normalizeIndianMobile,
 } from '../security.js';
-import { getNowIstTime, getTodayIstDate } from '../services/dateUtils.js';
+import { getNowIstTime, getTodayIstDate } from '../../../shared/src/dateUtils.js';
 import {
   ALLOWED_FOOD_INSTRUCTIONS,
   ALLOWED_FREQUENCY_TYPES,
   formatFoodInstructionLabel,
   MAX_REMINDER_TIMES,
   MISSED_DOSE_SAFETY_MESSAGE,
-  syncMedicineDoses,
   validateFrequencyAndTimes,
   type FoodInstruction,
   type FrequencyType,
-} from '../services/medicineScheduler.js';
+} from '../../../shared/src/medicineSchedule.js';
+import { syncMedicineDoses } from '../services/medicineScheduler.js';
 import { dispatchFamilyAlertIfAuthorized } from '../services/notificationEngine.js';
 
 const medicineFormEnum = z.enum([

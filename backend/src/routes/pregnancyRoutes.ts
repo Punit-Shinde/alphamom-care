@@ -5,13 +5,13 @@ import { z } from 'zod';
 import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
-import { addDays } from '../services/dateUtils.js';
+import { addDays } from '../../../shared/src/dateUtils.js';
 import {
   buildIuiTimeline,
   buildIvfTimeline,
   calculateFertilityEstimates,
   calculatePregnancyProgress,
-} from '../services/pregnancyEngine.js';
+} from '../../../shared/src/pregnancyEngine.js';
 
 export function createPregnancyRouter(db: DatabaseSync) {
   const router = Router();

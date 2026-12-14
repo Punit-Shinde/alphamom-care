@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "description": "AlphaMom Care secure backend API, database, and scheduling engine",
   "type": "module",
-  "main": "dist/server.js",
+  "main": "dist/backend/src/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/backend/src/server.js",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

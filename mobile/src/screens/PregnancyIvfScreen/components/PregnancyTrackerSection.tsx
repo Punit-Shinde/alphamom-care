@@ -1,0 +1,183 @@
+import React from 'react';
+import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { BabySizeIllustration } from '../../../components/BabySizeIllustration';
+import {
+  Card,
+  ILLUSTRATIONS,
+  InfoNotice,
+  JourneyMedicinesCard,
+  PillBadge,
+  PrimaryButton,
+  SectionTitle,
+  SummaryLinkCard,
+} from '../../../components/CommonUI';
+import { DatePickerField } from '../../../components/DateTimePickers';
+import { t, type Language } from '../../../i18n/translations';
+import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
+import { COLORS, PALETTE } from '../../../theme';
+import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
+import { styles } from '../styles';
+import type { SubPage } from '../utils';
+
+/** E. PREGNANCY TRACKER tab of the root page. */
+export function PregnancyTrackerSection({
+  lang,
+  pregData,
+  medicines,
+  logs,
+  setSelectedWeekInfo,
+  setSubPage,
+}: {
+  lang: Language;
+  pregData: any;
+  medicines: any[];
+  logs: PregnancyLogs;
+  setSelectedWeekInfo: (info: any | null) => void;
+  setSubPage: (page: SubPage) => void;
+}) {
+  const { formatDate } = useDateTimePrefs();
+  const { pregLmp, setPregLmp, pregStart, setPregStart, activatePregnancyMode } = logs;
+  return (
+    <>
+      <InfoNotice text={t(lang, 'pregDisclaimerNotice')} tone="info" />
+
+      {pregData?.activePregnancy ? (
+        <>
+          <Card>
+            <View
+              style={[
+                styles.rowBetween,
+                {
+                  paddingBottom: 10,
+                  marginBottom: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: PALETTE.grey[200],
+                },
+              ]}
+            >
+              <PillBadge
+                label={`${t(lang, 'trimesterLabel')} ${pregData.activePregnancy.progress.trimester}`}
+                tone="teal"
+              />
+              <Text style={styles.bold}>{t(lang, 'eddLabel')}: {formatDate(pregData.activePregnancy.eddDate)}</Text>
+            </View>
+            <Text style={styles.bigPregTitle}>
+              {t(lang, 'weekLabel')} {pregData.activePregnancy.progress.gestationalWeek}, {t(lang, 'dayLabel')} {pregData.activePregnancy.progress.gestationalDay}
+            </Text>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${pregData.activePregnancy.progress.progressPercent}%` }]} />
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setSelectedWeekInfo(pregData.activePregnancy.progress.weeklyInfo)}
+              accessibilityRole="button"
+              style={styles.babySizeRow}
+            >
+              <BabySizeIllustration
+                comparison={pregData.activePregnancy.progress.weeklyInfo.babySizeComparison}
+                size={60}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.muted}>
+                  {t(lang, 'babySizeGuide')}: {pregData.activePregnancy.progress.weeklyInfo.babySizeComparison} • {pregData.activePregnancy.progress.weeklyInfo.summary}
+                </Text>
+                <Text style={[styles.bold, { marginTop: 6 }]}>
+                  {t(lang, 'milestonePrefix')}: {pregData.activePregnancy.progress.weeklyInfo.milestone}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </Card>
+
+          {/* Visual 40-Week Pregnancy Timeline */}
+          <Card>
+            <SectionTitle title={t(lang, 'weeklyTimelineTitle')} subtitle={t(lang, 'weeklyTimelineSub')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {(pregData.activePregnancy.progress.weeklyTimeline || []).map((wt: any) => {
+                  const isReached = pregData.activePregnancy.progress.gestationalWeek >= wt.week;
+                  const isCurrentStage = pregData.activePregnancy.progress.weeklyInfo?.week === wt.week;
+                  return (
+                    <TouchableOpacity
+                      key={wt.week}
+                      activeOpacity={0.8}
+                      onPress={() => setSelectedWeekInfo(wt)}
+                      accessibilityRole="button"
+                      style={[
+                        styles.weekPillCard,
+                        isReached && { borderWidth: 1.5, borderColor: COLORS.aquaBorder },
+                        isCurrentStage && { borderWidth: 1.5, borderColor: COLORS.deepTeal },
+                      ]}
+                    >
+                      <View style={styles.weekCardTop}>
+                        <PillBadge label={`${t(lang, 'weekLabel')} ${wt.week} • T${wt.trimester}`} tone="teal" />
+                        <BabySizeIllustration
+                          comparison={wt.babySizeComparison}
+                          size={52}
+                          bgColor="#FFF8F5"
+                        />
+                      </View>
+                      <Text style={[styles.bold, { marginTop: 6 }]}>{wt.babySizeComparison}</Text>
+                      <Text style={styles.muted}>{wt.milestone}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </Card>
+
+          {/* Separate Pregnancy Care Log Cards & Sub-Pages */}
+          <SummaryLinkCard
+            title={t(lang, 'pregnancyMilestonesTitle')}
+            subtitle={t(lang, 'pregLogsSub')}
+            imageSource={ILLUSTRATIONS.pregnancy}
+            count={(pregData.activePregnancy.milestones || []).length}
+            onPress={() => setSubPage('milestones')}
+          />
+          <SummaryLinkCard
+            title={t(lang, 'motherHealthTitle')}
+            subtitle={t(lang, 'pregLogsSub')}
+            imageSource={ILLUSTRATIONS.pregHistory}
+            count={(pregData.activePregnancy.motherHealthRecords || []).length}
+            onPress={() => setSubPage('motherHealth')}
+          />
+          <SummaryLinkCard
+            title={t(lang, 'ultrasoundScansTitle')}
+            subtitle={t(lang, 'pregLogsSub')}
+            imageSource={ILLUSTRATIONS.pregLogs}
+            count={(pregData.activePregnancy.ultrasoundRecords || []).length}
+            onPress={() => setSubPage('scans')}
+          />
+        </>
+      ) : (
+        /* Empty State: Focused 1-card setup when no pregnancy is active yet */
+        <Card>
+          <SectionTitle
+            title={t(lang, 'activatePregnancyMode')}
+            subtitle={t(lang, 'activatePregSub')}
+            left={<Image source={ILLUSTRATIONS.pregnancy} style={[styles.heroIllus, { width: 44, height: 44, borderRadius: 13 }]} resizeMode="cover" />}
+          />
+          <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} />
+          <DatePickerField label={t(lang, 'pregConfirmStartDate')} value={pregStart} initialFocusDate={pregLmp} minDate={pregLmp || undefined} onChange={setPregStart} />
+          <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} />
+        </Card>
+      )}
+
+      {(pregData?.history || []).length > 0 || pregData?.activePregnancy ? (
+        <SummaryLinkCard
+          title={t(lang, 'pregnancyHistoryTitle')}
+          subtitle={t(lang, 'pregHistorySub')}
+          imageSource={ILLUSTRATIONS.pregHistory}
+          count={(pregData?.history || []).length}
+          onPress={() => setSubPage('pregHistory')}
+        />
+      ) : null}
+
+      <JourneyMedicinesCard
+        medicines={medicines}
+        contexts={['pregnancy']}
+        title={t(lang, 'pregMedRemindersTitle')}
+        onPress={() => setSubPage('medicines')}
+      />
+    </>
+  );
+}

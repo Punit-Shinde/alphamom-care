@@ -1,5 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import { makeId } from '../dateUtils';
+import { makeId } from '../ids';
 import { COLLECTIONS, MIGRATIONS } from './schema';
 import { createEmptyDatabase, type OfflineDatabase, type OfflineUserData } from './types';
 

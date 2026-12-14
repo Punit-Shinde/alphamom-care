@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useState } from 'react';
+import { setAiState } from '../ai/store';
+import { countUnreadAlerts } from '../ai/botFlags';
+import {
+  apiRequest,
+  clearAuthToken,
+  getAuthToken,
+  getCachedUser,
+  isAuthError,
+  setCachedUser,
+  getStoredLanguage,
+  setStoredLanguage,
+} from '../api/client';
+import { formatLocalizedNotification, type Language } from '../i18n/translations';
+import type { MainTab } from '../screens/DashboardScreen';
+import { getNotificationPrefs } from '../preferences/notificationPrefs';
+import {
+  initializeNotifications,
+  triggerWebOrFallbackToast,
+} from '../services/localNotifications';
+
+/**
+ * App start-up and signed-in state: language, the restored session, the active tab and the
+ * notifications polled while signed in.
+ */
+export function useAppBootstrap() {
+  const [booting, setBooting] = useState(true);
+  const [lang, setLang] = useState<Language>('en');
+  const [user, setUserState] = useState<any>(null);
+  const setUser = useCallback((u: any) => {
+    setUserState(u);
+    void setCachedUser(u);
+  }, []);
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [medSubTab, setMedSubTab] = useState<'today' | 'list' | 'history' | 'family' | 'appointments'>('today');
+  const [liveAlert, setLiveAlert] = useState<any>(null);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const savedLang = await getStoredLanguage();
+        setLang(savedLang);
+        void getNotificationPrefs();
+        initializeNotifications().catch(() => {});
+
+        const token = await getAuthToken();
+        if (token) {
+          try {
+            const res = await apiRequest<{ user: any }>('/account/profile');
+            setUser(res.user);
+            if (res.user?.language) {
+              setLang(res.user.language);
+              await setStoredLanguage(res.user.language);
+            }
+          } catch (err) {
+            // Only a rejected token ends the session; on a network error or timeout the app
+            // opens with the last loaded profile
+            if (isAuthError(err)) {
+              await clearAuthToken();
+              await setCachedUser(null);
+            } else {
+              setUserState(await getCachedUser());
+            }
+          }
+        }
+      } finally {
+        setBooting(false);
+      }
+    })();
+  }, []);
+
+  // The header bot shows its alert face only while action-needed notifications are unread
+  useEffect(() => {
+    setAiState({ unreadAlerts: countUnreadAlerts(notifications) });
+  }, [notifications]);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      await apiRequest('/notifications/tick', { method: 'POST', body: {} });
+      const res = await apiRequest<{ notifications: any[] }>('/notifications');
+      const list = res.notifications || [];
+      setNotifications(list);
+      const unread = list.find((n) => n.status !== 'read');
+      if (unread) {
+        setLiveAlert(unread);
+        const loc = formatLocalizedNotification(
+          unread,
+          lang,
+          (v) => String(v || ''),
+          (tm) => String(tm || '')
+        );
+        triggerWebOrFallbackToast(loc.title, loc.body);
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }, [lang]);
+
+  // Load notifications immediately and poll every 30s when signed in
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setLiveAlert(null);
+      return;
+    }
+    void refreshNotifications();
+    const timer = setInterval(() => {
+      void refreshNotifications();
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [user, refreshNotifications]);
+
+  const handleChangeLang = async (next: Language) => {
+    setLang(next);
+    await setStoredLanguage(next);
+  };
+
+  return {
+    booting,
+    lang,
+    user,
+    setUser,
+    activeTab,
+    setActiveTab,
+    medSubTab,
+    setMedSubTab,
+    liveAlert,
+    setLiveAlert,
+    notifications,
+    drawerOpen,
+    setDrawerOpen,
+    refreshNotifications,
+    handleChangeLang,
+  };
+}

@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import { Keyboard } from 'react-native';
+import { apiRequest } from '../../../api/client';
+import { getTodayIstDate } from '@shared/dateUtils';
+
+export function useCustomVaccineForm({
+  selectedChildId,
+  selectedChild,
+  loadChildDetails,
+}: {
+  selectedChildId: string | null;
+  selectedChild: any;
+  loadChildDetails: (cid: string) => Promise<void>;
+}) {
+  // Custom Vaccine Modal
+  const [customVaxOpen, setCustomVaxOpen] = useState(false);
+  const [editingVaxId, setEditingVaxId] = useState<string | null>(null);
+  const [vName, setVName] = useState('');
+  const [vBrand, setVBrand] = useState('');
+  const [vDose, setVDose] = useState('Dose 1');
+  const [vDate, setVDate] = useState(getTodayIstDate());
+  const [vAge, setVAge] = useState('');
+  const [vRemDate, setVRemDate] = useState(getTodayIstDate());
+  const [vClinic, setVClinic] = useState('');
+  const [vDoc, setVDoc] = useState('');
+  const [vNotes, setVNotes] = useState('');
+  const [deleteVaxTargetId, setDeleteVaxTargetId] = useState<string | null>(null);
+  const [vaxErrors, setVaxErrors] = useState<Record<string, string>>({});
+  const [vaxSaveError, setVaxSaveError] = useState('');
+  const [savingVax, setSavingVax] = useState(false);
+
+  const saveCustomVaccine = async () => {
+    Keyboard.dismiss();
+    setVaxSaveError('');
+    if (!selectedChildId) return;
+    const errs: Record<string, string> = {};
+    if (!vName.trim()) errs.vName = 'Vaccine Name is required.';
+    if (!vDate.trim()) errs.vDate = 'Recommended Vaccination Date is required.';
+    if (Object.keys(errs).length > 0) {
+      setVaxErrors(errs);
+      return;
+    }
+    setVaxErrors({});
+    setSavingVax(true);
+    try {
+      const payload = {
+        vaccineName: vName.trim(),
+        brandName: vBrand.trim(),
+        doseNumber: vDose.trim() || 'Dose 1',
+        recommendedDate: vDate.trim(),
+        recommendedAgeLabel: vAge.trim() || 'As advised by pediatrician',
+        reminderDate: vRemDate.trim() || vDate.trim(),
+        hospitalOrClinic: vClinic.trim(),
+        doctorName: vDoc.trim(),
+        notes: vNotes.trim(),
+      };
+      if (editingVaxId) {
+        await apiRequest(`/children/${selectedChildId}/vaccines/${editingVaxId}`, { method: 'PUT', body: payload });
+      } else {
+        await apiRequest(`/children/${selectedChildId}/vaccines/custom`, { method: 'POST', body: payload });
+      }
+      setCustomVaxOpen(false);
+      setEditingVaxId(null);
+      await loadChildDetails(selectedChildId);
+    } catch (e) {
+      setVaxSaveError(e instanceof Error ? e.message : 'Failed to save vaccine');
+    } finally {
+      setSavingVax(false);
+    }
+  };
+
+  const deleteCustomVaccine = (vaxId: string) => {
+    if (!selectedChildId) return;
+    setDeleteVaxTargetId(vaxId);
+  };
+
+  const confirmDeleteCustomVaccine = async () => {
+    if (!selectedChildId || !deleteVaxTargetId) return;
+    await apiRequest(`/children/${selectedChildId}/vaccines/${deleteVaxTargetId}`, { method: 'DELETE' });
+    setDeleteVaxTargetId(null);
+    await loadChildDetails(selectedChildId);
+  };
+
+  const openNewCustomVaccine = () => {
+    if (!selectedChild) return;
+    setEditingVaxId(null);
+    setVName('');
+    setVBrand('');
+    setVDose('Dose 1');
+    setVDate(getTodayIstDate());
+    setVAge('');
+    setVRemDate(getTodayIstDate());
+    setVClinic(selectedChild.hospitalName || '');
+    setVDoc(selectedChild.pediatricianName || '');
+    setVNotes('');
+    setVaxErrors({});
+    setVaxSaveError('');
+    setCustomVaxOpen(true);
+  };
+
+  return {
+    customVaxOpen,
+    setCustomVaxOpen,
+    editingVaxId,
+    setEditingVaxId,
+    vName,
+    setVName,
+    vBrand,
+    setVBrand,
+    vDose,
+    setVDose,
+    vDate,
+    setVDate,
+    vAge,
+    setVAge,
+    vRemDate,
+    setVRemDate,
+    vClinic,
+    setVClinic,
+    vDoc,
+    setVDoc,
+    vNotes,
+    setVNotes,
+    deleteVaxTargetId,
+    setDeleteVaxTargetId,
+    vaxErrors,
+    setVaxErrors,
+    vaxSaveError,
+    setVaxSaveError,
+    savingVax,
+    saveCustomVaccine,
+    deleteCustomVaccine,
+    confirmDeleteCustomVaccine,
+    openNewCustomVaccine,
+  };
+}
+
+export type CustomVaccineForm = ReturnType<typeof useCustomVaccineForm>;

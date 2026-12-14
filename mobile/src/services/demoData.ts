@@ -1,6 +1,7 @@
 import { apiRequest } from '../api/client';
-import { addDays, getNowIstTime, getTodayIstDate, makeId } from '../offline/dateUtils';
-import { generateScheduledOccurrences, type FrequencyType } from '../offline/domainEngines';
+import { addDays, getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
+import { makeId } from '../offline/ids';
+import { generateScheduledOccurrences, type FrequencyType } from '@shared/medicineSchedule';
 
 type DemoMedicine = {
   medicineName: string;

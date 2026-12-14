@@ -1,0 +1,215 @@
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ILLUSTRATIONS } from '../CommonUI';
+import { t, type Language } from '../../i18n/translations';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
+import { pickImageAssetAsUri } from './pickImageAssetAsUri';
+import { ProfileAvatar } from './ProfileAvatar';
+import type { AvatarPresetOption } from './utils';
+
+/**
+ * Reusable photo upload + illustration selector grid for Add/Edit Profile and Add/Edit Child modals.
+ */
+export function AvatarPickerSection({
+  lang,
+  label,
+  value,
+  presets,
+  defaultPresetId,
+  onChange,
+}: {
+  lang: Language;
+  label: string;
+  value: string;
+  presets: AvatarPresetOption[];
+  defaultPresetId: string;
+  onChange: (next: string) => void;
+}) {
+  const effectiveValue = value || defaultPresetId;
+  const fallbackImg = presets[0]?.imageSource || ILLUSTRATIONS.childCare;
+
+  const handleUpload = async () => {
+    try {
+      const picked = await pickImageAssetAsUri();
+      if (picked) onChange(picked);
+    } catch {
+      // ignore cancelled/failed picker gently
+    }
+  };
+
+  return (
+    <View style={styles.pickerWrap}>
+      <Text style={styles.pickerLabel}>{label}</Text>
+      <View style={styles.previewRow}>
+        <ProfileAvatar
+          value={effectiveValue}
+          size={58}
+          borderRadius={16}
+          fallback={fallbackImg}
+        />
+        <View style={styles.previewBtns}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleUpload}
+            accessibilityRole="button"
+            style={styles.uploadBtn}
+          >
+            <Ionicons name="cloud-upload-outline" size={15} color={COLORS.deepTeal} />
+            <Text style={styles.uploadBtnTxt}>{t(lang, 'uploadPhotoBtn')}</Text>
+          </TouchableOpacity>
+          {effectiveValue !== defaultPresetId ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => onChange(defaultPresetId)}
+              accessibilityRole="button"
+              style={styles.resetBtn}
+            >
+              <Text style={styles.resetBtnTxt}>{t(lang, 'resetPhotoBtn')}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+
+      <Text style={styles.illusRowLabel}>{t(lang, 'chooseIllustrationLabel')}</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.illusScroll}
+      >
+        {presets.map((preset) => {
+          const active = effectiveValue === preset.id;
+          return (
+            <TouchableOpacity
+              key={preset.id}
+              activeOpacity={0.82}
+              onPress={() => onChange(preset.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={preset.label}
+              style={[styles.illusTile, active && styles.illusTileActive]}
+            >
+              <ProfileAvatar
+                value={preset.id}
+                size={46}
+                borderRadius={12}
+                fallback={fallbackImg}
+              />
+              <Text style={[styles.illusLabel, active && styles.illusLabelActive]} numberOfLines={1}>
+                {preset.label}
+              </Text>
+              {active ? (
+                <View style={styles.checkDot}>
+                  <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+                </View>
+              ) : null}
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pickerWrap: {
+    marginBottom: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
+  },
+  pickerLabel: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 13,
+    color: COLORS.ink,
+    marginBottom: 8,
+  },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 10,
+  },
+  previewBtns: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  uploadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 36,
+    borderRadius: RADII.sm,
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+  },
+  uploadBtnTxt: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12.5,
+    color: COLORS.deepTeal,
+  },
+  resetBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: RADII.sm,
+    backgroundColor: PALETTE.grey[100],
+    borderWidth: 1,
+    borderColor: PALETTE.grey[300],
+  },
+  resetBtnTxt: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 12,
+    color: PALETTE.grey[700],
+  },
+  illusRowLabel: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 12,
+    color: PALETTE.grey[700],
+    marginBottom: 6,
+  },
+  illusScroll: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  illusTile: {
+    width: 62,
+    padding: 5,
+    borderRadius: RADII.md,
+    borderWidth: 1.5,
+    borderColor: PALETTE.grey[200],
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  illusTileActive: {
+    borderColor: COLORS.deepTeal,
+    backgroundColor: COLORS.softAqua,
+  },
+  illusLabel: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 10.5,
+    color: PALETTE.grey[700],
+    marginTop: 4,
+  },
+  illusLabelActive: {
+    fontFamily: FONT_FAMILY.bold,
+    color: COLORS.deepTeal,
+  },
+  checkDot: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: COLORS.deepTeal,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

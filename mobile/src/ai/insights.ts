@@ -8,7 +8,7 @@ import {
   getPregnancyProgress,
   type HealthSnapshot,
 } from './tools/healthTools';
-import { getTodayIstDate } from '../offline/dateUtils';
+import { getTodayIstDate } from '@shared/dateUtils';
 import type { Language } from '../i18n/translations';
 import { ai } from './i18n';
 

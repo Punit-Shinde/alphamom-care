@@ -1,0 +1,70 @@
+import { StyleSheet } from 'react-native';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../../theme';
+
+export const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.appBg },
+  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
+  profileBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
+  profileIllus: { width: 52, height: 52, borderRadius: 16, backgroundColor: COLORS.softAqua },
+  profileNameText: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16.5, color: COLORS.ink },
+  profileMetaText: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 1 },
+  editPillBtn: {
+    backgroundColor: COLORS.softAqua,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: RADII.pill,
+  },
+  editPillTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  prefsDivider: {
+    height: 1,
+    backgroundColor: PALETTE.grey[200],
+    marginVertical: 12,
+  },
+  modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 10 },
+  backupMeta: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700], marginBottom: 6 },
+  backupCodeBox: { backgroundColor: PALETTE.grey[100], padding: 10, borderRadius: RADII.sm },
+  disclaimerText: { fontFamily: FONT_FAMILY.regular, fontSize: 13, lineHeight: 20, color: PALETTE.text.primary },
+  pharmacyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  aboutIcon: { width: 56, height: 56, borderRadius: 14, backgroundColor: COLORS.softAqua, alignItems: 'center', justifyContent: 'center' },
+  pharmacyIllus: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: COLORS.softAqua,
+  },
+  pharmacyLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700] },
+  pharmacyName: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16, color: COLORS.deepTeal, marginTop: 1 },
+  pharmacySub: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.grey[700], marginTop: 2 },
+  notifSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+  },
+  notifSwitchBorder: {
+    borderTopWidth: 1,
+    borderTopColor: PALETTE.grey[200],
+  },
+  notifIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.softAqua,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  notifTitle: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 13.5,
+    color: COLORS.ink,
+  },
+  notifSub: {
+    fontFamily: FONT_FAMILY.regular,
+    fontSize: 11.5,
+    color: PALETTE.grey[700],
+    marginTop: 1,
+  },
+});

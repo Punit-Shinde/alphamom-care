@@ -1,0 +1,286 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  BackHandler,
+  RefreshControl,
+  ScrollView,
+  View,
+} from 'react-native';
+import { useDoseChangeRefresh } from '../../services/doseRefresh';
+import { apiRequest } from '../../api/client';
+import { AlphaMomLoader, InfoNotice } from '../../components/CommonUI';
+import {
+  CalendarDaySubPage,
+  HomeCalendarCard,
+  HomeCalendarModals,
+  useHomeCareCalendar,
+} from '../../components/HomeCareCalendar';
+import { t, type Language } from '../../i18n/translations';
+import { getNotificationPrefs } from '../../preferences/notificationPrefs';
+import { useSessionState } from '../../preferences/tabSessionState';
+import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
+import {
+  applyDoseActionToLocalNotification,
+  scheduleMedicineLocalNotification,
+  triggerWebOrFallbackToast,
+} from '../../services/localNotifications';
+import { InsightsHomeCard } from '../../components/ai/InsightsHomeCard';
+import { setAiState } from '../../ai/store';
+import { botFlagsFromDashboard } from '../../ai/botFlags';
+import { styles } from './styles';
+import { AttentionSubPage } from './components/AttentionSubPage';
+import { AttentionSummaryCard } from './components/AttentionSummaryCard';
+import { HeroCard } from './components/HeroCard';
+import { UtilitiesFooter } from './components/UtilitiesFooter';
+
+let sessionDashCache: any = null;
+
+export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'children' | 'settings';
+
+export function DashboardScreen({
+  lang,
+  user,
+  homeResetKey,
+  onNavigateTab,
+  onOpenMedicineSubTab,
+  onOpenPharmacy,
+  onJourneySynced,
+}: {
+  lang: Language;
+  user: any;
+  homeResetKey?: number;
+  onNavigateTab: (tab: MainTab) => void;
+  onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
+  onOpenPharmacy: () => void;
+  onJourneySynced?: (journey: string) => void;
+}) {
+  const [data, setData] = useState<any>(() => sessionDashCache);
+  const [loading, setLoading] = useState(() => !sessionDashCache);
+  const [refreshing, setRefreshing] = useState(false);
+  const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
+  const [calendarRefresh, setCalendarRefresh] = useState(0);
+  const [subPage, setSubPage] = useSessionState<'home' | 'attention' | 'calendarDay'>('home_sub_page', 'home');
+  const [expandedAttention, setExpandedAttention] = useSessionState<'pending' | 'missed' | 'vaccines' | null>(
+    'home_attention_section',
+    null
+  );
+  const [skipTarget, setSkipTarget] = useState<any>(null);
+  const [snoozeTarget, setSnoozeTarget] = useState<any>(null);
+  const attentionScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const { formatDate, formatTime } = useDateTimePrefs();
+  const userJourneyRef = useRef<string | undefined>(user?.activeJourney);
+  userJourneyRef.current = user?.activeJourney;
+  const onJourneySyncedRef = useRef(onJourneySynced);
+  onJourneySyncedRef.current = onJourneySynced;
+
+  useEffect(() => {
+    if (homeResetKey) setSubPage('home');
+  }, [homeResetKey]);
+
+  useEffect(() => {
+    if (subPage === 'home') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubPage('home');
+      return true;
+    });
+    return () => sub.remove();
+  }, [subPage]);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      const dash = await apiRequest('/dashboard');
+      sessionDashCache = dash;
+      setData(dash);
+
+      if (dash?.activeJourney && dash.activeJourney !== userJourneyRef.current) {
+        onJourneySyncedRef.current?.(dash.activeJourney);
+      }
+
+      for (const dose of dash.pendingMedicineDoses || []) {
+        scheduleMedicineLocalNotification(dose).catch(() => {});
+      }
+    } catch {
+      // handled cleanly
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  // A dose marked from the alarm notification (or anywhere else) must leave the pending list here too.
+  useDoseChangeRefresh(() => {
+    void loadDashboard();
+    setCalendarRefresh((n) => n + 1);
+  });
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadDashboard();
+    setCalendarRefresh((n) => n + 1);
+    setRefreshing(false);
+  };
+
+  const handleDoseAction = async (
+    dose: any,
+    action: 'taken' | 'snooze' | 'skip' | 'missed',
+    opts?: { snoozeMinutes?: number; notes?: string }
+  ) => {
+    setSafetyMsg(null);
+    try {
+      const snoozeMins =
+        action === 'snooze'
+          ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes)
+          : 15;
+      const body: Record<string, any> = { action, snoozeMinutes: snoozeMins };
+      if (opts?.notes) body.notes = opts.notes;
+      const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
+        method: 'POST',
+        body,
+      });
+      if (res.safetyGuidance) {
+        setSafetyMsg(res.safetyGuidance);
+        triggerWebOrFallbackToast('AlphaMom Care Safety Notice', res.safetyGuidance);
+      }
+      await applyDoseActionToLocalNotification(dose, action, snoozeMins).catch(() => {});
+      await loadDashboard();
+      setCalendarRefresh((n) => n + 1);
+    } catch (err: any) {
+      Alert.alert(t(lang, 'actionFailed'), err?.message || '');
+    }
+  };
+
+  const journeyLabel = t(lang, (`journey_${data?.activeJourney || user?.activeJourney || 'planning'}`) as any);
+  const pendingDoses: any[] = data?.pendingMedicineDoses || [];
+  const missedDoses: any[] = data?.missedMedicineDoses || [];
+  const missedCount: number = missedDoses.length;
+  const upcomingVaccinations: any[] = data?.upcomingVaccinations || [];
+  const dueVaxCount: number = upcomingVaccinations.filter(
+    (v: any) => v.status === 'due' || v.status === 'missed'
+  ).length;
+  const allCaughtUp = pendingDoses.length === 0 && missedCount === 0 && dueVaxCount === 0;
+  const overdueVaxCount = upcomingVaccinations.filter((v: any) => v.status === 'missed').length;
+
+  // Feed the header bot: missed/overdue -> alert, dose due soon -> reminder, new pregnancy week -> milestone.
+  useEffect(() => {
+    if (data) setAiState({ flags: botFlagsFromDashboard(data) });
+  }, [data]);
+
+  const openAttentionSubPage = (section: 'pending' | 'missed' | 'vaccines') => {
+    setExpandedAttention(section);
+    setSubPage('attention');
+  };
+
+  const toggleAttentionSection = (section: 'pending' | 'missed' | 'vaccines') => {
+    setExpandedAttention((prev) => (prev === section ? null : section));
+    attentionScrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const cal = useHomeCareCalendar({
+    lang,
+    activeJourney: data?.activeJourney || user?.activeJourney,
+    refreshTrigger: calendarRefresh,
+    onNavigateTab,
+    onDataChanged: loadDashboard,
+    onCloseDaySubPage: () => setSubPage('home'),
+  });
+
+  if ((loading && !data) || !cal.loaded) {
+    return (
+      <View style={styles.loaderCenter}>
+        <AlphaMomLoader label="AlphaMom Care" subtitle={t(lang, 'loading')} />
+      </View>
+    );
+  }
+
+  if (subPage === 'attention') {
+    return (
+      <AttentionSubPage
+        lang={lang}
+        cal={cal}
+        pendingDoses={pendingDoses}
+        missedDoses={missedDoses}
+        missedCount={missedCount}
+        upcomingVaccinations={upcomingVaccinations}
+        expandedAttention={expandedAttention}
+        attentionScrollRef={attentionScrollRef}
+        skipTarget={skipTarget}
+        snoozeTarget={snoozeTarget}
+        formatDate={formatDate}
+        formatTime={formatTime}
+        toggleAttentionSection={toggleAttentionSection}
+        handleDoseAction={handleDoseAction}
+        setSkipTarget={setSkipTarget}
+        setSnoozeTarget={setSnoozeTarget}
+        setSubPage={setSubPage}
+        onNavigateTab={onNavigateTab}
+        onOpenMedicineSubTab={onOpenMedicineSubTab}
+      />
+    );
+  }
+
+  if (subPage === 'calendarDay') {
+    return (
+      <View style={styles.container}>
+        <CalendarDaySubPage cal={cal} onBack={() => setSubPage('home')} />
+        <HomeCalendarModals cal={cal} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        showsVerticalScrollIndicator={false}
+      >
+      {/* 1. UNIFIED HERO + ACTIVE JOURNEY CARD */}
+      <HeroCard
+        lang={lang}
+        data={data}
+        user={user}
+        journeyLabel={journeyLabel}
+        formatDate={formatDate}
+        onNavigateTab={onNavigateTab}
+      />
+
+      {safetyMsg ? (
+        <View style={styles.shellSection}>
+          <InfoNotice text={safetyMsg} tone="warning" />
+        </View>
+      ) : null}
+
+      {/* 2. NEEDS ATTENTION TODAY (Compact summary chips; tap any card to open dialog) */}
+      <AttentionSummaryCard
+        lang={lang}
+        allCaughtUp={allCaughtUp}
+        pendingCount={pendingDoses.length}
+        missedCount={missedCount}
+        dueVaxCount={dueVaxCount}
+        openAttentionSubPage={openAttentionSubPage}
+      />
+
+      {/* 3. CARE CALENDAR HUB */}
+      <HomeCalendarCard cal={cal} onOpenDaySubPage={() => setSubPage('calendarDay')} />
+
+      {/* 4. HEALTH INSIGHTS & AI ENTRY */}
+      <View style={styles.shellSection}>
+        <InsightsHomeCard lang={lang} refreshKey={data} />
+      </View>
+
+      {/* 4. SUPPORT & UTILITIES FOOTER */}
+      <UtilitiesFooter
+        lang={lang}
+        onNavigateTab={onNavigateTab}
+        onOpenMedicineSubTab={onOpenMedicineSubTab}
+        onOpenPharmacy={onOpenPharmacy}
+      />
+      </ScrollView>
+      <HomeCalendarModals cal={cal} />
+    </>
+  );
+}

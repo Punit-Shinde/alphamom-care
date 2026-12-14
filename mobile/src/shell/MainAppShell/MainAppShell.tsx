@@ -1,0 +1,289 @@
+import { useEffect, useState } from 'react';
+import { Platform, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { setAiState, useAiState } from '../../ai/store';
+import { initModelRuntime } from '../../ai/model/modelRuntime';
+import { initBotFlagSync } from '../../ai/botFlags';
+import { invalidateHealthSnapshot } from '../../ai/tools/snapshot';
+import { clearInsightsCache } from '../../ai/useInsights';
+import { clearChatHistory } from '../../ai/chat/history';
+import { apiRequest } from '../../api/client';
+import { BotPlayground } from '../../components/ai/BotPlayground';
+import { CareChatSheet } from '../../components/ai/CareChatSheet';
+import { useKeyboardHeight } from '../../components/CommonUI';
+import { NotificationDetailDialog, type NotificationTarget } from '../../components/NotificationDetailDialog';
+import { t, type Language } from '../../i18n/translations';
+import { clearTabSessionState } from '../../preferences/tabSessionState';
+import { ChildCareScreen } from '../../screens/ChildCareScreen';
+import { DashboardScreen, type MainTab } from '../../screens/DashboardScreen';
+import { FertilityScreen } from '../../screens/FertilityScreen';
+import { HealthInsightsScreen } from '../../screens/HealthInsightsScreen';
+import { MedicineScreen } from '../../screens/MedicineScreen';
+import { PharmacyContactScreen } from '../../screens/PharmacyContactScreen';
+import { PregnancyIvfScreen } from '../../screens/PregnancyIvfScreen';
+import { SettingsScreen } from '../../screens/SettingsScreen';
+import { AppHeader } from './components/AppHeader';
+import { BottomNav } from './components/BottomNav';
+import { LiveAlertBanner } from './components/LiveAlertBanner';
+import { MarkAllReadDialog } from './components/MarkAllReadDialog';
+import { NotificationDrawer } from './components/NotificationDrawer';
+import { useDrawerAnimation } from './hooks/useDrawerAnimation';
+import { styles } from './styles';
+
+export function MainAppShell({
+  lang,
+  user,
+  activeTab,
+  medSubTab,
+  liveAlert,
+  notifications,
+  drawerOpen,
+  setDrawerOpen,
+  refreshNotifications,
+  setActiveTab,
+  setMedSubTab,
+  setLiveAlert,
+  handleChangeLang,
+  setUser,
+}: {
+  lang: Language;
+  user: any;
+  activeTab: MainTab;
+  medSubTab: 'today' | 'list' | 'history' | 'family' | 'appointments';
+  liveAlert: any;
+  notifications: any[];
+  drawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
+  refreshNotifications: () => Promise<void>;
+  setActiveTab: (t: MainTab) => void;
+  setMedSubTab: (s: 'today' | 'list' | 'history' | 'family' | 'appointments') => void;
+  setLiveAlert: (a: any) => void;
+  handleChangeLang: (l: Language) => void;
+  setUser: (u: any) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
+  const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
+  const unreadCount = notifications.filter((n) => n.status !== 'read').length;
+  const [pharmacyOpen, setPharmacyOpen] = useState(false);
+  const insightsOpen = useAiState((s) => s.insightsOpen);
+  const playgroundOpen = useAiState((s) => s.playgroundOpen);
+  useEffect(() => {
+    initModelRuntime();
+    initBotFlagSync();
+  }, []);
+  const [homeResetKey, setHomeResetKey] = useState(0);
+  const [medResetKey, setMedResetKey] = useState(0);
+  const [medShortcutSeq, setMedShortcutSeq] = useState(0);
+  const openAllMedicines = () => {
+    setPharmacyOpen(false);
+    setAiState({ insightsOpen: false });
+    setMedSubTab('list');
+    setMedShortcutSeq((s) => s + 1);
+    setActiveTab('medicines');
+  };
+  const { slideAnim, fadeAnim, closeDrawer } = useDrawerAnimation(drawerOpen, setDrawerOpen);
+
+  const [openNotif, setOpenNotif] = useState<any | null>(null);
+  const [confirmMarkAll, setConfirmMarkAll] = useState(false);
+  const openNotification = (n: any) => {
+    setOpenNotif(n);
+    if (n.status !== 'read') void markRead(n.id);
+    if (liveAlert?.id === n.id) setLiveAlert(null);
+  };
+  const goToNotificationTarget = (target: NotificationTarget) => {
+    setOpenNotif(null);
+    if (drawerOpen) closeDrawer();
+    setPharmacyOpen(false);
+    setAiState({ insightsOpen: false });
+    if (target.tab === 'medicines') {
+      setMedSubTab(target.sub);
+      setMedShortcutSeq((s) => s + 1);
+    }
+    setActiveTab(target.tab);
+  };
+
+  const markRead = async (id: string) => {
+    try {
+      await apiRequest(`/notifications/${id}/read`, { method: 'POST' });
+      await refreshNotifications();
+    } catch {
+      // ignore
+    }
+  };
+
+  const markAllRead = async () => {
+    const unread = notifications.filter((n) => n.status !== 'read');
+    for (const n of unread) {
+      try {
+        await apiRequest(`/notifications/${n.id}/read`, { method: 'POST' });
+      } catch {
+        // ignore
+      }
+    }
+    setLiveAlert(null);
+    await refreshNotifications();
+  };
+
+  const accountActive = !pharmacyOpen && activeTab === 'settings';
+
+  // The nav floats over the page, so it steps aside while typing in a form
+  const hideDock = useKeyboardHeight() > 0;
+
+  return (
+    <View style={[styles.container, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <StatusBar style="dark" />
+      <AppHeader
+        lang={lang}
+        user={user}
+        topInset={topInset}
+        unreadCount={unreadCount}
+        accountActive={accountActive}
+        refreshNotifications={refreshNotifications}
+        setDrawerOpen={setDrawerOpen}
+        setPharmacyOpen={setPharmacyOpen}
+        setActiveTab={setActiveTab}
+      />
+
+      {liveAlert ? (
+        <LiveAlertBanner
+          lang={lang}
+          liveAlert={liveAlert}
+          openNotification={openNotification}
+          setLiveAlert={setLiveAlert}
+        />
+      ) : null}
+
+      <View style={{ flex: 1 }}>
+        {insightsOpen ? (
+          <HealthInsightsScreen lang={lang} onBack={() => setAiState({ insightsOpen: false })} />
+        ) : pharmacyOpen ? (
+          <PharmacyContactScreen
+            lang={lang}
+            parentBreadcrumb={
+              activeTab === 'settings'
+                ? t(lang, 'tab_settings')
+                : activeTab === 'medicines'
+                  ? t(lang, 'bcMedicines')
+                  : t(lang, 'tab_home')
+            }
+            onBack={() => setPharmacyOpen(false)}
+          />
+        ) : activeTab === 'home' ? (
+          <DashboardScreen
+            lang={lang}
+            user={user}
+            homeResetKey={homeResetKey}
+            onNavigateTab={(tab) => {
+              setPharmacyOpen(false);
+              setAiState({ insightsOpen: false });
+              setActiveTab(tab);
+            }}
+            onOpenMedicineSubTab={(sub) => {
+              setPharmacyOpen(false);
+              setAiState({ insightsOpen: false });
+              setMedSubTab(sub);
+              setMedShortcutSeq((s) => s + 1);
+            }}
+            onOpenPharmacy={() => setPharmacyOpen(true)}
+            onJourneySynced={(journey) => {
+              if (user && user.activeJourney !== journey) {
+                setUser({ ...user, activeJourney: journey });
+              }
+            }}
+          />
+        ) : activeTab === 'fertility' ? (
+          <FertilityScreen lang={lang} onManageMedicines={openAllMedicines} />
+        ) : activeTab === 'pregnancy' ? (
+          <PregnancyIvfScreen lang={lang} activeJourney={user?.activeJourney} onManageMedicines={openAllMedicines} />
+        ) : activeTab === 'medicines' ? (
+          <MedicineScreen
+            lang={lang}
+            initialSubTab={medSubTab}
+            medShortcutSeq={medShortcutSeq}
+            medResetKey={medResetKey}
+            activeJourney={user?.activeJourney}
+            onOpenPharmacy={() => setPharmacyOpen(true)}
+          />
+        ) : activeTab === 'children' ? (
+          <ChildCareScreen lang={lang} />
+        ) : (
+          <SettingsScreen
+            lang={lang}
+            user={user}
+            onChangeLang={handleChangeLang}
+            onUserUpdated={setUser}
+            onLoggedOut={() => {
+              setPharmacyOpen(false);
+              setAiState({ insightsOpen: false });
+              clearTabSessionState();
+              // Analytics caches hold the previous user's records.
+              invalidateHealthSnapshot();
+              clearInsightsCache();
+              void clearChatHistory();
+              setAiState({ chatOpen: false, insightsOpen: false, playgroundOpen: false, seedPrompt: null });
+              setUser(null);
+            }}
+            onOpenPharmacy={() => setPharmacyOpen(true)}
+          />
+        )}
+      </View>
+
+      <CareChatSheet lang={lang} />
+      <BotPlayground
+        lang={lang}
+        visible={playgroundOpen}
+        onClose={() => setAiState({ playgroundOpen: false })}
+      />
+
+      {/* The nav floats over the page with no strip of background behind it; pages leave
+          NAV_CLEARANCE of space at the bottom so their last item scrolls clear. */}
+      <BottomNav
+        lang={lang}
+        activeTab={activeTab}
+        pharmacyOpen={pharmacyOpen}
+        hideDock={hideDock}
+        bottomInset={bottomInset}
+        setPharmacyOpen={setPharmacyOpen}
+        setHomeResetKey={setHomeResetKey}
+        setMedSubTab={setMedSubTab}
+        setMedResetKey={setMedResetKey}
+        setActiveTab={setActiveTab}
+      />
+
+      {/* NOTIFICATION DRAWER (SLIDES FROM RIGHT) */}
+      <NotificationDrawer
+        lang={lang}
+        drawerOpen={drawerOpen}
+        closeDrawer={closeDrawer}
+        fadeAnim={fadeAnim}
+        slideAnim={slideAnim}
+        topInset={topInset}
+        bottomInset={bottomInset}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        openNotification={openNotification}
+        setConfirmMarkAll={setConfirmMarkAll}
+        setPharmacyOpen={setPharmacyOpen}
+      />
+
+      {/* A plain Modal (not a Paper Portal) so it shows above the notification drawer's Modal. */}
+      <MarkAllReadDialog
+        lang={lang}
+        confirmMarkAll={confirmMarkAll}
+        setConfirmMarkAll={setConfirmMarkAll}
+        markAllRead={markAllRead}
+        unreadCount={unreadCount}
+      />
+
+      <NotificationDetailDialog
+        lang={lang}
+        notification={openNotif}
+        onClose={() => setOpenNotif(null)}
+        onOpen={goToNotificationTarget}
+        onChanged={refreshNotifications}
+      />
+    </View>
+  );
+}

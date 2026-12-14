@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiRequest } from '../../../api/client';
+import type { AppointmentItem } from '../../AppointmentsModal';
+import { t, type Language } from '../../../i18n/translations';
+import type { MainTab } from '../../../screens/DashboardScreen';
+import { ISO_DATE_RE, type CareMilestone } from '../utils';
+
+/** Loads every dataset the home calendar draws from, plus the doses of the selected day. */
+export function useCalendarData({
+  lang,
+  refreshTrigger,
+  selectedDate,
+}: {
+  lang: Language;
+  refreshTrigger?: number;
+  selectedDate: string;
+}) {
+  const mountedRef = useRef(true);
+
+  // Domain datasets
+  const [fertility, setFertility] = useState<any>(null);
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [childrenList, setChildrenList] = useState<any[]>([]);
+  const [vaccines, setVaccines] = useState<any[]>([]);
+  const [activeMedicines, setActiveMedicines] = useState<any[]>([]);
+  const [selectedDateDoses, setSelectedDateDoses] = useState<any[]>([]);
+  const [milestones, setMilestones] = useState<CareMilestone[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const loadCalendarData = useCallback(async () => {
+    const [fRes, aRes, cRes, mRes, pRes, ivfRes, iuiRes] = await Promise.allSettled([
+      apiRequest('/fertility'),
+      apiRequest<{ appointments: AppointmentItem[] }>('/appointments'),
+      apiRequest<{ children: any[] }>('/children'),
+      apiRequest<{ active: any[] }>('/medicines'),
+      apiRequest<any>('/pregnancy'),
+      apiRequest<{ cycles: any[] }>('/ivf'),
+      apiRequest<{ cycles: any[] }>('/iui'),
+    ]);
+
+    if (!mountedRef.current) return;
+
+    if (fRes.status === 'fulfilled') setFertility(fRes.value);
+    if (aRes.status === 'fulfilled') setAppointments(aRes.value.appointments || []);
+    if (mRes.status === 'fulfilled') setActiveMedicines(mRes.value.active || []);
+
+    if (cRes.status === 'fulfilled') {
+      const children = cRes.value.children || [];
+      setChildrenList(children);
+      if (children.length === 0) {
+        setVaccines([]);
+      } else {
+        const vaxResults = await Promise.allSettled(
+          children.map(async (ch) => {
+            const v = await apiRequest<{ governmentSchedule?: any[]; customVaccines?: any[] }>(
+              `/children/${ch.id}/vaccines`
+            );
+            const all = [...(v.governmentSchedule || []), ...(v.customVaccines || [])];
+            return all.map((item) => ({ ...item, childName: ch.name }));
+          })
+        );
+        if (!mountedRef.current) return;
+        const flat: any[] = [];
+        for (const r of vaxResults) {
+          if (r.status === 'fulfilled') flat.push(...r.value);
+        }
+        setVaccines(flat);
+      }
+    }
+
+    const collectedMilestones: CareMilestone[] = [];
+    const pushMilestone = (
+      date: string | null | undefined,
+      title: string,
+      badge: string,
+      tab: MainTab,
+      subtitle?: string
+    ) => {
+      if (typeof date === 'string' && ISO_DATE_RE.test(date)) {
+        collectedMilestones.push({ date, title, badge, tab, subtitle });
+      }
+    };
+
+    if (pRes.status === 'fulfilled' && pRes.value?.activePregnancy) {
+      const preg = pRes.value.activePregnancy;
+      const pregBadge = t(lang, 'sub_pregnancy');
+      pushMilestone(preg.lmpDate, t(lang, 'lmpDate'), pregBadge, 'pregnancy');
+      if (preg.pregnancyStartDate && preg.pregnancyStartDate !== preg.lmpDate) {
+        pushMilestone(preg.pregnancyStartDate, t(lang, 'pregConfirmStartDate'), pregBadge, 'pregnancy');
+      }
+      pushMilestone(preg.eddDate, t(lang, 'eddLabel'), pregBadge, 'pregnancy');
+      for (const s of preg.ultrasoundRecords || []) {
+        pushMilestone(s.date, s.scanType || t(lang, 'ultrasoundScansTitle'), pregBadge, 'pregnancy', s.findings);
+      }
+      for (const m of preg.milestones || []) {
+        pushMilestone(m.date, m.title || t(lang, 'pregnancyMilestonesTitle'), pregBadge, 'pregnancy', m.notes);
+      }
+    }
+
+    if (ivfRes.status === 'fulfilled') {
+      const ivfBadge = t(lang, 'sub_ivf');
+      for (const c of ivfRes.value.cycles || []) {
+        const clinicSub = c.clinicName || undefined;
+        pushMilestone(c.startDate, t(lang, 'ivfStartDate'), ivfBadge, 'pregnancy', clinicSub);
+        pushMilestone(c.stimulationStartDate, t(lang, 'stimStartDate'), ivfBadge, 'pregnancy', clinicSub);
+        pushMilestone(c.eggRetrievalDate, t(lang, 'eggRetrievalDate'), ivfBadge, 'pregnancy', clinicSub);
+        pushMilestone(c.embryoTransferDate, t(lang, 'embryoTransferDate'), ivfBadge, 'pregnancy', clinicSub);
+        pushMilestone(c.betaHcgDate, t(lang, 'betaHcgReminder'), ivfBadge, 'pregnancy', c.betaHcgResult || clinicSub);
+      }
+    }
+
+    if (iuiRes.status === 'fulfilled') {
+      const iuiBadge = t(lang, 'sub_iui');
+      for (const c of iuiRes.value.cycles || []) {
+        const clinicSub = c.clinicName || undefined;
+        pushMilestone(c.startDate, t(lang, 'iuiStartDate'), iuiBadge, 'pregnancy', clinicSub);
+        pushMilestone(c.triggerInjectionDate, t(lang, 'triggerInjectionDate'), iuiBadge, 'pregnancy', c.triggerInjectionTime || clinicSub);
+        pushMilestone(c.iuiProcedureDate, t(lang, 'iuiProcedureDate'), iuiBadge, 'pregnancy', clinicSub);
+        pushMilestone(c.pregnancyTestDate, t(lang, 'pregTestRemDate'), iuiBadge, 'pregnancy', c.pregnancyTestResult || clinicSub);
+      }
+    }
+
+    setMilestones(collectedMilestones);
+    if (mountedRef.current) setLoaded(true);
+  }, [lang]);
+
+  const loadSelectedDateDoses = useCallback(async (dateStr: string) => {
+    try {
+      const res = await apiRequest<{ doses: any[] }>(`/medicines/doses/today?date=${dateStr}`);
+      if (mountedRef.current) setSelectedDateDoses(res.doses || []);
+    } catch {
+      if (mountedRef.current) setSelectedDateDoses([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCalendarData();
+  }, [loadCalendarData, refreshTrigger]);
+
+  useEffect(() => {
+    void loadSelectedDateDoses(selectedDate);
+  }, [selectedDate, loadSelectedDateDoses, refreshTrigger]);
+
+  return {
+    fertility,
+    appointments,
+    childrenList,
+    vaccines,
+    activeMedicines,
+    selectedDateDoses,
+    milestones,
+    loaded,
+    loadCalendarData,
+    loadSelectedDateDoses,
+  };
+}

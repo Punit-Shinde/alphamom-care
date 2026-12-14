@@ -6,7 +6,7 @@
  * All functions are pure (snapshot in, compact JSON-safe object out) so they can be
  * unit-tested without React Native, SQLite or the network.
  */
-import { addDays, diffDays, getTodayIstDate } from '../../offline/dateUtils';
+import { addDays, diffDays, getTodayIstDate } from '@shared/dateUtils';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isIso = (v: unknown): v is string => typeof v === 'string' && ISO.test(v);

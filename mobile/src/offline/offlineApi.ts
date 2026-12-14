@@ -4,26 +4,12 @@ import {
   type Language,
 } from '../i18n/translations';
 import { getCachedNotificationPrefs } from '../preferences/notificationPrefs';
-import { addDays, diffDays, getNowIstTime, getTodayIstDate, makeId } from './dateUtils';
-import {
-  buildIuiTimeline,
-  buildIvfTimeline,
-  calculateFertilityEstimates,
-  calculatePregnancyProgress,
-  classifyVaccineStatus,
-  computeDueDateFromDob,
-  DEVELOPMENTAL_MILESTONES_INFO,
-  formatFoodInstructionLabel,
-  generateScheduledOccurrences,
-  GOVERNMENT_SCHEDULE_METADATA,
-  MEDICAL_DISCLAIMER_TEXT,
-  MEDICAL_DISCLAIMER_TITLE,
-  MISSED_DOSE_SAFETY_MESSAGE,
-  MOHFW_MAHARASHTRA_NIS_SCHEDULE,
-  WHO_GROWTH_REFERENCE,
-  type FoodInstruction,
-  type FrequencyType,
-} from './domainEngines';
+import { addDays, diffDays, getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
+import { makeId } from './ids';
+import { buildIuiTimeline, buildIvfTimeline, calculateFertilityEstimates, calculatePregnancyProgress } from '@shared/pregnancyEngine';
+import { classifyVaccineStatus, computeDueDateFromDob, DEVELOPMENTAL_MILESTONES_INFO, GOVERNMENT_SCHEDULE_METADATA, MOHFW_MAHARASHTRA_NIS_SCHEDULE, WHO_GROWTH_REFERENCE } from '@shared/vaccinationData';
+import { formatFoodInstructionLabel, generateScheduledOccurrences, MISSED_DOSE_SAFETY_MESSAGE, type FoodInstruction, type FrequencyType } from '@shared/medicineSchedule';
+import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '@shared/disclaimer';
 import { loadDb, saveDb, type OfflineUserData } from './storage';
 
 function normalizeMobile(raw: string): string {

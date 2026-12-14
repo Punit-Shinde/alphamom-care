@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
-import { diffDays } from '../services/dateUtils.js';
+import { diffDays } from '../../../shared/src/dateUtils.js';
 import {
   classifyVaccineStatus,
   computeDueDateFromDob,
@@ -13,7 +13,7 @@ import {
   GOVERNMENT_SCHEDULE_METADATA,
   MOHFW_MAHARASHTRA_NIS_SCHEDULE,
   WHO_GROWTH_REFERENCE,
-} from '../services/vaccinationData.js';
+} from '../../../shared/src/vaccinationData.js';
 
 const childSchema = z.object({
   name: z.string().min(1).max(120),

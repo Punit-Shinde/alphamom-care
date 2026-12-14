@@ -1,4 +1,4 @@
-import { getTodayIstDate } from '../offline/dateUtils';
+import { getTodayIstDate } from '@shared/dateUtils';
 
 // Lists shown with CollapsibleList only show their first items, so the most relevant must come first.
 

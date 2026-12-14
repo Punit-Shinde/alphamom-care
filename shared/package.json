@@ -1,0 +1,6 @@
+{
+  "name": "@alphamom/shared",
+  "private": true,
+  "description": "Pure logic shared by the backend and the mobile app offline mode: dates, medicine schedules, pregnancy and vaccine engines",
+  "type": "module"
+}
