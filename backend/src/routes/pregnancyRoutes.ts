@@ -5,12 +5,15 @@ import { z } from 'zod';
 import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
-import { addDays } from '../../../shared/src/dateUtils.js';
+import { addDays, getTodayIstDate } from '../../../shared/src/dateUtils.js';
 import {
   buildIuiTimeline,
   buildIvfTimeline,
   calculateFertilityEstimates,
+  calculateLmpFromEdd,
+  calculateLmpFromWeekDay,
   calculatePregnancyProgress,
+  computeEffectiveCycleLength,
 } from '../../../shared/src/pregnancyEngine.js';
 
 export function createPregnancyRouter(db: DatabaseSync) {
@@ -25,13 +28,19 @@ export function createPregnancyRouter(db: DatabaseSync) {
       .prepare('SELECT * FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC')
       .all(uid) as Array<Record<string, unknown>>;
 
+    const activePreg = db
+      .prepare(`SELECT id, lmp_date, pregnancy_start_date FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`)
+      .get(uid) as Record<string, unknown> | undefined;
+    const hasActivePregnancy = Boolean(activePreg);
+
     const lmpDate = profile?.lmp_date ? String(profile.lmp_date) : cycles[0]?.start_date ? String(cycles[0].start_date) : null;
     const avgCycleLength = profile ? Number(profile.avg_cycle_length) : 28;
     const irregularCycles = profile ? Boolean(profile.irregular_cycles) : false;
 
-    const estimates = lmpDate ? calculateFertilityEstimates(lmpDate, avgCycleLength, irregularCycles) : null;
+    const estimates = lmpDate && !hasActivePregnancy ? calculateFertilityEstimates(lmpDate, avgCycleLength, irregularCycles) : null;
 
     return res.json({
+      hasActivePregnancy,
       profile: profile
         ? {
             lmpDate: profile.lmp_date,
@@ -49,6 +58,14 @@ export function createPregnancyRouter(db: DatabaseSync) {
         endDate: c.end_date ? String(c.end_date) : null,
         cycleLength: c.cycle_length !== null ? Number(c.cycle_length) : null,
         isIrregular: Boolean(c.is_irregular),
+        flowIntensity: String(c.flow_intensity || ''),
+        symptoms: (() => {
+          try {
+            return JSON.parse(String(c.symptoms_json || '[]')) as string[];
+          } catch {
+            return [];
+          }
+        })(),
         notes: decryptText(c.notes_encrypted as string | null) || '',
         createdAt: c.created_at,
       })),
@@ -100,6 +117,8 @@ export function createPregnancyRouter(db: DatabaseSync) {
       endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       cycleLength: z.number().int().min(15).max(90).nullable().optional(),
       isIrregular: z.boolean().default(false),
+      flowIntensity: z.enum(['', 'low', 'medium', 'heavy']).optional().default(''),
+      symptoms: z.array(z.string().max(40)).max(15).optional().default([]),
       notes: z.string().max(500).optional(),
     });
     try {
@@ -107,8 +126,9 @@ export function createPregnancyRouter(db: DatabaseSync) {
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       db.prepare(
-        `INSERT INTO period_cycles (id, user_id, start_date, end_date, cycle_length, is_irregular, notes_encrypted, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO period_cycles (
+          id, user_id, start_date, end_date, cycle_length, is_irregular, flow_intensity, symptoms_json, notes_encrypted, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         id,
         req.userId!,
@@ -116,20 +136,36 @@ export function createPregnancyRouter(db: DatabaseSync) {
         parsed.endDate ?? null,
         parsed.cycleLength ?? null,
         parsed.isIrregular ? 1 : 0,
+        parsed.flowIntensity,
+        JSON.stringify(parsed.symptoms),
         encryptText(parsed.notes || ''),
         now,
         now
       );
-      // Also update LMP in fertility profile if this is the latest period
+
+      // Recalculate LMP & effective cycle length based on all logged cycles + new input
+      const allCycles = db
+        .prepare('SELECT start_date, cycle_length FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC')
+        .all(req.userId!) as Array<{ start_date: string; cycle_length: number | null }>;
+      const profile = db.prepare('SELECT avg_cycle_length FROM fertility_profiles WHERE user_id = ?').get(req.userId!) as
+        | { avg_cycle_length: number }
+        | undefined;
+      const effectiveCycle = computeEffectiveCycleLength(
+        allCycles.map((c) => ({ startDate: c.start_date, cycleLength: c.cycle_length })),
+        parsed.cycleLength ?? profile?.avg_cycle_length ?? 28
+      );
+      const latestStart = allCycles[0]?.start_date || parsed.startDate;
+
       db.prepare(
         `INSERT INTO fertility_profiles (user_id, lmp_date, avg_cycle_length, avg_period_duration, irregular_cycles, updated_at)
          VALUES (?, ?, ?, 5, ?, ?)
          ON CONFLICT(user_id) DO UPDATE SET
-           lmp_date = CASE WHEN lmp_date IS NULL OR lmp_date < excluded.lmp_date THEN excluded.lmp_date ELSE lmp_date END,
+           lmp_date = ?,
+           avg_cycle_length = ?,
            updated_at = excluded.updated_at`
-      ).run(req.userId!, parsed.startDate, parsed.cycleLength ?? 28, parsed.isIrregular ? 1 : 0, now);
+      ).run(req.userId!, latestStart, effectiveCycle, parsed.isIrregular ? 1 : 0, now, latestStart, effectiveCycle);
 
-      return res.status(201).json({ id });
+      return res.status(201).json({ id, avgCycleLength: effectiveCycle });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to log period cycle' });
     }
@@ -139,7 +175,10 @@ export function createPregnancyRouter(db: DatabaseSync) {
     const schema = z.object({
       startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      cycleLength: z.number().int().min(15).max(90).nullable().optional(),
       isIrregular: z.boolean().optional(),
+      flowIntensity: z.enum(['', 'low', 'medium', 'heavy']).optional(),
+      symptoms: z.array(z.string().max(40)).max(15).optional(),
       notes: z.string().max(500).optional(),
     });
     try {
@@ -148,26 +187,40 @@ export function createPregnancyRouter(db: DatabaseSync) {
       const info = db
         .prepare(
           `UPDATE period_cycles
-           SET start_date = ?, end_date = ?, is_irregular = COALESCE(?, is_irregular),
+           SET start_date = ?, end_date = ?, cycle_length = COALESCE(?, cycle_length),
+               is_irregular = COALESCE(?, is_irregular),
+               flow_intensity = COALESCE(?, flow_intensity),
+               symptoms_json = COALESCE(?, symptoms_json),
                notes_encrypted = COALESCE(?, notes_encrypted), updated_at = ?
            WHERE id = ? AND user_id = ?`
         )
         .run(
           parsed.startDate,
           parsed.endDate ?? null,
+          parsed.cycleLength ?? null,
           parsed.isIrregular !== undefined ? (parsed.isIrregular ? 1 : 0) : null,
+          parsed.flowIntensity ?? null,
+          parsed.symptoms !== undefined ? JSON.stringify(parsed.symptoms) : null,
           parsed.notes !== undefined ? encryptText(parsed.notes) : null,
           now,
           String(req.params.id),
           req.userId!
         );
       if (!info.changes) return res.status(404).json({ error: 'Period record not found' });
-      const latest = db
-        .prepare('SELECT start_date FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC LIMIT 1')
-        .get(req.userId!) as { start_date: string } | undefined;
-      if (latest) {
-        db.prepare('UPDATE fertility_profiles SET lmp_date = ?, updated_at = ? WHERE user_id = ?').run(
-          latest.start_date,
+      const allCycles = db
+        .prepare('SELECT start_date, cycle_length FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC')
+        .all(req.userId!) as Array<{ start_date: string; cycle_length: number | null }>;
+      const profile = db.prepare('SELECT avg_cycle_length FROM fertility_profiles WHERE user_id = ?').get(req.userId!) as
+        | { avg_cycle_length: number }
+        | undefined;
+      if (allCycles.length > 0) {
+        const effectiveCycle = computeEffectiveCycleLength(
+          allCycles.map((c) => ({ startDate: c.start_date, cycleLength: c.cycle_length })),
+          parsed.cycleLength ?? profile?.avg_cycle_length ?? 28
+        );
+        db.prepare('UPDATE fertility_profiles SET lmp_date = ?, avg_cycle_length = ?, updated_at = ? WHERE user_id = ?').run(
+          allCycles[0].start_date,
+          effectiveCycle,
           now,
           req.userId!
         );
@@ -181,11 +234,21 @@ export function createPregnancyRouter(db: DatabaseSync) {
   router.delete('/fertility/cycles/:id', (req: AuthenticatedRequest, res) => {
     const info = db.prepare('DELETE FROM period_cycles WHERE id = ? AND user_id = ?').run(String(req.params.id), req.userId!);
     if (!info.changes) return res.status(404).json({ error: 'Period record not found' });
-    const latest = db
-      .prepare('SELECT start_date FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC LIMIT 1')
-      .get(req.userId!) as { start_date: string } | undefined;
-    db.prepare('UPDATE fertility_profiles SET lmp_date = ?, updated_at = ? WHERE user_id = ?').run(
-      latest ? latest.start_date : null,
+    const allCycles = db
+      .prepare('SELECT start_date, cycle_length FROM period_cycles WHERE user_id = ? ORDER BY start_date DESC')
+      .all(req.userId!) as Array<{ start_date: string; cycle_length: number | null }>;
+    const profile = db.prepare('SELECT avg_cycle_length FROM fertility_profiles WHERE user_id = ?').get(req.userId!) as
+      | { avg_cycle_length: number }
+      | undefined;
+    const effectiveCycle = allCycles.length
+      ? computeEffectiveCycleLength(
+          allCycles.map((c) => ({ startDate: c.start_date, cycleLength: c.cycle_length })),
+          profile?.avg_cycle_length ?? 28
+        )
+      : profile?.avg_cycle_length ?? 28;
+    db.prepare('UPDATE fertility_profiles SET lmp_date = ?, avg_cycle_length = ?, updated_at = ? WHERE user_id = ?').run(
+      allCycles[0] ? allCycles[0].start_date : null,
+      effectiveCycle,
       new Date().toISOString(),
       req.userId!
     );
@@ -479,15 +542,28 @@ export function createPregnancyRouter(db: DatabaseSync) {
 
   router.post('/pregnancy', (req: AuthenticatedRequest, res) => {
     const schema = z.object({
-      lmpDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      lmpDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      currentWeek: z.number().int().min(1).max(42).optional(),
+      currentDay: z.number().int().min(0).max(6).optional().default(0),
       pregnancyStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       eddDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       notes: z.string().max(1500).optional(),
     });
     try {
       const p = schema.parse(req.body);
+      const today = getTodayIstDate();
+      const lmpDate =
+        p.lmpDate ||
+        (p.currentWeek !== undefined
+          ? calculateLmpFromWeekDay(p.currentWeek, p.currentDay ?? 0, today)
+          : p.eddDate
+            ? calculateLmpFromEdd(p.eddDate)
+            : null);
+      if (!lmpDate) {
+        return res.status(400).json({ error: 'Provide LMP date, current week, or Expected Delivery Date.' });
+      }
       const now = new Date().toISOString();
-      const eddDate = p.eddDate || addDays(p.lmpDate, 280);
+      const eddDate = p.eddDate || addDays(lmpDate, 280);
       const id = crypto.randomUUID();
 
       // Archive previous active pregnancies
@@ -500,8 +576,8 @@ export function createPregnancyRouter(db: DatabaseSync) {
       ).run(
         id,
         req.userId!,
-        p.lmpDate,
-        p.pregnancyStartDate || p.lmpDate,
+        lmpDate,
+        p.pregnancyStartDate || (p.currentWeek !== undefined || p.eddDate ? today : lmpDate),
         eddDate,
         encryptJson([]),
         encryptJson([]),
@@ -534,6 +610,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
             bloodPressure: z.string().optional(),
             bloodSugar: z.string().optional(),
             symptoms: z.string().optional(),
+            notes: z.string().optional(),
           })
         )
         .optional(),

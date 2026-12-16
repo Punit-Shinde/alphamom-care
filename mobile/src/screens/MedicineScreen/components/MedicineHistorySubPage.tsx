@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../../../components/CommonUI';
-import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { t, translateFoodInstruction, translateRouteOfAdmin, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { styles } from '../styles';
 
 export function MedicineHistorySubPage({
@@ -44,7 +44,8 @@ export function MedicineHistorySubPage({
                 />
               </View>
               <Text style={styles.meta}>
-                {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)} •{' '}
+                {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)}
+                {h.routeOfAdministration ? ` • ${translateRouteOfAdmin(lang, h.routeOfAdministration)}` : ''} •{' '}
                 {translateFoodInstruction(lang, h.foodInstruction, h.foodInstructionLabel)}
               </Text>
               {h.notes ? (

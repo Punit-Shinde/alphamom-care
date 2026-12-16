@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getStoredValue, setStoredValue } from '../api/client';
+import { t, type Language } from '../i18n/translations';
+import { getDetailedTimeTag } from '../utils/listOrder';
 
 export type DateFormatPref = 'DD-MM-YYYY' | 'MM-DD-YYYY' | 'YYYY-MM-DD';
 export type TimeFormatPref = '12h' | '24h';
@@ -71,7 +73,24 @@ type DateTimePrefsContextValue = {
   setTimeFormat: (fmt: TimeFormatPref) => Promise<void>;
   formatDate: (value: string | null | undefined) => string;
   formatTime: (value: string | null | undefined) => string;
+  formatTimeWithSlot: (value: string | null | undefined, lang: Language) => string;
   formatDateTime: (value: string | null | undefined) => string;
+};
+
+const formatTimeTagHelper = (value: string | null | undefined, fmt: TimeFormatPref, lang: Language) => {
+  if (!value) return '';
+  const tag = getDetailedTimeTag(value);
+  const tagKey =
+    tag === 'morning'
+      ? 'slotMorning'
+      : tag === 'afternoon'
+        ? 'slotAfternoon'
+        : tag === 'evening'
+          ? 'slotEvening'
+          : tag === 'night'
+            ? 'slotNight'
+            : 'slotBedtime';
+  return `${formatTimeByPref(value, fmt)} • ${t(lang, tagKey)}`;
 };
 
 const DateTimePrefsContext = createContext<DateTimePrefsContextValue>({
@@ -81,6 +100,7 @@ const DateTimePrefsContext = createContext<DateTimePrefsContextValue>({
   setTimeFormat: async () => {},
   formatDate: (v) => formatDateByPref(v, DEFAULT_DATE_FORMAT),
   formatTime: (v) => formatTimeByPref(v, DEFAULT_TIME_FORMAT),
+  formatTimeWithSlot: (v, lang) => formatTimeTagHelper(v, DEFAULT_TIME_FORMAT, lang),
   formatDateTime: (v) => formatDateTimeByPref(v, DEFAULT_DATE_FORMAT, DEFAULT_TIME_FORMAT),
 });
 
@@ -125,6 +145,11 @@ export function DateTimePrefsProvider({ children }: { children: React.ReactNode 
     [timeFormat]
   );
 
+  const formatTimeWithSlot = useCallback(
+    (v: string | null | undefined, lang: Language) => formatTimeTagHelper(v, timeFormat, lang),
+    [timeFormat]
+  );
+
   const formatDateTime = useCallback(
     (v: string | null | undefined) => formatDateTimeByPref(v, dateFormat, timeFormat),
     [dateFormat, timeFormat]
@@ -139,6 +164,7 @@ export function DateTimePrefsProvider({ children }: { children: React.ReactNode 
         setTimeFormat,
         formatDate,
         formatTime,
+        formatTimeWithSlot,
         formatDateTime,
       }}
     >

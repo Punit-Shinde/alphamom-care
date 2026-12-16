@@ -8,7 +8,7 @@ import {
   PillBadge,
   SubPageHeader,
 } from '../../../components/CommonUI';
-import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { t, translateFoodInstruction, translateRouteOfAdmin, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
@@ -78,9 +78,11 @@ export function TodayDosesSubPage({
                     {(MEDICINE_FORMS as readonly string[]).includes(d.form)
                       ? t(lang, `medForm_${d.form}` as any)
                       : d.form}
-                    ) • {formatTime(d.scheduledTime)} •{' '}
+                    )
+                    {d.routeOfAdministration ? ` • ${translateRouteOfAdmin(lang, d.routeOfAdministration)}` : ''} • {formatTime(d.scheduledTime)} •{' '}
                     {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
                   </Text>
+                  {d.forMemberName ? <Text style={styles.meta}>{d.forMemberName}</Text> : null}
                   {d.notes ? <Text style={styles.meta}>{d.notes}</Text> : null}
                   {d.status !== 'taken' ? (
                   <View style={styles.actRow}>

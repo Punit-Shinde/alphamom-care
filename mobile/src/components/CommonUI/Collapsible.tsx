@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { t, useLanguage } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
+import { useFormScroll } from './FormModal';
 
 /**
  * Collapsible container for optional or advanced medical form fields.
@@ -22,12 +23,19 @@ export function CollapsibleSection({
   children: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const formScroll = useFormScroll();
 
   return (
     <View style={styles.collapsibleWrap}>
       <TouchableOpacity
         activeOpacity={0.78}
-        onPress={() => setExpanded((e) => !e)}
+        onPress={() => {
+          setExpanded((prev) => {
+            const next = !prev;
+            if (next) formScroll?.scrollIntoView(180);
+            return next;
+          });
+        }}
         style={[styles.collapsibleHeader, expanded && styles.collapsibleHeaderOpen]}
       >
         <View style={styles.collapsibleIconBox}>
@@ -128,7 +136,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 9,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     alignItems: 'center',
     justifyContent: 'center',
     ...SHADOWS.z1,
@@ -144,7 +152,7 @@ const styles = StyleSheet.create({
     color: COLORS.inkMuted,
   },
   collapsibleBadge: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: RADII.pill,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -160,6 +168,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 12,
     paddingBottom: 2,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
   },
 });

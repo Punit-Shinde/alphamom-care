@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { setAiState } from '../../../ai/store';
 import { TourTarget } from '../../../components/Tour';
@@ -59,14 +59,16 @@ export function BottomNav({
                   accessibilityLabel={t(lang, item.labelKey)}
                   accessibilityState={{ selected: active }}
                 >
-                  {/* Icons only; the active tab gets a soft circle since there is no label */}
                   <View style={[styles.navIconWrap, active && styles.navIconActive]}>
                     <Ionicons
                       name={active ? item.activeIcon : item.icon}
-                      size={22}
+                      size={20}
                       color={active ? COLORS.deepTeal : COLORS.inkMuted}
                     />
                   </View>
+                  <Text style={[styles.navText, active && styles.navTextActive]} numberOfLines={1}>
+                    {t(lang, item.labelKey)}
+                  </Text>
                 </TouchableOpacity>
               </TourTarget>
             );

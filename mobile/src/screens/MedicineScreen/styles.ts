@@ -9,7 +9,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: RADII.md,
     padding: 14,
     marginBottom: 8,
@@ -57,6 +57,29 @@ export const styles = StyleSheet.create({
   chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
   chipText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700] },
   chipTextActive: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  strengthEndBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.softAqua,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+  },
+  strengthEndBtnActive: {
+    backgroundColor: COLORS.deepTeal,
+    borderColor: COLORS.deepTeal,
+  },
+  strengthEndBtnText: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 11,
+    color: COLORS.deepTeal,
+  },
+  strengthEndBtnTextActive: {
+    color: '#FFFFFF',
+  },
   loaderCenter: {
     flex: 1,
     backgroundColor: COLORS.appBg,

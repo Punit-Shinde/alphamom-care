@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../../api/client';
 import { AlphaMomLoader, ConfirmDialog } from '../../components/CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../components/DateTimePickers';
@@ -17,7 +16,6 @@ import {
   cancelMedicineLocalNotifications,
   scheduleUpcomingMedicineDoses,
 } from '../../services/localNotifications';
-import { getDetailedTimeTag } from '../../utils/listOrder';
 import { type MedSubTab } from './utils';
 import { styles } from './styles';
 import { useMedicineData } from './hooks/useMedicineData';
@@ -44,6 +42,7 @@ export function MedicineScreen({
   medResetKey,
   activeJourney,
   onOpenPharmacy,
+  onOpenDoctors,
 }: {
   lang: Language;
   initialSubTab?: MedSubTab;
@@ -51,8 +50,9 @@ export function MedicineScreen({
   medResetKey?: number;
   activeJourney?: string;
   onOpenPharmacy: () => void;
+  onOpenDoctors?: () => void;
 }) {
-  const { formatDate, formatTime } = useDateTimePrefs();
+  const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
   const [subPage, setSubPage] = useSessionState<'root' | 'today' | 'all' | 'history' | 'family' | 'appointments'>(
     'med:subPage',
     () => (medShortcutSeq > 0 && (initialSubTab === 'family' || initialSubTab === 'history') ? initialSubTab : 'root')
@@ -60,21 +60,8 @@ export function MedicineScreen({
   const [expandedMedGroup, setExpandedMedGroup] = useSessionState<'active' | 'paused' | 'completed' | null>('med:expandedGroup', 'active');
 
   const formatTimeWithTag = useCallback(
-    (hhmm: string) => {
-      const tag = getDetailedTimeTag(hhmm);
-      const tagKey =
-        tag === 'morning'
-          ? 'slotMorning'
-          : tag === 'afternoon'
-            ? 'slotAfternoon'
-            : tag === 'evening'
-              ? 'slotEvening'
-              : tag === 'night'
-                ? 'slotNight'
-                : 'slotBedtime';
-      return `${formatTime(hhmm)} • ${t(lang, tagKey)}`;
-    },
-    [formatTime, lang]
+    (hhmm: string) => formatTimeWithSlot(hhmm, lang),
+    [formatTimeWithSlot, lang]
   );
 
   useEffect(() => {
@@ -101,7 +88,7 @@ export function MedicineScreen({
     }
   }, [medShortcutSeq, initialSubTab, setSubPage]);
 
-  const { loading, todayDoses, medicines, history, historyTotal, familyData, loadAll } = useMedicineData();
+  const { loading, todayDoses, medicines, history, historyTotal, familyData, childrenList, loadAll } = useMedicineData();
 
   const {
     safetyMsg,
@@ -130,12 +117,11 @@ export function MedicineScreen({
 
   const apptCtrl = useAppointmentsManager({ lang, defaultType: 'Other', onChanged: loadAll });
 
-  useEffect(() => {
-    if (statusReasonTarget) {
-      setStatusPreset('');
-      setStatusCustomNote('');
-    }
-  }, [statusReasonTarget]);
+  const openStatusReasonTarget = (target: { medicine: any; mode: 'pause' | 'resume' } | null) => {
+    setStatusPreset('');
+    setStatusCustomNote('');
+    setStatusReasonTarget(target);
+  };
 
   const openAddMedicine = () => {
     medForm.resetForm();
@@ -157,7 +143,9 @@ export function MedicineScreen({
   const totalMedsCount =
     medicines.active.length + medicines.paused.length + medicines.completedOrDiscontinued.length;
   const totalFamilyCount =
-    (familyData.caregivers || []).length + (familyData.monitoringPatients || []).length;
+    (familyData.careProfiles || []).length +
+    (familyData.caregivers || []).length +
+    (familyData.monitoringPatients || []).length;
 
   const executePauseOrResume = async () => {
     if (!statusReasonTarget) return;
@@ -198,7 +186,7 @@ export function MedicineScreen({
           lang={lang}
           todayDoses={todayDoses}
           safetyMsg={safetyMsg}
-          formatTime={formatTime}
+          formatTime={formatTimeWithTag}
           onBack={goRoot}
           onAddMedicine={openAddMedicine}
           handleDoseAction={handleDoseAction}
@@ -222,7 +210,7 @@ export function MedicineScreen({
           onBack={goRoot}
           onAddMedicine={openAddMedicine}
           onEditMedicine={medForm.openEditMedicine}
-          onPauseResume={setStatusReasonTarget}
+          onPauseResume={openStatusReasonTarget}
           onDeleteMedicine={confirmDeleteMedicine}
         />
       );
@@ -234,7 +222,7 @@ export function MedicineScreen({
           lang={lang}
           history={history}
           formatDate={formatDate}
-          formatTime={formatTime}
+          formatTime={formatTimeWithTag}
           onBack={goRoot}
         />
       );
@@ -281,6 +269,7 @@ export function MedicineScreen({
           onAddMedicine={openAddMedicine}
           onOpenSubPage={setSubPage}
           onOpenPharmacy={onOpenPharmacy}
+          onOpenDoctors={onOpenDoctors}
         />
       )}
 
@@ -290,6 +279,7 @@ export function MedicineScreen({
       <MedicineFormModal
         lang={lang}
         medForm={medForm}
+        childrenList={childrenList}
         formatDate={formatDate}
         formatTimeWithTag={formatTimeWithTag}
       />
@@ -360,9 +350,9 @@ export function MedicineScreen({
         onCloseMissed={() => setMissedTarget(null)}
         onCloseSnooze={() => setSnoozeTarget(null)}
         onCloseLateTaken={() => setLateTakenTarget(null)}
-        onConfirmSkip={(dose, reason) => {
+        onConfirmSkip={(dose, reason, opts) => {
           setSkipTarget(null);
-          void handleDoseAction(dose, 'skip', { notes: reason });
+          void handleDoseAction(dose, 'skip', { notes: reason, ...opts });
         }}
         onConfirmMissed={(dose, reason) => {
           setMissedTarget(null);

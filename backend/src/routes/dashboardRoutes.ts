@@ -29,7 +29,9 @@ export function createDashboardRouter(db: DatabaseSync) {
 
     const todaysDoses = db
       .prepare(
-        `SELECT d.*, m.medicine_name, m.strength, m.form, m.custom_form, m.quantity_value, m.quantity_unit, m.food_instruction
+        `SELECT d.*, m.medicine_name, m.strength, m.form, m.custom_form, m.route_of_administration,
+                m.quantity_value, m.quantity_unit, m.food_instruction, m.journey_context,
+                m.for_member_type, m.for_member_id, m.for_member_name
          FROM medicine_doses d
          JOIN medicines m ON m.id = d.medicine_id
          WHERE d.user_id = ? AND d.scheduled_date = ? AND m.status = 'active'
@@ -40,7 +42,9 @@ export function createDashboardRouter(db: DatabaseSync) {
     const pendingDoses = todaysDoses.filter((d) => d.status === 'pending' || d.status === 'snoozed');
     const missedDoses = db
       .prepare(
-        `SELECT d.*, m.medicine_name, m.strength, m.form, m.custom_form, m.quantity_value, m.quantity_unit, m.food_instruction
+        `SELECT d.*, m.medicine_name, m.strength, m.form, m.custom_form, m.route_of_administration,
+                m.quantity_value, m.quantity_unit, m.food_instruction, m.journey_context,
+                m.for_member_type, m.for_member_id, m.for_member_name
          FROM medicine_doses d
          JOIN medicines m ON m.id = d.medicine_id
          WHERE d.user_id = ? AND d.status = 'missed'
@@ -113,7 +117,7 @@ export function createDashboardRouter(db: DatabaseSync) {
     }
 
     let fertilitySummary = null;
-    if (activeJourney === 'planning') {
+    if (activeJourney === 'planning' && !activePreg) {
       const fp = db.prepare('SELECT * FROM fertility_profiles WHERE user_id = ?').get(uid) as Record<string, unknown> | undefined;
       if (fp?.lmp_date) {
         fertilitySummary = calculateFertilityEstimates(
@@ -151,6 +155,7 @@ export function createDashboardRouter(db: DatabaseSync) {
       medicineName: String(d.medicine_name),
       strength: String(d.strength || ''),
       form: d.form === 'Other' && d.custom_form ? String(d.custom_form) : String(d.form),
+      routeOfAdministration: String(d.route_of_administration || ''),
       quantity: `${String(d.quantity_value)} ${String(d.quantity_unit)}`,
       foodInstruction: String(d.food_instruction),
       foodInstructionLabel: formatFoodInstructionLabel(String(d.food_instruction) as FoodInstruction),
@@ -158,6 +163,10 @@ export function createDashboardRouter(db: DatabaseSync) {
       scheduledTime: String(d.scheduled_time),
       status: String(d.status),
       notes: String(d.notes || ''),
+      journeyContext: String(d.journey_context || 'general'),
+      forMemberType: String(d.for_member_type || 'self'),
+      forMemberId: String(d.for_member_id || ''),
+      forMemberName: String(d.for_member_name || ''),
     });
 
     return res.json({

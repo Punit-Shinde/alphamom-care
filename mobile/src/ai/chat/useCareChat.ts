@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PendingDraft } from '../actions/draftTypes';
+import { parseTextToDrafts } from '../actions/draftParser';
 import type { Language } from '../../i18n/translations';
+import { t } from '../../i18n/translations';
 import { ai } from '../i18n';
 import { modelManager } from '../model/modelRuntime';
 import { setAiState } from '../store';
@@ -14,6 +17,7 @@ export interface ChatMessage {
   text: string;
   error?: boolean;
   pending?: boolean;
+  drafts?: PendingDraft[];
 }
 
 // Time-based so ids never clash with messages loaded from saved history
@@ -89,9 +93,28 @@ export function useCareChat(lang: Language) {
   );
 
   const send = useCallback(
-    async (question: string) => {
+    async (question: string, source: 'chat' | 'voice' = 'chat') => {
       const q = question.trim();
       if (!q || busy) return;
+
+      // Check if the user is asking Alphi to add/log a medicine, note, period, health record, or appointment.
+      // Never auto-save: show a structured verification preview card first!
+      const parsedDrafts = parseTextToDrafts(q, source);
+      if (parsedDrafts.length > 0) {
+        dirtyRef.current = true;
+        setMessages((m) => [
+          ...m,
+          { id: nextId(), role: 'user', text: q },
+          {
+            id: nextId(),
+            role: 'assistant',
+            text: `${t(lang, 'draftPreviewTitle')}:`,
+            drafts: parsedDrafts,
+          },
+        ]);
+        return;
+      }
+
       if (!mock && !(await modelManager.ensureEngine())) return;
       const session = getSession();
       if (!session) return;
@@ -116,6 +139,37 @@ export function useCareChat(lang: Language) {
     },
     [busy, getSession, lang, mock]
   );
+
+  const proposeScanDrafts = useCallback(
+    (ocrText: string) => {
+      const trimmed = ocrText.trim();
+      if (!trimmed) return;
+      const drafts = parseTextToDrafts(trimmed, 'scan');
+      dirtyRef.current = true;
+      setMessages((m) => [
+        ...m,
+        { id: nextId(), role: 'user', text: `[${t(lang, 'scanBillBtn')}]\n${trimmed.slice(0, 280)}` },
+        {
+          id: nextId(),
+          role: 'assistant',
+          text: `${t(lang, 'draftPreviewTitle')}:`,
+          drafts,
+        },
+      ]);
+    },
+    [lang]
+  );
+
+  const updateDraft = useCallback((messageId: string, nextDraft: PendingDraft) => {
+    dirtyRef.current = true;
+    setMessages((m) =>
+      m.map((msg) =>
+        msg.id === messageId && msg.drafts
+          ? { ...msg, drafts: msg.drafts.map((d) => (d.id === nextDraft.id ? nextDraft : d)) }
+          : msg
+      )
+    );
+  }, []);
 
   const stop = useCallback(() => {
     void sessionRef.current?.cancel();
@@ -158,5 +212,20 @@ export function useCareChat(lang: Language) {
     [refreshChats]
   );
 
-  return { messages, busy, send, stop, newChat, openChat, removeChat, renameChat, refreshChats, chats, chatId, mock };
+  return {
+    messages,
+    busy,
+    send,
+    proposeScanDrafts,
+    updateDraft,
+    stop,
+    newChat,
+    openChat,
+    removeChat,
+    renameChat,
+    refreshChats,
+    chats,
+    chatId,
+    mock,
+  };
 }

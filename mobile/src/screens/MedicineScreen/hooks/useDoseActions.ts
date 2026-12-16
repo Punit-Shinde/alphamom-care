@@ -23,7 +23,7 @@ export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
   const handleDoseAction = (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
   ) =>
     runSafely(async () => {
       setSafetyMsg(null);
@@ -31,16 +31,23 @@ export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
         action === 'snooze'
           ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes)
           : 15;
-      const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
+      const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body: {
           action,
           snoozeMinutes: snoozeMins,
           ...(typeof opts?.notes === 'string' && opts.notes.trim() ? { notes: opts.notes.trim() } : {}),
+          ...(opts?.skipScope ? { skipScope: opts.skipScope } : {}),
+          ...(opts?.skipUntilDate ? { skipUntilDate: opts.skipUntilDate } : {}),
         },
       });
       if (res.safetyGuidance) setSafetyMsg(res.safetyGuidance);
       await applyDoseActionToLocalNotification(dose, action, snoozeMins).catch(() => {});
+      for (const extraId of res.skippedIds || []) {
+        if (extraId !== dose.id) {
+          await applyDoseActionToLocalNotification({ ...dose, id: extraId }, 'skip', snoozeMins).catch(() => {});
+        }
+      }
       await loadAll();
     });
 

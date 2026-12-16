@@ -25,11 +25,17 @@ import {
   type TourId,
 } from '../../components/Tour';
 import { NotificationDetailDialog, type NotificationTarget } from '../../components/NotificationDetailDialog';
+import { DoseActionModals } from '../../components/DoseActionModals';
+import { clearPendingSkipPrompt, subscribePendingSkipPrompt } from '../../services/medicineAlarmActions';
+import { applyDoseActionToLocalNotification, triggerWebOrFallbackToast } from '../../services/localNotifications';
 import { t, type Language } from '../../i18n/translations';
 import { clearTabSessionState } from '../../preferences/tabSessionState';
+import { CareNotesScreen } from '../../screens/CareNotesScreen';
 import { ChildCareScreen } from '../../screens/ChildCareScreen';
 import { DashboardScreen, type MainTab } from '../../screens/DashboardScreen';
+import { DoctorContactsScreen } from '../../screens/DoctorContactsScreen';
 import { FertilityScreen } from '../../screens/FertilityScreen';
+import { GlobalHealthScreen } from '../../screens/GlobalHealthScreen';
 import { HealthInsightsScreen } from '../../screens/HealthInsightsScreen';
 import { MedicineScreen } from '../../screens/MedicineScreen';
 import { PharmacyContactScreen } from '../../screens/PharmacyContactScreen';
@@ -79,18 +85,46 @@ export function MainAppShell({
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
+  const [doctorsOpen, setDoctorsOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [notifSkipTarget, setNotifSkipTarget] = useState<any | null>(null);
   const insightsOpen = useAiState((s) => s.insightsOpen);
   const playgroundOpen = useAiState((s) => s.playgroundOpen);
   useEffect(() => {
     initModelRuntime();
     initBotFlagSync();
   }, []);
+
+  // When Skip is tapped on a medicine notification, open the app and show the Skip Reason + Up-To modal
+  useEffect(() => {
+    return subscribePendingSkipPrompt((prompt) => {
+      if (!prompt) return;
+      clearPendingSkipPrompt();
+      void (async () => {
+        try {
+          const res = await apiRequest<{ doses: any[] }>('/medicines/doses/today');
+          const match = (res.doses || []).find((d) => d.id === prompt.doseId);
+          setNotifSkipTarget(match || { id: prompt.doseId, medicineName: prompt.medicineName || '' });
+        } catch {
+          setNotifSkipTarget({ id: prompt.doseId, medicineName: prompt.medicineName || '' });
+        }
+      })();
+    });
+  }, []);
   const [homeResetKey, setHomeResetKey] = useState(0);
   const [medResetKey, setMedResetKey] = useState(0);
   const [medShortcutSeq, setMedShortcutSeq] = useState(0);
-  const openAllMedicines = () => {
+  const closeOverlays = () => {
     setPharmacyOpen(false);
+    setDoctorsOpen(false);
+    setNotesOpen(false);
+    setHealthOpen(false);
     setAiState({ insightsOpen: false });
+  };
+
+  const openAllMedicines = () => {
+    closeOverlays();
     setMedSubTab('list');
     setMedShortcutSeq((s) => s + 1);
     setActiveTab('medicines');
@@ -190,6 +224,30 @@ export function MainAppShell({
       <View style={{ flex: 1 }}>
         {insightsOpen ? (
           <HealthInsightsScreen lang={lang} onBack={() => setAiState({ insightsOpen: false })} />
+        ) : doctorsOpen ? (
+          <DoctorContactsScreen
+            lang={lang}
+            parentBreadcrumb={
+              activeTab === 'settings'
+                ? t(lang, 'tab_settings')
+                : activeTab === 'medicines'
+                  ? t(lang, 'bcMedicines')
+                  : t(lang, 'tab_home')
+            }
+            onBack={() => setDoctorsOpen(false)}
+          />
+        ) : notesOpen ? (
+          <CareNotesScreen
+            lang={lang}
+            parentBreadcrumb={t(lang, 'tab_home')}
+            onBack={() => setNotesOpen(false)}
+          />
+        ) : healthOpen ? (
+          <GlobalHealthScreen
+            lang={lang}
+            parentBreadcrumb={t(lang, 'tab_home')}
+            onBack={() => setHealthOpen(false)}
+          />
         ) : pharmacyOpen ? (
           <PharmacyContactScreen
             lang={lang}
@@ -208,17 +266,30 @@ export function MainAppShell({
             user={user}
             homeResetKey={homeResetKey}
             onNavigateTab={(tab) => {
-              setPharmacyOpen(false);
-              setAiState({ insightsOpen: false });
+              closeOverlays();
               setActiveTab(tab);
             }}
             onOpenMedicineSubTab={(sub) => {
-              setPharmacyOpen(false);
-              setAiState({ insightsOpen: false });
+              closeOverlays();
               setMedSubTab(sub);
               setMedShortcutSeq((s) => s + 1);
             }}
-            onOpenPharmacy={() => setPharmacyOpen(true)}
+            onOpenPharmacy={() => {
+              closeOverlays();
+              setPharmacyOpen(true);
+            }}
+            onOpenDoctors={() => {
+              closeOverlays();
+              setDoctorsOpen(true);
+            }}
+            onOpenNotes={() => {
+              closeOverlays();
+              setNotesOpen(true);
+            }}
+            onOpenHealth={() => {
+              closeOverlays();
+              setHealthOpen(true);
+            }}
             onJourneySynced={(journey) => {
               if (user && user.activeJourney !== journey) {
                 setUser({ ...user, activeJourney: journey });
@@ -236,7 +307,14 @@ export function MainAppShell({
             medShortcutSeq={medShortcutSeq}
             medResetKey={medResetKey}
             activeJourney={user?.activeJourney}
-            onOpenPharmacy={() => setPharmacyOpen(true)}
+            onOpenPharmacy={() => {
+              closeOverlays();
+              setPharmacyOpen(true);
+            }}
+            onOpenDoctors={() => {
+              closeOverlays();
+              setDoctorsOpen(true);
+            }}
           />
         ) : activeTab === 'children' ? (
           <ChildCareScreen lang={lang} />
@@ -247,8 +325,7 @@ export function MainAppShell({
             onChangeLang={handleChangeLang}
             onUserUpdated={setUser}
             onLoggedOut={() => {
-              setPharmacyOpen(false);
-              setAiState({ insightsOpen: false });
+              closeOverlays();
               clearTabSessionState();
               // Analytics caches hold the previous user's records.
               invalidateHealthSnapshot();
@@ -258,7 +335,20 @@ export function MainAppShell({
               resetTourSession();
               setUser(null);
             }}
-            onOpenPharmacy={() => setPharmacyOpen(true)}
+            onOpenPharmacy={() => {
+              closeOverlays();
+              setPharmacyOpen(true);
+            }}
+            onOpenDoctors={() => {
+              closeOverlays();
+              setDoctorsOpen(true);
+            }}
+            onOpenFamily={() => {
+              closeOverlays();
+              setMedSubTab('family');
+              setMedShortcutSeq((s) => s + 1);
+              setActiveTab('medicines');
+            }}
             onStartTour={playTour}
             onReplayAllTours={() => playTours(TOUR_ORDER)}
           />
@@ -318,6 +408,44 @@ export function MainAppShell({
         onClose={() => setOpenNotif(null)}
         onOpen={goToNotificationTarget}
         onChanged={refreshNotifications}
+      />
+
+      <DoseActionModals
+        lang={lang}
+        skipTarget={notifSkipTarget}
+        snoozeTarget={null}
+        onCloseSkip={() => setNotifSkipTarget(null)}
+        onCloseSnooze={() => undefined}
+        onConfirmSkip={async (dose, reason, opts) => {
+          setNotifSkipTarget(null);
+          if (!dose?.id) return;
+          try {
+            const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(
+              `/medicines/doses/${dose.id}/action`,
+              {
+                method: 'POST',
+                body: {
+                  action: 'skip',
+                  ...(reason?.trim() ? { notes: reason.trim() } : {}),
+                  ...(opts?.skipScope ? { skipScope: opts.skipScope } : {}),
+                  ...(opts?.skipUntilDate ? { skipUntilDate: opts.skipUntilDate } : {}),
+                },
+              }
+            );
+            if (res.safetyGuidance) {
+              triggerWebOrFallbackToast('AlphaMom Care Safety Notice', res.safetyGuidance);
+            }
+            await applyDoseActionToLocalNotification(dose, 'skip').catch(() => {});
+            for (const extraId of res.skippedIds || []) {
+              if (extraId !== dose.id) {
+                await applyDoseActionToLocalNotification({ ...dose, id: extraId }, 'skip').catch(() => {});
+              }
+            }
+          } catch {
+            // handled cleanly
+          }
+        }}
+        onConfirmSnooze={() => undefined}
       />
 
       {/* Last so it covers the header and the floating nav */}

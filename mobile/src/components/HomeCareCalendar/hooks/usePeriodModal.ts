@@ -25,6 +25,8 @@ export function usePeriodModal({
   const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
   const [periodStart, setPeriodStart] = useState(today);
   const [periodEnd, setPeriodEnd] = useState('');
+  const [periodFlow, setPeriodFlow] = useState('');
+  const [periodSymptoms, setPeriodSymptoms] = useState<string[]>([]);
   const [periodNotes, setPeriodNotes] = useState('');
   const [modalError, setModalError] = useState('');
   const [modalFieldErrors, setModalFieldErrors] = useState<Record<string, string>>({});
@@ -35,6 +37,8 @@ export function usePeriodModal({
     setEditingCycleId(null);
     setPeriodStart(initialStart || selectedDate || today);
     setPeriodEnd('');
+    setPeriodFlow('');
+    setPeriodSymptoms([]);
     setPeriodNotes('');
     setModalError('');
     setModalFieldErrors({});
@@ -45,6 +49,8 @@ export function usePeriodModal({
     setEditingCycleId(cycle.id);
     setPeriodStart(cycle.startDate || today);
     setPeriodEnd(cycle.endDate || '');
+    setPeriodFlow(cycle.flowIntensity || '');
+    setPeriodSymptoms(Array.isArray(cycle.symptoms) ? cycle.symptoms : []);
     setPeriodNotes(cycle.notes || '');
     setModalError('');
     setModalFieldErrors({});
@@ -72,6 +78,8 @@ export function usePeriodModal({
             startDate: periodStart,
             endDate: periodEnd || null,
             isIrregular: irregular,
+            flowIntensity: periodFlow,
+            symptoms: periodSymptoms,
             notes: periodNotes,
           },
         });
@@ -84,6 +92,8 @@ export function usePeriodModal({
             endDate: periodEnd || null,
             cycleLength: fertility?.profile?.avgCycleLength || 28,
             isIrregular: irregular,
+            flowIntensity: periodFlow,
+            symptoms: periodSymptoms,
             notes: periodNotes,
           },
         });
@@ -116,6 +126,10 @@ export function usePeriodModal({
     setPeriodStart,
     periodEnd,
     setPeriodEnd,
+    periodFlow,
+    setPeriodFlow,
+    periodSymptoms,
+    setPeriodSymptoms,
     periodNotes,
     setPeriodNotes,
     modalError,

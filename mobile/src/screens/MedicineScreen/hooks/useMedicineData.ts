@@ -7,6 +7,7 @@ let sessionMedCache: {
   medicines: { active: any[]; paused: any[]; completedOrDiscontinued: any[] };
   history: any[];
   familyData: any;
+  childrenList: any[];
 } | null = null;
 
 export function useMedicineData() {
@@ -22,29 +23,34 @@ export function useMedicineData() {
   const [history, setHistory] = useState<any[]>(sessionMedCache?.history ?? []);
   const [historyTotal, setHistoryTotal] = useState<number>(sessionMedCache?.history?.length ?? 0);
   const [familyData, setFamilyData] = useState<any>(
-    sessionMedCache?.familyData ?? { caregivers: [], monitoringPatients: [], alerts: [] }
+    sessionMedCache?.familyData ?? { caregivers: [], monitoringPatients: [], alerts: [], careProfiles: [] }
   );
+  const [childrenList, setChildrenList] = useState<any[]>(sessionMedCache?.childrenList ?? []);
 
   const loadAll = useCallback(async () => {
     try {
-      const [tRes, mRes, hRes, fRes] = await Promise.all([
+      const [tRes, mRes, hRes, fRes, cRes] = await Promise.all([
         apiRequest<{ doses: any[] }>('/medicines/doses/today'),
         apiRequest<{ active: any[]; paused: any[]; completedOrDiscontinued: any[] }>('/medicines'),
         apiRequest<{ history: any[]; total?: number }>('/medicines/history'),
         apiRequest('/family'),
+        apiRequest<{ children: any[] }>('/children').catch(() => ({ children: [] })),
       ]);
       const nextToday = tRes.doses || [];
       const nextHistory = hRes.history || [];
+      const nextChildren = cRes.children || [];
       setTodayDoses(nextToday);
       setMedicines(mRes);
       setHistory(nextHistory);
       setHistoryTotal(typeof hRes.total === 'number' ? hRes.total : nextHistory.length);
       setFamilyData(fRes);
+      setChildrenList(nextChildren);
       sessionMedCache = {
         todayDoses: nextToday,
         medicines: mRes,
         history: nextHistory,
         familyData: fRes,
+        childrenList: nextChildren,
       };
     } catch {
       // ignore
@@ -62,5 +68,5 @@ export function useMedicineData() {
     void loadAll();
   });
 
-  return { loading, todayDoses, medicines, history, historyTotal, familyData, loadAll };
+  return { loading, todayDoses, medicines, history, historyTotal, familyData, childrenList, loadAll };
 }

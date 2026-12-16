@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     alignSelf: 'center',
     width: '92%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: RADII.lg,
     ...SHADOWS.dialog,
   },

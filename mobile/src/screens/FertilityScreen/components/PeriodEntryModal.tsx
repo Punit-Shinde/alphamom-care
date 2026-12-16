@@ -1,14 +1,13 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import {
-  CollapsibleSection,
   DialogHeader,
   FormModal,
   InfoNotice,
-  LabeledInput,
   PrimaryButton,
 } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
+import { PeriodMarkingsFields } from '../../../components/PeriodMarkingsFields';
 import { t, type Language } from '../../../i18n/translations';
 import { styles } from '../styles';
 
@@ -22,6 +21,10 @@ export function PeriodEntryModal({
   setPeriodStart,
   periodEnd,
   setPeriodEnd,
+  periodFlow,
+  setPeriodFlow,
+  periodSymptoms,
+  setPeriodSymptoms,
   periodNotes,
   setPeriodNotes,
   modalError,
@@ -38,6 +41,10 @@ export function PeriodEntryModal({
   setPeriodStart: (val: string) => void;
   periodEnd: string;
   setPeriodEnd: (val: string) => void;
+  periodFlow: string;
+  setPeriodFlow: (val: string) => void;
+  periodSymptoms: string[];
+  setPeriodSymptoms: (val: string[]) => void;
   periodNotes: string;
   setPeriodNotes: (val: string) => void;
   modalError: string;
@@ -106,18 +113,15 @@ export function PeriodEntryModal({
         }}
         optional
       />
-      <CollapsibleSection
-        title={t(lang, 'advCycleDetails')}
-        subtitle={t(lang, 'advCycleDetailsSub')}
-        badgeText={periodNotes.trim() ? `1 ${t(lang, 'filledSuffix')}` : undefined}
-      >
-        <LabeledInput
-          label={t(lang, 'notes')}
-          value={periodNotes}
-          onChangeText={setPeriodNotes}
-          multiline
-        />
-      </CollapsibleSection>
+      <PeriodMarkingsFields
+        lang={lang}
+        flowIntensity={periodFlow}
+        setFlowIntensity={setPeriodFlow}
+        symptoms={periodSymptoms}
+        setSymptoms={setPeriodSymptoms}
+        notes={periodNotes}
+        setNotes={setPeriodNotes}
+      />
     </FormModal>
   );
 }

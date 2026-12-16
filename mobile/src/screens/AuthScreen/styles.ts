@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     right: 16,
     width: 210,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: RADII.md,
     padding: 10,
     borderWidth: 1,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, InfoNotice, SubPageHeader } from '../../../components/CommonUI';
+import { formatPeriodMarkingsLine } from '../../../components/PeriodMarkingsFields';
 import { t, type Language } from '../../../i18n/translations';
 import { styles } from '../styles';
 
@@ -49,6 +50,9 @@ export function PeriodHistorySubPage({
                 <Text style={styles.calEditText}>
                   {formatDate(vc.startDate)} → {vc.endDate ? formatDate(vc.endDate) : t(lang, 'endDateNotSet')}
                 </Text>
+                {formatPeriodMarkingsLine(lang, vc) ? (
+                  <Text style={styles.muted}>{formatPeriodMarkingsLine(lang, vc)}</Text>
+                ) : null}
                 {vc.notes ? <Text style={styles.muted}>{vc.notes}</Text> : null}
               </View>
               <TouchableOpacity onPress={() => onEditPeriod(vc)} style={styles.smallBtn}>

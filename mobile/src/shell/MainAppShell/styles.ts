@@ -6,7 +6,7 @@ export const styles = StyleSheet.create({
   topHeader: {
     paddingHorizontal: 16,
     paddingBottom: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     flexDirection: 'row',
@@ -72,7 +72,7 @@ export const styles = StyleSheet.create({
   badgeDotText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
   bottomDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bottomNav: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     marginHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 30,
@@ -94,24 +94,36 @@ export const styles = StyleSheet.create({
   navBtn: {
     flexGrow: 1,
     flexShrink: 0,
-    minWidth: 56,
-    height: 48,
+    minWidth: 66,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    gap: 3,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
   },
-  // Fixed size that never shrinks, so the active background is always a full circle
+  // Pill highlight behind the active icon; paired with the tab label below
   navIconWrap: {
-    width: 44,
-    height: 44,
-    minHeight: 44,
+    width: 48,
+    height: 30,
+    minHeight: 30,
     flexShrink: 0,
-    borderRadius: 999,
+    borderRadius: 15,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   navIconActive: { backgroundColor: COLORS.softAqua },
+  navText: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 11,
+    lineHeight: 14,
+    color: COLORS.inkMuted,
+    textAlign: 'center',
+  },
+  navTextActive: {
+    color: COLORS.deepTeal,
+    fontFamily: FONT_FAMILY.bold,
+  },
   drawerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(30,52,59,0.45)',
@@ -120,7 +132,7 @@ export const styles = StyleSheet.create({
   drawerSheet: {
     flex: 1,
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     paddingHorizontal: 16,
   },
   drawerHeader: {
@@ -200,5 +212,5 @@ export const styles = StyleSheet.create({
   },
   liveBannerTitle: { fontSize: 13, fontWeight: '800', color: '#2B6E70' },
   liveBannerBody: { fontSize: 12, color: '#1E343B', marginTop: 2 },
-  liveClose: { backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  liveClose: { backgroundColor: '#F0F8FF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });

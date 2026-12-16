@@ -32,6 +32,7 @@ export function useCalendarIndexes({
   const periodHistory: any[] = useMemo(() => fertility?.periodHistory || [], [fertility]);
 
   const cycleOverlay = useMemo(() => {
+    const hasActivePregnancy = Boolean(fertility?.hasActivePregnancy);
     const est = fertility?.estimates;
     const avgLen = Math.min(
       45,
@@ -48,30 +49,32 @@ export function useCalendarIndexes({
     const windows: Array<{ ovulationDate: string; fertileStart: string; fertileEnd: string }> = [];
     const predictedPeriods: string[] = [];
 
-    for (let i = 0; i < chronological.length; i++) {
-      const curStart = chronological[i].startDate;
-      const nextStart = chronological[i + 1]?.startDate || addDays(curStart, avgLen);
-      const ovDate = addDays(nextStart, -14);
-      windows.push({
-        ovulationDate: ovDate,
-        fertileStart: addDays(ovDate, fertOffsetStart),
-        fertileEnd: addDays(ovDate, fertOffsetEnd),
-      });
-    }
-
-    if (chronological.length > 0) {
-      let anchorStart = chronological[chronological.length - 1].startDate;
-      for (let p = 0; p < 3; p++) {
-        const nextPeriod = addDays(anchorStart, avgLen);
-        predictedPeriods.push(nextPeriod);
-        const upcomingNext = addDays(nextPeriod, avgLen);
-        const ovDate = addDays(upcomingNext, -14);
+    if (!hasActivePregnancy) {
+      for (let i = 0; i < chronological.length; i++) {
+        const curStart = chronological[i].startDate;
+        const nextStart = chronological[i + 1]?.startDate || addDays(curStart, avgLen);
+        const ovDate = addDays(nextStart, -14);
         windows.push({
           ovulationDate: ovDate,
           fertileStart: addDays(ovDate, fertOffsetStart),
           fertileEnd: addDays(ovDate, fertOffsetEnd),
         });
-        anchorStart = nextPeriod;
+      }
+
+      if (chronological.length > 0) {
+        let anchorStart = chronological[chronological.length - 1].startDate;
+        for (let p = 0; p < 3; p++) {
+          const nextPeriod = addDays(anchorStart, avgLen);
+          predictedPeriods.push(nextPeriod);
+          const upcomingNext = addDays(nextPeriod, avgLen);
+          const ovDate = addDays(upcomingNext, -14);
+          windows.push({
+            ovulationDate: ovDate,
+            fertileStart: addDays(ovDate, fertOffsetStart),
+            fertileEnd: addDays(ovDate, fertOffsetEnd),
+          });
+          anchorStart = nextPeriod;
+        }
       }
     }
 
@@ -83,7 +86,7 @@ export function useCalendarIndexes({
       });
 
     const isPredictedPeriod = (ds: string) =>
-      Boolean(est?.expectedNextPeriodDate === ds || predictedPeriods.includes(ds));
+      !hasActivePregnancy && Boolean(est?.expectedNextPeriodDate === ds || predictedPeriods.includes(ds));
 
     const isPeriodDay = (ds: string) => Boolean(isPredictedPeriod(ds) || findLoggedCycleForDay(ds));
     const isOvulationDay = (ds: string) => windows.some((w) => w.ovulationDate === ds);

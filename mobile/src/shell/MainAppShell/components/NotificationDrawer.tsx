@@ -41,7 +41,7 @@ export function NotificationDrawer({
   setConfirmMarkAll: (open: boolean) => void;
   setPharmacyOpen: (open: boolean) => void;
 }) {
-  const { formatDate, formatTime, formatDateTime } = useDateTimePrefs();
+  const { formatDate, formatTimeWithSlot, formatDateTime } = useDateTimePrefs();
   return (
     <Modal
       visible={drawerOpen}
@@ -86,7 +86,7 @@ export function NotificationDrawer({
                 const isUnread = n.status !== 'read';
                 const rawCat = String(n.category || 'alert').toUpperCase();
                 const catLabel = translateCategoryLabel(lang, n.category);
-                const locN = formatLocalizedNotification(n, lang, formatDate, formatTime);
+                const locN = formatLocalizedNotification(n, lang, formatDate, (tm) => formatTimeWithSlot(tm, lang));
                 return (
                   <TouchableOpacity
                     key={n.id}

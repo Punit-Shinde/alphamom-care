@@ -43,11 +43,17 @@ export function AppointmentFormModal({
   const [purpose, setPurpose] = useState('');
   const [notes, setNotes] = useState('');
   const [reminderOffsets, setReminderOffsets] = useState<number[]>([5, 4, 3, 0]);
+  const [savedDoctors, setSavedDoctors] = useState<any[]>([]);
+  const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!visible) return;
+    apiRequest<{ doctors: any[] }>('/doctors')
+      .then((res) => setSavedDoctors(res.doctors || []))
+      .catch(() => {});
+    setSelectedDoctorId('');
     if (editingItem) {
       setAppointmentType(editingItem.appointmentType);
       setDoctorName(editingItem.doctorName);
@@ -137,6 +143,29 @@ export function AppointmentFormModal({
         options={APPOINTMENT_TYPES.map((tp) => ({ value: tp, label: translateAppointmentType(lang, tp) }))}
         onChange={setAppointmentType}
       />
+
+      {savedDoctors.length > 0 ? (
+        <SelectDropdown
+          label={t(lang, 'doctorContactsTitle')}
+          value={selectedDoctorId}
+          options={[
+            { value: '', label: t(lang, 'optional') },
+            ...savedDoctors.map((d) => ({
+              value: d.id,
+              label: `Dr. ${d.doctorName}${d.clinicOrHospital ? ` (${d.clinicOrHospital})` : ''}`,
+            })),
+          ]}
+          onChange={(id) => {
+            setSelectedDoctorId(id);
+            const doc = savedDoctors.find((d) => d.id === id);
+            if (doc) {
+              setDoctorName(doc.doctorName);
+              if (doc.clinicOrHospital) setClinicOrHospital(doc.clinicOrHospital);
+              setFieldErrors((p) => ({ ...p, doctorName: '' }));
+            }
+          }}
+        />
+      ) : null}
 
       <LabeledInput
         label={`${t(lang, 'doctorName')} *`}

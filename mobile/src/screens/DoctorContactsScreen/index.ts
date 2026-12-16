@@ -1,0 +1,1 @@
+export { DoctorContactsScreen } from './DoctorContactsScreen';

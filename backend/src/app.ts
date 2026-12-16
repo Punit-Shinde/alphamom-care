@@ -10,6 +10,7 @@ import { createMedicineRouter } from './routes/medicineRoutes.js';
 import { createChildRouter } from './routes/childRoutes.js';
 import { createAppointmentRouter } from './routes/appointmentRoutes.js';
 import { createDashboardRouter } from './routes/dashboardRoutes.js';
+import { createCareExtrasRouter } from './routes/careExtrasRoutes.js';
 
 export function createApp(db: DatabaseSync) {
   const app = express();
@@ -49,6 +50,7 @@ export function createApp(db: DatabaseSync) {
   app.use('/api', createChildRouter(db));
   app.use('/api', createAppointmentRouter(db));
   app.use('/api', createDashboardRouter(db));
+  app.use('/api', createCareExtrasRouter(db));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Endpoint not found' });

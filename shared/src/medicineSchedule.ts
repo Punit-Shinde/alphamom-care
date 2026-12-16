@@ -39,6 +39,23 @@ export const ALLOWED_FOOD_INSTRUCTIONS = [
 
 export type FoodInstruction = (typeof ALLOWED_FOOD_INSTRUCTIONS)[number];
 
+/** Simple, everyday routes of administration (avoiding clinical or awkward wording). */
+export const ALLOWED_ROUTES_OF_ADMINISTRATION = [
+  'by_mouth',
+  'dissolve',
+  'injection',
+  'skin_apply',
+  'eye_ear_nose_drops',
+  'inhaler_spray',
+  'internal_insert',
+  'other',
+] as const;
+
+export type RouteOfAdministration = (typeof ALLOWED_ROUTES_OF_ADMINISTRATION)[number];
+
+/** Minutes after a scheduled dose time when an unconfirmed pending dose is automatically marked missed. */
+export const MISSED_DOSE_OVERDUE_MINUTES = 120;
+
 export interface FrequencyConfig {
   weekdays?: number[]; // 0 (Sun) - 6 (Sat)
   intervalDays?: number;

@@ -1,4 +1,5 @@
-import { StyleSheet, View, type TextInputProps } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 import { HelperText, TextInput as PaperTextInput } from 'react-native-paper';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 
@@ -6,25 +7,41 @@ export function LabeledInput({
   label,
   error,
   style,
+  contentStyle,
+  rightAccessory,
+  rightAccessoryPadding = 112,
   ...props
-}: TextInputProps & { label: string; error?: string }) {
+}: TextInputProps & {
+  label: string;
+  error?: string;
+  contentStyle?: StyleProp<TextStyle>;
+  rightAccessory?: ReactNode;
+  rightAccessoryPadding?: number;
+}) {
   return (
     <View style={{ marginBottom: 12 }}>
-      <PaperTextInput
-        mode="outlined"
-        label={label}
-        error={Boolean(error)}
-        outlineColor={COLORS.aquaBorder}
-        activeOutlineColor={error ? PALETTE.error.dark : COLORS.deepTeal}
-        textColor={COLORS.ink}
-        placeholderTextColor={PALETTE.grey[500]}
-        outlineStyle={[
-          styles.paperOutline,
-          error ? styles.inputErrorOutline : null,
-        ]}
-        style={[styles.paperInput, error ? styles.paperInputError : null, style]}
-        {...(props as any)}
-      />
+      <View style={{ position: 'relative' }}>
+        <PaperTextInput
+          mode="outlined"
+          label={label}
+          error={Boolean(error)}
+          outlineColor={COLORS.aquaBorder}
+          activeOutlineColor={error ? PALETTE.error.dark : COLORS.deepTeal}
+          textColor={COLORS.ink}
+          placeholderTextColor={PALETTE.grey[500]}
+          outlineStyle={[
+            styles.paperOutline,
+            error ? styles.inputErrorOutline : null,
+          ]}
+          contentStyle={[
+            rightAccessory ? { paddingRight: rightAccessoryPadding } : null,
+            contentStyle,
+          ]}
+          style={[styles.paperInput, error ? styles.paperInputError : null, style]}
+          {...(props as any)}
+        />
+        {rightAccessory ? <View style={styles.rightAccessoryWrap}>{rightAccessory}</View> : null}
+      </View>
       {error ? (
         <HelperText type="error" visible padding="none" style={styles.inputErrorText}>
           {error}
@@ -55,5 +72,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: PALETTE.error.dark,
     marginTop: 4,
+  },
+  rightAccessoryWrap: {
+    position: 'absolute',
+    right: 8,
+    top: 6,
+    height: 50,
+    justifyContent: 'center',
   },
 });

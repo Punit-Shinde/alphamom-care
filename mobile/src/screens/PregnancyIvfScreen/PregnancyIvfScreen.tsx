@@ -65,7 +65,7 @@ export function PregnancyIvfScreen({
   }, [subPage]);
 
   const [msg, setMsg] = useState('');
-  const { ivfCycles, iuiCycles, pregData, loading, medicines, loadAll } = usePregnancyData();
+  const { ivfCycles, iuiCycles, pregData, globalHealthRecords, loading, medicines, loadAll } = usePregnancyData();
   const ivf = useIvfForm({ ivfCycles, loadAll, setMsg });
   const iui = useIuiForm({ iuiCycles, loadAll, setMsg });
   const logs = usePregnancyLogs({ pregData, loadAll, setMsg });
@@ -123,7 +123,15 @@ export function PregnancyIvfScreen({
     }
 
     if (subPage === 'motherHealth') {
-      return <MotherHealthPage lang={lang} pregData={pregData} logs={logs} setSubPage={setSubPage} />;
+      return (
+        <MotherHealthPage
+          lang={lang}
+          pregData={pregData}
+          globalHealthRecords={globalHealthRecords}
+          logs={logs}
+          setSubPage={setSubPage}
+        />
+      );
     }
 
     // subPage === 'scans'
@@ -236,6 +244,7 @@ export function PregnancyIvfScreen({
         <PregnancyTrackerSection
           lang={lang}
           pregData={pregData}
+          globalHealthRecords={globalHealthRecords}
           medicines={medicines}
           logs={logs}
           setSelectedWeekInfo={setSelectedWeekInfo}

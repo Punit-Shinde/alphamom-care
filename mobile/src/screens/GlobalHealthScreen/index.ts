@@ -1,0 +1,1 @@
+export { GlobalHealthScreen } from './GlobalHealthScreen';

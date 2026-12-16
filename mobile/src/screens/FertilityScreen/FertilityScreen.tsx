@@ -57,6 +57,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
   const [draftCycles, setDraftCycles] = useState<DraftCycle[]>([
     { startDate: getTodayIstDate(), endDate: '' },
   ]);
+  const [preferredCycleLen, setPreferredCycleLen] = useState<number>(28);
   const [savingSetup, setSavingSetup] = useState(false);
 
   // Add / Edit Period Modal (when calendar is unlocked)
@@ -64,6 +65,8 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
   const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
   const [periodStart, setPeriodStart] = useState(getTodayIstDate());
   const [periodEnd, setPeriodEnd] = useState('');
+  const [periodFlow, setPeriodFlow] = useState('');
+  const [periodSymptoms, setPeriodSymptoms] = useState<string[]>([]);
   const [periodNotes, setPeriodNotes] = useState('');
   const [modalError, setModalError] = useState('');
   const [modalFieldErrors, setModalFieldErrors] = useState<Record<string, string>>({});
@@ -121,7 +124,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     try {
       const chronological = [...filled].sort((a, b) => a.startDate.localeCompare(b.startDate));
 
-      let computedAvg = 28;
+      let computedAvg = preferredCycleLen || 28;
       if (chronological.length >= 2) {
         const gaps: number[] = [];
         for (let i = 1; i < chronological.length; i++) {
@@ -167,14 +170,14 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     }
   };
 
-  const saveCycleSettings = async () => {
+  const saveCycleSettings = async (overrideCycleLen?: number) => {
     setMsg('');
     const latestLmp = fertility?.profile?.lmpDate || periodHistory[0]?.startDate || null;
     await apiRequest('/fertility/profile', {
       method: 'PUT',
       body: {
         lmpDate: latestLmp,
-        avgCycleLength: fertility?.profile?.avgCycleLength || 28,
+        avgCycleLength: overrideCycleLen ?? fertility?.profile?.avgCycleLength ?? preferredCycleLen ?? 28,
         irregularCycles: irregular,
       },
     });
@@ -187,6 +190,8 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     setEditingCycleId(null);
     setPeriodStart(initialStart || getTodayIstDate());
     setPeriodEnd('');
+    setPeriodFlow('');
+    setPeriodSymptoms([]);
     setPeriodNotes('');
     setModalError('');
     setModalFieldErrors({});
@@ -197,6 +202,8 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     setEditingCycleId(cycle.id);
     setPeriodStart(cycle.startDate || getTodayIstDate());
     setPeriodEnd(cycle.endDate || '');
+    setPeriodFlow(cycle.flowIntensity || '');
+    setPeriodSymptoms(Array.isArray(cycle.symptoms) ? cycle.symptoms : []);
     setPeriodNotes(cycle.notes || '');
     setModalError('');
     setModalFieldErrors({});
@@ -225,6 +232,8 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
             startDate: periodStart,
             endDate: periodEnd || null,
             isIrregular: irregular,
+            flowIntensity: periodFlow,
+            symptoms: periodSymptoms,
             notes: periodNotes,
           },
         });
@@ -235,8 +244,10 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
           body: {
             startDate: periodStart,
             endDate: periodEnd || null,
-            cycleLength: fertility?.profile?.avgCycleLength || 28,
+            cycleLength: fertility?.profile?.avgCycleLength || preferredCycleLen || 28,
             isIrregular: irregular,
+            flowIntensity: periodFlow,
+            symptoms: periodSymptoms,
             notes: periodNotes,
           },
         });
@@ -315,6 +326,8 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
           setDraftErrors={setDraftErrors}
           irregular={irregular}
           setIrregular={setIrregular}
+          preferredCycleLen={preferredCycleLen}
+          setPreferredCycleLen={setPreferredCycleLen}
           savingSetup={savingSetup}
           updateDraftCycle={updateDraftCycle}
           addDraftCycleRow={addDraftCycleRow}
@@ -351,7 +364,9 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
             saveCycleSettings={saveCycleSettings}
           />
 
-          {fertility?.estimates ? (
+          {fertility?.hasActivePregnancy ? (
+            <InfoNotice text={t(lang, 'pregCyclePausedNotice')} tone="info" />
+          ) : fertility?.estimates ? (
             <FertilityWindowCard lang={lang} estimates={fertility.estimates} formatDate={formatDate} />
           ) : null}
 
@@ -379,6 +394,10 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
         setPeriodStart={setPeriodStart}
         periodEnd={periodEnd}
         setPeriodEnd={setPeriodEnd}
+        periodFlow={periodFlow}
+        setPeriodFlow={setPeriodFlow}
+        periodSymptoms={periodSymptoms}
+        setPeriodSymptoms={setPeriodSymptoms}
         periodNotes={periodNotes}
         setPeriodNotes={setPeriodNotes}
         modalError={modalError}

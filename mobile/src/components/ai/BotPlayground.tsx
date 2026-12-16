@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   },
   bubble: {
     maxWidth: '80%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
     bottom: -7,
     width: 12,
     height: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRightWidth: 1,
     borderBottomWidth: 1,
     borderColor: PALETTE.grey[200],
@@ -471,7 +471,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderWidth: 1.5,
     borderColor: COLORS.aquaBorder,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: RADII.md,
   },
   tileActive: {

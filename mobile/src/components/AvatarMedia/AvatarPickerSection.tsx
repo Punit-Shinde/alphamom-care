@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     borderRadius: RADII.md,
     borderWidth: 1.5,
     borderColor: PALETTE.grey[200],
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     alignItems: 'center',
     position: 'relative',
   },

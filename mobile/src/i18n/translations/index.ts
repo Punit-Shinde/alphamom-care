@@ -64,6 +64,14 @@ export function translateAppointmentType(lang: Language, apptType?: string | nul
   return raw;
 }
 
+export function translateRouteOfAdmin(lang: Language, route?: string | null): string {
+  const r = String(route || '').trim();
+  if (!r) return '';
+  const key = `route_${r}` as keyof typeof en;
+  if (en[key]) return t(lang, key);
+  return r;
+}
+
 export function translateCategoryLabel(lang: Language, category?: string | null): string {
   const c = String(category || '').toLowerCase();
   if (c === 'medicine') return t(lang, 'catMedicine');

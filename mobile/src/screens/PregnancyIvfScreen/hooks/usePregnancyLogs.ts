@@ -20,12 +20,17 @@ export function usePregnancyLogs({
   const [logModalOpen, setLogModalOpen] = useState(false);
 
   // Pregnancy state
+  const [pregStartMode, setPregStartMode] = useState<'lmp' | 'week' | 'edd'>('lmp');
   const [pregLmp, setPregLmp] = useState(getTodayIstDate());
   const [pregStart, setPregStart] = useState(getTodayIstDate());
+  const [pregWeek, setPregWeek] = useState('12');
+  const [pregDay, setPregDay] = useState('0');
+  const [pregEdd, setPregEdd] = useState('');
   const [logDate, setLogDate] = useState(getTodayIstDate());
   const [motherWeight, setMotherWeight] = useState('');
   const [motherBp, setMotherBp] = useState('');
   const [motherSugar, setMotherSugar] = useState('');
+  const [motherHealthNotes, setMotherHealthNotes] = useState('');
   const [scanType, setScanType] = useState('');
   const [scanFindings, setScanFindings] = useState('');
   const [milestoneTitle, setMilestoneTitle] = useState('');
@@ -33,9 +38,18 @@ export function usePregnancyLogs({
 
   const activatePregnancyMode = async () => {
     setMsg('');
+    const body: Record<string, any> = { pregnancyStartDate: pregStart };
+    if (pregStartMode === 'week') {
+      body.currentWeek = Math.min(42, Math.max(1, Number(pregWeek) || 1));
+      body.currentDay = Math.min(6, Math.max(0, Number(pregDay) || 0));
+    } else if (pregStartMode === 'edd' && pregEdd) {
+      body.eddDate = pregEdd;
+    } else {
+      body.lmpDate = pregLmp;
+    }
     await apiRequest('/pregnancy', {
       method: 'POST',
-      body: { lmpDate: pregLmp, pregnancyStartDate: pregStart },
+      body,
     });
     setMsg('Pregnancy Mode activated!');
     setActivateModalOpen(false);
@@ -44,23 +58,21 @@ export function usePregnancyLogs({
 
   const addMotherHealthLog = async () => {
     const active = pregData?.activePregnancy;
-    if (!active) return;
-    const nextHealth = [
-      ...(active.motherHealthRecords || []),
-      {
+    await apiRequest('/health-records', {
+      method: 'POST',
+      body: {
         date: logDate || getTodayIstDate(),
         weightKg: motherWeight,
         bloodPressure: motherBp,
         bloodSugar: motherSugar,
+        notes: motherHealthNotes,
+        pregnancyId: active?.id ?? null,
       },
-    ];
-    await apiRequest(`/pregnancy/${active.id}`, {
-      method: 'PUT',
-      body: { motherHealthRecords: nextHealth },
     });
     setMotherWeight('');
     setMotherBp('');
     setMotherSugar('');
+    setMotherHealthNotes('');
     setLogModalOpen(false);
     await loadAll();
   };
@@ -103,12 +115,17 @@ export function usePregnancyLogs({
     pregLogTab, setPregLogTab,
     activateModalOpen, setActivateModalOpen,
     logModalOpen, setLogModalOpen,
+    pregStartMode, setPregStartMode,
     pregLmp, setPregLmp,
     pregStart, setPregStart,
+    pregWeek, setPregWeek,
+    pregDay, setPregDay,
+    pregEdd, setPregEdd,
     logDate, setLogDate,
     motherWeight, setMotherWeight,
     motherBp, setMotherBp,
     motherSugar, setMotherSugar,
+    motherHealthNotes, setMotherHealthNotes,
     scanType, setScanType,
     scanFindings, setScanFindings,
     milestoneTitle, setMilestoneTitle,

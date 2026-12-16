@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { PillBadge } from '../../../components/CommonUI';
-import { t, translateFoodInstruction, type Language } from '../../../i18n/translations';
+import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../i18n/translations';
 import { COLORS, PALETTE } from '../../../theme';
 import { FREQUENCY_OPTIONS, MEDICINE_FORMS } from '../utils';
 import { styles } from '../styles';
@@ -37,11 +37,17 @@ export function MedicineCard({
         {(MEDICINE_FORMS as readonly string[]).includes(m.displayForm)
           ? t(lang, `medForm_${m.displayForm}` as any)
           : m.displayForm}{' '}
+        {m.routeOfAdministration ? `• ${translateRouteOfAdmin(lang, m.routeOfAdministration)} ` : ''}
         •{' '}
         {FREQUENCY_OPTIONS.some((fr) => fr.key === m.frequencyType)
           ? t(lang, `freq_${m.frequencyType}` as any)
           : m.frequencyType.replace(/_/g, ' ')}
       </Text>
+      {m.forMemberName ? (
+        <Text style={styles.meta}>
+          {t(lang, 'medForWhomLabel')} {m.forMemberName}
+        </Text>
+      ) : null}
       <Text style={styles.meta}>
         {formatDate(m.startDate)} → {formatDate(m.endDate)} • {t(lang, 'reminderTimes')}:{' '}
         {(m.reminderTimes || []).map((rt: string) => formatTimeWithTag(rt)).join(', ')}

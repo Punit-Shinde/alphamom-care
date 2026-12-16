@@ -6,9 +6,24 @@ import {
 import { getCachedNotificationPrefs } from '../preferences/notificationPrefs';
 import { addDays, diffDays, getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
 import { makeId } from './ids';
-import { buildIuiTimeline, buildIvfTimeline, calculateFertilityEstimates, calculatePregnancyProgress } from '@shared/pregnancyEngine';
+import {
+  buildIuiTimeline,
+  buildIvfTimeline,
+  calculateFertilityEstimates,
+  calculateLmpFromEdd,
+  calculateLmpFromWeekDay,
+  calculatePregnancyProgress,
+  computeEffectiveCycleLength,
+} from '@shared/pregnancyEngine';
 import { classifyVaccineStatus, computeDueDateFromDob, DEVELOPMENTAL_MILESTONES_INFO, GOVERNMENT_SCHEDULE_METADATA, MOHFW_MAHARASHTRA_NIS_SCHEDULE, WHO_GROWTH_REFERENCE } from '@shared/vaccinationData';
-import { formatFoodInstructionLabel, generateScheduledOccurrences, MISSED_DOSE_SAFETY_MESSAGE, type FoodInstruction, type FrequencyType } from '@shared/medicineSchedule';
+import {
+  formatFoodInstructionLabel,
+  generateScheduledOccurrences,
+  MISSED_DOSE_OVERDUE_MINUTES,
+  MISSED_DOSE_SAFETY_MESSAGE,
+  type FoodInstruction,
+  type FrequencyType,
+} from '@shared/medicineSchedule';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '@shared/disclaimer';
 import { loadDb, saveDb, type OfflineUserData } from './storage';
 
@@ -42,6 +57,10 @@ function createEmptyUserData(user: any): OfflineUserData {
     growthRecords: [],
     appointments: [],
     notifications: [],
+    motherHealthRecords: [],
+    careNotes: [],
+    doctorContacts: [],
+    familyCareProfiles: [],
   };
 }
 
@@ -294,9 +313,21 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
         }
       }
     }
+    const [nhNow, nmNow] = nowTime.split(':').map(Number);
+    const [dh, dm] = String(dose.scheduledTime || '00:00').split(':').map(Number);
+    const sameDayOverdue =
+      dose.scheduledDate === nowDate &&
+      dose.status === 'pending' &&
+      nhNow * 60 + nmNow - (dh * 60 + dm) >= MISSED_DOSE_OVERDUE_MINUTES;
+    const snoozeExpiredToday =
+      dose.scheduledDate === nowDate &&
+      dose.status === 'snoozed' &&
+      Boolean(dose.snoozeUntil && dose.snoozeUntil <= snoozeGraceIso);
     if (
-      dose.scheduledDate < nowDate &&
-      (dose.status === 'pending' || (dose.status === 'snoozed' && (!dose.snoozeUntil || dose.snoozeUntil <= snoozeGraceIso)))
+      sameDayOverdue ||
+      snoozeExpiredToday ||
+      (dose.scheduledDate < nowDate &&
+        (dose.status === 'pending' || (dose.status === 'snoozed' && (!dose.snoozeUntil || dose.snoozeUntil <= snoozeGraceIso))))
     ) {
       dose.status = 'missed';
       summary.missedMarked += 1;
@@ -388,6 +419,7 @@ function formatDose(dose: any, med: any) {
     brandName: med.brandName || '',
     strength: med.strength || '',
     form: med.displayForm,
+    routeOfAdministration: med.routeOfAdministration || '',
     quantity: `${med.quantityValue} ${med.quantityUnit}`,
     foodInstruction: med.foodInstruction,
     foodInstructionLabel: med.foodInstructionLabel,
@@ -399,6 +431,10 @@ function formatDose(dose: any, med: any) {
     snoozeUntil: dose.snoozeUntil,
     notes: dose.notes || '',
     medicineStatus: med.status,
+    journeyContext: med.journeyContext || 'general',
+    forMemberType: med.forMemberType || 'self',
+    forMemberId: med.forMemberId || '',
+    forMemberName: med.forMemberName || '',
   };
 }
 
@@ -592,6 +628,10 @@ async function executeOfflineRequest<T = any>(
       ),
       vaccineRecords: mergeById(ud.vaccineRecords, body.vaccineRecords),
       growthRecords: mergeById(ud.growthRecords, body.growthRecords),
+      motherHealthRecords: mergeById((ud.motherHealthRecords ??= []), body.motherHealthRecords),
+      careNotes: mergeById((ud.careNotes ??= []), body.careNotes),
+      doctorContacts: mergeById((ud.doctorContacts ??= []), body.doctorContacts),
+      familyCareProfiles: mergeById((ud.familyCareProfiles ??= []), body.familyCareProfiles),
     };
     // Restored medicines need their future doses generated, or they never remind
     for (const m of restoredMedicines) {
@@ -632,6 +672,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
 
   // Fertility
   if (pathname === '/fertility' && method === 'GET') {
+    const hasActivePregnancy = ud.pregnancies.some((p) => p.isActive);
     const sortedCycles = [...ud.periodCycles]
       .filter((c) => typeof c?.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
       .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
@@ -640,20 +681,20 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
         ? ud.fertilityProfile.lmpDate
         : null;
     const lmp = profileLmp || sortedCycles[0]?.startDate || null;
-    const avgLen = sortedCycles.length >= 2
-      ? computeAutoCycleLength(sortedCycles)
-      : ud.fertilityProfile?.avgCycleLength || 28;
+    const avgLen = computeEffectiveCycleLength(sortedCycles, ud.fertilityProfile?.avgCycleLength || 28);
     const irreg = Boolean(ud.fertilityProfile?.irregularCycles);
     return {
+      hasActivePregnancy,
       profile: ud.fertilityProfile ? { ...ud.fertilityProfile, avgCycleLength: avgLen } : null,
-      estimates: lmp ? calculateFertilityEstimates(lmp, avgLen, irreg) : null,
+      estimates: lmp && !hasActivePregnancy ? calculateFertilityEstimates(lmp, avgLen, irreg) : null,
       periodHistory: sortedCycles,
     } as T;
   }
   if (pathname === '/fertility/profile' && method === 'PUT') {
-    const autoLen = ud.periodCycles.length >= 2
-      ? computeAutoCycleLength(ud.periodCycles)
-      : Number(body.avgCycleLength || 28);
+    const autoLen =
+      ud.periodCycles.length >= 2
+        ? computeAutoCycleLength(ud.periodCycles)
+        : Number(body.avgCycleLength || 28);
     ud.fertilityProfile = {
       lmpDate: body.lmpDate ?? null,
       avgCycleLength: autoLen,
@@ -676,12 +717,17 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       endDate: body.endDate || null,
       cycleLength: body.cycleLength || null,
       isIrregular: Boolean(body.isIrregular),
+      flowIntensity: body.flowIntensity || '',
+      symptoms: Array.isArray(body.symptoms) ? body.symptoms : [],
       notes: body.notes || '',
       createdAt: now,
     };
     ud.periodCycles.unshift(cycle);
     const sorted = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate));
-    const autoLen = computeAutoCycleLength(sorted);
+    const autoLen = computeEffectiveCycleLength(
+      sorted,
+      Number(body.cycleLength || ud.fertilityProfile?.avgCycleLength || 28)
+    );
     ud.fertilityProfile = {
       lmpDate: sorted[0]?.startDate || cycle.startDate,
       avgCycleLength: autoLen,
@@ -690,7 +736,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       updatedAt: now,
     };
     await saveDb(db);
-    return { id: cycle.id } as T;
+    return { id: cycle.id, avgCycleLength: autoLen } as T;
   }
   if (pathname.startsWith('/fertility/cycles/') && method === 'PUT') {
     const id = pathname.split('/').pop()!;
@@ -700,12 +746,18 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       ...ud.periodCycles[idx],
       startDate: body.startDate ?? ud.periodCycles[idx].startDate,
       endDate: body.endDate !== undefined ? body.endDate || null : ud.periodCycles[idx].endDate,
+      cycleLength: body.cycleLength !== undefined ? body.cycleLength : ud.periodCycles[idx].cycleLength,
       isIrregular: body.isIrregular !== undefined ? Boolean(body.isIrregular) : ud.periodCycles[idx].isIrregular,
+      flowIntensity: body.flowIntensity !== undefined ? body.flowIntensity : (ud.periodCycles[idx].flowIntensity || ''),
+      symptoms: body.symptoms !== undefined ? body.symptoms : (ud.periodCycles[idx].symptoms || []),
       notes: body.notes !== undefined ? body.notes : ud.periodCycles[idx].notes,
       updatedAt: now,
     };
     const latest = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
-    const autoLen = computeAutoCycleLength(ud.periodCycles);
+    const autoLen = computeEffectiveCycleLength(
+      ud.periodCycles,
+      Number(body.cycleLength || ud.fertilityProfile?.avgCycleLength || 28)
+    );
     if (latest && ud.fertilityProfile) {
       ud.fertilityProfile.lmpDate = latest.startDate;
       ud.fertilityProfile.avgCycleLength = autoLen;
@@ -720,7 +772,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     ud.periodCycles = ud.periodCycles.filter((c) => c.id !== id);
     if (ud.periodCycles.length === prevLen) throw new Error('Period record not found');
     const latest = [...ud.periodCycles].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
-    const autoLen = computeAutoCycleLength(ud.periodCycles);
+    const autoLen = computeEffectiveCycleLength(ud.periodCycles, ud.fertilityProfile?.avgCycleLength || 28);
     if (ud.fertilityProfile) {
       ud.fertilityProfile.lmpDate = latest ? latest.startDate : null;
       ud.fertilityProfile.avgCycleLength = autoLen;
@@ -803,13 +855,22 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     return { activePregnancy: list.find((p) => p.isActive) || null, history: list } as T;
   }
   if (pathname === '/pregnancy' && method === 'POST') {
+    const today = getTodayIstDate();
+    const lmpDate =
+      body.lmpDate ||
+      (body.currentWeek !== undefined
+        ? calculateLmpFromWeekDay(Number(body.currentWeek), Number(body.currentDay || 0), today)
+        : body.eddDate
+          ? calculateLmpFromEdd(body.eddDate)
+          : null);
+    if (!lmpDate) throw new Error('Provide LMP date, current week, or Expected Delivery Date.');
     ud.pregnancies.forEach((p) => (p.isActive = false));
     const preg = {
       id: makeId(),
       isActive: true,
-      lmpDate: body.lmpDate,
-      pregnancyStartDate: body.pregnancyStartDate || body.lmpDate,
-      eddDate: body.eddDate || addDays(body.lmpDate, 280),
+      lmpDate,
+      pregnancyStartDate: body.pregnancyStartDate || (body.currentWeek !== undefined || body.eddDate ? today : lmpDate),
+      eddDate: body.eddDate || addDays(lmpDate, 280),
       status: 'active',
       motherHealthRecords: [],
       ultrasoundRecords: [],
@@ -856,6 +917,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       form: body.form,
       customForm: String(body.customForm || '').trim(),
       displayForm: body.form === 'Other' && body.customForm ? body.customForm : body.form,
+      routeOfAdministration: String(body.routeOfAdministration || ''),
       quantityValue: String(body.quantityValue || '1'),
       quantityUnit: String(body.quantityUnit || body.form),
       startDate: body.startDate,
@@ -870,6 +932,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       status: 'active',
       statusReason: '',
       journeyContext: body.journeyContext || 'general',
+      forMemberType: body.forMemberType || 'self',
+      forMemberId: String(body.forMemberId || ''),
+      forMemberName: String(body.forMemberName || ''),
       createdAt: now,
       updatedAt: now,
     };
@@ -908,6 +973,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const dose = ud.medicineDoses.find((d) => d.id === doseId);
     if (!dose) throw new Error('Medicine dose not found');
     const med = ud.medicines.find((m) => m.id === dose.medicineId);
+    const skippedIds: string[] = [];
 
     if (body.action === 'snooze') {
       dose.status = 'snoozed';
@@ -915,14 +981,39 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     } else {
       dose.status = body.action === 'skip' ? 'skipped' : body.action;
       dose.snoozeUntil = null;
+      if (dose.status === 'skipped') skippedIds.push(dose.id);
     }
     if (typeof body.notes === 'string') {
       dose.notes = body.notes;
     }
     dose.actionAt = now;
+
+    if (dose.status === 'skipped' && body.skipScope && body.skipScope !== 'single') {
+      const doseDate = dose.scheduledDate;
+      const doseTime = dose.scheduledTime;
+      const endDate = body.skipScope === 'today' ? doseDate : body.skipUntilDate || doseDate;
+      if (endDate >= doseDate) {
+        for (const extra of ud.medicineDoses) {
+          if (extra.id === dose.id || extra.medicineId !== dose.medicineId) continue;
+          if (!['pending', 'snoozed'].includes(extra.status)) continue;
+          const inRange =
+            (extra.scheduledDate === doseDate && extra.scheduledTime >= doseTime) ||
+            (extra.scheduledDate > doseDate && extra.scheduledDate <= endDate);
+          if (inRange) {
+            extra.status = 'skipped';
+            extra.snoozeUntil = null;
+            extra.actionAt = now;
+            if (typeof body.notes === 'string') extra.notes = body.notes;
+            skippedIds.push(extra.id);
+          }
+        }
+      }
+    }
+
     await saveDb(db);
     return {
       dose: formatDose(dose, med),
+      ...(skippedIds.length > 0 ? { skippedIds } : {}),
       ...(body.action === 'missed' || body.action === 'skip' ? { safetyGuidance: MISSED_DOSE_SAFETY_MESSAGE } : {}),
     } as T;
   }
@@ -977,7 +1068,28 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       caregivers: ud.familyLinks.filter((l) => l.status !== 'revoked'),
       monitoringPatients: [],
       alerts: ud.familyAlerts,
+      careProfiles: ud.familyCareProfiles || [],
     } as T;
+  }
+  if (pathname === '/family/profiles' && method === 'POST') {
+    const list = (ud.familyCareProfiles ??= []);
+    const masked = body.mobile ? maskMobile(normalizeMobile(String(body.mobile))) : '';
+    const profile = {
+      id: makeId(),
+      name: String(body.name || '').trim(),
+      relationship: String(body.relationship || '').trim(),
+      mobileMasked: masked,
+      createdAt: now,
+    };
+    list.unshift(profile);
+    await saveDb(db);
+    return { profile } as T;
+  }
+  if (pathname.startsWith('/family/profiles/') && method === 'DELETE') {
+    const id = pathname.split('/')[3];
+    ud.familyCareProfiles = (ud.familyCareProfiles || []).filter((p) => p.id !== id);
+    await saveDb(db);
+    return { ok: true } as T;
   }
   if (pathname === '/family/invite' && method === 'POST') {
     if (!body.patientPermissionGranted) {
@@ -1341,6 +1453,129 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       childSummary,
       unreadNotificationsCount: ud.notifications.filter((n) => n.status !== 'read').length,
     } as T;
+  }
+
+  // Global Mother Health Records
+  if (pathname === '/health-records' && method === 'GET') {
+    const records = [...(ud.motherHealthRecords || [])].sort((a, b) =>
+      `${b.date || ''}${b.createdAt || ''}`.localeCompare(`${a.date || ''}${a.createdAt || ''}`)
+    );
+    return { records } as T;
+  }
+  if (pathname === '/health-records' && method === 'POST') {
+    const list = (ud.motherHealthRecords ??= []);
+    const record = {
+      id: makeId(),
+      pregnancyId: body.pregnancyId ?? null,
+      date: body.date || getTodayIstDate(),
+      weightKg: String(body.weightKg || '').trim(),
+      bloodPressure: String(body.bloodPressure || '').trim(),
+      bloodSugar: String(body.bloodSugar || '').trim(),
+      notes: String(body.notes || '').trim(),
+      createdAt: now,
+      updatedAt: now,
+    };
+    list.unshift(record);
+    await saveDb(db);
+    return { record } as T;
+  }
+  if (pathname.startsWith('/health-records/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const list = (ud.motherHealthRecords ??= []);
+    const idx = list.findIndex((r) => r.id === id);
+    if (idx === -1) throw new Error('Health record not found');
+    list[idx] = { ...list[idx], ...body, updatedAt: now };
+    await saveDb(db);
+    return { record: list[idx] } as T;
+  }
+  if (pathname.startsWith('/health-records/') && method === 'DELETE') {
+    const id = pathname.split('/')[2];
+    ud.motherHealthRecords = (ud.motherHealthRecords || []).filter((r) => r.id !== id);
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+
+  // Categorized Care Notes
+  if (pathname === '/notes' && method === 'GET') {
+    const cat = query.get('category');
+    const list = (ud.careNotes || [])
+      .filter((n) => !cat || n.category === cat)
+      .sort((a, b) => `${b.date || ''}${b.createdAt || ''}`.localeCompare(`${a.date || ''}${a.createdAt || ''}`));
+    return { notes: list } as T;
+  }
+  if (pathname === '/notes' && method === 'POST') {
+    const list = (ud.careNotes ??= []);
+    const note = {
+      id: makeId(),
+      category: body.category || 'general',
+      date: body.date || getTodayIstDate(),
+      moodTag: String(body.moodTag || '').trim(),
+      appointmentId: body.appointmentId ?? null,
+      title: String(body.title || '').trim(),
+      content: String(body.content || '').trim(),
+      createdAt: now,
+      updatedAt: now,
+    };
+    list.unshift(note);
+    await saveDb(db);
+    return { note } as T;
+  }
+  if (pathname.startsWith('/notes/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const list = (ud.careNotes ??= []);
+    const idx = list.findIndex((n) => n.id === id);
+    if (idx === -1) throw new Error('Note not found');
+    list[idx] = { ...list[idx], ...body, updatedAt: now };
+    await saveDb(db);
+    return { note: list[idx] } as T;
+  }
+  if (pathname.startsWith('/notes/') && method === 'DELETE') {
+    const id = pathname.split('/')[2];
+    ud.careNotes = (ud.careNotes || []).filter((n) => n.id !== id);
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+
+  // Doctor Contacts
+  if (pathname === '/doctors' && method === 'GET') {
+    const doctors = [...(ud.doctorContacts || [])].sort((a, b) =>
+      String(a.doctorName || '').localeCompare(String(b.doctorName || ''))
+    );
+    return { doctors } as T;
+  }
+  if (pathname === '/doctors' && method === 'POST') {
+    const list = (ud.doctorContacts ??= []);
+    const doctor = {
+      id: makeId(),
+      doctorName: String(body.doctorName || '').trim(),
+      specialty: String(body.specialty || '').trim(),
+      clinicOrHospital: String(body.clinicOrHospital || '').trim(),
+      phone: String(body.phone || '').trim(),
+      whatsapp: String(body.whatsapp || '').trim(),
+      email: String(body.email || '').trim(),
+      address: String(body.address || '').trim(),
+      notes: String(body.notes || '').trim(),
+      createdAt: now,
+      updatedAt: now,
+    };
+    list.push(doctor);
+    await saveDb(db);
+    return { doctor } as T;
+  }
+  if (pathname.startsWith('/doctors/') && method === 'PUT') {
+    const id = pathname.split('/')[2];
+    const list = (ud.doctorContacts ??= []);
+    const idx = list.findIndex((d) => d.id === id);
+    if (idx === -1) throw new Error('Doctor contact not found');
+    list[idx] = { ...list[idx], ...body, updatedAt: now };
+    await saveDb(db);
+    return { doctor: list[idx] } as T;
+  }
+  if (pathname.startsWith('/doctors/') && method === 'DELETE') {
+    const id = pathname.split('/')[2];
+    ud.doctorContacts = (ud.doctorContacts || []).filter((d) => d.id !== id);
+    await saveDb(db);
+    return { ok: true } as T;
   }
 
   throw new Error(`Offline route not handled: ${method} ${pathname}`);

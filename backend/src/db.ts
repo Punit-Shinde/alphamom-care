@@ -77,6 +77,8 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       end_date TEXT,
       cycle_length INTEGER,
       is_irregular INTEGER NOT NULL DEFAULT 0,
+      flow_intensity TEXT NOT NULL DEFAULT '',
+      symptoms_json TEXT NOT NULL DEFAULT '[]',
       notes_encrypted TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -154,6 +156,7 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       strength TEXT NOT NULL,
       form TEXT NOT NULL,
       custom_form TEXT NOT NULL DEFAULT '',
+      route_of_administration TEXT NOT NULL DEFAULT '',
       quantity_value TEXT NOT NULL,
       quantity_unit TEXT NOT NULL,
       start_date TEXT NOT NULL,
@@ -167,6 +170,9 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       status TEXT NOT NULL DEFAULT 'active',
       status_reason TEXT NOT NULL DEFAULT '',
       journey_context TEXT NOT NULL DEFAULT 'general',
+      for_member_type TEXT NOT NULL DEFAULT 'self',
+      for_member_id TEXT NOT NULL DEFAULT '',
+      for_member_name TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -310,15 +316,74 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS mother_health_records (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      pregnancy_id TEXT,
+      record_date TEXT NOT NULL,
+      weight_kg TEXT NOT NULL DEFAULT '',
+      blood_pressure TEXT NOT NULL DEFAULT '',
+      blood_sugar TEXT NOT NULL DEFAULT '',
+      notes_encrypted TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS care_notes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL DEFAULT 'general',
+      note_date TEXT NOT NULL,
+      mood_tag TEXT NOT NULL DEFAULT '',
+      appointment_id TEXT,
+      title TEXT NOT NULL DEFAULT '',
+      content_encrypted TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS doctor_contacts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      doctor_name TEXT NOT NULL,
+      specialty TEXT NOT NULL DEFAULT '',
+      clinic_or_hospital TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      whatsapp TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      notes_encrypted TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS family_care_profiles (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      relationship TEXT NOT NULL DEFAULT '',
+      mobile_masked TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_medicine_doses_user_date ON medicine_doses(user_id, scheduled_date, status);
     CREATE INDEX IF NOT EXISTS idx_appointments_user_date ON appointments(user_id, appointment_date);
     CREATE INDEX IF NOT EXISTS idx_vaccine_records_child ON vaccine_records(child_id, source_type, recommended_date);
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notification_logs(user_id, status, scheduled_for);
+    CREATE INDEX IF NOT EXISTS idx_care_notes_user_date ON care_notes(user_id, note_date);
+    CREATE INDEX IF NOT EXISTS idx_mother_health_user_date ON mother_health_records(user_id, record_date);
   `);
 
   try { db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE children ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE medicines ADD COLUMN status_reason TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE medicines ADD COLUMN route_of_administration TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE medicines ADD COLUMN for_member_type TEXT NOT NULL DEFAULT 'self'"); } catch {}
+  try { db.exec("ALTER TABLE medicines ADD COLUMN for_member_id TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE medicines ADD COLUMN for_member_name TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE period_cycles ADD COLUMN flow_intensity TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE period_cycles ADD COLUMN symptoms_json TEXT NOT NULL DEFAULT '[]'"); } catch {}
 
   return db;
 }

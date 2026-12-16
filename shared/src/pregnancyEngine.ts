@@ -11,6 +11,44 @@ export interface FertilityEstimate {
   estimateDisclaimer: string;
 }
 
+export function computeEffectiveCycleLength(
+  cycles: Array<{ startDate: string; cycleLength?: number | null }>,
+  fallbackCycleLength = 28
+): number {
+  const chronological = [...cycles]
+    .filter((c) => typeof c.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  if (chronological.length >= 2) {
+    const gaps: number[] = [];
+    for (let i = 1; i < chronological.length; i++) {
+      const len = diffDays(chronological[i - 1].startDate, chronological[i].startDate);
+      if (len >= 18 && len <= 60) gaps.push(len);
+    }
+    if (gaps.length > 0) {
+      const avg = Math.round(gaps.reduce((sum, g) => sum + g, 0) / gaps.length);
+      return Math.min(45, Math.max(20, avg));
+    }
+  }
+  const latestCycleLen = chronological[chronological.length - 1]?.cycleLength;
+  const candidate = Number(latestCycleLen || fallbackCycleLength || 28);
+  return Math.min(45, Math.max(20, Math.round(Number.isFinite(candidate) ? candidate : 28)));
+}
+
+export function calculateLmpFromWeekDay(
+  week: number,
+  day = 0,
+  referenceDate = getTodayIstDate()
+): string {
+  const safeWeek = Math.min(42, Math.max(1, Math.round(week || 1)));
+  const safeDay = Math.min(6, Math.max(0, Math.round(day || 0)));
+  const elapsedDays = (safeWeek - 1) * 7 + safeDay;
+  return addDays(referenceDate, -elapsedDays);
+}
+
+export function calculateLmpFromEdd(eddDate: string): string {
+  return addDays(eddDate, -280);
+}
+
 export function calculateFertilityEstimates(
   lmpDate: string,
   avgCycleLength = 28,

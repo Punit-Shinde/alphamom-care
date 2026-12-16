@@ -11,18 +11,19 @@ import {
   SectionTitle,
   SummaryLinkCard,
 } from '../../../components/CommonUI';
-import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../../theme';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
 import { styles } from '../styles';
 import type { SubPage } from '../utils';
+import { StartPregnancyFields } from './ActivatePregnancyModal';
 
 /** E. PREGNANCY TRACKER tab of the root page. */
 export function PregnancyTrackerSection({
   lang,
   pregData,
+  globalHealthRecords = [],
   medicines,
   logs,
   setSelectedWeekInfo,
@@ -30,13 +31,16 @@ export function PregnancyTrackerSection({
 }: {
   lang: Language;
   pregData: any;
+  globalHealthRecords?: any[];
   medicines: any[];
   logs: PregnancyLogs;
   setSelectedWeekInfo: (info: any | null) => void;
   setSubPage: (page: SubPage) => void;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const { pregLmp, setPregLmp, pregStart, setPregStart, activatePregnancyMode } = logs;
+  const { activatePregnancyMode } = logs;
+  const totalHealthCount =
+    globalHealthRecords.length + (pregData?.activePregnancy?.motherHealthRecords || []).length;
   return (
     <>
       <InfoNotice text={t(lang, 'pregDisclaimerNotice')} tone="info" />
@@ -75,7 +79,7 @@ export function PregnancyTrackerSection({
             >
               <BabySizeIllustration
                 comparison={pregData.activePregnancy.progress.weeklyInfo.babySizeComparison}
-                size={60}
+                size={96}
               />
               <View style={{ flex: 1 }}>
                 <Text style={styles.muted}>
@@ -112,7 +116,7 @@ export function PregnancyTrackerSection({
                         <PillBadge label={`${t(lang, 'weekLabel')} ${wt.week} • T${wt.trimester}`} tone="teal" />
                         <BabySizeIllustration
                           comparison={wt.babySizeComparison}
-                          size={52}
+                          size={72}
                           bgColor="#FFF8F5"
                         />
                       </View>
@@ -134,13 +138,6 @@ export function PregnancyTrackerSection({
             onPress={() => setSubPage('milestones')}
           />
           <SummaryLinkCard
-            title={t(lang, 'motherHealthTitle')}
-            subtitle={t(lang, 'pregLogsSub')}
-            imageSource={ILLUSTRATIONS.pregHistory}
-            count={(pregData.activePregnancy.motherHealthRecords || []).length}
-            onPress={() => setSubPage('motherHealth')}
-          />
-          <SummaryLinkCard
             title={t(lang, 'ultrasoundScansTitle')}
             subtitle={t(lang, 'pregLogsSub')}
             imageSource={ILLUSTRATIONS.pregLogs}
@@ -156,11 +153,19 @@ export function PregnancyTrackerSection({
             subtitle={t(lang, 'activatePregSub')}
             left={<Image source={ILLUSTRATIONS.pregnancy} style={[styles.heroIllus, { width: 44, height: 44, borderRadius: 13 }]} resizeMode="cover" />}
           />
-          <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} />
-          <DatePickerField label={t(lang, 'pregConfirmStartDate')} value={pregStart} initialFocusDate={pregLmp} minDate={pregLmp || undefined} onChange={setPregStart} />
+          <StartPregnancyFields lang={lang} logs={logs} />
           <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} />
         </Card>
       )}
+
+      {/* Global Mother's Health Record (accessible anytime, inside or outside pregnancy) */}
+      <SummaryLinkCard
+        title={t(lang, 'motherHealthTitle')}
+        subtitle={t(lang, 'globalHealthSub')}
+        imageSource={ILLUSTRATIONS.pregHistory}
+        count={totalHealthCount}
+        onPress={() => setSubPage('motherHealth')}
+      />
 
       {(pregData?.history || []).length > 0 || pregData?.activePregnancy ? (
         <SummaryLinkCard

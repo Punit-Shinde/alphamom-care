@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -9,6 +9,7 @@ import {
   SectionTitle,
   SelectDropdown,
 } from '../../../components/CommonUI';
+import { CycleLengthSelector } from '../../../components/PeriodMarkingsFields';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS, PALETTE } from '../../../theme';
 import { styles } from '../styles';
@@ -32,8 +33,12 @@ export function CycleOverviewCard({
   showSettings: boolean;
   setShowSettings: React.Dispatch<React.SetStateAction<boolean>>;
   setOverviewExplain: (value: 'avgCycle' | 'entries' | 'pattern' | null) => void;
-  saveCycleSettings: () => void;
+  saveCycleSettings: (cycleLen?: number) => void;
 }) {
+  const [editCycleLen, setEditCycleLen] = useState<number>(fertility?.profile?.avgCycleLength || 28);
+  useEffect(() => {
+    setEditCycleLen(fertility?.profile?.avgCycleLength || 28);
+  }, [fertility?.profile?.avgCycleLength]);
   return (
     <Card>
       <SectionTitle
@@ -86,6 +91,11 @@ export function CycleOverviewCard({
             text={t(lang, 'after2CyclesNote')}
             tone="info"
           />
+          <CycleLengthSelector
+            lang={lang}
+            value={editCycleLen}
+            onChange={setEditCycleLen}
+          />
           <SelectDropdown
             label={t(lang, 'irregularPeriod')}
             value={irregular ? 'irregular' : 'regular'}
@@ -95,7 +105,7 @@ export function CycleOverviewCard({
             ]}
             onChange={(val) => setIrregular(val === 'irregular')}
           />
-          <PrimaryButton label={t(lang, 'save')} onPress={saveCycleSettings} />
+          <PrimaryButton label={t(lang, 'save')} onPress={() => saveCycleSettings(editCycleLen)} />
         </View>
       ) : null}
     </Card>

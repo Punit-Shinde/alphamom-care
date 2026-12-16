@@ -43,6 +43,7 @@ const createMedicineSchema = z.object({
   strength: z.string().min(1, 'Medicine strength is required').max(80),
   form: medicineFormEnum,
   customForm: z.string().max(80).optional().default(''),
+  routeOfAdministration: z.string().max(80).optional().default(''),
   quantityValue: z.string().min(1, 'Quantity is required').max(30),
   quantityUnit: z.string().min(1, 'Quantity unit is required').max(40),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -68,6 +69,9 @@ const createMedicineSchema = z.object({
     .enum(['general', 'pre_pregnancy', 'ivf', 'post_transfer', 'iui', 'pregnancy', 'child_care'])
     .optional()
     .default('general'),
+  forMemberType: z.enum(['self', 'child', 'family']).optional().default('self'),
+  forMemberId: z.string().max(100).optional().default(''),
+  forMemberName: z.string().max(150).optional().default(''),
 });
 
 export function createMedicineRouter(db: DatabaseSync) {
@@ -117,11 +121,11 @@ export function createMedicineRouter(db: DatabaseSync) {
 
       db.prepare(
         `INSERT INTO medicines (
-          id, user_id, medicine_name, brand_name, category, strength, form, custom_form,
+          id, user_id, medicine_name, brand_name, category, strength, form, custom_form, route_of_administration,
           quantity_value, quantity_unit, start_date, end_date, food_instruction,
           frequency_type, frequency_config_json, reminder_times_json, doctor_name,
-          notes_encrypted, status, journey_context, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+          notes_encrypted, status, journey_context, for_member_type, for_member_id, for_member_name, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`
       ).run(
         id,
         req.userId!,
@@ -131,6 +135,7 @@ export function createMedicineRouter(db: DatabaseSync) {
         p.strength.trim(),
         p.form,
         p.customForm.trim(),
+        p.routeOfAdministration.trim(),
         p.quantityValue.trim(),
         p.quantityUnit.trim(),
         p.startDate,
@@ -142,6 +147,9 @@ export function createMedicineRouter(db: DatabaseSync) {
         p.doctorName.trim(),
         encryptText(p.notes.trim()),
         p.journeyContext,
+        p.forMemberType,
+        p.forMemberId.trim(),
+        p.forMemberName.trim(),
         now,
         now
       );
@@ -191,10 +199,10 @@ export function createMedicineRouter(db: DatabaseSync) {
       const now = new Date().toISOString();
       db.prepare(
         `UPDATE medicines SET
-          medicine_name = ?, brand_name = ?, category = ?, strength = ?, form = ?, custom_form = ?,
+          medicine_name = ?, brand_name = ?, category = ?, strength = ?, form = ?, custom_form = ?, route_of_administration = ?,
           quantity_value = ?, quantity_unit = ?, start_date = ?, end_date = ?, food_instruction = ?,
           frequency_type = ?, frequency_config_json = ?, reminder_times_json = ?, doctor_name = ?,
-          notes_encrypted = ?, journey_context = ?, updated_at = ?
+          notes_encrypted = ?, journey_context = ?, for_member_type = ?, for_member_id = ?, for_member_name = ?, updated_at = ?
          WHERE id = ? AND user_id = ?`
       ).run(
         p.medicineName ?? String(existing.medicine_name),
@@ -203,6 +211,7 @@ export function createMedicineRouter(db: DatabaseSync) {
         p.strength ?? String(existing.strength),
         nextForm,
         nextCustomForm,
+        p.routeOfAdministration ?? String(existing.route_of_administration || ''),
         p.quantityValue ?? String(existing.quantity_value),
         p.quantityUnit ?? String(existing.quantity_unit),
         startDate,
@@ -214,6 +223,9 @@ export function createMedicineRouter(db: DatabaseSync) {
         p.doctorName ?? String(existing.doctor_name),
         p.notes !== undefined ? encryptText(p.notes) : (existing.notes_encrypted as string | null),
         p.journeyContext ?? String(existing.journey_context),
+        p.forMemberType ?? String(existing.for_member_type || 'self'),
+        p.forMemberId ?? String(existing.for_member_id || ''),
+        p.forMemberName ?? String(existing.for_member_name || ''),
         now,
         String(req.params.id),
         req.userId!
@@ -291,8 +303,9 @@ export function createMedicineRouter(db: DatabaseSync) {
 
     const rows = db
       .prepare(
-        `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form,
-                m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context
+        `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form, m.route_of_administration,
+                m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context,
+                m.for_member_type, m.for_member_id, m.for_member_name
          FROM medicine_doses d
          JOIN medicines m ON m.id = d.medicine_id
          WHERE d.user_id = ? AND d.scheduled_date = ?
@@ -311,8 +324,9 @@ export function createMedicineRouter(db: DatabaseSync) {
     const limit = Math.min(200, Math.max(10, Number(req.query.limit || 100)));
     const rows = db
       .prepare(
-        `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form,
-                m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context
+        `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form, m.route_of_administration,
+                m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context,
+                m.for_member_type, m.for_member_id, m.for_member_name
          FROM medicine_doses d
          JOIN medicines m ON m.id = d.medicine_id
          WHERE d.user_id = ? AND d.status IN ('taken', 'skipped', 'missed')
@@ -337,6 +351,8 @@ export function createMedicineRouter(db: DatabaseSync) {
       action: z.enum(['taken', 'snooze', 'skip', 'missed']),
       snoozeMinutes: z.number().int().min(5).max(120).optional().default(15),
       notes: z.string().max(300).optional(),
+      skipScope: z.enum(['single', 'today', 'until_date']).optional().default('single'),
+      skipUntilDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     });
     try {
       const parsed = schema.parse(req.body);
@@ -352,6 +368,7 @@ export function createMedicineRouter(db: DatabaseSync) {
       if (!dose) return res.status(404).json({ error: 'Medicine dose not found' });
       const now = new Date();
       const nowIso = now.toISOString();
+      const skippedIds: string[] = [];
 
       if (parsed.action === 'snooze') {
         const snoozeUntil = new Date(now.getTime() + parsed.snoozeMinutes * 60_000).toISOString();
@@ -363,6 +380,33 @@ export function createMedicineRouter(db: DatabaseSync) {
         db.prepare(
           `UPDATE medicine_doses SET status = ?, snooze_until = NULL, action_at = ?, notes = ?, updated_at = ? WHERE id = ?`
         ).run(mapped, nowIso, parsed.notes || '', nowIso, String(req.params.doseId));
+        if (mapped === 'skipped') skippedIds.push(String(dose.id));
+
+        if (mapped === 'skipped' && parsed.skipScope !== 'single') {
+          const doseDate = String(dose.scheduled_date);
+          const doseTime = String(dose.scheduled_time);
+          const endDate = parsed.skipScope === 'today' ? doseDate : parsed.skipUntilDate || doseDate;
+          if (endDate >= doseDate) {
+            const extra = db
+              .prepare(
+                `SELECT id FROM medicine_doses
+                 WHERE medicine_id = ? AND user_id = ? AND id != ?
+                   AND status IN ('pending', 'snoozed')
+                   AND (
+                     (scheduled_date = ? AND scheduled_time >= ?)
+                     OR (scheduled_date > ? AND scheduled_date <= ?)
+                   )`
+              )
+              .all(String(dose.medicine_id), req.userId!, String(dose.id), doseDate, doseTime, doseDate, endDate) as Array<{ id: string }>;
+            const upd = db.prepare(
+              `UPDATE medicine_doses SET status = 'skipped', snooze_until = NULL, action_at = ?, notes = ?, updated_at = ? WHERE id = ?`
+            );
+            for (const row of extra) {
+              upd.run(nowIso, parsed.notes || '', nowIso, row.id);
+              skippedIds.push(row.id);
+            }
+          }
+        }
 
         if (mapped === 'missed') {
           dispatchFamilyAlertIfAuthorized(
@@ -378,8 +422,9 @@ export function createMedicineRouter(db: DatabaseSync) {
 
       const updated = db
         .prepare(
-          `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form,
-                  m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context
+          `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form, m.route_of_administration,
+                  m.quantity_value, m.quantity_unit, m.food_instruction, m.status AS medicine_status, m.journey_context,
+                  m.for_member_type, m.for_member_id, m.for_member_name
            FROM medicine_doses d
            JOIN medicines m ON m.id = d.medicine_id
            WHERE d.id = ?`
@@ -388,6 +433,7 @@ export function createMedicineRouter(db: DatabaseSync) {
 
       return res.json({
         dose: formatDoseRow(updated),
+        ...(skippedIds.length > 0 ? { skippedIds } : {}),
         ...(parsed.action === 'missed' || parsed.action === 'skip'
           ? { safetyGuidance: MISSED_DOSE_SAFETY_MESSAGE }
           : {}),
@@ -446,7 +492,49 @@ export function createMedicineRouter(db: DatabaseSync) {
         permissions: JSON.parse(String(l.permissions_json || '{}')),
       })),
       alerts,
+      careProfiles: (
+        db
+          .prepare('SELECT * FROM family_care_profiles WHERE user_id = ? ORDER BY created_at DESC')
+          .all(uid) as Array<Record<string, unknown>>
+      ).map((p) => ({
+        id: String(p.id),
+        name: String(p.name),
+        relationship: String(p.relationship || ''),
+        mobileMasked: String(p.mobile_masked || ''),
+        createdAt: p.created_at,
+      })),
     });
+  });
+
+  router.post('/family/profiles', (req: AuthenticatedRequest, res) => {
+    const schema = z.object({
+      name: z.string().min(1).max(120),
+      relationship: z.string().max(80).optional().default(''),
+      mobile: z.string().max(20).optional().default(''),
+    });
+    try {
+      const p = schema.parse(req.body);
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const masked = p.mobile.trim() ? maskMobile(normalizeIndianMobile(p.mobile.trim())) : '';
+      db.prepare(
+        `INSERT INTO family_care_profiles (id, user_id, name, relationship, mobile_masked, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, req.userId!, p.name.trim(), p.relationship.trim(), masked, now, now);
+      return res.status(201).json({
+        profile: { id, name: p.name.trim(), relationship: p.relationship.trim(), mobileMasked: masked, createdAt: now },
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to add family profile' });
+    }
+  });
+
+  router.delete('/family/profiles/:id', (req: AuthenticatedRequest, res) => {
+    const info = db
+      .prepare('DELETE FROM family_care_profiles WHERE id = ? AND user_id = ?')
+      .run(String(req.params.id), req.userId!);
+    if (!info.changes) return res.status(404).json({ error: 'Family profile not found' });
+    return res.json({ ok: true });
   });
 
   router.post('/family/invite', (req: AuthenticatedRequest, res) => {
@@ -594,6 +682,7 @@ function formatMedicineRow(row: Record<string, unknown>) {
     form,
     customForm,
     displayForm: form === 'Other' && customForm ? customForm : form,
+    routeOfAdministration: String(row.route_of_administration || ''),
     quantityValue: String(row.quantity_value),
     quantityUnit: String(row.quantity_unit),
     startDate: String(row.start_date),
@@ -608,6 +697,9 @@ function formatMedicineRow(row: Record<string, unknown>) {
     status: String(row.status),
     statusReason: String(row.status_reason || ''),
     journeyContext: String(row.journey_context || 'general'),
+    forMemberType: String(row.for_member_type || 'self'),
+    forMemberId: String(row.for_member_id || ''),
+    forMemberName: String(row.for_member_name || ''),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -624,6 +716,7 @@ function formatDoseRow(row: Record<string, unknown>) {
     brandName: String(row.brand_name || ''),
     strength: String(row.strength || ''),
     form: form === 'Other' && customForm ? customForm : form,
+    routeOfAdministration: String(row.route_of_administration || ''),
     quantity: `${String(row.quantity_value)} ${String(row.quantity_unit)}`,
     foodInstruction,
     foodInstructionLabel: formatFoodInstructionLabel(foodInstruction),
@@ -635,6 +728,10 @@ function formatDoseRow(row: Record<string, unknown>) {
     snoozeUntil: row.snooze_until,
     notes: String(row.notes || ''),
     medicineStatus: String(row.medicine_status || 'active'),
+    journeyContext: String(row.journey_context || 'general'),
+    forMemberType: String(row.for_member_type || 'self'),
+    forMemberId: String(row.for_member_id || ''),
+    forMemberName: String(row.for_member_name || ''),
   };
 }
 

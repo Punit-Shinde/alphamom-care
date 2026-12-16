@@ -65,7 +65,6 @@ export function journeyToMedContext(activeJourney?: string): string {
     case 'pregnancy':
       return 'pregnancy';
     case 'child_care':
-      return 'child_care';
     default:
       return 'general';
   }

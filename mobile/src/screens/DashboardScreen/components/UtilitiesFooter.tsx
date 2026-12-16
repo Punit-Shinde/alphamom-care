@@ -12,28 +12,90 @@ export function UtilitiesFooter({
   onNavigateTab,
   onOpenMedicineSubTab,
   onOpenPharmacy,
+  onOpenDoctors,
+  onOpenNotes,
+  onOpenHealth,
 }: {
   lang: Language;
   onNavigateTab: (tab: MainTab) => void;
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
   onOpenPharmacy: () => void;
+  onOpenDoctors?: () => void;
+  onOpenNotes?: () => void;
+  onOpenHealth?: () => void;
 }) {
   return (
     <>
+      {(onOpenNotes || onOpenHealth) ? (
+        <View style={[styles.shellSection, styles.utilityRow]}>
+          {onOpenNotes ? (
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={onOpenNotes}
+              accessibilityRole="button"
+              style={styles.utilityCard}
+            >
+              <View style={[styles.utilityThumb, { alignItems: 'center', justifyContent: 'center' }]}>
+                <Ionicons name="document-text-outline" size={18} color={COLORS.deepTeal} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'careNotesTitle')}</Text>
+                <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'addNoteBtn')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
+            </TouchableOpacity>
+          ) : null}
+
+          {onOpenHealth ? (
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={onOpenHealth}
+              accessibilityRole="button"
+              style={styles.utilityCard}
+            >
+              <View style={[styles.utilityThumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#FEF4F6' }]}>
+                <Ionicons name="pulse-outline" size={18} color={COLORS.pinkDeep} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'globalHealthTitle')}</Text>
+                <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'globalHealthSub')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
       <View style={[styles.shellSection, styles.utilityRow]}>
-        <TouchableOpacity
-          activeOpacity={0.82}
-          onPress={onOpenPharmacy}
-          accessibilityRole="button"
-          style={styles.utilityCard}
-        >
-          <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
-            <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
-        </TouchableOpacity>
+        {onOpenDoctors ? (
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={onOpenDoctors}
+            accessibilityRole="button"
+            style={styles.utilityCard}
+          >
+            <Image source={ILLUSTRATIONS.doctorAvatar} style={styles.utilityThumb} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'doctorContactsTitle')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={onOpenPharmacy}
+            accessibilityRole="button"
+            style={styles.utilityCard}
+          >
+            <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity
           activeOpacity={0.82}
@@ -46,12 +108,30 @@ export function UtilitiesFooter({
         >
           <Image source={ILLUSTRATIONS.familyCare} style={styles.utilityThumb} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'familyAlertsShort')}</Text>
-            <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'quickMedicineHistory')}</Text>
+            <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'addFamilyMemberShort')}</Text>
+            <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'familyAlertsShort')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
         </TouchableOpacity>
       </View>
+
+      {onOpenDoctors ? (
+        <View style={[styles.shellSection, styles.utilityRow]}>
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={onOpenPharmacy}
+            accessibilityRole="button"
+            style={styles.utilityCard}
+          >
+            <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <TouchableOpacity
         activeOpacity={0.75}

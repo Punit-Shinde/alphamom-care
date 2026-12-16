@@ -691,4 +691,143 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     assert.doesNotMatch(text, /at .*\.(js|ts):\d+/);
     assert.equal(JSON.parse(text).error, 'Invalid JSON body.');
   });
+
+  it('New features: 28/32 cycle recalculation, flow/symptoms, pregnancy mid-start & pause cycles, skip-upto, 2h overdue missed, notes, doctors, global health, family profiles', async () => {
+    const { token } = await registerUser(baseUrl, '9876500022', 'Ananya Joshi');
+    const today = getTodayIstDate();
+
+    // 1. Period cycle with 32 days & flow/symptoms, then next input recalculates
+    const c1 = await api(baseUrl, '/fertility/cycles', {
+      method: 'POST',
+      token,
+      body: {
+        startDate: addDays(today, -64),
+        endDate: addDays(today, -60),
+        cycleLength: 32,
+        flowIntensity: 'heavy',
+        symptoms: ['cramps', 'backache'],
+        notes: 'Heavy day 1',
+      },
+    });
+    assert.equal(c1.status, 201);
+    assert.equal(c1.data.avgCycleLength, 32);
+
+    const c2 = await api(baseUrl, '/fertility/cycles', {
+      method: 'POST',
+      token,
+      body: {
+        startDate: addDays(today, -30),
+        flowIntensity: 'medium',
+        symptoms: ['bloating'],
+      },
+    });
+    assert.equal(c2.status, 201);
+    assert.equal(c2.data.avgCycleLength, 34); // diff between -64 and -30
+
+    const fertBefore = await api(baseUrl, '/fertility', { token });
+    assert.equal(fertBefore.data.hasActivePregnancy, false);
+    assert.ok(fertBefore.data.estimates);
+    assert.equal(fertBefore.data.periodHistory[0].flowIntensity, 'medium');
+
+    // 2. Start pregnancy in the middle (Week 16, Day 2) -> stops future period predictions
+    const pregMid = await api(baseUrl, '/pregnancy', {
+      method: 'POST',
+      token,
+      body: { currentWeek: 16, currentDay: 2 },
+    });
+    assert.equal(pregMid.status, 201);
+    assert.equal(pregMid.data.pregnancy.progress.gestationalWeek, 16);
+    assert.equal(pregMid.data.pregnancy.progress.gestationalDay, 2);
+
+    const fertAfter = await api(baseUrl, '/fertility', { token });
+    assert.equal(fertAfter.data.hasActivePregnancy, true);
+    assert.equal(fertAfter.data.estimates, null);
+
+    // 3. Global Mother Health Record + Note
+    const hr = await api(baseUrl, '/health-records', {
+      method: 'POST',
+      token,
+      body: { date: today, weightKg: '61.5', bloodPressure: '116/76', bloodSugar: '92', notes: 'Feeling energetic' },
+    });
+    assert.equal(hr.status, 201);
+    assert.equal(hr.data.record.notes, 'Feeling energetic');
+
+    // 4. Care Notes (Period, Mood, For Dr Next Visit)
+    const noteRes = await api(baseUrl, '/notes', {
+      method: 'POST',
+      token,
+      body: { category: 'doctor_visit', date: today, title: 'Iron question', content: 'Ask about calcium timing' },
+    });
+    assert.equal(noteRes.status, 201);
+    const notesList = await api(baseUrl, '/notes?category=doctor_visit', { token });
+    assert.equal(notesList.data.notes.length, 1);
+
+    // 5. Doctor Contact & Family Care Profile
+    const docRes = await api(baseUrl, '/doctors', {
+      method: 'POST',
+      token,
+      body: { doctorName: 'Deshmukh', specialty: 'Gynecologist', phone: '9876543210', clinicOrHospital: 'Care Clinic' },
+    });
+    assert.equal(docRes.status, 201);
+    const famProf = await api(baseUrl, '/family/profiles', {
+      method: 'POST',
+      token,
+      body: { name: 'Rohan', relationship: 'Husband' },
+    });
+    assert.equal(famProf.status, 201);
+
+    // 6. Medicine route, recipient, "Don't know" strength, skip-upto, and 2h overdue missed logic
+    const tomorrow = addDays(today, 1);
+    const medRes = await api(baseUrl, '/medicines', {
+      method: 'POST',
+      token,
+      body: {
+        medicineName: 'Calcium',
+        strength: "Don't know",
+        form: 'Tablet',
+        routeOfAdministration: 'by_mouth',
+        quantityValue: '1',
+        quantityUnit: 'Tablet',
+        startDate: tomorrow,
+        endDate: addDays(tomorrow, 3),
+        foodInstruction: 'after_food',
+        frequencyType: 'twice_daily',
+        reminderTimes: ['08:00', '20:00'],
+        forMemberType: 'family',
+        forMemberId: famProf.data.profile.id,
+        forMemberName: 'Rohan',
+      },
+    });
+    assert.equal(medRes.status, 201);
+    assert.equal(medRes.data.medicine.routeOfAdministration, 'by_mouth');
+    assert.equal(medRes.data.medicine.forMemberName, 'Rohan');
+
+    // 2h overdue same-day missed marking: run tick at 10:05 IST on tomorrow -> 08:00 dose becomes missed!
+    const tickRes = runNotificationTick(db, tomorrow, '10:05');
+    assert.ok(tickRes.missedMarked >= 1);
+    const tomorrowDoses = await api(baseUrl, `/medicines/doses/today?date=${tomorrow}`, { token });
+    assert.equal(tomorrowDoses.data.doses[0].status, 'missed');
+    assert.equal(tomorrowDoses.data.doses[1].status, 'pending');
+
+    // Skip-upto: skip 20:00 dose until day after tomorrow
+    const skipRes = await api(baseUrl, `/medicines/doses/${tomorrowDoses.data.doses[1].id}/action`, {
+      method: 'POST',
+      token,
+      body: {
+        action: 'skip',
+        notes: 'Travelling',
+        skipScope: 'until_date',
+        skipUntilDate: addDays(tomorrow, 1),
+      },
+    });
+    assert.equal(skipRes.status, 200);
+    assert.ok((skipRes.data.skippedIds || []).length >= 3);
+
+    // Backup includes new entities
+    const backup = await api(baseUrl, '/account/backup', { token });
+    assert.equal(backup.data.motherHealthRecords.length, 1);
+    assert.equal(backup.data.careNotes.length, 1);
+    assert.equal(backup.data.doctorContacts.length, 1);
+    assert.equal(backup.data.familyCareProfiles.length, 1);
+  });
 });

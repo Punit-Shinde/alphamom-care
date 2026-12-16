@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import type { AppointmentItem } from '../AppointmentsModal';
 import { AccordionHeaderBar, PillBadge } from '../CommonUI';
+import { formatPeriodMarkingsLine } from '../PeriodMarkingsFields';
 import {
   t,
   translateAppointmentType,
@@ -24,6 +25,7 @@ export interface DaySubPageContentContext {
   selectedDate: string;
   formatDate: DateTimePrefs['formatDate'];
   formatTime: DateTimePrefs['formatTime'];
+  formatTimeWithSlot?: (value: string | null | undefined) => string;
   hasActiveFilter: boolean;
   activeFilters: LegendFilterKey[];
   selLoggedCycle: any;
@@ -61,6 +63,7 @@ export function buildDaySubPageContent(
     selectedDate,
     formatDate,
     formatTime,
+    formatTimeWithSlot,
     hasActiveFilter,
     activeFilters,
     selLoggedCycle,
@@ -132,6 +135,9 @@ export function buildDaySubPageContent(
           {formatDate(selLoggedCycle.startDate)} →{' '}
           {selLoggedCycle.endDate ? formatDate(selLoggedCycle.endDate) : t(lang, 'endDateNotSet')}
         </Text>
+        {formatPeriodMarkingsLine(lang, selLoggedCycle) ? (
+          <Text style={styles.eventMeta}>{formatPeriodMarkingsLine(lang, selLoggedCycle)}</Text>
+        ) : null}
         {selLoggedCycle.notes ? <Text style={styles.eventMeta}>{selLoggedCycle.notes}</Text> : null}
       </View>
     );
@@ -211,7 +217,7 @@ export function buildDaySubPageContent(
     selAppts.map((a) => (
       <View key={`appt-${a.id}`} style={styles.eventCard}>
         <View style={styles.rowBetween}>
-          <Text style={styles.eventTime}>{formatTime(a.appointmentTime)}</Text>
+          <Text style={styles.eventTime}>{formatTimeWithSlot ? formatTimeWithSlot(a.appointmentTime) : formatTime(a.appointmentTime)}</Text>
           <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="peach" />
         </View>
         <Text style={styles.eventTitle}>Dr. {a.doctorName}</Text>
@@ -286,7 +292,7 @@ export function buildDaySubPageContent(
     ...selectedDateDoses.map((d) => (
       <View key={`dose-${d.id}`} style={styles.eventCard}>
         <View style={styles.rowBetween}>
-          <Text style={styles.eventTime}>{formatTime(d.scheduledTime)}</Text>
+          <Text style={styles.eventTime}>{formatTimeWithSlot ? formatTimeWithSlot(d.scheduledTime) : formatTime(d.scheduledTime)}</Text>
           <PillBadge
             label={translateStatusLabel(lang, d.status)}
             tone={
@@ -348,7 +354,7 @@ export function buildDaySubPageContent(
         style={styles.eventCard}
       >
         <View style={styles.rowBetween}>
-          <Text style={styles.eventTime}>{formatTime(item.scheduledTime)}</Text>
+          <Text style={styles.eventTime}>{formatTimeWithSlot ? formatTimeWithSlot(item.scheduledTime) : formatTime(item.scheduledTime)}</Text>
           <PillBadge label={t(lang, 'medicineScheduledLabel')} tone="success" />
         </View>
         <Text style={styles.eventTitle}>

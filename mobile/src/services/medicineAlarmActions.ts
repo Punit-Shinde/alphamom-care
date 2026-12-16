@@ -9,11 +9,39 @@ const ALARM_ACTION_TASK = 'medicine-alarm-action';
 const ACTIONS: Record<string, 'taken' | 'snooze' | 'skip'> = { TAKEN: 'taken', SNOOZE: 'snooze', SKIP: 'skip' };
 const handled = new Set<string>();
 
+export interface PendingSkipPrompt {
+  doseId: string;
+  medicineName?: string;
+}
+
+let pendingSkipPrompt: PendingSkipPrompt | null = null;
+const skipListeners = new Set<(prompt: PendingSkipPrompt | null) => void>();
+
+export function getPendingSkipPrompt(): PendingSkipPrompt | null {
+  return pendingSkipPrompt;
+}
+
+export function clearPendingSkipPrompt(): void {
+  pendingSkipPrompt = null;
+  skipListeners.forEach((fn) => fn(null));
+}
+
+export function subscribePendingSkipPrompt(fn: (prompt: PendingSkipPrompt | null) => void): () => void {
+  skipListeners.add(fn);
+  if (pendingSkipPrompt) fn(pendingSkipPrompt);
+  return () => skipListeners.delete(fn);
+}
+
+function setPendingSkipPrompt(prompt: PendingSkipPrompt): void {
+  pendingSkipPrompt = prompt;
+  skipListeners.forEach((fn) => fn(prompt));
+}
+
 /** Handles Taken / Snooze / Skip pressed on a dose alarm, whether the app is open, in the background or closed. */
 async function handleAlarmResponse(response: Notifications.NotificationResponse): Promise<void> {
   const action = ACTIONS[response.actionIdentifier];
   const request = response.notification.request;
-  const data = request.content.data as { doseId?: string; type?: string } | undefined;
+  const data = request.content.data as { doseId?: string; medicineName?: string; type?: string } | undefined;
   if (!action || !data?.doseId || data.type !== 'medicine') return;
 
   // On Android the listener and the background task can both receive the same press
@@ -22,6 +50,15 @@ async function handleAlarmResponse(response: Notifications.NotificationResponse)
   handled.add(key);
 
   await Notifications.dismissNotificationAsync(request.identifier).catch(() => {});
+
+  // When user taps Skip on a notification, open the app to let them add a reason / skip-upto note
+  if (action === 'skip') {
+    const titleStr = String(request.content.title || '');
+    const parsedName = titleStr.replace(/^Medicine:\s*/i, '').trim() || data.medicineName;
+    setPendingSkipPrompt({ doseId: data.doseId, medicineName: parsedName });
+    return;
+  }
+
   const snoozeMins = (await getNotificationPrefs()).snoozeMinutes;
   if (action === 'snooze') {
     await scheduleMedicineAlarm(

@@ -1,0 +1,6 @@
+{
+  "name": "care-assist",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Expo module: on-device OCR (ML Kit) and Voice-to-Text (Android SpeechRecognizer)."
+}

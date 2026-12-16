@@ -15,7 +15,7 @@ export interface CollectionSpec {
   indexes: string[][];
 }
 
-export const COLLECTIONS: CollectionSpec[] = [
+const BASE_COLLECTIONS: CollectionSpec[] = [
   {
     key: 'periodCycles',
     table: 'period_cycles',
@@ -123,6 +123,35 @@ export const COLLECTIONS: CollectionSpec[] = [
   },
 ];
 
+const V2_COLLECTIONS: CollectionSpec[] = [
+  {
+    key: 'motherHealthRecords',
+    table: 'mother_health_records',
+    columns: { record_date: 'date' },
+    indexes: [['user_id', 'record_date']],
+  },
+  {
+    key: 'careNotes',
+    table: 'care_notes',
+    columns: { category: 'category', note_date: 'date' },
+    indexes: [['user_id', 'note_date']],
+  },
+  {
+    key: 'doctorContacts',
+    table: 'doctor_contacts',
+    columns: { doctor_name: 'doctorName' },
+    indexes: [],
+  },
+  {
+    key: 'familyCareProfiles',
+    table: 'family_care_profiles',
+    columns: { name: 'name' },
+    indexes: [],
+  },
+];
+
+export const COLLECTIONS: CollectionSpec[] = [...BASE_COLLECTIONS, ...V2_COLLECTIONS];
+
 function collectionTableSql(spec: CollectionSpec): string {
   const generated = Object.entries(spec.columns).map(
     ([col, key]) => `  ${col} GENERATED ALWAYS AS (json_extract(data, '$.${key}')) VIRTUAL`
@@ -156,6 +185,7 @@ export const MIGRATIONS: string[] = [
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );`,
     `CREATE TABLE IF NOT EXISTS otp_sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL);`,
-    ...COLLECTIONS.map(collectionTableSql),
+    ...BASE_COLLECTIONS.map(collectionTableSql),
   ].join('\n'),
+  V2_COLLECTIONS.map(collectionTableSql).join('\n'),
 ];

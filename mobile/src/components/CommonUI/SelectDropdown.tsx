@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   selectModalCard: {
     width: '100%',
     maxWidth: 400,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: RADII.lg,
     padding: 16,
     borderWidth: 1,
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.pastelTeal,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
   },
   multiBoxChecked: {
     backgroundColor: COLORS.deepTeal,

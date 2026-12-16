@@ -25,6 +25,8 @@ export function PregLogModal({ lang, logs }: { lang: Language; logs: PregnancyLo
     setMotherBp,
     motherSugar,
     setMotherSugar,
+    motherHealthNotes,
+    setMotherHealthNotes,
     scanType,
     setScanType,
     scanFindings,
@@ -74,6 +76,7 @@ export function PregLogModal({ lang, logs }: { lang: Language; logs: PregnancyLo
           <LabeledInput label={t(lang, 'weightKgLabel')} value={motherWeight} onChangeText={setMotherWeight} keyboardType="numeric" />
           <LabeledInput label={t(lang, 'bloodPressureLabel')} value={motherBp} onChangeText={setMotherBp} />
           <LabeledInput label={t(lang, 'bloodSugarLabel')} value={motherSugar} onChangeText={setMotherSugar} />
+          <LabeledInput label={t(lang, 'notes')} value={motherHealthNotes} onChangeText={setMotherHealthNotes} multiline />
         </>
       ) : (
         <>

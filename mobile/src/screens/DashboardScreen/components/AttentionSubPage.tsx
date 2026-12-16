@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   AccordionHeaderBar,
@@ -13,6 +13,7 @@ import {
 import { DoseActionModals, TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { HomeCalendarModals, useHomeCareCalendar } from '../../../components/HomeCareCalendar';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import type { MainTab } from '../DashboardScreen';
@@ -57,7 +58,7 @@ export function AttentionSubPage({
   handleDoseAction: (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
   ) => Promise<void>;
   setSkipTarget: (dose: any) => void;
   setSnoozeTarget: (dose: any) => void;
@@ -65,6 +66,8 @@ export function AttentionSubPage({
   onNavigateTab: (tab: MainTab) => void;
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
 }) {
+  const { formatTimeWithSlot } = useDateTimePrefs();
+  const [lateTakenTarget, setLateTakenTarget] = useState<any>(null);
   const nodes: React.ReactNode[] = [];
   const stickyIndices: number[] = [];
 
@@ -114,7 +117,7 @@ export function AttentionSubPage({
         pendingNodes.push(
           <View key={`att-pend-${d.id}`} style={styles.subPageItemCard}>
             <View style={styles.subPageCardTop}>
-              <Text style={styles.subPageTime}>{formatTime(d.scheduledTime)}</Text>
+              <Text style={styles.subPageTime}>{formatTimeWithSlot(d.scheduledTime, lang)}</Text>
               {d.status === 'snoozed' ? (
                 <PillBadge label={translateStatusLabel(lang, d.status)} tone="warning" />
               ) : null}
@@ -164,24 +167,18 @@ export function AttentionSubPage({
     pendingNodes
   );
 
-  // 2. Missed Doses
-  const missedNodes: React.ReactNode[] = [
-    <InfoNotice key="att-miss-warn" text={t(lang, 'neverDoubleDose')} tone="warning" />,
-  ];
-  if (missedDoses.length === 0) {
-    missedNodes.push(
-      <Card key="att-miss-empty" style={styles.subPageEmptyCard}>
-        <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
-      </Card>
-    );
-  } else {
+  // 2. Missed Doses (only shown if any missed data is available)
+  if (missedCount > 0) {
+    const missedNodes: React.ReactNode[] = [
+      <InfoNotice key="att-miss-warn" text={t(lang, 'neverDoubleDose')} tone="warning" />,
+    ];
     for (const d of missedDoses) {
       missedNodes.push(
         <View key={`att-miss-${d.id}`} style={styles.subPageItemCard}>
           <View style={styles.subPageCardTop}>
             <Text style={styles.subPageTime}>
               {d.scheduledDate ? `${formatDate(d.scheduledDate)} • ` : ''}
-              {formatTime(d.scheduledTime)}
+              {formatTimeWithSlot(d.scheduledTime, lang)}
             </Text>
             <PillBadge label={translateStatusLabel(lang, d.status)} tone="danger" />
           </View>
@@ -192,17 +189,33 @@ export function AttentionSubPage({
             {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
           </Text>
           {d.notes ? <Text style={styles.doseNote}>{d.notes}</Text> : null}
+          <View style={styles.doseActions}>
+            <TouchableOpacity
+              onPress={() => setLateTakenTarget(d)}
+              accessibilityRole="button"
+              style={[styles.actBtn, styles.actPrimaryBtn]}
+            >
+              <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setSkipTarget(d)}
+              accessibilityRole="button"
+              style={[styles.actBtn, styles.actCancelBtn]}
+            >
+              <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       );
     }
+    pushAttentionSection(
+      'missed',
+      t(lang, 'missedDoses'),
+      missedCount,
+      PALETTE.error.dark,
+      missedNodes
+    );
   }
-  pushAttentionSection(
-    'missed',
-    t(lang, 'missedDoses'),
-    missedCount,
-    PALETTE.error.dark,
-    missedNodes
-  );
 
   // 3. Vaccines Due
   const vaxNodes: React.ReactNode[] = [];
@@ -293,15 +306,21 @@ export function AttentionSubPage({
         lang={lang}
         skipTarget={skipTarget}
         snoozeTarget={snoozeTarget}
+        lateTakenTarget={lateTakenTarget}
         onCloseSkip={() => setSkipTarget(null)}
         onCloseSnooze={() => setSnoozeTarget(null)}
-        onConfirmSkip={async (dose, reason) => {
+        onCloseLateTaken={() => setLateTakenTarget(null)}
+        onConfirmSkip={async (dose, reason, opts) => {
           setSkipTarget(null);
-          if (dose) await handleDoseAction(dose, 'skip', { notes: reason });
+          if (dose) await handleDoseAction(dose, 'skip', { notes: reason, ...opts });
         }}
         onConfirmSnooze={async (dose, minutes) => {
           setSnoozeTarget(null);
           if (dose) await handleDoseAction(dose, 'snooze', { snoozeMinutes: minutes });
+        }}
+        onConfirmLateTaken={async (dose) => {
+          setLateTakenTarget(null);
+          if (dose) await handleDoseAction(dose, 'taken');
         }}
       />
     </View>

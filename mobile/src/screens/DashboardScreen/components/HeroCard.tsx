@@ -29,8 +29,8 @@ export function HeroCard({
       <View style={styles.heroTop}>
         <ProfileAvatar
           value={user?.avatarUrl}
-          size={60}
-          borderRadius={16}
+          size={80}
+          borderRadius={20}
           fallback={ILLUSTRATIONS.heroMotherBaby}
         />
         <View style={{ flex: 1 }}>

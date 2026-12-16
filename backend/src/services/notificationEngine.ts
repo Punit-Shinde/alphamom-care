@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { addDays, diffDays, getNowIstTime, getTodayIstDate } from '../../../shared/src/dateUtils.js';
 import {
   formatFoodInstructionLabel,
+  MISSED_DOSE_OVERDUE_MINUTES,
   type FoodInstruction,
 } from '../../../shared/src/medicineSchedule.js';
 import { topUpMedicineDoses } from './medicineScheduler.js';
@@ -146,20 +147,42 @@ export function runNotificationTick(
     }
   });
 
-  // 2. Mark past days' pending/snoozed doses as missed (for active medicines).
-  const pastPending = db
-    .prepare(
-      `SELECT d.id, d.user_id, d.medicine_id, d.scheduled_date, d.scheduled_time, m.medicine_name
-       FROM medicine_doses d
-       JOIN medicines m ON m.id = d.medicine_id
-       WHERE d.scheduled_date < ?
-         AND m.status = 'active'
-         AND (
-           d.status = 'pending'
-           OR (d.status = 'snoozed' AND (d.snooze_until IS NULL OR d.snooze_until <= ?))
-         )`
-    )
-    .all(nowDate, snoozeGraceIso) as Array<Record<string, unknown>>;
+  // 2. Mark past days' pending/snoozed doses AND same-day overdue pending doses (> 2h late) as missed.
+  const [nhNow, nmNow] = nowTime.split(':').map(Number);
+  const overdueTotalMin = nhNow * 60 + nmNow - MISSED_DOSE_OVERDUE_MINUTES;
+  const overdueCutoffTime =
+    overdueTotalMin >= 0
+      ? `${String(Math.floor(overdueTotalMin / 60)).padStart(2, '0')}:${String(overdueTotalMin % 60).padStart(2, '0')}`
+      : null;
+
+  const pastPending = (
+    overdueCutoffTime
+      ? db
+          .prepare(
+            `SELECT d.id, d.user_id, d.medicine_id, d.scheduled_date, d.scheduled_time, m.medicine_name
+             FROM medicine_doses d
+             JOIN medicines m ON m.id = d.medicine_id
+             WHERE m.status = 'active'
+               AND (
+                 (d.scheduled_date < ? AND (d.status = 'pending' OR (d.status = 'snoozed' AND (d.snooze_until IS NULL OR d.snooze_until <= ?))))
+                 OR (d.scheduled_date = ? AND d.scheduled_time <= ? AND d.status = 'pending')
+                 OR (d.scheduled_date = ? AND d.status = 'snoozed' AND d.snooze_until IS NOT NULL AND d.snooze_until <= ?)
+               )`
+          )
+          .all(nowDate, snoozeGraceIso, nowDate, overdueCutoffTime, nowDate, snoozeGraceIso)
+      : db
+          .prepare(
+            `SELECT d.id, d.user_id, d.medicine_id, d.scheduled_date, d.scheduled_time, m.medicine_name
+             FROM medicine_doses d
+             JOIN medicines m ON m.id = d.medicine_id
+             WHERE m.status = 'active'
+               AND (
+                 (d.scheduled_date < ? AND (d.status = 'pending' OR (d.status = 'snoozed' AND (d.snooze_until IS NULL OR d.snooze_until <= ?))))
+                 OR (d.scheduled_date = ? AND d.status = 'snoozed' AND d.snooze_until IS NOT NULL AND d.snooze_until <= ?)
+               )`
+          )
+          .all(nowDate, snoozeGraceIso, nowDate, snoozeGraceIso)
+  ) as Array<Record<string, unknown>>;
 
   eachSafely(pastPending, 'missed dose', (pd) => {
     db.prepare(`UPDATE medicine_doses SET status = 'missed', updated_at = ? WHERE id = ?`).run(nowIso, String(pd.id));

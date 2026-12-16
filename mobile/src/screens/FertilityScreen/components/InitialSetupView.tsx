@@ -11,6 +11,7 @@ import {
   SelectDropdown,
 } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
+import { CycleLengthSelector } from '../../../components/PeriodMarkingsFields';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
@@ -23,6 +24,8 @@ export function InitialSetupView({
   setDraftErrors,
   irregular,
   setIrregular,
+  preferredCycleLen,
+  setPreferredCycleLen,
   savingSetup,
   updateDraftCycle,
   addDraftCycleRow,
@@ -35,6 +38,8 @@ export function InitialSetupView({
   setDraftErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   irregular: boolean;
   setIrregular: (value: boolean) => void;
+  preferredCycleLen: number;
+  setPreferredCycleLen: (days: number) => void;
   savingSetup: boolean;
   updateDraftCycle: (index: number, field: keyof DraftCycle, val: string) => void;
   addDraftCycleRow: () => void;
@@ -115,6 +120,11 @@ export function InitialSetupView({
         <InfoNotice
           text={t(lang, 'after2CyclesNote')}
           tone="info"
+        />
+        <CycleLengthSelector
+          lang={lang}
+          value={preferredCycleLen}
+          onChange={setPreferredCycleLen}
         />
         <SelectDropdown
           label={t(lang, 'irregularPeriod')}

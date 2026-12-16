@@ -12,17 +12,21 @@ import type { SubPage } from '../utils';
 export function MotherHealthPage({
   lang,
   pregData,
+  globalHealthRecords = [],
   logs,
   setSubPage,
 }: {
   lang: Language;
   pregData: any;
+  globalHealthRecords?: any[];
   logs: PregnancyLogs;
   setSubPage: (page: SubPage) => void;
 }) {
   const { formatDate } = useDateTimePrefs();
   const { setPregLogTab, setLogDate, setLogModalOpen } = logs;
-  const healthList = newestFirst(pregData?.activePregnancy?.motherHealthRecords || []);
+  const legacyList = newestFirst(pregData?.activePregnancy?.motherHealthRecords || []);
+  const healthList = [...globalHealthRecords, ...legacyList];
+
   return (
     <View style={styles.container}>
       <SubPageHeader
@@ -53,6 +57,7 @@ export function MotherHealthPage({
                 {t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}:{' '}
                 {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}
               </Text>
+              {r.notes ? <Text style={[styles.muted, { marginTop: 4 }]}>{r.notes}</Text> : null}
             </View>
           ))
         )}

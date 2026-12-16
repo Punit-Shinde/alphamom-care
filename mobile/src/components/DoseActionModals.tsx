@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ConfirmDialog, DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from './CommonUI';
+import { DatePickerField } from './DateTimePickers';
+import { getTodayIstDate } from '@shared/dateUtils';
 import { t, type Language } from '../i18n/translations';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
@@ -74,13 +76,19 @@ export function DoseActionModals({
   onCloseMissed?: () => void;
   onCloseSnooze: () => void;
   onCloseLateTaken?: () => void;
-  onConfirmSkip: (dose: any, reason: string) => void | Promise<void>;
+  onConfirmSkip: (
+    dose: any,
+    reason: string,
+    opts?: { skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+  ) => void | Promise<void>;
   onConfirmMissed?: (dose: any, reason: string) => void | Promise<void>;
   onConfirmSnooze: (dose: any, minutes: number) => void | Promise<void>;
   onConfirmLateTaken?: (dose: any) => void | Promise<void>;
 }) {
   const [selectedPreset, setSelectedPreset] = useState<string>('');
   const [customReason, setCustomReason] = useState<string>('');
+  const [skipScope, setSkipScope] = useState<'single' | 'today' | 'until_date'>('single');
+  const [skipUntilDate, setSkipUntilDate] = useState<string>(getTodayIstDate());
   const [snoozeMinutes, setSnoozeMinutes] = useState<number>(15);
 
   const reasonMode: 'skip' | 'missed' | null = skipTarget ? 'skip' : missedTarget ? 'missed' : null;
@@ -90,6 +98,8 @@ export function DoseActionModals({
     if (reasonTarget) {
       setSelectedPreset('');
       setCustomReason('');
+      setSkipScope('single');
+      setSkipUntilDate(reasonTarget?.scheduledDate || getTodayIstDate());
     }
   }, [reasonTarget]);
 
@@ -113,7 +123,10 @@ export function DoseActionModals({
     if (reasonMode === 'missed') {
       onConfirmMissed?.(reasonTarget, note);
     } else {
-      onConfirmSkip(reasonTarget, note);
+      onConfirmSkip(reasonTarget, note, {
+        skipScope,
+        ...(skipScope === 'until_date' ? { skipUntilDate } : {}),
+      });
     }
   };
 
@@ -169,6 +182,44 @@ export function DoseActionModals({
           placeholder={t(lang, 'skipReasonPlaceholder')}
           multiline
         />
+        {reasonMode === 'skip' ? (
+          <View style={{ marginTop: 4 }}>
+            <Text style={styles.skipScopeLabel}>{t(lang, 'skipUpToLabel')}</Text>
+            <View style={styles.chipGrid}>
+              {(
+                [
+                  { key: 'single', labelKey: 'skipScopeSingle' },
+                  { key: 'today', labelKey: 'skipScopeToday' },
+                  { key: 'until_date', labelKey: 'skipScopeUntilDate' },
+                ] as const
+              ).map((opt) => {
+                const active = skipScope === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    activeOpacity={0.78}
+                    onPress={() => setSkipScope(opt.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.choiceChip, active && styles.choiceChipActive]}
+                  >
+                    <Text style={[styles.choiceChipTxt, active && styles.choiceChipTxtActive]}>
+                      {t(lang, opt.labelKey)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {skipScope === 'until_date' ? (
+              <DatePickerField
+                label={t(lang, 'skipUntilDateLabel')}
+                value={skipUntilDate}
+                minDate={reasonTarget?.scheduledDate || getTodayIstDate()}
+                onChange={setSkipUntilDate}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </FormModal>
 
       <FormModal
@@ -298,6 +349,12 @@ const styles = StyleSheet.create({
   choiceChipTxtActive: {
     color: '#FFFFFF',
     fontFamily: FONT_FAMILY.bold,
+  },
+  skipScopeLabel: {
+    fontFamily: FONT_FAMILY.bold,
+    fontSize: 12.5,
+    color: COLORS.ink,
+    marginBottom: 8,
   },
   snoozeGrid: {
     flexDirection: 'row',

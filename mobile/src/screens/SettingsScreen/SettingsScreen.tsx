@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
   cancelAllScheduledMedicineNotifications,
@@ -6,10 +7,12 @@ import {
 } from '../../services/localNotifications';
 import { loadDemoData } from '../../services/demoData';
 import {
+  Card,
   ConfirmDialog,
   InfoNotice,
   KeyboardAwareScrollView,
   PrimaryButton,
+  SectionTitle,
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
@@ -45,6 +48,8 @@ export function SettingsScreen({
   onUserUpdated,
   onLoggedOut,
   onOpenPharmacy,
+  onOpenDoctors,
+  onOpenFamily,
   onStartTour,
   onReplayAllTours,
 }: {
@@ -54,6 +59,8 @@ export function SettingsScreen({
   onUserUpdated: (u: any) => void;
   onLoggedOut: () => void;
   onOpenPharmacy?: () => void;
+  onOpenDoctors?: () => void;
+  onOpenFamily?: () => void;
   /** Opens a tour's page and plays it (from Get help). */
   onStartTour: (id: TourId) => void;
   /** Forgets every seen tour and starts again from Home. */
@@ -270,12 +277,36 @@ export function SettingsScreen({
         setDemoConfirmOpen={setDemoConfirmOpen}
       />
 
-      {/* 4. PHARMACY CARD */}
+      {/* 4. PHARMACY, DOCTOR CONTACTS & FAMILY */}
       <PharmacyCard
         lang={lang}
         onOpenPharmacy={onOpenPharmacy}
         setPharmacyOpen={setPharmacyOpen}
       />
+
+      {(onOpenDoctors || onOpenFamily) ? (
+        <Card>
+          <SectionTitle title={t(lang, 'addFamilyMemberShort')} subtitle={t(lang, 'doctorContactsTitle')} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {onOpenFamily ? (
+              <PrimaryButton
+                label={`+ ${t(lang, 'addFamilyMemberShort')}`}
+                tone="outline"
+                onPress={onOpenFamily}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+            {onOpenDoctors ? (
+              <PrimaryButton
+                label={t(lang, 'doctorContactsTitle')}
+                tone="outline"
+                onPress={onOpenDoctors}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+          </View>
+        </Card>
+      ) : null}
 
       {/* 5. ABOUT CARD */}
       <AboutCard

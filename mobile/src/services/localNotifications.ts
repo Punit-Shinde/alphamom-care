@@ -67,7 +67,7 @@ export async function initializeNotifications(): Promise<boolean> {
   await Notifications.setNotificationCategoryAsync('MEDICINE_DOSE', [
     { identifier: 'TAKEN', buttonTitle: 'Taken', options: { opensAppToForeground: false } },
     { identifier: 'SNOOZE', buttonTitle: 'Snooze', options: { opensAppToForeground: false } },
-    { identifier: 'SKIP', buttonTitle: 'Skip', options: { opensAppToForeground: false } },
+    { identifier: 'SKIP', buttonTitle: 'Skip', options: { opensAppToForeground: true } },
   ]);
 
   const { status: existingStatus } = await Notifications.getPermissionsAsync();

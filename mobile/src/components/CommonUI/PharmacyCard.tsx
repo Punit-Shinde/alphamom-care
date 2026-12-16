@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.aquaBorder,
     ...SHADOWS.z12,
   },
-  pharmacyIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  pharmacyIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#F0F8FF' },
   pharmacyTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink },
   pharmacyDesc: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
   pharmacyPill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: RADII.pill, backgroundColor: COLORS.deepTeal },

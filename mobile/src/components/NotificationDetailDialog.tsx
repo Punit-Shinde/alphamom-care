@@ -87,7 +87,7 @@ export function NotificationDetailDialog({
   onOpen: (target: NotificationTarget) => void;
   onChanged: () => void | Promise<void>;
 }) {
-  const { formatDate, formatTime, formatDateTime } = useDateTimePrefs();
+  const { formatDate, formatTimeWithSlot, formatDateTime } = useDateTimePrefs();
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [dose, setDose] = useState<any | null>(null);
@@ -123,26 +123,36 @@ export function NotificationDetailDialog({
 
   if (!notification || !refs) return null;
 
-  const loc = formatLocalizedNotification(notification, lang, formatDate, formatTime);
+  const loc = formatLocalizedNotification(notification, lang, formatDate, (tm) => formatTimeWithSlot(tm, lang));
   const catLabel = translateCategoryLabel(lang, notification.category);
   const when = notification.created_at ? formatDateTime(String(notification.created_at)) : '';
 
   const doseOpen = dose && (dose.status === 'pending' || dose.status === 'snoozed');
   const vaccineOpen = vaccine && !vaccine.actualDate;
 
-  const runDoseAction = async (action: DoseAction, opts?: { snoozeMinutes?: number; notes?: string }) => {
+  const runDoseAction = async (
+    action: DoseAction,
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+  ) => {
     if (!dose) return;
     const snoozeMins = action === 'snooze' ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes) : 15;
-    const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
+    const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
       method: 'POST',
       body: {
         action,
         snoozeMinutes: snoozeMins,
         ...(opts?.notes?.trim() ? { notes: opts.notes.trim() } : {}),
+        ...(opts?.skipScope ? { skipScope: opts.skipScope } : {}),
+        ...(opts?.skipUntilDate ? { skipUntilDate: opts.skipUntilDate } : {}),
       },
     });
     if (res.safetyGuidance) setSafetyMsg(res.safetyGuidance);
     await applyDoseActionToLocalNotification(dose, action, snoozeMins).catch(() => {});
+    for (const extraId of res.skippedIds || []) {
+      if (extraId !== dose.id) {
+        await applyDoseActionToLocalNotification({ ...dose, id: extraId }, 'skip', snoozeMins).catch(() => {});
+      }
+    }
     await load();
     await onChanged();
   };
@@ -244,9 +254,9 @@ export function NotificationDetailDialog({
           setSnoozeTarget(null);
           await runDoseAction('snooze', { snoozeMinutes: minutes });
         }}
-        onConfirmSkip={async (_d, reason) => {
+        onConfirmSkip={async (_d, reason, opts) => {
           setSkipTarget(null);
-          await runDoseAction('skip', { notes: reason });
+          await runDoseAction('skip', { notes: reason, ...opts });
         }}
         onConfirmMissed={async (_d, reason) => {
           setMissedTarget(null);

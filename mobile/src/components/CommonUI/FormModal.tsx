@@ -1,7 +1,13 @@
-import React from 'react';
+import React, { createContext, useCallback, useContext, useRef } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { PALETTE, RADII, SHADOWS } from '../../theme';
 import { useKeyboardHeight } from './KeyboardAware';
+
+const FormScrollContext = createContext<{ scrollIntoView: (delta?: number) => void } | null>(null);
+
+export function useFormScroll() {
+  return useContext(FormScrollContext);
+}
 
 export function FormModal({
   visible,
@@ -21,6 +27,15 @@ export function FormModal({
   children?: React.ReactNode;
 }) {
   const kbHeight = useKeyboardHeight();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const currentY = useRef(0);
+
+  const scrollIntoView = useCallback((delta = 180) => {
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, currentY.current + delta), animated: true });
+    }, 90);
+  }, []);
+
   return (
     <Modal
       visible={visible}
@@ -41,14 +56,21 @@ export function FormModal({
         <View style={styles.formModalCard}>
           {header ? <View style={styles.formModalHeader}>{header}</View> : null}
           {children ? (
-            <ScrollView
-              style={styles.formModalBody}
-              keyboardShouldPersistTaps="always"
-              showsVerticalScrollIndicator={false}
-              stickyHeaderIndices={stickyHeaderIndices}
-            >
-              {children}
-            </ScrollView>
+            <FormScrollContext.Provider value={{ scrollIntoView }}>
+              <ScrollView
+                ref={scrollRef}
+                style={styles.formModalBody}
+                keyboardShouldPersistTaps="always"
+                showsVerticalScrollIndicator={false}
+                stickyHeaderIndices={stickyHeaderIndices}
+                onScroll={(e) => {
+                  currentY.current = e.nativeEvent.contentOffset.y;
+                }}
+                scrollEventThrottle={32}
+              >
+                {children}
+              </ScrollView>
+            </FormScrollContext.Provider>
           ) : null}
           {footer ? <View style={styles.formModalFooter}>{footer}</View> : null}
         </View>
@@ -65,7 +87,7 @@ const styles = StyleSheet.create({
     paddingTop: 32,
   },
   formModalCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F0F8FF',
     borderRadius: RADII.lg,
     padding: 16,
     maxHeight: '90%',

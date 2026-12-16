@@ -44,6 +44,9 @@ export function DashboardScreen({
   onNavigateTab,
   onOpenMedicineSubTab,
   onOpenPharmacy,
+  onOpenDoctors,
+  onOpenNotes,
+  onOpenHealth,
   onJourneySynced,
 }: {
   lang: Language;
@@ -52,6 +55,9 @@ export function DashboardScreen({
   onNavigateTab: (tab: MainTab) => void;
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
   onOpenPharmacy: () => void;
+  onOpenDoctors?: () => void;
+  onOpenNotes?: () => void;
+  onOpenHealth?: () => void;
   onJourneySynced?: (journey: string) => void;
 }) {
   const [data, setData] = useState<any>(() => sessionDashCache);
@@ -126,7 +132,7 @@ export function DashboardScreen({
   const handleDoseAction = async (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
   ) => {
     setSafetyMsg(null);
     try {
@@ -136,7 +142,9 @@ export function DashboardScreen({
           : 15;
       const body: Record<string, any> = { action, snoozeMinutes: snoozeMins };
       if (opts?.notes) body.notes = opts.notes;
-      const res = await apiRequest<{ safetyGuidance?: string }>(`/medicines/doses/${dose.id}/action`, {
+      if (opts?.skipScope) body.skipScope = opts.skipScope;
+      if (opts?.skipUntilDate) body.skipUntilDate = opts.skipUntilDate;
+      const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body,
       });
@@ -145,6 +153,11 @@ export function DashboardScreen({
         triggerWebOrFallbackToast('AlphaMom Care Safety Notice', res.safetyGuidance);
       }
       await applyDoseActionToLocalNotification(dose, action, snoozeMins).catch(() => {});
+      for (const extraId of res.skippedIds || []) {
+        if (extraId !== dose.id) {
+          await applyDoseActionToLocalNotification({ ...dose, id: extraId }, 'skip', snoozeMins).catch(() => {});
+        }
+      }
       await loadDashboard();
       setCalendarRefresh((n) => n + 1);
     } catch (err: any) {
@@ -254,13 +267,16 @@ export function DashboardScreen({
         </View>
       ) : null}
 
-      {/* 2. NEEDS ATTENTION TODAY (Compact summary chips; tap any card to open dialog) */}
+      {/* 2. NEEDS ATTENTION TODAY (Swipeable Carousel) */}
       <AttentionSummaryCard
         lang={lang}
         allCaughtUp={allCaughtUp}
         pendingCount={pendingDoses.length}
         missedCount={missedCount}
         dueVaxCount={dueVaxCount}
+        pendingDoses={pendingDoses}
+        missedDoses={missedDoses}
+        upcomingVaccinations={upcomingVaccinations}
         openAttentionSubPage={openAttentionSubPage}
       />
 
@@ -272,12 +288,15 @@ export function DashboardScreen({
         <InsightsHomeCard lang={lang} refreshKey={data} />
       </View>
 
-      {/* 4. SUPPORT & UTILITIES FOOTER */}
+      {/* 5. SUPPORT & UTILITIES FOOTER */}
       <UtilitiesFooter
         lang={lang}
         onNavigateTab={onNavigateTab}
         onOpenMedicineSubTab={onOpenMedicineSubTab}
         onOpenPharmacy={onOpenPharmacy}
+        onOpenDoctors={onOpenDoctors}
+        onOpenNotes={onOpenNotes}
+        onOpenHealth={onOpenHealth}
       />
       </ScrollView>
       <HomeCalendarModals cal={cal} />

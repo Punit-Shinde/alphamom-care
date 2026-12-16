@@ -11,6 +11,7 @@ import {
 } from '../CommonUI';
 import { DatePickerField } from '../DateTimePickers';
 import { DoseActionModals } from '../DoseActionModals';
+import { PeriodMarkingsFields } from '../PeriodMarkingsFields';
 import { t } from '../../i18n/translations';
 import type { HomeCalendarController } from './hooks/useHomeCareCalendar';
 import { styles } from './styles';
@@ -34,6 +35,10 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
     setPeriodStart,
     periodEnd,
     setPeriodEnd,
+    periodFlow,
+    setPeriodFlow,
+    periodSymptoms,
+    setPeriodSymptoms,
     periodNotes,
     setPeriodNotes,
     modalError,
@@ -154,18 +159,15 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
           }}
           optional
         />
-        <CollapsibleSection
-          title={t(lang, 'advCycleDetails')}
-          subtitle={t(lang, 'advCycleDetailsSub')}
-          badgeText={periodNotes.trim() ? `1 ${t(lang, 'filledSuffix')}` : undefined}
-        >
-          <LabeledInput
-            label={t(lang, 'notes')}
-            value={periodNotes}
-            onChangeText={setPeriodNotes}
-            multiline
-          />
-        </CollapsibleSection>
+        <PeriodMarkingsFields
+          lang={lang}
+          flowIntensity={periodFlow}
+          setFlowIntensity={setPeriodFlow}
+          symptoms={periodSymptoms}
+          setSymptoms={setPeriodSymptoms}
+          notes={periodNotes}
+          setNotes={setPeriodNotes}
+        />
       </FormModal>
 
       <ConfirmDialog
@@ -208,9 +210,9 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
         snoozeTarget={cal.snoozeTarget}
         onCloseSkip={() => cal.setSkipTarget(null)}
         onCloseSnooze={() => cal.setSnoozeTarget(null)}
-        onConfirmSkip={(dose, reason) => {
+        onConfirmSkip={(dose, reason, opts) => {
           cal.setSkipTarget(null);
-          void cal.handleDoseAction(dose, 'skip', { notes: reason });
+          void cal.handleDoseAction(dose, 'skip', { notes: reason, ...opts });
         }}
         onConfirmSnooze={(dose, minutes) => {
           cal.setSnoozeTarget(null);

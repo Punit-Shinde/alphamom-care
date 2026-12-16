@@ -21,17 +21,19 @@ export function useMedicineForm({
   const [brandName, setBrandName] = useState('');
   const [category, setCategory] = useState('');
   const [strength, setStrength] = useState('');
+  const [strengthUnknown, setStrengthUnknown] = useState(false);
   const [form, setForm] = useState<string>('Tablet');
   const [customForm, setCustomForm] = useState('');
+  const [routeOfAdministration, setRouteOfAdministration] = useState('');
   const [tabletChoice, setTabletChoice] = useState<string>('1 Tablet');
   const [quantityValue, setQuantityValue] = useState('1');
   const [quantityUnit, setQuantityUnit] = useState('Tablet');
   const [startDate, setStartDate] = useState(getTodayIstDate());
   const [endDate, setEndDate] = useState('');
-  // IMPORTANT: Food Instruction MUST start unselected (null) so user manually taps one!
+  // IMPORTANT: Food Instruction & Reminder Times MUST start unselected so user manually picks them!
   const [foodInstruction, setFoodInstruction] = useState<'before_food' | 'after_food' | 'no_instruction' | null>(null);
   const [frequencyType, setFrequencyType] = useState<string>('once_daily');
-  const [reminderTimes, setReminderTimes] = useState<string[]>(['08:00']);
+  const [reminderTimes, setReminderTimes] = useState<string[]>([]);
   const [clockAddOpen, setClockAddOpen] = useState(false);
   const [customCalOpen, setCustomCalOpen] = useState(false);
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([1, 4]);
@@ -45,6 +47,11 @@ export function useMedicineForm({
   const [doctorName, setDoctorName] = useState('');
   const [notes, setNotes] = useState('');
   const [journeyContext, setJourneyContext] = useState(() => journeyToMedContext(activeJourney));
+  const [forMemberType, setForMemberType] = useState<'self' | 'child'>(() =>
+    activeJourney === 'child_care' ? 'child' : 'self'
+  );
+  const [forMemberId, setForMemberId] = useState('');
+  const [forMemberName, setForMemberName] = useState('');
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -63,8 +70,10 @@ export function useMedicineForm({
     setBrandName('');
     setCategory('');
     setStrength('');
+    setStrengthUnknown(false);
     setForm('Tablet');
     setCustomForm('');
+    setRouteOfAdministration('');
     setTabletChoice('1 Tablet');
     setQuantityValue('1');
     setQuantityUnit('Tablet');
@@ -72,7 +81,7 @@ export function useMedicineForm({
     setEndDate('');
     setFoodInstruction(null); // Strictly NO automatic selection!
     setFrequencyType('once_daily');
-    setReminderTimes(['08:00']);
+    setReminderTimes([]); // Strictly NO default time!
     setSelectedWeekdays([1, 4]);
     setIntervalDays('3');
     setCustomIntervalMode('days');
@@ -84,20 +93,25 @@ export function useMedicineForm({
     setDoctorName('');
     setNotes('');
     setJourneyContext(journeyToMedContext(activeJourney));
+    setForMemberType(activeJourney === 'child_care' ? 'child' : 'self');
+    setForMemberId('');
+    setForMemberName('');
     setFormError('');
     setFieldErrors({});
   };
 
   const openEditMedicine = (m: any) => {
-    // Start from defaults so nothing from a previously opened form leaks into this one
     resetForm();
     setEditingId(m.id);
     setMedicineName(m.medicineName);
     setBrandName(m.brandName || '');
     setCategory(m.category || '');
-    setStrength(m.strength);
+    const isUnknown = String(m.strength || '').toLowerCase() === "don't know" || String(m.strength || '').toLowerCase() === 'not sure';
+    setStrengthUnknown(isUnknown);
+    setStrength(isUnknown ? '' : m.strength || '');
     setForm(m.form);
     setCustomForm(m.customForm || '');
+    setRouteOfAdministration(m.routeOfAdministration || '');
     setQuantityValue(m.quantityValue);
     setQuantityUnit(m.quantityUnit);
     const presetTablet = TABLET_QUANTITIES.find((tq) => tq !== 'Custom Quantity' && tq.split(' ')[0] === String(m.quantityValue));
@@ -106,10 +120,9 @@ export function useMedicineForm({
     setEndDate(m.endDate);
     setFoodInstruction(m.foodInstruction);
     setFrequencyType(m.frequencyType);
-    setReminderTimes(m.reminderTimes || ['08:00']);
+    setReminderTimes(m.reminderTimes || []);
     if (m.frequencyConfig?.weekdays) setSelectedWeekdays(m.frequencyConfig.weekdays);
     if (m.frequencyConfig?.intervalDays) setIntervalDays(String(m.frequencyConfig.intervalDays));
-    // Restore which custom interval was used, or saving would turn e.g. "every 8 hours" into "every 3 days"
     if (m.frequencyConfig?.intervalHours) {
       setCustomIntervalMode('hours');
       setIntervalHours(String(m.frequencyConfig.intervalHours));
@@ -123,6 +136,9 @@ export function useMedicineForm({
     setDoctorName(m.doctorName || '');
     setNotes(m.notes || '');
     setJourneyContext(m.journeyContext || 'general');
+    setForMemberType(m.forMemberType === 'child' ? 'child' : 'self');
+    setForMemberId(m.forMemberId || '');
+    setForMemberName(m.forMemberName || '');
     setFormError('');
     setFieldErrors({});
     setFormOpen(true);
@@ -130,11 +146,6 @@ export function useMedicineForm({
 
   const onSelectFrequency = (freq: string) => {
     setFrequencyType(freq);
-    if (freq === 'twice_daily' && reminderTimes.length < 2) {
-      setReminderTimes(['08:00', '20:00']);
-    } else if (freq === 'three_times_daily' && reminderTimes.length < 3) {
-      setReminderTimes(['08:00', '14:00', '20:00']);
-    }
   };
 
   const saveMedicine = async () => {
@@ -143,8 +154,8 @@ export function useMedicineForm({
     if (!medicineName.trim()) {
       errs.medicineName = 'Medicine Name is required.';
     }
-    if (!strength.trim()) {
-      errs.strength = 'Medicine Strength is required (e.g., 500 mg).';
+    if (!strengthUnknown && !strength.trim()) {
+      errs.strength = 'Enter strength (e.g., 500 mg) or tap "Don\'t know".';
     }
     if (form === 'Other' && !customForm.trim()) {
       errs.customForm = 'Please specify the custom medicine form.';
@@ -159,6 +170,13 @@ export function useMedicineForm({
     }
     if (!foodInstruction) {
       errs.foodInstruction = 'Please tap one option: Before Food, After Food, or No Food Instruction.';
+    }
+    const minTimes = frequencyType === 'twice_daily' ? 2 : frequencyType === 'three_times_daily' ? 3 : 1;
+    if (reminderTimes.length < minTimes) {
+      errs.reminderTimes =
+        minTimes > 1
+          ? `Please add at least ${minTimes} reminder times manually.`
+          : 'Please add at least 1 reminder time manually.';
     }
 
     if (Object.keys(errs).length > 0) {
@@ -202,9 +220,10 @@ export function useMedicineForm({
         medicineName: medicineName.trim(),
         brandName: brandName.trim(),
         category: category.trim(),
-        strength: strength.trim(),
+        strength: strengthUnknown ? "Don't know" : strength.trim(),
         form,
         customForm: form === 'Other' ? customForm.trim() : '',
+        routeOfAdministration: routeOfAdministration.trim(),
         quantityValue: quantityValue.trim() || '1',
         quantityUnit: quantityUnit.trim() || form,
         startDate: startDate.trim(),
@@ -215,7 +234,10 @@ export function useMedicineForm({
         reminderTimes,
         doctorName: doctorName.trim(),
         notes: notes.trim(),
-        journeyContext,
+        journeyContext: forMemberType === 'child' ? 'child_care' : journeyContext,
+        forMemberType,
+        forMemberId: forMemberType === 'self' ? '' : forMemberId,
+        forMemberName: forMemberType === 'self' ? '' : forMemberName,
       };
 
       if (editingId) {
@@ -223,7 +245,6 @@ export function useMedicineForm({
           method: 'PUT',
           body: payload,
         });
-        // Old dose times are gone: drop their phone reminders before scheduling the new ones
         await cancelMedicineLocalNotifications(editingId).catch(() => {});
         await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses);
       } else {
@@ -253,10 +274,14 @@ export function useMedicineForm({
     setCategory,
     strength,
     setStrength,
+    strengthUnknown,
+    setStrengthUnknown,
     form,
     setForm,
     customForm,
     setCustomForm,
+    routeOfAdministration,
+    setRouteOfAdministration,
     tabletChoice,
     setTabletChoice,
     quantityValue,
@@ -298,6 +323,12 @@ export function useMedicineForm({
     setNotes,
     journeyContext,
     setJourneyContext,
+    forMemberType,
+    setForMemberType,
+    forMemberId,
+    setForMemberId,
+    forMemberName,
+    setForMemberName,
     formError,
     fieldErrors,
     clearFieldError,

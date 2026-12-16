@@ -1,12 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import {
   Card,
+  DialogHeader,
   EmptyState,
+  FormModal,
   ILLUSTRATIONS,
   InfoNotice,
+  LabeledInput,
   PrimaryButton,
+  SectionTitle,
   SubPageHeader,
 } from '../../../components/CommonUI';
 import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
@@ -30,6 +34,35 @@ export function FamilySubPage({
   onRevoke: (caregiver: any) => void;
   loadAll: () => Promise<void>;
 }) {
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profName, setProfName] = useState('');
+  const [profRel, setProfRel] = useState('');
+  const [profMobile, setProfMobile] = useState('');
+  const [profErr, setProfErr] = useState('');
+
+  const careProfiles: any[] = familyData?.careProfiles || [];
+
+  const saveCareProfile = async () => {
+    if (!profName.trim()) {
+      setProfErr('Name is required.');
+      return;
+    }
+    setProfErr('');
+    try {
+      await apiRequest('/family/profiles', {
+        method: 'POST',
+        body: { name: profName.trim(), relationship: profRel.trim(), mobile: profMobile.trim() },
+      });
+      setProfName('');
+      setProfRel('');
+      setProfMobile('');
+      setProfileModalOpen(false);
+      await loadAll();
+    } catch (e: any) {
+      setProfErr(e?.message || 'Failed to add family member');
+    }
+  };
+
   return (
     <View style={styles.container}>
       <SubPageHeader
@@ -39,39 +72,82 @@ export function FamilySubPage({
           { label: t(lang, 'bcFamily') },
         ]}
         fullWidthAction={{
-          label: `+ ${t(lang, 'inviteFamilyMember')}`,
-          onPress: onInvite,
+          label: `+ ${t(lang, 'addCareProfileBtn')}`,
+          onPress: () => setProfileModalOpen(true),
         }}
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
         <InfoNotice text={`${t(lang, 'familyShortSub')}. ${t(lang, 'familyInviteSub')}`} tone="info" />
         {inviteResult ? <InfoNotice text={inviteResult} tone="success" /> : null}
-        {(familyData.caregivers || []).length === 0 ? (
-          <Card style={{ marginBottom: 10 }}>
+
+        {/* Local Family Care Profiles (used for "Who is this medicine for?") */}
+        <Card style={{ marginBottom: 12 }}>
+          <SectionTitle title={t(lang, 'familyCareProfilesTitle')} />
+          {careProfiles.length === 0 ? (
             <EmptyState imageSource={ILLUSTRATIONS.familyCare} title={t(lang, 'noItemsYet')} compact />
-          </Card>
-        ) : (
-          familyData.caregivers.map((cg: any) => (
-            <View key={cg.id} style={[styles.subPageItemCard, styles.familyMemberCard]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.bold}>
-                  {cg.familyName} ({cg.relationship})
-                </Text>
-                <Text style={styles.meta}>
-                  {cg.familyMobileMasked} • {t(lang, 'status')}: {translateStatusLabel(lang, cg.status)}
-                </Text>
+          ) : (
+            careProfiles.map((cp: any) => (
+              <View key={cp.id} style={[styles.subPageItemCard, styles.familyMemberCard, { marginBottom: 8 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.bold}>
+                    {cp.name}{cp.relationship ? ` (${cp.relationship})` : ''}
+                  </Text>
+                  {cp.mobileMasked ? <Text style={styles.meta}>{cp.mobileMasked}</Text> : null}
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={async () => {
+                    await apiRequest(`/family/profiles/${cp.id}`, { method: 'DELETE' });
+                    await loadAll();
+                  }}
+                  accessibilityRole="button"
+                  style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
+                >
+                  <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'removeLabel')}</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                activeOpacity={0.78}
-                onPress={() => onRevoke(cg)}
-                accessibilityRole="button"
-                style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
-              >
-                <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'revokeAccess')}</Text>
-              </TouchableOpacity>
-            </View>
-          ))
-        )}
+            ))
+          )}
+        </Card>
+
+        {/* Authorized Caregivers (Alert Sharing) */}
+        <Card style={{ marginBottom: 12 }}>
+          <SectionTitle
+            title={t(lang, 'authorizedFamilyTitle')}
+            right={
+              <PrimaryButton
+                label={`+ ${t(lang, 'inviteBtn')}`}
+                tone="outline"
+                onPress={onInvite}
+                style={{ paddingHorizontal: 12, paddingVertical: 6 }}
+              />
+            }
+          />
+          {(familyData.caregivers || []).length === 0 ? (
+            <EmptyState imageSource={ILLUSTRATIONS.familyCare} title={t(lang, 'noItemsYet')} compact />
+          ) : (
+            familyData.caregivers.map((cg: any) => (
+              <View key={cg.id} style={[styles.subPageItemCard, styles.familyMemberCard]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.bold}>
+                    {cg.familyName} ({cg.relationship})
+                  </Text>
+                  <Text style={styles.meta}>
+                    {cg.familyMobileMasked} • {t(lang, 'status')}: {translateStatusLabel(lang, cg.status)}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  onPress={() => onRevoke(cg)}
+                  accessibilityRole="button"
+                  style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
+                >
+                  <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'revokeAccess')}</Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
+        </Card>
 
         {(familyData.monitoringPatients || []).length > 0 ? (
           <>
@@ -101,6 +177,29 @@ export function FamilySubPage({
           </>
         ) : null}
       </ScrollView>
+
+      <FormModal
+        visible={profileModalOpen}
+        onRequestClose={() => setProfileModalOpen(false)}
+        header={<DialogHeader title={t(lang, 'addCareProfileBtn')} subtitle={t(lang, 'familyCareProfilesTitle')} />}
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setProfileModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'save')} onPress={saveCareProfile} style={{ flex: 1 }} />
+          </View>
+        }
+      >
+        {profErr ? <InfoNotice text={profErr} tone="error" /> : null}
+        <LabeledInput label={`${t(lang, 'careProfileNameLabel')} *`} value={profName} onChangeText={setProfName} />
+        <LabeledInput label={t(lang, 'careProfileRelLabel')} value={profRel} onChangeText={setProfRel} />
+        <LabeledInput
+          label={`${t(lang, 'familyMobile')} (${t(lang, 'optional')})`}
+          value={profMobile}
+          onChangeText={setProfMobile}
+          keyboardType="phone-pad"
+          placeholder="9876543210"
+        />
+      </FormModal>
     </View>
   );
 }

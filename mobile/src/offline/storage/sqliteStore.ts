@@ -112,6 +112,10 @@ export async function loadFromSqlite(onlyUserId?: string): Promise<OfflineDataba
       growthRecords: [],
       appointments: [],
       notifications: [],
+      motherHealthRecords: [],
+      careNotes: [],
+      doctorContacts: [],
+      familyCareProfiles: [],
     };
     byId[u.id] = ud;
     out.userData[u.id] = ud;

@@ -24,6 +24,7 @@ export function MedicineRootPage({
   onAddMedicine,
   onOpenSubPage,
   onOpenPharmacy,
+  onOpenDoctors,
 }: {
   lang: Language;
   safetyMsg: string | null;
@@ -35,6 +36,7 @@ export function MedicineRootPage({
   onAddMedicine: () => void;
   onOpenSubPage: (page: 'today' | 'all' | 'history' | 'family' | 'appointments') => void;
   onOpenPharmacy: () => void;
+  onOpenDoctors?: () => void;
 }) {
   return (
     <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -83,6 +85,14 @@ export function MedicineRootPage({
         onPress={() => onOpenSubPage('family')}
       />
       <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => onOpenSubPage('appointments')} />
+      {onOpenDoctors ? (
+        <SummaryLinkCard
+          title={t(lang, 'doctorContactsTitle')}
+          subtitle={t(lang, 'doctorContactsSub')}
+          imageSource={ILLUSTRATIONS.doctorAvatar}
+          onPress={onOpenDoctors}
+        />
+      ) : null}
       <SummaryLinkCard
         title={t(lang, 'yourPharmacyTitle')}
         subtitle={PHARMACY_INFO.storeName}

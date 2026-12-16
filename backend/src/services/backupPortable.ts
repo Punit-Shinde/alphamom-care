@@ -282,6 +282,10 @@ export function buildPortableBackup(db: DatabaseSync, uid: string) {
     vaccineRecords: all('SELECT * FROM vaccine_records WHERE user_id = ?'),
     growthRecords: all('SELECT * FROM growth_records WHERE user_id = ?'),
     appointments: all('SELECT * FROM appointments WHERE user_id = ?'),
+    motherHealthRecords: all('SELECT * FROM mother_health_records WHERE user_id = ?'),
+    careNotes: all('SELECT * FROM care_notes WHERE user_id = ?'),
+    doctorContacts: all('SELECT * FROM doctor_contacts WHERE user_id = ?'),
+    familyCareProfiles: all('SELECT * FROM family_care_profiles WHERE user_id = ?'),
   };
 }
 
@@ -298,6 +302,10 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
     vaccineRecords: 0,
     growthRecords: 0,
     appointments: 0,
+    motherHealthRecords: 0,
+    careNotes: 0,
+    doctorContacts: 0,
+    familyCareProfiles: 0,
   };
   const pick = (raw: Record<string, unknown>, camel: string, snake: string) =>
     raw[camel] !== undefined ? raw[camel] : raw[snake];
@@ -356,6 +364,10 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
       const childId = remap(childIds, pick(raw, 'childId', 'child_id'));
       return { user_id: uid, child_id: childId && ownsChild(childId) ? childId : null };
     });
+    counts.motherHealthRecords = restoreTable(db, uid, 'mother_health_records', b.motherHealthRecords, userOnly);
+    counts.careNotes = restoreTable(db, uid, 'care_notes', b.careNotes, userOnly);
+    counts.doctorContacts = restoreTable(db, uid, 'doctor_contacts', b.doctorContacts, userOnly);
+    counts.familyCareProfiles = restoreTable(db, uid, 'family_care_profiles', b.familyCareProfiles, userOnly);
 
     // Restored medicines need their future doses generated, or they never remind
     for (const id of restoredMedicineIds) {

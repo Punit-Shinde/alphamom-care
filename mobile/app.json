@@ -22,7 +22,7 @@
     "android": {
       "package": "com.alphamomcare.app",
       "adaptiveIcon": {
-        "backgroundColor": "#D8EFEC",
+        "backgroundColor": "#F0F8FF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -31,7 +31,9 @@
         "POST_NOTIFICATIONS",
         "SCHEDULE_EXACT_ALARM",
         "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "VIBRATE",
+        "CAMERA",
+        "RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize"
@@ -73,7 +75,14 @@
       "expo-font",
       "expo-sharing",
       "expo-status-bar",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow AlphaMom Care to capture prescriptions and pharmacy bills on your device.",
+          "photosPermission": "Allow AlphaMom Care to read prescriptions and pharmacy bills from your photos."
+        }
+      ]
     ],
     "extra": {
       "eas": {

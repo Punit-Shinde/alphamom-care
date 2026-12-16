@@ -14,6 +14,10 @@ export interface OfflineUserData {
   growthRecords: any[];
   appointments: any[];
   notifications: any[];
+  motherHealthRecords: any[];
+  careNotes: any[];
+  doctorContacts: any[];
+  familyCareProfiles: any[];
 }
 
 export interface OfflineDatabase {

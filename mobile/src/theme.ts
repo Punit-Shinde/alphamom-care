@@ -71,7 +71,7 @@ export const COLORS = {
   lavenderDeep: '#6D4AA6',
   cream: '#FFF9F4',
   appBg: '#F4F8FC',
-  cardBg: '#FFFFFF',
+  cardBg: '#F0F8FF',
   ink: PALETTE.grey[800],
   inkMuted: PALETTE.grey[600],
   inkDisabled: PALETTE.grey[500],
