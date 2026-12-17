@@ -143,7 +143,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     }
 
     return (
-    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView scrollKey="tab:children" style={styles.container} contentContainerStyle={styles.content}>
       {/* Multiple Child Profile Switcher */}
       <ChildProfilesCard
         lang={lang}

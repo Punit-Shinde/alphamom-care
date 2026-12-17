@@ -151,7 +151,7 @@ export function PregnancyIvfScreen({
       {subPage !== 'root' ? (
         renderSubPage()
       ) : (
-    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView scrollKey="tab:pregnancy" style={styles.container} contentContainerStyle={styles.content}>
       {/* Hero Header & Segmented Tabs */}
       <Card style={styles.heroCard}>
         <View style={styles.heroRow}>

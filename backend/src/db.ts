@@ -382,6 +382,8 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
   try { db.exec("ALTER TABLE medicines ADD COLUMN for_member_type TEXT NOT NULL DEFAULT 'self'"); } catch {}
   try { db.exec("ALTER TABLE medicines ADD COLUMN for_member_id TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE medicines ADD COLUMN for_member_name TEXT NOT NULL DEFAULT ''"); } catch {}
+  // "Skip until date": doses generated later inside the window are created as skipped
+  try { db.exec("ALTER TABLE medicines ADD COLUMN skip_until_date TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE period_cycles ADD COLUMN flow_intensity TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE period_cycles ADD COLUMN symptoms_json TEXT NOT NULL DEFAULT '[]'"); } catch {}
 

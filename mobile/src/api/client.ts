@@ -225,8 +225,28 @@ async function apiRequestOnce<T>(
   }
 
   if (!res.ok) {
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    throw new ApiError(friendlyServerError(data.error) || `Request failed (${res.status})`, res.status);
   }
 
   return data as T;
+}
+
+/**
+ * Validation failures come back as the raw list of schema issues (JSON text). Show the first
+ * one as "Field: message" instead of a block of JSON.
+ */
+export function friendlyServerError(error: unknown): string {
+  if (typeof error !== 'string') return '';
+  const trimmed = error.trim();
+  if (!trimmed.startsWith('[')) return trimmed;
+  try {
+    const issues = JSON.parse(trimmed) as Array<{ path?: Array<string | number>; message?: string }>;
+    const first = Array.isArray(issues) ? issues[0] : null;
+    if (!first?.message) return trimmed;
+    const field = (first.path ?? []).filter((p) => typeof p === 'string').pop();
+    const label = field ? field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()) : '';
+    return label ? `${label}: ${first.message}` : first.message;
+  } catch {
+    return trimmed;
+  }
 }

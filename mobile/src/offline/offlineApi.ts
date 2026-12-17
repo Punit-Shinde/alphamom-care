@@ -141,6 +141,8 @@ function insertUpcomingDosesLocal(ud: OfflineUserData, med: any, occs: ReturnTyp
   const existingKeys = new Set(
     ud.medicineDoses.filter((d) => d.medicineId === med.id).map((d) => `${d.scheduledDate}|${d.scheduledTime}`)
   );
+  // A dose inside a "skip until" window the user already chose is born skipped, so it never reminds
+  const skipUntil: string = med.skipUntilDate || '';
   for (const occ of occs) {
     if (occ.scheduledDate < today || (occ.scheduledDate === today && occ.scheduledTime <= nowTime)) continue;
     const key = `${occ.scheduledDate}|${occ.scheduledTime}`;
@@ -151,7 +153,7 @@ function insertUpcomingDosesLocal(ud: OfflineUserData, med: any, occs: ReturnTyp
       scheduledDate: occ.scheduledDate,
       scheduledTime: occ.scheduledTime,
       scheduledAt: occ.scheduledAt,
-      status: 'pending',
+      status: skipUntil && occ.scheduledDate <= skipUntil ? 'skipped' : 'pending',
       actionAt: null,
       snoozeUntil: null,
       followUpSent: false,
@@ -1006,6 +1008,10 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
             if (typeof body.notes === 'string') extra.notes = body.notes;
             skippedIds.push(extra.id);
           }
+        }
+        // Doses past the generated horizon do not exist yet: remember the window for them
+        if (body.skipScope === 'until_date' && endDate > doseDate && med && endDate > (med.skipUntilDate || '')) {
+          med.skipUntilDate = endDate;
         }
       }
     }

@@ -121,7 +121,7 @@ export const en = {
   tab_home: 'Home',
   tab_fertility: 'Period',
   tab_pregnancy: 'Pregnancy',
-  tab_medicines: 'Medicines',
+  tab_medicines: 'Meds & Care',
   tab_children: 'Child Care',
   tab_settings: 'Account',
 
@@ -927,6 +927,15 @@ export const en = {
   draftAddedBadge: 'Added',
   draftCancelledBadge: 'Cancelled',
   draftMissingTimeHint: 'Please pick manual reminder time(s) before saving.',
+  draftNeedVitals: 'Enter weight, blood pressure or sugar before saving.',
+  draftNeedDoctor: 'Add the doctor\'s name before saving.',
+  draftNeedApptTime: 'Pick the appointment time before saving.',
+  voiceNoMatch: 'Didn\'t catch that. Tap the mic and speak again.',
+  voiceNetwork: 'Voice input needs internet on this phone. Check the connection and try again.',
+  voiceMicBusy: 'The microphone is busy. Close other apps using it and try again.',
+  voiceNoPermission: 'Allow microphone access to use voice input.',
+  voiceLangUnavailable: 'This language is not available for voice on this phone. Download it in Google voice settings or switch to English.',
+  voiceGenericError: 'Voice input stopped. Please try again.',
 };
 
 export type Translations = typeof en;

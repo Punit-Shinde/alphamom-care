@@ -35,6 +35,10 @@ export interface HealthSnapshot {
   growthRecords: any[];
   ivfCycles: any[];
   iuiCycles: any[];
+  /** Health Vitals page and Alphi saves: weight, BP, sugar, notes (not nested in a pregnancy). */
+  motherHealthRecords: any[];
+  /** Care Notes page and Alphi saves. */
+  careNotes: any[];
 }
 
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
@@ -53,7 +57,19 @@ export function toHealthSnapshot(raw: any): HealthSnapshot {
     growthRecords: arr(raw?.growthRecords),
     ivfCycles: arr(raw?.ivfCycles),
     iuiCycles: arr(raw?.iuiCycles),
+    // The server backup names the date column recordDate / noteDate; offline uses date
+    motherHealthRecords: arr(raw?.motherHealthRecords).map((r) => ({ ...r, date: r?.date ?? r?.recordDate })),
+    careNotes: arr(raw?.careNotes).map((n) => ({ ...n, date: n?.date ?? n?.noteDate })),
   };
+}
+
+/** Vitals for a pregnancy: the ones kept inside it plus Health Vitals entries made during it. */
+function pregnancyVitals(s: HealthSnapshot, active: any): any[] {
+  const own = arr(active.motherHealthRecords);
+  const shared = arr(s.motherHealthRecords).filter(
+    (r) => r?.pregnancyId === active.id || (!r?.pregnancyId && isIso(r?.date) && r.date >= active.lmpDate)
+  );
+  return [...own, ...shared];
 }
 
 function stats(values: number[]) {
@@ -135,7 +151,7 @@ export function getPregnancyProgress(
   const week = Math.floor(days / 7) + 1;
   const edd = isIso(active.eddDate) ? active.eddDate : addDays(active.lmpDate, 280);
 
-  const health = arr(active.motherHealthRecords)
+  const health = pregnancyVitals(s, active)
     .filter((r) => isIso(r?.date))
     .sort((a, b) => a.date.localeCompare(b.date));
   const weights = health
@@ -363,6 +379,8 @@ function collectNotes(s: HealthSnapshot): NoteHit[] {
   for (const g of s.growthRecords) add(g.recordedDate, 'child growth', arr(g.milestones).join(', '), g.notes);
   for (const v of s.vaccineRecords) if (v.sourceType !== 'government') add(v.actualDate || v.recommendedDate, 'vaccine', v.vaccineName, v.notes);
   for (const c of [...s.ivfCycles, ...s.iuiCycles]) add(c.startDate ?? c.cycleStartDate ?? str(c.createdAt).slice(0, 10), 'fertility treatment', c.clinicName, c.notes);
+  for (const n of arr(s.careNotes)) add(n.date, `${str(n.category).replace(/_/g, ' ') || 'general'} note`, n.title, n.moodTag && `mood ${n.moodTag}`, n.content);
+  for (const r of arr(s.motherHealthRecords)) if (str(r.notes).trim()) add(r.date, 'health reading', r.notes);
   return out;
 }
 
@@ -429,6 +447,44 @@ export function getTreatmentCycles(s: HealthSnapshot, args: { limit?: number }) 
       pregnancyTest: date(c.pregnancyTestDate),
       pregnancyTestResult: str(c.pregnancyTestResult) || null,
       notes: clip(str(c.notes), 70) || null,
+    })),
+  };
+}
+
+// 5c. Health vitals -------------------------------------------------------------------
+
+export function getHealthRecords(s: HealthSnapshot, args: { limit?: number; days?: number }, today = getTodayIstDate()) {
+  const limit = clampInt(args?.limit, 1, 10, 5);
+  const days = clampInt(args?.days, 1, 730, 180);
+  const from = addDays(today, -(days - 1));
+  const active = s.pregnancies.find((p) => p?.isActive === true || p?.isActive === 1);
+  const all = [...arr(s.motherHealthRecords), ...(active ? arr(active.motherHealthRecords) : [])]
+    .filter((r) => isIso(r?.date) && r.date >= from && r.date <= today)
+    .sort((a, b) => `${b.date}${str(b.createdAt)}`.localeCompare(`${a.date}${str(a.createdAt)}`));
+  const num = (v: unknown) => {
+    const n = parseFloat(str(v));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const weights = all.map((r) => ({ date: r.date, kg: num(r.weightKg) })).filter((w) => w.kg !== null).reverse();
+  return {
+    windowDays: days,
+    readingsLogged: all.length,
+    weight:
+      weights.length > 0
+        ? {
+            firstKg: weights[0].kg,
+            latestKg: weights[weights.length - 1].kg,
+            changeKg: round1((weights[weights.length - 1].kg as number) - (weights[0].kg as number)),
+            since: weights[0].date,
+            readings: weights.length,
+          }
+        : null,
+    readings: all.slice(0, limit).map((r) => ({
+      date: r.date,
+      weightKg: num(r.weightKg),
+      bloodPressure: str(r.bloodPressure) || null,
+      bloodSugar: str(r.bloodSugar) || null,
+      notes: clip(str(r.notes), 70) || null,
     })),
   };
 }
@@ -547,7 +603,7 @@ export const HEALTH_TOOL_SCHEMAS: ToolSchema[] = [
   },
   {
     name: 'searchNotes',
-    description: 'Search the notes the user wrote on periods, medicines, skipped doses, appointments, scans, milestones and child records.',
+    description: 'Search the notes the user wrote: care notes, mood, questions for the doctor, periods, medicines, skipped doses, appointments, health readings, scans, milestones and child records.',
     parameters: {
       type: 'object',
       properties: {
@@ -556,6 +612,17 @@ export const HEALTH_TOOL_SCHEMAS: ToolSchema[] = [
         endDate: { type: 'string', description: 'Optional YYYY-MM-DD' },
       },
       required: [],
+    },
+  },
+  {
+    name: 'getHealthRecords',
+    description: 'The mother\'s own weight, blood pressure and blood sugar readings, newest first, with weight change.',
+    parameters: {
+      type: 'object',
+      properties: {
+        days: { type: 'number', description: 'Lookback window in days, default 180' },
+        limit: { type: 'number', description: 'Max readings, default 5' },
+      },
     },
   },
   {
@@ -576,6 +643,7 @@ export type ToolName =
   | 'getTreatmentCycles'
   | 'getAppointments'
   | 'searchNotes'
+  | 'getHealthRecords'
   | 'getChildSummary';
 
 export const HEALTH_TOOLS: Record<ToolName, (s: HealthSnapshot, args: any, today?: string) => unknown> = {
@@ -586,6 +654,7 @@ export const HEALTH_TOOLS: Record<ToolName, (s: HealthSnapshot, args: any, today
   getTreatmentCycles,
   getAppointments,
   searchNotes,
+  getHealthRecords,
   getChildSummary,
 };
 

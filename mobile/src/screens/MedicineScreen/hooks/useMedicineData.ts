@@ -1,3 +1,4 @@
+import { onTabSessionClear } from '../../../preferences/tabSessionState';
 import { useCallback, useEffect, useState } from 'react';
 import { useDoseChangeRefresh } from '../../../services/doseRefresh';
 import { apiRequest } from '../../../api/client';
@@ -9,6 +10,10 @@ let sessionMedCache: {
   familyData: any;
   childrenList: any[];
 } | null = null;
+// Another user signing in on this phone must never see these records
+onTabSessionClear(() => {
+  sessionMedCache = null;
+});
 
 export function useMedicineData() {
   const [loading, setLoading] = useState(!sessionMedCache);

@@ -49,6 +49,16 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const [listening, setListening] = useState(false);
   const [scanning, setScanning] = useState(false);
   const stopVoiceRef = useRef<(() => void) | null>(null);
+  /** The text in the box came from dictation (typing over it makes it typed text again). */
+  const dictatedRef = useRef(false);
+
+  // Closing the sheet or leaving the screen turns the microphone off
+  useEffect(() => {
+    if (open) return;
+    // The session's onEnd turns the mic icon off once the last words are in
+    stopVoiceRef.current?.();
+  }, [open]);
+  useEffect(() => () => stopVoiceRef.current?.(), []);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const chatReady = chat.mock || ['installed', 'loading', 'ready'].includes(model.status);
@@ -94,7 +104,9 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     const q = input.trim();
     if (!q) return;
     setInput('');
-    void chat.send(q);
+    const source = dictatedRef.current ? 'voice' : 'chat';
+    dictatedRef.current = false;
+    void chat.send(q, source);
   };
 
   const toggleVoice = () => {
@@ -112,6 +124,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     stopVoiceRef.current = startVoiceDictation(lang, {
       onTranscript: (text, isFinal) => {
         setInput(text);
+        dictatedRef.current = true;
         if (isFinal) setListening(false);
       },
       onEnd: () => {
@@ -292,7 +305,10 @@ export function CareChatSheet({ lang }: { lang: Language }) {
               <View style={styles.inputRow}>
                 <TextInput
                   value={input}
-                  onChangeText={setInput}
+                  onChangeText={(v) => {
+                    dictatedRef.current = false;
+                    setInput(v);
+                  }}
                   placeholder={ai(lang, 'placeholder')}
                   placeholderTextColor={PALETTE.grey[500]}
                   style={styles.input}

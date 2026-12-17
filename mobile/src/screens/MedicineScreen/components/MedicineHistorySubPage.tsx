@@ -22,7 +22,7 @@ export function MedicineHistorySubPage({
       <SubPageHeader
         onBack={onBack}
         breadcrumbs={[
-          { label: t(lang, 'bcMedicines'), onPress: onBack },
+          { label: t(lang, 'tab_medicines'), onPress: onBack },
           { label: t(lang, 'bcHistory') },
         ]}
       />

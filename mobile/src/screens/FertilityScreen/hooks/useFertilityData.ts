@@ -1,7 +1,12 @@
+import { onTabSessionClear } from '../../../preferences/tabSessionState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, getAuthToken } from '../../../api/client';
 
 let sessionFertilityCache: { token: string | null; fertility: any; medicines: any[] } | null = null;
+// Another user signing in on this phone must never see these records
+onTabSessionClear(() => {
+  sessionFertilityCache = null;
+});
 
 /** Loads fertility data + active medicines for the Fertility screen (caching and timeout rules: see FertilityScreen). */
 export function useFertilityData() {

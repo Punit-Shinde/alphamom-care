@@ -174,7 +174,7 @@ export function MedicineScreen({
       return (
         <AppointmentsSubPage
           ctrl={apptCtrl}
-          parentBreadcrumb={t(lang, 'bcMedicines')}
+          parentBreadcrumb={t(lang, 'tab_medicines')}
           onBack={goRoot}
         />
       );

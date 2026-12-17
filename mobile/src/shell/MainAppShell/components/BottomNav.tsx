@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { setAiState } from '../../../ai/store';
+import { forgetScroll } from '../../../components/CommonUI';
 import { TourTarget } from '../../../components/Tour';
 import { t, type Language } from '../../../i18n/translations';
 import type { MainTab } from '../../../screens/DashboardScreen';
@@ -45,6 +46,8 @@ export function BottomNav({
                   onPress={() => {
                     setPharmacyOpen(false);
                     setAiState({ insightsOpen: false });
+                    // Tapping the tab you are on goes back to its top, not to where it was left
+                    if (item.key === activeTab) forgetScroll(`tab:${item.key}`);
                     if (item.key === 'home' && activeTab === 'home') {
                       setHomeResetKey((k) => k + 1);
                     }

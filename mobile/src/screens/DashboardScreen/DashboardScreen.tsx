@@ -1,3 +1,4 @@
+import { onTabSessionClear } from '../../preferences/tabSessionState';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -8,7 +9,7 @@ import {
 } from 'react-native';
 import { useDoseChangeRefresh } from '../../services/doseRefresh';
 import { apiRequest } from '../../api/client';
-import { AlphaMomLoader, InfoNotice } from '../../components/CommonUI';
+import { AlphaMomLoader, InfoNotice, useRememberedScroll } from '../../components/CommonUI';
 import {
   CalendarDaySubPage,
   HomeCalendarCard,
@@ -34,6 +35,10 @@ import { HeroCard } from './components/HeroCard';
 import { UtilitiesFooter } from './components/UtilitiesFooter';
 
 let sessionDashCache: any = null;
+// Another user signing in on this phone must never see these records
+onTabSessionClear(() => {
+  sessionDashCache = null;
+});
 
 export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'children' | 'settings';
 
@@ -73,6 +78,8 @@ export function DashboardScreen({
   const [skipTarget, setSkipTarget] = useState<any>(null);
   const [snoozeTarget, setSnoozeTarget] = useState<any>(null);
   const attentionScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  /** Back from a sub page or another tab, Home opens where it was left. */
+  const { scrollRef: homeScrollRef, ...homeScroll } = useRememberedScroll('tab:home');
   const { formatDate, formatTime } = useDateTimePrefs();
   const userJourneyRef = useRef<string | undefined>(user?.activeJourney);
   userJourneyRef.current = user?.activeJourney;
@@ -246,6 +253,8 @@ export function DashboardScreen({
   return (
     <>
       <ScrollView
+        ref={homeScrollRef}
+        {...homeScroll}
         style={styles.container}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}

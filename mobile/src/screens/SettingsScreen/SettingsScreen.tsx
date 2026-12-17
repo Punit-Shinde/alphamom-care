@@ -227,7 +227,7 @@ export function SettingsScreen({
   }
 
   return (
-    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView scrollKey="tab:settings" style={styles.container} contentContainerStyle={styles.content}>
       {statusMsg ? <InfoNotice text={statusMsg} tone="success" /> : null}
 
       {/* 1. ACCOUNT & PREFERENCES CARD */}

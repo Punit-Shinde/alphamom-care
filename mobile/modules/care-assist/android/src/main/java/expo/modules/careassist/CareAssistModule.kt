@@ -48,24 +48,33 @@ class CareAssistModule : Module() {
         val image = InputImage.fromFilePath(ctx, uri)
         val latinRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val devanagariRecognizer = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        // Each scan creates two native recognizers: close both however the scan ends, or every scan leaks them
+        fun closeAll() {
+          try { latinRecognizer.close() } catch (_: Throwable) {}
+          try { devanagariRecognizer.close() } catch (_: Throwable) {}
+        }
 
         latinRecognizer.process(image)
           .addOnSuccessListener { latinVisionText ->
             val latinText = latinVisionText.text.trim()
             if (latinText.length >= 12) {
+              closeAll()
               promise.resolve(latinText)
             } else {
               devanagariRecognizer.process(image)
                 .addOnSuccessListener { devText ->
                   val combined = if (devText.text.trim().length > latinText.length) devText.text.trim() else latinText
+                  closeAll()
                   promise.resolve(combined)
                 }
                 .addOnFailureListener {
+                  closeAll()
                   promise.resolve(latinText)
                 }
             }
           }
           .addOnFailureListener { e ->
+            closeAll()
             promise.reject("ERR_OCR", e.message ?: "Failed to read text from image", e)
           }
       } catch (t: Throwable) {
@@ -88,26 +97,49 @@ class CareAssistModule : Module() {
           speechRecognizer?.destroy()
           val sr = SpeechRecognizer.createSpeechRecognizer(ctx)
           speechRecognizer = sr
+          // One session: the last words heard so far, and whether it already ended
+          var lastPartial = ""
+          var ended = false
+          fun endWith(text: String) {
+            if (ended) return
+            ended = true
+            sendEvent("onSpeechResult", mapOf("text" to text, "isFinal" to true))
+            sendEvent("onSpeechEnd", mapOf("done" to true))
+          }
           sr.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {
-              sendEvent("onSpeechEnd", mapOf("done" to true))
-            }
+            // The user stopped talking, but the final words come later in onResults: not the end yet
+            override fun onEndOfSpeech() {}
             override fun onError(error: Int) {
+              if (ended || speechRecognizer !== sr) return // late error from a finished or replaced session
+              // Many recognizers report "no match" or a client error after they already heard words
+              if (lastPartial.isNotEmpty() &&
+                (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_CLIENT)) {
+                endWith(lastPartial)
+                return
+              }
+              ended = true
               sendEvent("onSpeechError", mapOf("code" to error))
             }
             override fun onResults(results: Bundle?) {
+              if (speechRecognizer !== sr) return
               val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-              val text = matches?.firstOrNull() ?: ""
-              sendEvent("onSpeechResult", mapOf("text" to text, "isFinal" to true))
+              val text = matches?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial
+              if (text.isEmpty()) {
+                if (!ended) { ended = true; sendEvent("onSpeechError", mapOf("code" to SpeechRecognizer.ERROR_NO_MATCH)) }
+                return
+              }
+              endWith(text)
             }
             override fun onPartialResults(partialResults: Bundle?) {
+              if (ended || speechRecognizer !== sr) return
               val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
               val text = matches?.firstOrNull() ?: ""
               if (text.isNotEmpty()) {
+                lastPartial = text
                 sendEvent("onSpeechResult", mapOf("text" to text, "isFinal" to false))
               }
             }
@@ -116,7 +148,13 @@ class CareAssistModule : Module() {
           val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
+            // Give people time to think between words before the recognizer gives up
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
           }
           sr.startListening(intent)
           promise.resolve(true)

@@ -65,6 +65,7 @@ const TOOL_PHRASES: Record<string, string> = {
   getTreatmentCycles: 'your IVF and IUI records',
   getAppointments: 'your appointments',
   searchNotes: 'your notes',
+  getHealthRecords: 'your health readings',
   getChildSummary: 'your child\'s records',
 };
 
@@ -77,6 +78,7 @@ export const TOOL_HEADINGS: Record<string, string> = {
   getTreatmentCycles: 'IVF and IUI cycles',
   getAppointments: 'Appointments',
   searchNotes: 'Notes the user wrote',
+  getHealthRecords: 'Weight, blood pressure and sugar readings',
   getChildSummary: 'Children',
 };
 

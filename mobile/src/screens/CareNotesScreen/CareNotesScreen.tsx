@@ -48,6 +48,7 @@ export function CareNotesScreen({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const stopVoiceRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopVoiceRef.current?.(), []);
 
   const toggleVoiceNote = () => {
     if (listening) {
@@ -61,9 +62,11 @@ export function CareNotesScreen({
       return;
     }
     setListening(true);
+    // Each partial result repeats the whole phrase so far: replace it after the text typed before, never append
+    const before = content.trim();
     stopVoiceRef.current = startVoiceDictation(lang, {
       onTranscript: (txt, isFinal) => {
-        setContent((prev) => (prev ? `${prev} ${txt}` : txt));
+        setContent(before ? `${before} ${txt}` : txt);
         if (isFinal) setListening(false);
       },
       onEnd: () => {

@@ -1,8 +1,13 @@
+import { onTabSessionClear } from '../../../preferences/tabSessionState';
 import { useCallback, useRef, useState } from 'react';
 import { apiRequest } from '../../../api/client';
 import { useSessionState } from '../../../preferences/tabSessionState';
 
 let sessionChildCache: { children: any[]; vaxByChild: Record<string, any>; growthByChild: Record<string, any> } | null = null;
+// Another user signing in on this phone must never see these records
+onTabSessionClear(() => {
+  sessionChildCache = null;
+});
 
 export function useChildData() {
   const [selectedChildId, setSelectedChildId] = useSessionState<string | null>('child:selectedId', null);

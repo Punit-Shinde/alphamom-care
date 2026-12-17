@@ -10,8 +10,17 @@ export function setTabSessionValue<T>(key: string, value: T): void {
   sessionStore.set(key, value);
 }
 
+/** Page data caches and remembered scroll positions that must not outlive the signed-in user. */
+const clearers = new Set<() => void>();
+
+/** Registers something to drop on logout or account deletion, so the next user never sees it. */
+export function onTabSessionClear(clear: () => void): void {
+  clearers.add(clear);
+}
+
 export function clearTabSessionState(): void {
   sessionStore.clear();
+  clearers.forEach((clear) => clear());
 }
 
 /**

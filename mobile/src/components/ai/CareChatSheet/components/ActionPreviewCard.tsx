@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { diffDays, addDays } from '@shared/dateUtils';
+import { DRAFT_LIMITS } from '../../../../ai/actions/draftParser';
 import type { PendingDraft } from '../../../../ai/actions/draftTypes';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
@@ -8,7 +10,9 @@ import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } fro
 import { useDateTimePrefs } from '../../../../preferences/dateTimePrefs';
 import { scheduleUpcomingMedicineDoses } from '../../../../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
-import { ClockPickerModal } from '../../../DateTimePickers';
+import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
+
+const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
 export function ActionPreviewCard({
   draft,
@@ -22,30 +26,55 @@ export function ActionPreviewCard({
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Set at once on the first tap: state only changes on the next render, so two quick taps would both save. */
+  const savingRef = useRef(false);
   const [err, setErr] = useState('');
-  const [clockOpen, setClockOpen] = useState(false);
+  /** Which picker is open: a medicine reminder time, the appointment time, or the entry's date. */
+  const [picker, setPicker] = useState<null | 'medTime' | 'apptTime' | 'date'>(null);
 
   const isDone = draft.status !== 'pending';
 
-  const confirmAndSave = async () => {
-    if (isDone || saving) return;
+  /** The one date each kind of entry has; the parser guesses it, the user can change it here. */
+  const entryDate =
+    draft.period?.startDate ?? draft.health?.date ?? draft.appointment?.appointmentDate ?? draft.note?.date ?? draft.medicine?.startDate ?? '';
+  const setEntryDate = (iso: string) => {
     setErr('');
+    if (draft.kind === 'period' && draft.period) onUpdate({ ...draft, period: { ...draft.period, startDate: iso } });
+    else if (draft.kind === 'health' && draft.health) onUpdate({ ...draft, health: { ...draft.health, date: iso } });
+    else if (draft.kind === 'appointment' && draft.appointment)
+      onUpdate({ ...draft, appointment: { ...draft.appointment, appointmentDate: iso } });
+    else if (draft.kind === 'note' && draft.note) onUpdate({ ...draft, note: { ...draft.note, date: iso } });
+    else if (draft.kind === 'medicine' && draft.medicine) {
+      // Moving the start keeps the same number of days
+      const span = diffDays(draft.medicine.startDate, draft.medicine.endDate);
+      onUpdate({ ...draft, medicine: { ...draft.medicine, startDate: iso, endDate: addDays(iso, Math.max(0, span)) } });
+    }
+  };
+  /** Free text kept with the entry, editable for the kinds that store it. */
+  const extraNotes = draft.period?.notes ?? draft.health?.notes ?? draft.appointment?.notes;
+  const setExtraNotes = (v: string) => {
+    if (draft.period) onUpdate({ ...draft, period: { ...draft.period, notes: v } });
+    else if (draft.health) onUpdate({ ...draft, health: { ...draft.health, notes: v } });
+    else if (draft.appointment) onUpdate({ ...draft, appointment: { ...draft.appointment, notes: v } });
+  };
+  const fail = (msg: string) => {
+    setErr(msg);
+    setEditing(true);
+  };
+
+  const confirmAndSave = async () => {
+    if (isDone || savingRef.current) return;
+    savingRef.current = true;
+    setErr('');
+    let saved = false;
 
     try {
       setSaving(true);
       if (draft.kind === 'medicine' && draft.medicine) {
         const m = draft.medicine;
-        if (!m.medicineName.trim()) {
-          setErr('Medicine name is required.');
-          setSaving(false);
-          return;
-        }
+        if (!m.medicineName.trim()) return fail('Medicine name is required.');
         const minTimes = m.frequencyType === 'twice_daily' ? 2 : m.frequencyType === 'three_times_daily' ? 3 : 1;
-        if (m.reminderTimes.length < minTimes) {
-          setErr(t(lang, 'draftMissingTimeHint'));
-          setSaving(false);
-          return;
-        }
+        if (m.reminderTimes.length < minTimes) return setErr(t(lang, 'draftMissingTimeHint'));
         const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>('/medicines', {
           method: 'POST',
           body: {
@@ -69,11 +98,7 @@ export function ActionPreviewCard({
         await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(() => {});
       } else if (draft.kind === 'note' && draft.note) {
         const n = draft.note;
-        if (!n.content.trim()) {
-          setErr('Note details are required.');
-          setSaving(false);
-          return;
-        }
+        if (!n.content.trim()) return fail('Note details are required.');
         await apiRequest('/notes', {
           method: 'POST',
           body: {
@@ -81,7 +106,7 @@ export function ActionPreviewCard({
             date: n.date,
             moodTag: n.moodTag,
             title: n.title,
-            content: n.content.trim(),
+            content: clip(n.content.trim(), DRAFT_LIMITS.noteContent),
           },
         });
       } else if (draft.kind === 'period' && draft.period) {
@@ -93,11 +118,12 @@ export function ActionPreviewCard({
             endDate: p.endDate || null,
             flowIntensity: p.flowIntensity,
             symptoms: p.symptoms,
-            notes: p.notes,
+            notes: clip(p.notes.trim(), DRAFT_LIMITS.periodNotes),
           },
         });
       } else if (draft.kind === 'health' && draft.health) {
         const h = draft.health;
+        if (!h.weightKg.trim() && !h.bloodPressure.trim() && !h.bloodSugar.trim()) return fail(t(lang, 'draftNeedVitals'));
         await apiRequest('/health-records', {
           method: 'POST',
           body: {
@@ -105,24 +131,27 @@ export function ActionPreviewCard({
             weightKg: h.weightKg,
             bloodPressure: h.bloodPressure,
             bloodSugar: h.bloodSugar,
-            notes: h.notes,
+            notes: clip(h.notes.trim(), DRAFT_LIMITS.healthNotes),
           },
         });
       } else if (draft.kind === 'appointment' && draft.appointment) {
         const a = draft.appointment;
+        if (!a.doctorName.trim()) return fail(t(lang, 'draftNeedDoctor'));
+        if (!/^\d{2}:\d{2}$/.test(a.appointmentTime)) return setErr(t(lang, 'draftNeedApptTime'));
         await apiRequest('/appointments', {
           method: 'POST',
           body: {
             appointmentType: a.appointmentType || 'Gynecologist',
-            doctorName: a.doctorName,
+            doctorName: a.doctorName.trim(),
             clinicOrHospital: a.clinicOrHospital,
             appointmentDate: a.appointmentDate,
             appointmentTime: a.appointmentTime,
             purpose: a.purpose,
-            notes: a.notes,
+            notes: clip(a.notes.trim(), DRAFT_LIMITS.appointmentNotes),
           },
         });
       }
+      saved = true;
       invalidateHealthSnapshot();
       setEditing(false);
       onUpdate({ ...draft, status: 'added', warnings: undefined });
@@ -130,6 +159,8 @@ export function ActionPreviewCard({
       setErr(e?.message || 'Failed to save entry.');
     } finally {
       setSaving(false);
+      // A saved card stays locked; a failed or rejected one can be tried again
+      if (!saved) savingRef.current = false;
     }
   };
 
@@ -242,7 +273,7 @@ export function ActionPreviewCard({
               </TouchableOpacity>
             ))}
             {!isDone ? (
-              <TouchableOpacity onPress={() => setClockOpen(true)} style={styles.miniChip}>
+              <TouchableOpacity onPress={() => setPicker('medTime')} style={styles.miniChip}>
                 <Text style={styles.miniChipTxt}>+ {t(lang, 'addTime')}</Text>
               </TouchableOpacity>
             ) : null}
@@ -280,19 +311,82 @@ export function ActionPreviewCard({
       {draft.kind === 'health' && draft.health ? (
         <View style={styles.body}>
           <Text style={styles.mainVal}>{formatDate(draft.health.date)}</Text>
-          <Text style={styles.meta}>
-            {t(lang, 'weightKgLabel')}: {draft.health.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}: {draft.health.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {draft.health.bloodSugar || '—'}
-          </Text>
+          {editing ? (
+            <View style={styles.inlineRow}>
+              {(
+                [
+                  ['weightKg', 'weightKgLabel', '62'],
+                  ['bloodPressure', 'bloodPressureLabel', '120/80'],
+                  ['bloodSugar', 'bloodSugarLabel', '95'],
+                ] as const
+              ).map(([field, label, hint]) => (
+                <TextInput
+                  key={field}
+                  value={draft.health![field]}
+                  onChangeText={(v) => onUpdate({ ...draft, health: { ...draft.health!, [field]: v } })}
+                  placeholder={`${t(lang, label)} (${hint})`}
+                  keyboardType={field === 'bloodPressure' ? 'numbers-and-punctuation' : 'decimal-pad'}
+                  style={[styles.input, { flex: 1 }]}
+                />
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.meta}>
+              {t(lang, 'weightKgLabel')}: {draft.health.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}: {draft.health.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {draft.health.bloodSugar || '—'}
+            </Text>
+          )}
         </View>
       ) : null}
 
       {draft.kind === 'appointment' && draft.appointment ? (
         <View style={styles.body}>
-          <Text style={styles.mainVal}>Dr. {draft.appointment.doctorName}</Text>
+          {editing ? (
+            <TextInput
+              value={draft.appointment.doctorName}
+              onChangeText={(v) => onUpdate({ ...draft, appointment: { ...draft.appointment!, doctorName: v } })}
+              placeholder={t(lang, 'doctorName')}
+              style={styles.input}
+            />
+          ) : (
+            <Text style={styles.mainVal}>{draft.appointment.doctorName ? `Dr. ${draft.appointment.doctorName}` : `${t(lang, 'doctorName')}: —`}</Text>
+          )}
           <Text style={styles.meta}>
-            {formatDate(draft.appointment.appointmentDate)} • {formatTimeWithSlot(draft.appointment.appointmentTime, lang)}
+            {formatDate(draft.appointment.appointmentDate)}
+            {draft.appointment.appointmentTime ? ` • ${formatTimeWithSlot(draft.appointment.appointmentTime, lang)}` : ''}
           </Text>
+          {!isDone && !draft.appointment.doctorName.trim() ? <Text style={styles.warnTxt}>{t(lang, 'draftNeedDoctor')}</Text> : null}
         </View>
+      ) : null}
+
+      {!isDone ? (
+        <View style={styles.timesWrap}>
+          <TouchableOpacity onPress={() => setPicker('date')} style={styles.miniChip} accessibilityRole="button">
+            <Text style={styles.miniChipTxt}>
+              {t(lang, 'date')}: {entryDate ? formatDate(entryDate) : '—'} ✎
+            </Text>
+          </TouchableOpacity>
+          {draft.kind === 'appointment' && draft.appointment ? (
+            <TouchableOpacity
+              onPress={() => setPicker('apptTime')}
+              style={[styles.miniChip, !draft.appointment.appointmentTime && styles.miniChipWarn]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.miniChipTxt}>
+                {t(lang, 'time')}: {draft.appointment.appointmentTime ? formatTimeWithSlot(draft.appointment.appointmentTime, lang) : '—'} ✎
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
+      {editing && extraNotes !== undefined ? (
+        <TextInput
+          value={extraNotes}
+          onChangeText={setExtraNotes}
+          placeholder={t(lang, 'notes')}
+          multiline
+          style={styles.input}
+        />
       ) : null}
 
       {err ? <Text style={styles.errTxt}>{err}</Text> : null}
@@ -322,8 +416,25 @@ export function ActionPreviewCard({
         </View>
       ) : null}
 
+      <CalendarPickerModal
+        visible={picker === 'date'}
+        value={entryDate || undefined}
+        title={t(lang, 'date')}
+        onSelect={setEntryDate}
+        onClose={() => setPicker(null)}
+      />
       <ClockPickerModal
-        visible={clockOpen}
+        visible={picker === 'apptTime'}
+        value={draft.appointment?.appointmentTime || '10:30'}
+        title={t(lang, 'time')}
+        onSelect={(hhmm) => {
+          if (draft.appointment) onUpdate({ ...draft, appointment: { ...draft.appointment, appointmentTime: hhmm } });
+          setErr('');
+        }}
+        onClose={() => setPicker(null)}
+      />
+      <ClockPickerModal
+        visible={picker === 'medTime'}
         value="09:00"
         title={t(lang, 'addTime')}
         onSelect={(hhmm) => {
@@ -338,7 +449,7 @@ export function ActionPreviewCard({
             setErr('');
           }
         }}
-        onClose={() => setClockOpen(false)}
+        onClose={() => setPicker(null)}
       />
     </View>
   );
@@ -399,6 +510,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.aquaBorder,
     backgroundColor: COLORS.softAqua,
   },
+  miniChipWarn: { borderColor: PALETTE.warning.main },
   miniChipActive: {
     backgroundColor: COLORS.deepTeal,
     borderColor: COLORS.deepTeal,

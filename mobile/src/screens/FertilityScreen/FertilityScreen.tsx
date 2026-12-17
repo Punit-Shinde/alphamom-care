@@ -307,7 +307,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
           onManage={onManageMedicines}
         />
       ) : (
-    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView scrollKey="tab:fertility" style={styles.container} contentContainerStyle={styles.content}>
       {loadFailed ? (
         <Card>
           <InfoNotice text={t(lang, 'couldNotRefreshFertility')} tone="warning" />

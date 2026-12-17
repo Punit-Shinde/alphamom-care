@@ -405,6 +405,12 @@ export function createMedicineRouter(db: DatabaseSync) {
               upd.run(nowIso, parsed.notes || '', nowIso, row.id);
               skippedIds.push(row.id);
             }
+            // Doses past the generated horizon do not exist yet: remember the window for them
+            if (parsed.skipScope === 'until_date' && endDate > doseDate) {
+              db.prepare(
+                `UPDATE medicines SET skip_until_date = MAX(skip_until_date, ?), updated_at = ? WHERE id = ? AND user_id = ?`
+              ).run(endDate, nowIso, String(dose.medicine_id), req.userId!);
+            }
           }
         }
 

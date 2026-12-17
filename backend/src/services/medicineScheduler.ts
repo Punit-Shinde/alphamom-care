@@ -41,8 +41,10 @@ function insertUpcomingDoses(db: DatabaseSync, med: Record<string, unknown>, occ
     INSERT OR IGNORE INTO medicine_doses (
       id, medicine_id, user_id, scheduled_date, scheduled_time, scheduled_at,
       status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  // A dose inside a "skip until" window the user already chose is born skipped, so it never reminds
+  const skipUntil = typeof med.skip_until_date === 'string' ? med.skip_until_date : '';
   for (const occ of occurrences) {
     if (occ.scheduledDate < today || (occ.scheduledDate === today && occ.scheduledTime <= nowTime)) continue;
     insertStmt.run(
@@ -52,6 +54,7 @@ function insertUpcomingDoses(db: DatabaseSync, med: Record<string, unknown>, occ
       occ.scheduledDate,
       occ.scheduledTime,
       occ.scheduledAt,
+      skipUntil && occ.scheduledDate <= skipUntil ? 'skipped' : 'pending',
       now,
       now
     );

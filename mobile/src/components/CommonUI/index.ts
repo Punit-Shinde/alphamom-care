@@ -19,6 +19,7 @@ export { CollapsibleSection, CollapsibleList } from './Collapsible';
 export { LabeledInput } from './LabeledInput';
 export { InfoNotice } from './InfoNotice';
 export { useKeyboardHeight, KeyboardAwareScrollView } from './KeyboardAware';
+export { useRememberedScroll, forgetScroll } from './rememberedScroll';
 export { FormModal } from './FormModal';
 export { PharmacyCard } from './PharmacyCard';
 export { EmptyState } from './EmptyState';

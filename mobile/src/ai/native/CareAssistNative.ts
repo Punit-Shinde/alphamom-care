@@ -1,6 +1,6 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
-import type { Language } from '../../i18n/translations';
+import { t, type Language } from '../../i18n/translations';
 
 interface CareAssistNativeModule {
   isVoiceAvailable(): boolean;
@@ -47,6 +47,35 @@ export async function requestMicPermission(): Promise<boolean> {
   return granted === PermissionsAndroid.RESULTS.GRANTED;
 }
 
+/** Plain words for Android SpeechRecognizer error codes, instead of "Speech error (7)". */
+function speechErrorMessage(lang: Language, code: number | string | undefined): string {
+  switch (code) {
+    case 6: // speech timeout: nothing was said
+    case 7: // no match: nothing understood
+    case 'no-speech':
+    case 'no-match':
+      return t(lang, 'voiceNoMatch');
+    case 1:
+    case 2:
+    case 4:
+    case 11:
+    case 'network':
+      return t(lang, 'voiceNetwork');
+    case 3:
+    case 'audio-capture':
+      return t(lang, 'voiceMicBusy');
+    case 9:
+    case 'not-allowed':
+      return t(lang, 'voiceNoPermission');
+    case 12:
+    case 13:
+    case 'language-not-supported':
+      return t(lang, 'voiceLangUnavailable');
+    default:
+      return `${t(lang, 'voiceGenericError')} (${code ?? '?'})`;
+  }
+}
+
 export function startVoiceDictation(
   lang: Language,
   handlers: {
@@ -74,7 +103,10 @@ export function startVoiceDictation(
       const transcript = res[0]?.transcript || '';
       handlers.onTranscript(transcript, Boolean(res.isFinal));
     };
-    rec.onerror = (e: any) => handlers.onError(String(e?.error || 'Voice error'));
+    rec.onerror = (e: any) => {
+      if (e?.error === 'aborted') return; // the user pressed stop
+      handlers.onError(speechErrorMessage(lang, e?.error));
+    };
     rec.onend = () => handlers.onEnd();
     rec.start();
     return () => {
@@ -90,40 +122,59 @@ export function startVoiceDictation(
   }
 
   const subs: EventSubscription[] = [];
+  // Every way a session ends removes its listeners exactly once, or they pile up across sessions
+  let finished = false;
+  /** Set when the user pressed stop: the last words still arrive, but no error is shown. */
+  let stoppedByUser = false;
+  let stopTimer: ReturnType<typeof setTimeout> | null = null;
+  let busyRetried = false;
+  const finish = (error?: string) => {
+    if (finished) return;
+    finished = true;
+    if (stopTimer) clearTimeout(stopTimer);
+    subs.forEach((s) => s.remove());
+    if (error && !stoppedByUser) handlers.onError(error);
+    handlers.onEnd();
+  };
+  const start = async () => {
+    try {
+      await native.startListening(locale);
+    } catch (e: any) {
+      finish(e?.message || t(lang, 'voiceMicBusy'));
+    }
+  };
   subs.push(
     native.addListener('onSpeechResult', (p: { text?: string; isFinal?: boolean }) => {
-      if (p?.text) handlers.onTranscript(p.text, Boolean(p.isFinal));
+      if (!finished && p?.text) handlers.onTranscript(p.text, Boolean(p.isFinal));
     })
   );
-  subs.push(
-    native.addListener('onSpeechEnd', () => {
-      handlers.onEnd();
-    })
-  );
+  subs.push(native.addListener('onSpeechEnd', () => finish()));
   subs.push(
     native.addListener('onSpeechError', (p: { code?: number }) => {
-      handlers.onError(`Speech error (${p?.code ?? 'unknown'})`);
-      handlers.onEnd();
+      // Recognizer still busy with the last session (quick re-tap): try once more
+      if (p?.code === 8 && !busyRetried && !stoppedByUser) {
+        busyRetried = true;
+        setTimeout(() => !finished && void start(), 400);
+        return;
+      }
+      // After stop, a "client" or "no match" error only means the session closed
+      if (stoppedByUser && (p?.code === 5 || p?.code === 7 || p?.code === 6)) return finish();
+      finish(speechErrorMessage(lang, p?.code));
     })
   );
 
   void (async () => {
     const ok = await requestMicPermission();
-    if (!ok) {
-      handlers.onError('Microphone permission denied.');
-      handlers.onEnd();
-      return;
-    }
-    try {
-      await native.startListening(locale);
-    } catch (e: any) {
-      handlers.onError(e?.message || 'Could not start microphone.');
-      handlers.onEnd();
-    }
+    if (finished || stoppedByUser) return finish(); // stopped while the permission prompt was open
+    if (!ok) return finish(t(lang, 'voiceNoPermission'));
+    await start();
   })();
 
   return () => {
+    if (finished || stoppedByUser) return;
+    stoppedByUser = true;
     void native.stopListening().catch(() => {});
-    subs.forEach((s) => s.remove());
+    // Keep listening for the final words for a moment, then let go regardless
+    stopTimer = setTimeout(() => finish(), 3000);
   };
 }

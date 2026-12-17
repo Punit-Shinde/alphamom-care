@@ -120,7 +120,7 @@ export const hi: Translations = {
   tab_home: 'होम',
   tab_fertility: 'पीरियड',
   tab_pregnancy: 'प्रेग्नेंसी',
-  tab_medicines: 'मेडिसिन',
+  tab_medicines: 'मेडिसिन व केयर',
   tab_children: 'चाइल्ड केयर',
   tab_settings: 'अकाउंट',
 
@@ -910,4 +910,13 @@ export const hi: Translations = {
   draftAddedBadge: 'जोड़ा गया',
   draftCancelledBadge: 'रद्द',
   draftMissingTimeHint: 'सेव करने से पहले कृपया रिमाइंडर का समय चुनें।',
+  draftNeedVitals: 'सेव करने से पहले वजन, बीपी या शुगर भरें।',
+  draftNeedDoctor: 'सेव करने से पहले डॉक्टर का नाम भरें।',
+  draftNeedApptTime: 'सेव करने से पहले अपॉइंटमेंट का समय चुनें।',
+  voiceNoMatch: 'सुनाई नहीं दिया। माइक दबाकर फिर से बोलें।',
+  voiceNetwork: 'इस फ़ोन पर वॉइस इनपुट के लिए इंटरनेट चाहिए। कनेक्शन देखकर फिर कोशिश करें।',
+  voiceMicBusy: 'माइक्रोफ़ोन व्यस्त है। उसे इस्तेमाल कर रहे दूसरे ऐप बंद करके फिर कोशिश करें।',
+  voiceNoPermission: 'वॉइस इनपुट के लिए माइक्रोफ़ोन की अनुमति दें।',
+  voiceLangUnavailable: 'इस फ़ोन पर यह भाषा वॉइस के लिए उपलब्ध नहीं है। Google वॉइस सेटिंग में डाउनलोड करें या अंग्रेज़ी चुनें।',
+  voiceGenericError: 'वॉइस इनपुट रुक गया। कृपया फिर कोशिश करें।',
 };

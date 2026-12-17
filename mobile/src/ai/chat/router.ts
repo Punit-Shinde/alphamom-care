@@ -37,6 +37,12 @@ const PREG = [
   'गर्भ', 'तिमाही', 'गरोदर', 'वजन', 'प्रसूति', 'प्रसूती', 'हफ्ते', 'हफ़्ते', 'आठवड',
   'garbh', 'garodar', 'hafte', 'aathavda', 'vajan', 'wajan',
 ];
+// The mother's own readings, kept on the Health Vitals page
+const VITALS = [
+  'weight', 'bp', 'blood pressure', 'sugar', 'glucose', 'vitals', 'reading',
+  'वेट', 'बीपी', 'ब्लड प्रेशर', 'शुगर', 'वजन', 'रक्तदाब', 'साखर',
+  'vajan', 'wajan', 'sakhar',
+];
 // Questions about which medicines there are, rather than how doses went
 const MED_LIST = [
   'which medic', 'what medic', 'my medic', 'list', 'taking', 'prescri', 'schedule', 'today',
@@ -70,7 +76,7 @@ const PREPARE = [
 ];
 const PREP_NOTE_DAYS = 60;
 /** A visit summary reads more of the history than a normal question. */
-const MAX_PREP_CALLS = 6;
+const MAX_PREP_CALLS = 7;
 
 function isoDaysAgo(n: number): string {
   const d = new Date();
@@ -94,8 +100,9 @@ function routePrepare(snapshot: HealthSnapshot | undefined): RoutedCall[] {
     calls.push({ name: 'getMedicines', args: { status: 'active' } });
     calls.push({ name: 'getMedicationAdherence', args: { days: 30 } });
   }
-  calls.push({ name: 'searchNotes', args: { startDate: isoDaysAgo(PREP_NOTE_DAYS) } });
-  return calls.slice(0, MAX_PREP_CALLS);
+  if (!activePregnancy && s?.motherHealthRecords?.length) calls.push({ name: 'getHealthRecords', args: { limit: 3 } });
+  // Notes hold the user's own questions for the doctor: always keep them
+  return [...calls.slice(0, MAX_PREP_CALLS - 1), { name: 'searchNotes', args: { startDate: isoDaysAgo(PREP_NOTE_DAYS) } }];
 }
 
 
@@ -129,7 +136,10 @@ export function routeQuestion(question: string, snapshot?: HealthSnapshot): Rout
     }
     add('getMedicationAdherence', { days, ...(medName ? { medicationName: medName } : {}) });
   }
-  if (has(q, PREG) && !has(q, CHILD)) add('getPregnancyProgress', {});
+  const activePregnancy = snapshot ? snapshot.pregnancies.some((p) => p?.isActive === true || p?.isActive === 1) : undefined;
+  // Weight or BP without a pregnancy is a Health Vitals question, not a pregnancy one
+  if (has(q, VITALS) && activePregnancy !== true) add('getHealthRecords', {});
+  if (has(q, PREG) && !has(q, CHILD) && (activePregnancy !== false || !has(q, VITALS))) add('getPregnancyProgress', {});
   if (has(q, CHILD)) add('getChildSummary', {});
   if (has(q, VISIT)) add('getAppointments', { status: /past|last|previous|पिछल|पिछले|मागील|मागच|लास्ट|पास्ट|गयी|झालेल|pichl|magch/.test(q) ? 'past' : 'upcoming', limit: 3 });
 

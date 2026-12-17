@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { setAiState, useAiState } from '../../ai/store';
@@ -94,6 +94,29 @@ export function MainAppShell({
   useEffect(() => {
     initModelRuntime();
     initBotFlagSync();
+  }, []);
+
+  // Android back on a page with nothing of its own to close: Health Insights closes, any other
+  // tab goes Home, and only Home leaves the app. Pages and dialogs that handle back register
+  // later, so they still get the press first.
+  const backState = useRef({ insightsOpen, activeTab, setActiveTab });
+  useEffect(() => {
+    backState.current = { insightsOpen, activeTab, setActiveTab };
+  });
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const s = backState.current;
+      if (s.insightsOpen) {
+        setAiState({ insightsOpen: false });
+        return true;
+      }
+      if (s.activeTab !== 'home') {
+        s.setActiveTab('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
   }, []);
 
   // When Skip is tapped on a medicine notification, open the app and show the Skip Reason + Up-To modal
@@ -231,7 +254,7 @@ export function MainAppShell({
               activeTab === 'settings'
                 ? t(lang, 'tab_settings')
                 : activeTab === 'medicines'
-                  ? t(lang, 'bcMedicines')
+                  ? t(lang, 'tab_medicines')
                   : t(lang, 'tab_home')
             }
             onBack={() => setDoctorsOpen(false)}
@@ -255,7 +278,7 @@ export function MainAppShell({
               activeTab === 'settings'
                 ? t(lang, 'tab_settings')
                 : activeTab === 'medicines'
-                  ? t(lang, 'bcMedicines')
+                  ? t(lang, 'tab_medicines')
                   : t(lang, 'tab_home')
             }
             onBack={() => setPharmacyOpen(false)}

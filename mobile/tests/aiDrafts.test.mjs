@@ -1,0 +1,131 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { extractDate, isSaveRequest, parseTextToDrafts } from '../src/ai/actions/draftParser.ts';
+import { executeToolSafely, getPregnancyProgress, searchNotes, toHealthSnapshot } from '../src/ai/tools/healthTools.ts';
+import { routeQuestion } from '../src/ai/chat/router.ts';
+
+const TODAY = '2026-12-17'; // a Thursday
+
+test('questions are not save requests', () => {
+  for (const q of [
+    'what is my medicine schedule today',
+    'how many periods did I record',
+    'show my notes',
+    'can you remind me which tablets I take?',
+    'my medicine schedule today',
+    'मेरी दवा कब लेनी है',
+    'माझी पाळी कधी येईल',
+  ]) {
+    assert.equal(isSaveRequest(q), false, q);
+    assert.deepEqual(parseTextToDrafts(q, 'chat', TODAY), [], q);
+  }
+});
+
+test('commands are save requests, English, Hindi and Marathi', () => {
+  for (const q of ['add folic acid 5 mg at 9 am', 'please log my period', 'can you add a note: ask about cramps', 'आज पीरियड शुरू हुआ, जोड़ो', 'दवा लिख दो', 'नोंद करा डोकेदुखी आहे']) {
+    assert.equal(isSaveRequest(q), true, q);
+  }
+});
+
+test('medicine draft gets a clean name and times', () => {
+  const [d] = parseTextToDrafts('remind me to take folic acid 5 mg twice daily after food at 9 am and 9 pm', 'chat', TODAY);
+  assert.equal(d.kind, 'medicine');
+  assert.equal(d.medicine.medicineName, 'folic acid');
+  assert.equal(d.medicine.strength, '5 mg');
+  assert.deepEqual(d.medicine.reminderTimes, ['09:00', '21:00']);
+  assert.equal(d.medicine.frequencyType, 'twice_daily');
+  assert.equal(d.medicine.foodInstruction, 'after_food');
+});
+
+test('dates are read from words', () => {
+  assert.equal(extractDate('period started yesterday', TODAY, 'past'), '2026-12-16');
+  assert.equal(extractDate('3 days ago', TODAY, 'past'), '2026-12-14');
+  assert.equal(extractDate('on monday', TODAY, 'past'), '2026-12-14');
+  assert.equal(extractDate('on monday', TODAY, 'future'), '2026-12-21');
+  assert.equal(extractDate('20 december', TODAY, 'past'), '2025-12-20');
+  assert.equal(extractDate('jan 5', TODAY, 'future'), '2027-01-05');
+  assert.equal(extractDate('15/03/2026', TODAY, 'past'), '2026-03-15');
+  assert.equal(extractDate('कल पीरियड आया', TODAY, 'past'), '2026-12-16');
+  assert.equal(extractDate('I sat down to rest', TODAY, 'past'), null);
+
+  const [p] = parseTextToDrafts('log my period, started yesterday, heavy flow with cramps', 'chat', TODAY);
+  assert.equal(p.kind, 'period');
+  assert.equal(p.period.startDate, '2026-12-16');
+  assert.equal(p.period.flowIntensity, 'heavy');
+  assert.deepEqual(p.period.symptoms, ['cramps']);
+});
+
+test('appointment draft: doctor, date and time; missing ones are flagged', () => {
+  const [a] = parseTextToDrafts('add appointment with dr mehta tomorrow at 11 am', 'chat', TODAY);
+  assert.equal(a.kind, 'appointment');
+  assert.equal(a.appointment.doctorName, 'mehta');
+  assert.equal(a.appointment.appointmentDate, '2026-12-18');
+  assert.equal(a.appointment.appointmentTime, '11:00');
+  const [b] = parseTextToDrafts('add appointment next friday', 'chat', TODAY);
+  assert.deepEqual(b.warnings, ['missing_doctor', 'missing_time']);
+  assert.equal(b.appointment.appointmentTime, '');
+});
+
+test('notes and vitals stay within server limits', () => {
+  const long = 'add period ' + 'x'.repeat(900);
+  assert.ok(parseTextToDrafts(long, 'chat', TODAY)[0].period.notes.length <= 500);
+  const [v] = parseTextToDrafts('log bp 120/80 and weight 62 kg', 'chat', TODAY);
+  assert.equal(v.kind, 'health');
+  assert.equal(v.health.bloodPressure, '120/80');
+  assert.equal(v.health.weightKg, '62');
+  const [n] = parseTextToDrafts('add a note: ask doctor about cramps', 'chat', TODAY);
+  assert.equal(n.kind, 'note');
+  assert.equal(n.note.content, 'ask doctor about cramps');
+  assert.equal(n.note.category, 'doctor_visit');
+});
+
+// Server backup shape: flat tables, camelCase columns
+const serverBackup = {
+  pregnancies: [{ id: 'p1', isActive: true, lmpDate: '2026-08-01', motherHealthRecords: [] }],
+  motherHealthRecords: [
+    { id: 'h1', recordDate: '2026-10-01', weightKg: '60', bloodPressure: '110/70', notes: 'felt dizzy after walk' },
+    { id: 'h2', recordDate: '2026-12-10', weightKg: '64.5', bloodPressure: '118/76' },
+  ],
+  careNotes: [{ id: 'n1', noteDate: '2026-12-15', category: 'doctor_visit', title: '', content: 'Ask about iron dose' }],
+};
+
+test('Alphi reads notes and vitals saved from chat or other pages', () => {
+  const s = toHealthSnapshot(serverBackup);
+  assert.equal(searchNotes(s, { keyword: 'iron' }).totalMatches, 1);
+  assert.equal(searchNotes(s, { keyword: 'dizzy' }).totalMatches, 1);
+  const preg = getPregnancyProgress(s, {}, TODAY);
+  assert.equal(preg.weight.latestKg, 64.5);
+  assert.equal(preg.weight.changeKg, 4.5);
+  assert.equal(preg.latestVitals.bloodPressure, '118/76');
+
+  const noPreg = toHealthSnapshot({ ...serverBackup, pregnancies: [] });
+  const r = JSON.parse(executeToolSafely(noPreg, 'getHealthRecords', '{}', TODAY));
+  assert.equal(r.readingsLogged, 2);
+  assert.equal(r.readings[0].weightKg, 64.5);
+  assert.deepEqual(routeQuestion('what is my weight', noPreg).map((c) => c.name), ['getHealthRecords']);
+});
+
+test('review fixes: questions, BP vs dates, messy names, bill lines', () => {
+  assert.deepEqual(parseTextToDrafts('Can you remind me why folic acid medicine is needed?', 'chat', TODAY), []);
+  assert.equal(isSaveRequest('can you remind me to take iron at 9 pm?'), true);
+
+  const [a] = parseTextToDrafts('add appointment with Dr Shah on 12/12 at 10 am', 'chat', TODAY);
+  assert.equal(a.kind, 'appointment');
+  assert.equal(a.appointment.appointmentDate, '2027-12-12');
+  assert.equal(a.appointment.appointmentTime, '10:00');
+  assert.equal(extractDate('take 1-1-1 after food', TODAY, 'future'), null);
+  assert.equal(parseTextToDrafts('log weight 62.5 kg', 'chat', TODAY)[0].health.date, TODAY);
+
+  const [m] = parseTextToDrafts('add medicine Doxinate 10 mg at 9 pm, I feel nausea', 'chat', TODAY);
+  assert.equal(m.kind, 'medicine');
+  assert.equal(m.medicine.medicineName, 'Doxinate');
+  assert.deepEqual(m.medicine.reminderTimes, ['21:00']);
+
+  const bill = parseTextToDrafts(
+    'City Pharmacy\nInvoice Date 10/12/2026\nTab Ferrous Ascorbate 100mg 1-0-1  Rs. 120\nCap Omez 20mg Exp Date 05/27\nTab Dolo 650 mg 1-0-1 x 5 days\nTotal Rs. 400',
+    'scan',
+    TODAY
+  );
+  assert.deepEqual(bill.map((d) => d.medicine.medicineName), ['Ferrous Ascorbate', 'Omez', 'Dolo']);
+  assert.equal(bill[2].medicine.endDate, '2026-12-21');
+});

@@ -6,6 +6,7 @@ import {
   ScrollView,
   type ScrollViewProps,
 } from 'react-native';
+import { useRememberedScroll } from './rememberedScroll';
 
 export function useKeyboardHeight(): number {
   const [height, setHeight] = useState(0);
@@ -30,9 +31,14 @@ export function KeyboardAwareScrollView({
   children,
   style,
   contentContainerStyle,
+  scrollKey,
   ...props
-}: ScrollViewProps) {
+}: ScrollViewProps & {
+  /** Give a page a key to come back to the same scroll position after a sub page. */
+  scrollKey?: string;
+}) {
   const kbHeight = useKeyboardHeight();
+  const { scrollRef, ...remembered } = useRememberedScroll(scrollKey);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -49,6 +55,24 @@ export function KeyboardAwareScrollView({
           kbHeight > 0 ? { paddingBottom: 140 } : null,
         ]}
         {...props}
+        ref={scrollRef}
+        scrollEventThrottle={props.scrollEventThrottle ?? 64}
+        onLayout={(e) => {
+          remembered.onLayout(e);
+          props.onLayout?.(e);
+        }}
+        onContentSizeChange={(w, h) => {
+          remembered.onContentSizeChange(w, h);
+          props.onContentSizeChange?.(w, h);
+        }}
+        onScroll={(e) => {
+          remembered.onScroll(e);
+          props.onScroll?.(e);
+        }}
+        onScrollBeginDrag={(e) => {
+          remembered.onScrollBeginDrag();
+          props.onScrollBeginDrag?.(e);
+        }}
       >
         {children}
       </ScrollView>

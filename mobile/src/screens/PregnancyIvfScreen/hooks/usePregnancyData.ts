@@ -1,3 +1,4 @@
+import { onTabSessionClear } from '../../../preferences/tabSessionState';
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../../api/client';
 
@@ -8,6 +9,10 @@ let sessionPregCache: {
   globalHealthRecords: any[];
   medicines: any[];
 } | null = null;
+// Another user signing in on this phone must never see these records
+onTabSessionClear(() => {
+  sessionPregCache = null;
+});
 
 /** IVF / IUI cycles, pregnancy data, global health records and linked journey medicines, cached for the session. */
 export function usePregnancyData() {

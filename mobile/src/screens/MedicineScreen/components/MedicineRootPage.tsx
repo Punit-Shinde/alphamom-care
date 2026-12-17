@@ -39,7 +39,7 @@ export function MedicineRootPage({
   onOpenDoctors?: () => void;
 }) {
   return (
-    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView scrollKey="tab:medicines" style={styles.container} contentContainerStyle={styles.content}>
       <Card style={styles.heroCard}>
         <View style={styles.heroRow}>
           <Image source={ILLUSTRATIONS.medicine} style={styles.heroIllus} resizeMode="cover" />
