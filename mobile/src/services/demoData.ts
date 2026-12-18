@@ -40,12 +40,12 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
   // 1. Period cycles and fertility profile
   step('Period cycles');
   const cycles = [
-    { length: 29, notes: 'Mild cramps on day 1' },
-    { length: 28, notes: '' },
-    { length: 34, notes: 'Late cycle after travel', irregular: true },
-    { length: 27, notes: '' },
-    { length: 30, notes: 'Heavy flow on day 2' },
-    { length: 28, notes: '' },
+    { length: 29, notes: 'Mild cramps on day 1', flow: 'medium', symptoms: ['cramps', 'fatigue'] },
+    { length: 28, notes: '', flow: 'low', symptoms: ['bloating'] },
+    { length: 34, notes: 'Late cycle after travel', irregular: true, flow: 'medium', symptoms: ['cramps', 'headache', 'mood_swings'] },
+    { length: 27, notes: '', flow: 'medium', symptoms: ['cramps', 'backache'] },
+    { length: 30, notes: 'Heavy flow on day 2', flow: 'heavy', symptoms: ['cramps', 'fatigue', 'backache'] },
+    { length: 28, notes: '', flow: 'low', symptoms: ['bloating', 'nausea'] },
   ];
   let start = d(-9);
   const latestPeriod = start;
@@ -57,6 +57,8 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
         endDate: addDays(start, i % 2 === 0 ? 4 : 5),
         cycleLength: cycles[i].length,
         isIrregular: Boolean(cycles[i].irregular),
+        flowIntensity: cycles[i].flow,
+        symptoms: cycles[i].symptoms,
         notes: cycles[i].notes,
       },
     });
@@ -137,7 +139,9 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
     for (const o of occurrences) {
       if (o.scheduledDate > today || (o.scheduledDate === today && o.scheduledTime > nowTime)) break;
       n += 1;
-      const status = n % 13 === 0 ? 'missed' : n % 9 === 0 ? 'skipped' : 'taken';
+      // Night doses are missed more often, so the "when doses get missed" chart shows a pattern
+      const night = o.scheduledTime >= '20:00';
+      const status = n % 13 === 0 || (night && n % 5 === 0) ? 'missed' : n % 9 === 0 ? 'skipped' : 'taken';
       history.push({
         id: makeId(),
         medicineId: medId,
@@ -448,6 +452,75 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
       permissions: { missedMedicineAlerts: true, unconfirmedDoseAlerts: true, shareMedicineNames: true },
     },
   });
+
+  // 8. Family profiles cared for (medicines can be added for them)
+  step('Family profiles');
+  for (const fp of [
+    { name: 'Sunita Sharma', relationship: 'Mother-in-law', mobile: '9876500021' },
+    { name: 'Vijay Kulkarni', relationship: 'Father', mobile: '9876500022' },
+  ]) {
+    await apiRequest('/family/profiles', { method: 'POST', body: fp });
+  }
+
+  // 9. Doctor contacts (the appointment form lists these)
+  step('Doctors');
+  const doctors = [
+    { doctorName: 'Meera Joshi', specialty: 'Gynecologist', clinicOrHospital: 'Sahyadri Hospital, Pune', phone: '9822000101', whatsapp: '9822000101', email: 'meera.joshi@example.com', address: 'Karve Road, Erandwane, Pune', notes: 'Antenatal visits on Tuesdays' },
+    { doctorName: 'Kavita Deshmukh', specialty: 'IVF Specialist', clinicOrHospital: 'Nova IVF Fertility, Pune', phone: '9822000102', whatsapp: '9822000102', email: '', address: 'Baner Road, Pune', notes: '' },
+    { doctorName: 'Rahul Kulkarni', specialty: 'Pediatrician', clinicOrHospital: 'Little Stars Clinic', phone: '9822000103', whatsapp: '', email: 'rahul.kulkarni@example.com', address: 'Kothrud, Pune', notes: 'Vaccines on Saturday mornings' },
+    { doctorName: 'Anita Rao', specialty: 'Pathologist', clinicOrHospital: 'Metropolis Labs', phone: '9822000104', whatsapp: '9822000104', email: '', address: 'Aundh, Pune', notes: 'Home sample collection available' },
+  ];
+  for (const doc of doctors) await apiRequest('/doctors', { method: 'POST', body: doc });
+
+  // 10. Health Vitals: weight, BP and sugar every ~10 days, one high BP reading to flag
+  step('Health vitals');
+  const vitals = [
+    { off: -84, w: '57.6', bp: '108/70', sugar: '86' },
+    { off: -70, w: '57.9', bp: '110/72', sugar: '88' },
+    { off: -56, w: '58.1', bp: '112/70', sugar: '92' },
+    { off: -35, w: '58.6', bp: '118/76', sugar: '95' },
+    { off: -28, w: '58.8', bp: '142/92', sugar: '104', notes: 'Felt dizzy, rechecked after rest: 124/80' },
+    { off: -14, w: '59.2', bp: '120/78', sugar: '94' },
+    { off: -7, w: '59.4', bp: '116/74', sugar: '90' },
+    { off: -1, w: '59.7', bp: '114/72', sugar: '89' },
+  ];
+  for (const v of vitals) {
+    await apiRequest('/health-records', {
+      method: 'POST',
+      body: { date: d(v.off), weightKg: v.w, bloodPressure: v.bp, bloodSugar: v.sugar, notes: v.notes ?? '', pregnancyId: v.off >= -70 ? (current.pregnancy?.id ?? null) : null },
+    });
+  }
+
+  // 11. Care Notes in every category, with moods
+  step('Care notes');
+  const notes = [
+    { off: -60, category: 'period', moodTag: 'irritable', title: 'Cramps on day 1', content: 'Took a hot water bag, eased by evening.' },
+    { off: -45, category: 'mood', moodTag: 'anxious', title: 'Before beta hCG', content: 'Worried about the result, talked to Rohan.' },
+    { off: -40, category: 'mood', moodTag: 'happy', title: 'Positive result', content: 'Beta hCG positive. Very relieved.' },
+    { off: -30, category: 'doctor_visit', moodTag: 'calm', title: 'Dr. Joshi visit', content: 'Continue folic acid and iron. Next scan in 4 weeks.' },
+    { off: -21, category: 'mood', moodTag: 'tired', title: 'Low energy', content: 'Sleeping more in the afternoon.' },
+    { off: -14, category: 'general', moodTag: 'tired', title: 'Nausea in mornings', content: 'Ginger tea helps a little.' },
+    { off: -9, category: 'mood', moodTag: 'emotional', title: 'Mood swings', content: 'Cried watching a movie, laughing about it now.' },
+    { off: -3, category: 'doctor_visit', moodTag: 'calm', title: 'NT scan done', content: 'Low risk. Baby measuring on track.' },
+    { off: -1, category: 'general', moodTag: 'happy', title: 'Feeling better', content: 'Nausea easing, appetite back.' },
+  ];
+  for (const nt of notes) {
+    await apiRequest('/notes', {
+      method: 'POST',
+      body: { date: d(nt.off), category: nt.category, moodTag: nt.moodTag, title: nt.title, content: nt.content },
+    });
+  }
+
+  // 12. Daily log: sleep and water for the last 30 days, baby kicks for the last 10
+  step('Daily log');
+  for (let i = 29; i >= 0; i--) {
+    const body: Record<string, number> = {
+      sleepHours: 6 + ((i * 7) % 5) * 0.5,
+      waterGlasses: 5 + ((i * 3) % 5),
+    };
+    if (i < 10) body.kickCount = 8 + ((i * 5) % 7);
+    await apiRequest(`/daily-logs/${d(-i)}`, { method: 'PUT', body });
+  }
 
   if (originalJourney) {
     await apiRequest('/account/profile', { method: 'PUT', body: { activeJourney: originalJourney } });

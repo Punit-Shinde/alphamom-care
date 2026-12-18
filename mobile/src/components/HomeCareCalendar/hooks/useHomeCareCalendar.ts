@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import type { AppointmentItem } from '../../AppointmentsModal';
@@ -54,6 +54,7 @@ export function useHomeCareCalendar({
     activeMedicines,
     selectedDateDoses,
     milestones,
+    dailyLogs,
     loaded,
     loadCalendarData,
     loadSelectedDateDoses,
@@ -61,6 +62,9 @@ export function useHomeCareCalendar({
 
   // "+ Log" chooser modal
   const [logMenuOpen, setLogMenuOpen] = useState(false);
+  // Daily log dialog (sleep, water, kicks) for the selected day
+  const [dailyLogOpen, setDailyLogOpen] = useState(false);
+  const dailyLogByDate = useMemo(() => new Map(dailyLogs.map((l) => [String(l.date), l])), [dailyLogs]);
 
   // Appointment add/edit modal
   const [apptModalOpen, setApptModalOpen] = useState(false);
@@ -206,11 +210,13 @@ export function useHomeCareCalendar({
   const selAppts = apptByDate.get(selectedDate) || [];
   const selVaccines = vaxByDate.get(selectedDate) || [];
   const selMilestones = milestonesByDate.get(selectedDate) || [];
+  const selDailyLog = dailyLogByDate.get(selectedDate) ?? null;
 
   const toggleLegendFilter = (key: LegendFilterKey) => {
     setActiveFilters((prev) => {
       const next = prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key];
-      return next.length === 7 ? [] : next;
+      // Every filter picked is the same as none
+      return next.length === 8 ? [] : next;
     });
   };
 
@@ -222,6 +228,7 @@ export function useHomeCareCalendar({
   const showVaccination = !hasActiveFilter || activeFilters.includes('vaccination');
   const showMedicine = !hasActiveFilter || activeFilters.includes('medicine');
   const showMilestone = !hasActiveFilter || activeFilters.includes('milestone');
+  const showDailyLog = !hasActiveFilter || activeFilters.includes('dailyLog');
 
   const visLoggedCycle = showPeriod ? selLoggedCycle : null;
   const visPredictedPeriod = showPeriod && selPredictedPeriod;
@@ -240,6 +247,7 @@ export function useHomeCareCalendar({
     visAppts.length +
     visVaccines.length +
     visMilestones.length +
+    (showDailyLog && selDailyLog ? 1 : 0) +
     (visDateDoses.length > 0 ? visDateDoses.length : visScheduledFallback.length);
 
   const selectedDayCategoryCounts: Record<LegendFilterKey, number> = {
@@ -250,6 +258,7 @@ export function useHomeCareCalendar({
     vaccination: selVaccines.length,
     medicine: selectedDateDoses.length > 0 ? selectedDateDoses.length : selScheduledFallback.length,
     milestone: selMilestones.length,
+    dailyLog: selDailyLog ? 1 : 0,
   };
   const selectedDayTotalAll =
     selectedDayCategoryCounts.period +
@@ -258,7 +267,8 @@ export function useHomeCareCalendar({
     selectedDayCategoryCounts.appointment +
     selectedDayCategoryCounts.vaccination +
     selectedDayCategoryCounts.medicine +
-    selectedDayCategoryCounts.milestone;
+    selectedDayCategoryCounts.milestone +
+    selectedDayCategoryCounts.dailyLog;
 
   const getDaySubPageContent = (
     expandedLegend: LegendFilterKey | null,
@@ -281,6 +291,9 @@ export function useHomeCareCalendar({
         selAppts,
         selVaccines,
         selMilestones,
+        selDailyLog,
+        showKicks: activeJourney === 'pregnancy',
+        openDailyLog: () => setDailyLogOpen(true),
         selectedDateDoses,
         selScheduledFallback,
         openEditPeriodModal,
@@ -335,6 +348,10 @@ export function useHomeCareCalendar({
     showVaccination,
     showMedicine,
     showMilestone,
+    showDailyLog,
+    dailyLogByDate,
+    dailyLogOpen,
+    setDailyLogOpen,
     cycleOverlay,
     apptByDate,
     vaxByDate,

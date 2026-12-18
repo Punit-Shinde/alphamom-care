@@ -124,6 +124,11 @@ export function CalendarDaySubPage({
       label: t(lang, 'legendMilestone'),
       indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} />,
     },
+    {
+      key: 'dailyLog',
+      label: t(lang, 'legendDailyLog'),
+      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} />,
+    },
   ];
 
   const activeFilterSummary = !hasActiveFilter

@@ -150,7 +150,16 @@ const V2_COLLECTIONS: CollectionSpec[] = [
   },
 ];
 
-export const COLLECTIONS: CollectionSpec[] = [...BASE_COLLECTIONS, ...V2_COLLECTIONS];
+const V3_COLLECTIONS: CollectionSpec[] = [
+  {
+    key: 'dailyLogs',
+    table: 'daily_logs',
+    columns: { log_date: 'date' },
+    indexes: [['user_id', 'log_date']],
+  },
+];
+
+export const COLLECTIONS: CollectionSpec[] = [...BASE_COLLECTIONS, ...V2_COLLECTIONS, ...V3_COLLECTIONS];
 
 function collectionTableSql(spec: CollectionSpec): string {
   const generated = Object.entries(spec.columns).map(
@@ -188,4 +197,5 @@ export const MIGRATIONS: string[] = [
     ...BASE_COLLECTIONS.map(collectionTableSql),
   ].join('\n'),
   V2_COLLECTIONS.map(collectionTableSql).join('\n'),
+  V3_COLLECTIONS.map(collectionTableSql).join('\n'),
 ];

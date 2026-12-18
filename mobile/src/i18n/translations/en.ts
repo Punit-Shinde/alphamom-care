@@ -889,7 +889,7 @@ export const en = {
   skipUntilDateLabel: 'Skip until date',
 
   // Global Health, Notes Hub, Family Profiles & Doctor Contacts
-  globalHealthTitle: 'Health Vitals & Notes',
+  globalHealthTitle: 'Health Vitals',
   globalHealthSub: 'Weight, BP, sugar & personal notes',
   careNotesTitle: 'Care Notes',
   careNotesSub: 'Period notes, moods & questions for doctor',
@@ -913,6 +913,9 @@ export const en = {
   doctorOtherOption: 'Other doctor (type name)',
   draftWhenToTake: 'When to take',
   draftCourseDays: 'For how many days',
+  legendDailyLog: 'Daily log',
+  dailyLogBtn: 'Daily log (sleep, water)',
+  dailyLogTitle: 'Daily Log',
   doctorContactsSub: 'Call, WhatsApp & clinic address',
   addDoctorBtn: 'Add Doctor',
   editDoctorBtn: 'Edit Doctor',

@@ -12,6 +12,7 @@ import {
 } from '../../i18n/translations';
 import type { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import type { MainTab } from '../../screens/DashboardScreen';
+import { ai } from '../../ai/i18n';
 import { PALETTE } from '../../theme';
 import { styles } from './styles';
 import { CALENDAR_COLORS, type CareMilestone, type LegendFilterKey } from './utils';
@@ -35,6 +36,9 @@ export interface DaySubPageContentContext {
   selAppts: AppointmentItem[];
   selVaccines: any[];
   selMilestones: CareMilestone[];
+  selDailyLog: any | null;
+  showKicks: boolean;
+  openDailyLog: () => void;
   selectedDateDoses: any[];
   selScheduledFallback: { medicine: any; scheduledTime: string }[];
   openEditPeriodModal: (cycle: any) => void;
@@ -73,6 +77,9 @@ export function buildDaySubPageContent(
     selAppts,
     selVaccines,
     selMilestones,
+    selDailyLog,
+    showKicks,
+    openDailyLog,
     selectedDateDoses,
     selScheduledFallback,
     openEditPeriodModal,
@@ -394,6 +401,31 @@ export function buildDaySubPageContent(
         {m.subtitle ? <Text style={styles.eventMeta}>{m.subtitle}</Text> : null}
       </TouchableOpacity>
     ))
+  );
+
+  // 8. Daily log: sleep, water and baby kicks
+  const sleep = Number(selDailyLog?.sleepHours) || 0;
+  const water = Number(selDailyLog?.waterGlasses) || 0;
+  const kicks = showKicks ? Number(selDailyLog?.kickCount) || 0 : 0;
+  pushSection(
+    'dailyLog',
+    t(lang, 'legendDailyLog'),
+    <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} />,
+    selDailyLog && (sleep || water || kicks)
+      ? [
+          <View key={`dl-${selectedDate}`} style={styles.eventCard}>
+            <View style={styles.rowBetween}>
+              <PillBadge label={t(lang, 'dailyLogTitle')} tone="teal" />
+              <TouchableOpacity onPress={openDailyLog} accessibilityRole="button" style={styles.inlineCompactBtn}>
+                <Text style={styles.inlineBtnTxt}>{t(lang, 'edit')}</Text>
+              </TouchableOpacity>
+            </View>
+            {sleep ? <Text style={styles.eventTitle}>{ai(lang, 'sleepWord')}: {sleep}</Text> : null}
+            {water ? <Text style={styles.eventTitle}>{ai(lang, 'waterWord')}: {water}</Text> : null}
+            {kicks ? <Text style={styles.eventTitle}>{ai(lang, 'kicksWord')}: {kicks}</Text> : null}
+          </View>,
+        ]
+      : []
   );
 
   return {

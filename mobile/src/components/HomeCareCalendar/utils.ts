@@ -36,6 +36,7 @@ export const CALENDAR_COLORS = {
   vaccinationDot: '#7E22CE', // Deep purple
   medicineDot: '#16A34A',    // Emerald green
   milestoneDot: '#334155',   // Dark slate charcoal
+  dailyLogDot: '#0891B2',    // Cyan: sleep, water, kicks
 };
 
 export type LegendFilterKey =
@@ -45,7 +46,8 @@ export type LegendFilterKey =
   | 'appointment'
   | 'vaccination'
   | 'medicine'
-  | 'milestone';
+  | 'milestone'
+  | 'dailyLog';
 
 export interface CareMilestone {
   date: string;

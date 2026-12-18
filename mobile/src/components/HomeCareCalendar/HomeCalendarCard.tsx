@@ -46,6 +46,8 @@ export function HomeCalendarCard({
     showVaccination,
     showMedicine,
     showMilestone,
+    showDailyLog,
+    dailyLogByDate,
     cycleOverlay,
     apptByDate,
     vaxByDate,
@@ -163,6 +165,7 @@ export function HomeCalendarCard({
               const hasVax = showVaccination && vaxByDate.has(ds);
               const hasMed = showMedicine && visibleMedicineMap.has(ds);
               const hasMilestone = showMilestone && milestonesByDate.has(ds);
+              const hasDailyLog = showDailyLog && dailyLogByDate.has(ds);
 
               return (
                 <TouchableOpacity
@@ -204,6 +207,7 @@ export function HomeCalendarCard({
                     {hasVax ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} /> : null}
                     {hasMed ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} /> : null}
                     {hasMilestone ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} /> : null}
+                    {hasDailyLog ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} /> : null}
                   </View>
                 </TouchableOpacity>
               );
@@ -291,6 +295,11 @@ export function HomeCalendarCard({
               'milestone',
               t(lang, 'legendMilestone'),
               <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} />
+            )}
+            {renderLegendOption(
+              'dailyLog',
+              t(lang, 'legendDailyLog'),
+              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} />
             )}
           </View>
         </View>

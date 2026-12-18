@@ -39,6 +39,8 @@ export interface HealthSnapshot {
   motherHealthRecords: any[];
   /** Care Notes page and Alphi saves. */
   careNotes: any[];
+  /** Sleep, water and baby kicks, one row per day. */
+  dailyLogs: any[];
 }
 
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
@@ -60,6 +62,7 @@ export function toHealthSnapshot(raw: any): HealthSnapshot {
     // The server backup names the date column recordDate / noteDate; offline uses date
     motherHealthRecords: arr(raw?.motherHealthRecords).map((r) => ({ ...r, date: r?.date ?? r?.recordDate })),
     careNotes: arr(raw?.careNotes).map((n) => ({ ...n, date: n?.date ?? n?.noteDate })),
+    dailyLogs: arr(raw?.dailyLogs),
   };
 }
 

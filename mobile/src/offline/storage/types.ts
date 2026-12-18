@@ -18,6 +18,8 @@ export interface OfflineUserData {
   careNotes: any[];
   doctorContacts: any[];
   familyCareProfiles: any[];
+  /** One row per day: sleep hours, water glasses, baby kick count. */
+  dailyLogs: any[];
 }
 
 export interface OfflineDatabase {

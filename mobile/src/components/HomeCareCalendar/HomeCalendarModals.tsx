@@ -9,6 +9,7 @@ import {
   LabeledInput,
   PrimaryButton,
 } from '../CommonUI';
+import { DailyLogModal } from '../DailyLog';
 import { DatePickerField } from '../DateTimePickers';
 import { DoseActionModals } from '../DoseActionModals';
 import { PeriodMarkingsFields } from '../PeriodMarkingsFields';
@@ -58,6 +59,9 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
     loadCalendarData,
     onDataChanged,
   } = cal;
+  const { dailyLogOpen, setDailyLogOpen } = cal;
+  // Sleep and water are logged for today or past days, not the future
+  const canLogDay = selectedDate <= cal.today;
 
   return (
     <>
@@ -91,6 +95,16 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
                 setApptModalOpen(true);
               }}
             />
+            {canLogDay ? (
+              <PrimaryButton
+                label={t(lang, 'dailyLogBtn')}
+                tone="outline"
+                onPress={() => {
+                  setLogMenuOpen(false);
+                  setDailyLogOpen(true);
+                }}
+              />
+            ) : null}
             <PrimaryButton
               label={t(lang, 'cancel')}
               tone="cancel"
@@ -98,6 +112,17 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
             />
           </View>
         }
+      />
+
+      {/* DAILY LOG: sleep, water, baby kicks (charts on Health Insights) */}
+      <DailyLogModal
+        visible={dailyLogOpen}
+        date={selectedDate}
+        dateLabel={formatDate(selectedDate)}
+        lang={lang}
+        showKicks={activeJourney === 'pregnancy'}
+        onClose={() => setDailyLogOpen(false)}
+        onSaved={() => void onDataChanged()}
       />
 
       {/* ADD / EDIT PERIOD MODAL */}

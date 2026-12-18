@@ -26,6 +26,8 @@ export const styles = StyleSheet.create({
   apptWhenTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: COLORS.deepTeal },
   askLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 10, borderRadius: RADII.pill, backgroundColor: COLORS.softAqua },
   askLinkTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  block: { marginTop: 14 },
+  tipTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
   // Sits just above the floating bottom navigation
   stickyWrap: { position: 'absolute', left: 0, right: 0, bottom: NAV_CLEARANCE - 8, alignItems: 'center' },
   stickyPill: {

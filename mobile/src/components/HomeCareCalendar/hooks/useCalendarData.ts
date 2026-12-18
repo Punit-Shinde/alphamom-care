@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiRequest } from '../../../api/client';
+import { apiRequest, onApiMutation } from '../../../api/client';
 import type { AppointmentItem } from '../../AppointmentsModal';
 import { t, type Language } from '../../../i18n/translations';
 import type { MainTab } from '../../../screens/DashboardScreen';
@@ -25,6 +25,8 @@ export function useCalendarData({
   const [activeMedicines, setActiveMedicines] = useState<any[]>([]);
   const [selectedDateDoses, setSelectedDateDoses] = useState<any[]>([]);
   const [milestones, setMilestones] = useState<CareMilestone[]>([]);
+  // Sleep / water / kicks, one row per day (only days with something logged)
+  const [dailyLogs, setDailyLogs] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -35,7 +37,7 @@ export function useCalendarData({
   }, []);
 
   const loadCalendarData = useCallback(async () => {
-    const [fRes, aRes, cRes, mRes, pRes, ivfRes, iuiRes] = await Promise.allSettled([
+    const [fRes, aRes, cRes, mRes, pRes, ivfRes, iuiRes, dlRes] = await Promise.allSettled([
       apiRequest('/fertility'),
       apiRequest<{ appointments: AppointmentItem[] }>('/appointments'),
       apiRequest<{ children: any[] }>('/children'),
@@ -43,6 +45,7 @@ export function useCalendarData({
       apiRequest<any>('/pregnancy'),
       apiRequest<{ cycles: any[] }>('/ivf'),
       apiRequest<{ cycles: any[] }>('/iui'),
+      apiRequest<{ logs: any[] }>('/daily-logs?days=366'),
     ]);
 
     if (!mountedRef.current) return;
@@ -50,6 +53,13 @@ export function useCalendarData({
     if (fRes.status === 'fulfilled') setFertility(fRes.value);
     if (aRes.status === 'fulfilled') setAppointments(aRes.value.appointments || []);
     if (mRes.status === 'fulfilled') setActiveMedicines(mRes.value.active || []);
+    if (dlRes.status === 'fulfilled') {
+      setDailyLogs(
+        (dlRes.value.logs || []).filter(
+          (l) => Number(l?.sleepHours) > 0 || Number(l?.waterGlasses) > 0 || Number(l?.kickCount) > 0
+        )
+      );
+    }
 
     if (cRes.status === 'fulfilled') {
       const children = cRes.value.children || [];
@@ -144,6 +154,15 @@ export function useCalendarData({
     void loadCalendarData();
   }, [loadCalendarData, refreshTrigger]);
 
+  // A daily log saved anywhere (calendar dialog, day page) shows on the grid at once
+  useEffect(
+    () =>
+      onApiMutation((path) => {
+        if (path.startsWith('/daily-logs/')) void loadCalendarData();
+      }),
+    [loadCalendarData]
+  );
+
   useEffect(() => {
     void loadSelectedDateDoses(selectedDate);
   }, [selectedDate, loadSelectedDateDoses, refreshTrigger]);
@@ -156,6 +175,7 @@ export function useCalendarData({
     activeMedicines,
     selectedDateDoses,
     milestones,
+    dailyLogs,
     loaded,
     loadCalendarData,
     loadSelectedDateDoses,

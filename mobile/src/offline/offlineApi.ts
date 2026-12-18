@@ -61,6 +61,7 @@ function createEmptyUserData(user: any): OfflineUserData {
     careNotes: [],
     doctorContacts: [],
     familyCareProfiles: [],
+    dailyLogs: [],
   };
 }
 
@@ -667,6 +668,7 @@ async function executeOfflineRequest<T = any>(
       careNotes: mergeById((ud.careNotes ??= []), body.careNotes),
       doctorContacts: mergeById((ud.doctorContacts ??= []), body.doctorContacts),
       familyCareProfiles: mergeById((ud.familyCareProfiles ??= []), body.familyCareProfiles),
+      dailyLogs: mergeById((ud.dailyLogs ??= []), body.dailyLogs),
     };
     // Restored medicines need their future doses generated, or they never remind
     for (const m of restoredMedicines) {
@@ -1540,6 +1542,38 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     ud.motherHealthRecords = (ud.motherHealthRecords || []).filter((r) => r.id !== id);
     await saveDb(db);
     return { ok: true } as T;
+  }
+
+  // Daily log: sleep, water and baby kicks, one row per date
+  if (pathname === '/daily-logs' && method === 'GET') {
+    const days = Math.max(1, Math.min(366, Number(query.get('days')) || 90));
+    const from = addDays(getTodayIstDate(), -(days - 1));
+    const logs = (ud.dailyLogs || []).filter((l) => l.date >= from).sort((a, b) => a.date.localeCompare(b.date));
+    return { logs } as T;
+  }
+  if (pathname.startsWith('/daily-logs/') && method === 'GET') {
+    const date = pathname.split('/')[2];
+    return { log: (ud.dailyLogs || []).find((l) => l.date === date) ?? null } as T;
+  }
+  if (pathname.startsWith('/daily-logs/') && method === 'PUT') {
+    const date = pathname.split('/')[2];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Invalid date');
+    const list = (ud.dailyLogs ??= []);
+    const num = (v: unknown, max: number) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 2) / 2) : null;
+    };
+    let row = list.find((l) => l.date === date);
+    if (!row) {
+      row = { id: makeId(), date, createdAt: now };
+      list.push(row);
+    }
+    if ('sleepHours' in body) row.sleepHours = num(body.sleepHours, 24);
+    if ('waterGlasses' in body) row.waterGlasses = num(body.waterGlasses, 40);
+    if ('kickCount' in body) row.kickCount = num(body.kickCount, 200);
+    row.updatedAt = now;
+    await saveDb(db);
+    return { log: row } as T;
   }
 
   // Categorized Care Notes

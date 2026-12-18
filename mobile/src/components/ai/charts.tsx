@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import type { DayDoseCell } from '../../ai/tools/healthTools';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 
@@ -87,6 +88,105 @@ export function DoseHeatmap({ cells }: { cells: DayDoseCell[] }) {
   );
 }
 
+/**
+ * Small line chart for trends (weight, BP, sugar, growth, sleep). Several series share one scale.
+ * `band` shades an expected range under the lines; `refLines` draws dashed limits (e.g. BP 140).
+ */
+export function LineChart({
+  series,
+  band,
+  refLines = [],
+  height = 120,
+  labels,
+}: {
+  series: { values: number[]; color: string }[];
+  band?: { low: number[]; high: number[]; color?: string };
+  refLines?: { y: number; color: string }[];
+  height?: number;
+  /** First and last x labels, shown under the chart. */
+  labels?: [string, string];
+}) {
+  const [width, setWidth] = useState(0);
+  const count = Math.max(0, ...series.map((s) => s.values.length), band ? band.low.length : 0);
+  if (count === 0) return null;
+  const all = [
+    ...series.flatMap((s) => s.values),
+    ...(band ? [...band.low, ...band.high] : []),
+    ...refLines.map((r) => r.y),
+  ].filter((v) => Number.isFinite(v));
+  let min = Math.min(...all);
+  let max = Math.max(...all);
+  if (max === min) {
+    max += 1;
+    min -= 1;
+  }
+  const pad = (max - min) * 0.12;
+  min -= pad;
+  max += pad;
+  const padX = 8;
+  const x = (i: number) => (count === 1 ? width / 2 : padX + (i / (count - 1)) * (width - padX * 2));
+  const y = (v: number) => height - ((v - min) / (max - min)) * height;
+
+  return (
+    <View accessibilityElementsHidden>
+      <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 ? (
+          <Svg width={width} height={height}>
+            {band && band.low.length > 1 ? (
+              <Polygon
+                points={[
+                  ...band.high.map((v, i) => `${x(i)},${y(v)}`),
+                  ...band.low.map((v, i) => `${x(i)},${y(v)}`).reverse(),
+                ].join(' ')}
+                fill={band.color ?? PALETTE.success.lighter}
+                opacity={0.6}
+              />
+            ) : null}
+            {refLines.map((r) => (
+              <Line key={r.y} x1={0} x2={width} y1={y(r.y)} y2={y(r.y)} stroke={r.color} strokeWidth={1} strokeDasharray="4 4" />
+            ))}
+            {series.map((s, si) => {
+              const d = s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(v)}`).join(' ');
+              return (
+                <React.Fragment key={si}>
+                  {s.values.length > 1 ? <Path d={d} stroke={s.color} strokeWidth={2} fill="none" /> : null}
+                  {s.values.map((v, i) => (
+                    <Circle key={i} cx={x(i)} cy={y(v)} r={i === s.values.length - 1 ? 4 : 2.5} fill={s.color} />
+                  ))}
+                </React.Fragment>
+              );
+            })}
+          </Svg>
+        ) : null}
+      </View>
+      {labels ? (
+        <View style={styles.axisRow}>
+          <Text style={styles.axisTxt}>{labels[0]}</Text>
+          <Text style={styles.axisTxt}>{labels[1]}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Horizontal count bars with a label on the left: mood tags, symptoms. */
+export function CountBars({ items, color = COLORS.deepTeal }: { items: { label: string; count: number }[]; color?: string }) {
+  const max = Math.max(1, ...items.map((i) => i.count));
+  return (
+    <View style={{ gap: 8 }}>
+      {items.map((it) => (
+        <View key={it.label} style={styles.countRow}>
+          <Text style={styles.countLbl} numberOfLines={1}>{it.label}</Text>
+          <View style={[styles.barTrack, { flex: 1 }]}>
+            <View style={[styles.barFill, { width: `${(it.count / max) * 100}%`, backgroundColor: color }]} />
+          </View>
+          <Text style={styles.countVal}>{it.count}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function Legend({ items }: { items: Array<{ color: string; label: string }> }) {
   return (
     <View style={styles.legendRow}>
@@ -111,4 +211,9 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot: { width: 9, height: 9, borderRadius: 3 },
   legendTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700] },
+  axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  axisTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 10.5, color: PALETTE.grey[600] },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  countLbl: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.ink, width: 96 },
+  countVal: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: PALETTE.grey[700], minWidth: 18, textAlign: 'right' },
 });

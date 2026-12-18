@@ -1,8 +1,8 @@
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Share, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../ai/i18n';
-import { insightsSeedPrompt } from '../../ai/insights';
+import { insightsSeedPrompt, type InsightsRange } from '../../ai/insights';
 import { openCareChat } from '../../ai/store';
 import { useInsights } from '../../ai/useInsights';
 import { BarSparkline, DoseHeatmap, Legend, OutcomeBar, PercentBar } from '../../components/ai/charts';
@@ -15,16 +15,30 @@ import {
   PillBadge,
   PrimaryButton,
   SectionTitle,
+  SegmentedTabs,
   SubPageHeader,
 } from '../../components/CommonUI';
+import { useSessionState } from '../../preferences/tabSessionState';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../theme';
 import { KV } from './components/KV';
+import {
+  DailyLogCard,
+  DoseTimingCard,
+  GrowthCard,
+  MoodCard,
+  Next30Card,
+  TreatmentsCard,
+  VitalsCard,
+} from './components/TrendCards';
+import { buildDoctorSummary } from './doctorSummary';
 import { styles } from './styles';
 
 export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack: () => void }) {
-  const { data, loading, error, reload } = useInsights(0, true);
+  // Remembered while moving around the app, like other page state
+  const [range, setRange] = useSessionState<InsightsRange>('insights:range', '30');
+  const { data, loading, error, reload } = useInsights(0, true, range);
   const { formatDate } = useDateTimePrefs();
   const days = ai(lang, 'daysUnit');
 
@@ -69,6 +83,21 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
     return (
       <>
         <InfoNotice text={ai(lang, 'estimatesNote')} tone="info" />
+
+        <SegmentedTabs
+          scrollable
+          value={range}
+          onChange={(v) => setRange(v as InsightsRange)}
+          options={[
+            { value: '7', label: ai(lang, 'range7') },
+            { value: '30', label: ai(lang, 'range30') },
+            { value: '90', label: ai(lang, 'range90') },
+            ...(data.pregnancyActive ? [{ value: 'pregnancy', label: ai(lang, 'rangePregnancy') }] : []),
+          ]}
+          style={{ marginBottom: 12 }}
+        />
+
+        <Next30Card lang={lang} data={data} />
 
         {/* Cycle */}
         <Card>
@@ -119,6 +148,8 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
           </Card>
         ) : null}
 
+        <VitalsCard lang={lang} data={data} />
+
         {/* Medicines */}
         <Card>
           <SectionTitle title={ai(lang, 'medsCardTitle')} right={<AskLink section="medicines" />} />
@@ -127,7 +158,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
           ) : (
             <>
               <View style={styles.statRow}>
-                <Stat label={ai(lang, 'last30')} value={`${adherence30.overall.adherencePercent}%`} />
+                <Stat label={ai(lang, 'lastNDays', { n: data.rangeDays })} value={`${adherence30.overall.adherencePercent}%`} />
                 <Stat label={ai(lang, 'last7')} value={adherence7.overall.adherencePercent == null ? '—' : `${adherence7.overall.adherencePercent}%`} />
                 <Stat label={ai(lang, 'missed')} value={String(adherence30.overall.missed)} />
               </View>
@@ -157,6 +188,14 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
             </>
           )}
         </Card>
+
+        <DoseTimingCard lang={lang} data={data} />
+
+        <DailyLogCard lang={lang} data={data} />
+
+        <MoodCard lang={lang} data={data} />
+
+        <TreatmentsCard lang={lang} data={data} />
 
         {/* Appointments */}
         <Card>
@@ -206,6 +245,16 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
             ))}
           </Card>
         ) : null}
+
+        <GrowthCard lang={lang} data={data} />
+
+        <PrimaryButton
+          label={ai(lang, 'summaryBtn')}
+          tone="outline"
+          onPress={() => {
+            void Share.share({ message: buildDoctorSummary(lang, data, formatDate) }).catch(() => {});
+          }}
+        />
       </>
     );
   };
