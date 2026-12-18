@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Device from 'expo-device';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -14,6 +15,7 @@ export const modelManager = createModelManager({
   kv: AsyncStorage,
   engine: getLiteRTLM(),
   totalMemory: Device.totalMemory,
+  resumeFromBytes: Platform.OS === 'android',
   onChange: (s) => {
     setAiState({ modelStatus: s.status });
     listeners.forEach((l) => l());
@@ -29,6 +31,10 @@ export function initModelRuntime() {
   if (started) return;
   started = true;
   void modelManager.init();
+  // A download cut off while the app was in the background continues when it comes back
+  AppState.addEventListener('change', (next) => {
+    if (next === 'active') void modelManager.onAppActive();
+  });
 }
 
 export function useModelState(): ModelState {

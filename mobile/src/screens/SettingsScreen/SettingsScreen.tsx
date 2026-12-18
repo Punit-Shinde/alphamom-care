@@ -80,11 +80,13 @@ export function SettingsScreen({
     restoring,
     handleExportBackup,
     handleSaveBackupToFolder,
+    handleSaveToDrive,
+    driveAvailable,
     handleShareBackupFile,
     handleCopyFullBackup,
     handlePickBackupFile,
     handleRestoreBackup,
-  } = useBackupRestore({ setStatusMsg });
+  } = useBackupRestore({ setStatusMsg, onChangeLang, onUserUpdated });
   const [serverUrl, setServerUrl] = useState('');
   const [appMode, setModeState] = useState<AppMode>('offline');
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
@@ -310,6 +312,8 @@ export function SettingsScreen({
         handleSaveBackupToFolder={handleSaveBackupToFolder}
         handleShareBackupFile={handleShareBackupFile}
         handleCopyFullBackup={handleCopyFullBackup}
+        handleSaveToDrive={handleSaveToDrive}
+        driveAvailable={driveAvailable}
       />
 
       <RestoreBackupModal

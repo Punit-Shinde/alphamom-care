@@ -1,3 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- Lets the app check for and open the Google Drive app (backup "Save to Google Drive") -->
+  <queries>
+    <package android:name="com.google.android.apps.docs" />
+  </queries>
 </manifest>

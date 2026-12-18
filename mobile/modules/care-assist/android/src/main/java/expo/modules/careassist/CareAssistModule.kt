@@ -11,6 +11,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
@@ -35,6 +36,49 @@ class CareAssistModule : Module() {
     Function("isVoiceAvailable") {
       val ctx = appContext.reactContext ?: return@Function false
       SpeechRecognizer.isRecognitionAvailable(ctx)
+    }
+
+    /**
+     * Hands a file to one app (e.g. Google Drive's "Save to Drive" screen) instead of the share sheet.
+     * Resolves false when that app isn't installed. Uses expo-sharing's FileProvider.
+     */
+    /** Whether an app is installed (it must also be listed under <queries> in the manifest). */
+    Function("isAppInstalled") { packageName: String ->
+      val ctx = appContext.reactContext ?: return@Function false
+      try {
+        ctx.packageManager.getPackageInfo(packageName, 0)
+        true
+      } catch (e: PackageManager.NameNotFoundException) {
+        false
+      }
+    }
+
+    AsyncFunction("sendFileToApp") { fileUri: String, mimeType: String, packageName: String, title: String ->
+      val ctx = appContext.reactContext ?: return@AsyncFunction false
+      val path = Uri.parse(fileUri).path ?: return@AsyncFunction false
+      val contentUri = FileProvider.getUriForFile(
+        ctx,
+        ctx.applicationInfo.packageName + ".SharingFileProvider",
+        java.io.File(path)
+      )
+      val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        setPackage(packageName)
+        putExtra(Intent.EXTRA_STREAM, contentUri)
+        putExtra(Intent.EXTRA_TITLE, title)
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      if (intent.resolveActivity(ctx.packageManager) == null) return@AsyncFunction false
+      ctx.grantUriPermission(packageName, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      val activity = appContext.currentActivity
+      if (activity != null) {
+        activity.startActivity(intent)
+      } else {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
+      }
+      true
     }
 
     AsyncFunction("recognizeTextFromImage") { uriString: String, promise: Promise ->

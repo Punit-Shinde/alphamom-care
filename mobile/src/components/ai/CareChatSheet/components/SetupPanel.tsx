@@ -52,7 +52,9 @@ export function SetupPanel({ lang }: { lang: Language }) {
           ? ai(lang, 'downloadFailed')
           : s.error === 'checksumFailed'
             ? ai(lang, 'checksumFailed')
-            : null;
+            : s.error === 'interrupted'
+              ? ai(lang, 'downloadInterrupted')
+              : null;
 
   // No download yet: the user picks Lite or Full before anything is fetched.
   const choosing = s.status === 'not_installed' && s.fits.length > 0;

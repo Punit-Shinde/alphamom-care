@@ -6,15 +6,47 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { apiRequest } from '../../../api/client';
 import { showAppAlert } from '../../../components/CommonUI';
-import { t, useLanguage } from '../../../i18n/translations';
+import { t, useLanguage, type Language } from '../../../i18n/translations';
+import { useDateTimePrefs, type DateFormatPref, type TimeFormatPref } from '../../../preferences/dateTimePrefs';
+import { getNotificationPrefs, updateNotificationPrefs } from '../../../preferences/notificationPrefs';
+import { rearmAllUpcomingMedicineDoses } from '../../../services/localNotifications';
+import { canSendToGoogleDrive, sendFileToGoogleDrive } from '../../../ai/native/CareAssistNative';
+
+const LANGS: Language[] = ['en', 'hi', 'mr'];
+const DATE_FORMATS: DateFormatPref[] = ['DD-MM-YYYY', 'MM-DD-YYYY', 'YYYY-MM-DD'];
+const TIME_FORMATS: TimeFormatPref[] = ['12h', '24h'];
+
+/** Backup section names shown after a restore, in the app's language */
+const RESTORE_LABEL_KEYS: Record<string, string> = {
+  periodCycles: 'restoreLblPeriods',
+  medicines: 'restoreLblMedicines',
+  children: 'restoreLblChildren',
+  appointments: 'restoreLblAppointments',
+  pregnancies: 'restoreLblPregnancies',
+  ivfCycles: 'restoreLblIvf',
+  iuiCycles: 'restoreLblIui',
+  medicineDoses: 'restoreLblDoses',
+  vaccineRecords: 'restoreLblVaccines',
+  growthRecords: 'restoreLblGrowth',
+  motherHealthRecords: 'restoreLblVitals',
+  careNotes: 'restoreLblNotes',
+  doctorContacts: 'restoreLblDoctors',
+  familyCareProfiles: 'restoreLblFamily',
+  dailyLogs: 'restoreLblDailyLogs',
+};
 
 /** Backup export (save / share / copy) and restore state and actions for the Settings screen. */
 export function useBackupRestore({
   setStatusMsg,
+  onChangeLang,
+  onUserUpdated,
 }: {
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
+  onChangeLang: (l: Language) => void;
+  onUserUpdated: (u: any) => void;
 }) {
   const lang = useLanguage();
+  const { dateFormat, timeFormat, setDateFormat, setTimeFormat } = useDateTimePrefs();
   const [backupPreview, setBackupPreview] = useState<string | null>(null);
   const [backupFileName, setBackupFileName] = useState('alphamom-care-backup.json');
   const [backupModalMsg, setBackupModalMsg] = useState('');
@@ -28,7 +60,25 @@ export function useBackupRestore({
     setStatusMsg('');
     setBackupModalMsg('');
     try {
-      const backup = await apiRequest('/account/backup');
+      const backup = await apiRequest<any>('/account/backup');
+      // App settings live outside the records, so add them for a full restore
+      backup.settings = {
+        language: lang,
+        dateFormat,
+        timeFormat,
+        notificationPrefs: await getNotificationPrefs(),
+      };
+      // A large profile photo is a file on this phone: put the picture itself in the backup
+      const avatar = String(backup.user?.avatarUrl || '');
+      if (avatar.startsWith('file:') && Platform.OS !== 'web') {
+        try {
+          const b64 = await FileSystem.readAsStringAsync(avatar, { encoding: FileSystem.EncodingType.Base64 });
+          const mime = /\.png$/i.test(avatar) ? 'image/png' : 'image/jpeg';
+          backup.user = { ...backup.user, avatarUrl: `data:${mime};base64,${b64}` };
+        } catch {
+          backup.user = { ...backup.user, avatarUrl: '' };
+        }
+      }
       const json = JSON.stringify(backup, null, 2);
       const fileName = `alphamom-care-backup-${new Date().toISOString().slice(0, 10)}.json`;
       setBackupFileName(fileName);
@@ -105,6 +155,42 @@ export function useBackupRestore({
       // The share sheet has returned: drop the unencrypted health data from the app's storage
       await FileSystem.deleteAsync(targetUri, { idempotent: true }).catch(() => {});
     }
+  };
+
+  /** Drive reads the file after we hand it over, so the copy stays in the cache until the next export. */
+  const driveCopyDir = `${FileSystem.cacheDirectory}drive-backup/`;
+
+  const sendToDrive = async () => {
+    if (!backupPreview) return;
+    try {
+      await FileSystem.deleteAsync(driveCopyDir, { idempotent: true });
+      await FileSystem.makeDirectoryAsync(driveCopyDir, { intermediates: true });
+      const target = `${driveCopyDir}${backupFileName}`;
+      await FileSystem.writeAsStringAsync(target, backupPreview, { encoding: FileSystem.EncodingType.UTF8 });
+      const opened = await sendFileToGoogleDrive(target, 'application/json', backupFileName);
+      if (!opened) {
+        await FileSystem.deleteAsync(driveCopyDir, { idempotent: true });
+        setBackupModalMsg(t(lang, 'msgDriveNotInstalled'));
+        return;
+      }
+      setBackupModalMsg(t(lang, 'msgDriveOpened'));
+    } catch (e) {
+      setBackupModalMsg(e instanceof Error ? e.message : t(lang, 'errShareBackup'));
+    }
+  };
+
+  /** Asks first: this copy leaves the phone and is stored in the user's Google account. */
+  const handleSaveToDrive = async () => {
+    if (!backupPreview) return;
+    setBackupModalMsg('');
+    showAppAlert({
+      title: t(lang, 'driveConsentTitle'),
+      message: t(lang, 'driveConsentBody'),
+      buttons: [
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+        { label: t(lang, 'driveConsentOk'), onPress: () => void sendToDrive() },
+      ],
+    });
   };
 
   const handleCopyFullBackup = async () => {
@@ -185,19 +271,51 @@ export function useBackupRestore({
 
     setRestoring(true);
     try {
-      const res = await apiRequest<{ restoredCounts: Record<string, number> }>('/account/restore', {
+      const res = await apiRequest<{ restoredCounts: Record<string, number>; user?: any }>('/account/restore', {
         method: 'POST',
         body: parsed,
       });
+      if (res.user) onUserUpdated(res.user);
+
+      // Settings from the backup: language, date and time format, notifications
+      let settingsRestored = false;
+      const st = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null;
+      let msgLang: Language = lang;
+      if (st) {
+        try {
+          if (DATE_FORMATS.includes(st.dateFormat) && st.dateFormat !== dateFormat) {
+            await setDateFormat(st.dateFormat);
+            settingsRestored = true;
+          }
+          if (TIME_FORMATS.includes(st.timeFormat) && st.timeFormat !== timeFormat) {
+            await setTimeFormat(st.timeFormat);
+            settingsRestored = true;
+          }
+          if (st.notificationPrefs && typeof st.notificationPrefs === 'object') {
+            await updateNotificationPrefs(st.notificationPrefs);
+            settingsRestored = true;
+          }
+          if (LANGS.includes(st.language) && st.language !== lang) {
+            msgLang = st.language;
+            onChangeLang(st.language);
+            settingsRestored = true;
+          }
+        } catch {
+          // a bad setting must not undo the records already restored
+        }
+      }
+      // Restored medicines (and restored alarm settings) need their phone alarms set now
+      if (Platform.OS !== 'web') await rearmAllUpcomingMedicineDoses().catch(() => {});
+
       const counts = res.restoredCounts || {};
-      const totalAdded = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
       const summaryParts = Object.entries(counts)
         .filter(([, n]) => Number(n) > 0)
-        .map(([k, n]) => `${k}: +${n}`);
+        .map(([k, n]) => `${RESTORE_LABEL_KEYS[k] ? t(msgLang, RESTORE_LABEL_KEYS[k] as any) : k} +${n}`);
+      if (settingsRestored) summaryParts.push(t(msgLang, 'restoreLblSettings'));
       const summaryMsg =
-        totalAdded > 0
-          ? t(lang, 'msgRestoreDone').replace('{v}', summaryParts.join(', '))
-          : t(lang, 'msgRestoreNothingNew');
+        summaryParts.length > 0
+          ? t(msgLang, 'msgRestoreDone').replace('{v}', summaryParts.join(', '))
+          : t(msgLang, 'msgRestoreNothingNew');
 
       setRestoreOpen(false);
       setRestoreJson('');
@@ -205,7 +323,7 @@ export function useBackupRestore({
       setRestoreError('');
       setStatusMsg(summaryMsg);
       if (Platform.OS !== 'web') {
-        showAppAlert({ title: t(lang, 'backupRestoredTitle'), message: summaryMsg });
+        showAppAlert({ title: t(msgLang, 'backupRestoredTitle'), message: summaryMsg });
       }
     } catch (e) {
       setRestoreError(e instanceof Error ? e.message : t(lang, 'errRestoreBackup'));
@@ -230,6 +348,9 @@ export function useBackupRestore({
     handleExportBackup,
     handleSaveBackupToFolder,
     handleShareBackupFile,
+    handleSaveToDrive,
+    // Checked while the backup dialog is open, so installing Drive later shows the button
+    driveAvailable: backupPreview ? canSendToGoogleDrive() : false,
     handleCopyFullBackup,
     handlePickBackupFile,
     handleRestoreBackup,

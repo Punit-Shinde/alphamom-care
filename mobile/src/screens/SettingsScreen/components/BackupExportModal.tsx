@@ -13,6 +13,8 @@ export function BackupExportModal({
   handleSaveBackupToFolder,
   handleShareBackupFile,
   handleCopyFullBackup,
+  handleSaveToDrive,
+  driveAvailable,
 }: {
   lang: Language;
   backupPreview: string | null;
@@ -21,6 +23,8 @@ export function BackupExportModal({
   handleSaveBackupToFolder: () => Promise<void>;
   handleShareBackupFile: () => Promise<void>;
   handleCopyFullBackup: () => Promise<void>;
+  handleSaveToDrive: () => Promise<void>;
+  driveAvailable: boolean;
 }) {
   return (
     <FormModal
@@ -38,6 +42,13 @@ export function BackupExportModal({
       }
       footer={
         <View style={{ gap: 8 }}>
+          {driveAvailable ? (
+            <PrimaryButton
+              label={t(lang, 'saveToDriveBtn')}
+              tone="outline"
+              onPress={handleSaveToDrive}
+            />
+          ) : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <PrimaryButton
               label={t(lang, 'downloadJsonBtn')}

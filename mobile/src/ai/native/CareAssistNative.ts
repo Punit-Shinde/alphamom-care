@@ -7,6 +7,8 @@ interface CareAssistNativeModule {
   recognizeTextFromImage(uri: string): Promise<string>;
   startListening(locale: string): Promise<boolean>;
   stopListening(): Promise<boolean>;
+  isAppInstalled?(packageName: string): boolean;
+  sendFileToApp?(fileUri: string, mimeType: string, packageName: string, title: string): Promise<boolean>;
   addListener(
     event: 'onSpeechResult' | 'onSpeechError' | 'onSpeechEnd',
     listener: (payload: any) => void
@@ -15,6 +17,24 @@ interface CareAssistNativeModule {
 
 const native: CareAssistNativeModule | null =
   Platform.OS === 'android' ? requireOptionalNativeModule<CareAssistNativeModule>('CareAssist') : null;
+
+const GOOGLE_DRIVE_PACKAGE = 'com.google.android.apps.docs';
+
+/** Whether the Google Drive app is installed and this build can hand it a file (Android only). */
+export function canSendToGoogleDrive(): boolean {
+  if (typeof native?.sendFileToApp !== 'function' || typeof native.isAppInstalled !== 'function') return false;
+  try {
+    return native.isAppInstalled(GOOGLE_DRIVE_PACKAGE);
+  } catch {
+    return false;
+  }
+}
+
+/** Opens Google Drive's "Save to Drive" screen with the file. False if Drive isn't installed. */
+export async function sendFileToGoogleDrive(fileUri: string, mimeType: string, title: string): Promise<boolean> {
+  if (!native?.sendFileToApp) return false;
+  return native.sendFileToApp(fileUri, mimeType, GOOGLE_DRIVE_PACKAGE, title);
+}
 
 export function isOnDeviceOcrSupported(): boolean {
   return native != null;

@@ -641,6 +641,10 @@ async function executeOfflineRequest<T = any>(
       ud.fertilityProfile = { ...incomingProfile, updatedAt: now };
     }
     const restoredMedicines: any[] = [];
+    // One active pregnancy at a time: a restored one stays as history if this phone has one
+    const hadActivePregnancy = ud.pregnancies.some((p) => p.isActive);
+    // One daily log per day: skip days this phone already logged
+    const loggedDays = new Set((ud.dailyLogs ?? []).map((l: any) => l.date));
     const restoredCounts = {
       periodCycles: mergeById(ud.periodCycles, body.periodCycles),
       medicines: mergeById(ud.medicines, body.medicines, (m) => {
@@ -652,7 +656,9 @@ async function executeOfflineRequest<T = any>(
       }),
       children: mergeById(ud.children, body.children),
       appointments: mergeById(ud.appointments, body.appointments),
-      pregnancies: mergeById(ud.pregnancies, body.pregnancies),
+      pregnancies: mergeById(ud.pregnancies, body.pregnancies, (p) => {
+        if (hadActivePregnancy) p.isActive = false;
+      }),
       ivfCycles: mergeById(ud.ivfCycles, body.ivfCycles),
       iuiCycles: mergeById(ud.iuiCycles, body.iuiCycles),
       // Only dose history is restored: pending doses are regenerated, old ones would all turn missed
@@ -668,8 +674,23 @@ async function executeOfflineRequest<T = any>(
       careNotes: mergeById((ud.careNotes ??= []), body.careNotes),
       doctorContacts: mergeById((ud.doctorContacts ??= []), body.doctorContacts),
       familyCareProfiles: mergeById((ud.familyCareProfiles ??= []), body.familyCareProfiles),
-      dailyLogs: mergeById((ud.dailyLogs ??= []), body.dailyLogs),
+      dailyLogs: mergeById(
+        (ud.dailyLogs ??= []),
+        Array.isArray(body.dailyLogs)
+          ? body.dailyLogs.filter((l: any) => l?.date && !loggedDays.has(l.date) && (loggedDays.add(l.date), true))
+          : []
+      ),
     };
+    // Profile: fill in only what this phone doesn't have yet (the name typed at sign-up wins)
+    const bu = body.user && typeof body.user === 'object' ? body.user : null;
+    if (bu) {
+      const curAvatar = String(ud.user.avatarUrl || '');
+      if (typeof bu.avatarUrl === 'string' && bu.avatarUrl && (!curAvatar || curAvatar.startsWith('preset:mom_hero'))) {
+        ud.user.avatarUrl = bu.avatarUrl;
+      }
+      if (!ud.user.fullName && typeof bu.fullName === 'string') ud.user.fullName = bu.fullName;
+      if (!ud.user.email && typeof bu.email === 'string') ud.user.email = bu.email;
+    }
     // Restored medicines need their future doses generated, or they never remind
     for (const m of restoredMedicines) {
       try {
@@ -679,7 +700,7 @@ async function executeOfflineRequest<T = any>(
       }
     }
     await saveDb(db);
-    return { ok: true, restoredCounts } as T;
+    return { ok: true, restoredCounts, user: ud.user } as T;
   }
 
   if (pathname === '/account' && method === 'DELETE') {

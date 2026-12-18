@@ -42,7 +42,8 @@ export interface EngineLike {
   releaseEngine(): Promise<void>;
 }
 
-export type ModelError = 'lowRam' | 'lowDisk' | 'downloadFailed' | 'checksumFailed' | 'loadFailed' | null;
+/** interrupted: the connection dropped or the app was in the background; the download continues from where it stopped. */
+export type ModelError = 'lowRam' | 'lowDisk' | 'downloadFailed' | 'checksumFailed' | 'loadFailed' | 'interrupted' | null;
 
 export interface ModelState {
   status: ModelStatus;
@@ -78,6 +79,12 @@ export function createModelManager(deps: {
   engine: EngineLike | null;
   totalMemory: number | null;
   onChange: (s: ModelState) => void;
+  /**
+   * Android's downloader resumes from a byte count ("bytes=N-"), so a download cut off by the
+   * system can continue from the size of the part file. Elsewhere only a paused task's own
+   * resume data works.
+   */
+  resumeFromBytes?: boolean;
 }) {
   const { fs, kv, engine } = deps;
   const ramGb = deps.totalMemory ? Math.round((deps.totalMemory / 1024 ** 3) * 10) / 10 : null;
@@ -108,6 +115,17 @@ export function createModelManager(deps: {
   };
   let task: DownloadLike | null = null;
   let loading: Promise<boolean> | null = null;
+  /** Set when the system cut the download off (not the user's Pause): it continues by itself. */
+  let autoResume = false;
+  /** Fresh restarts after a file came out too big (a server that ignored the resume request). */
+  let restarts = 0;
+  /** Automatic resumes in a row with no new bytes, so a dead connection does not loop forever. */
+  let stalls = 0;
+  const resumeFromBytes = deps.resumeFromBytes ?? false;
+  const partSize = async () => {
+    const info = await fs.getInfoAsync(partUri).catch(() => ({ exists: false, size: 0 }));
+    return info.exists ? info.size ?? 0 : 0;
+  };
 
   const set = (patch: Partial<ModelState>) => {
     state = { ...state, ...patch };
@@ -156,8 +174,10 @@ export function createModelManager(deps: {
     if (saved?.installed && info.exists && info.size === savedModel.sizeBytes) {
       return set({ status: 'installed', progress: 1, bytesWritten: savedModel.sizeBytes, error: null });
     }
-    if (saved?.resumeData) {
-      return set({ status: 'paused', error: null });
+    const part = await partSize();
+    if (saved?.resumeData || (resumeFromBytes && part > 0 && part < savedModel.sizeBytes)) {
+      // The app was closed mid-download: keep what arrived, the user taps Resume
+      return set({ status: 'paused', error: null, bytesWritten: part, progress: part / savedModel.sizeBytes });
     }
     set({ status: 'not_installed', progress: 0, bytesWritten: 0 });
   }
@@ -177,15 +197,44 @@ export function createModelManager(deps: {
     return true;
   }
 
-  async function finish(result: { status: number; uri: string } | undefined) {
-    if (!result) return; // paused or cancelled
-    if (!model || result.status < 200 || result.status >= 300) {
+  /**
+   * The download stopped before the whole file arrived (connection dropped, app in the
+   * background or closed). What arrived is kept; it continues from there.
+   */
+  async function interrupted(before: number): Promise<void> {
+    task = null;
+    if (!model) return;
+    const size = await partSize();
+    stalls = size > before ? 0 : stalls + 1;
+    if (!resumeFromBytes || size <= 0) {
+      // Cannot continue from a byte count here: start over, and say why
       await fs.deleteAsync(partUri, { idempotent: true });
-      await save(model ? { modelId: model.id, installed: false } : null);
-      task = null;
+      await save({ modelId: model.id, installed: false });
       return set({ status: 'not_installed', progress: 0, bytesWritten: 0, error: 'downloadFailed', errorDetail: null });
     }
+    await save({ modelId: model.id, installed: false, resumeData: String(size) });
+    set({ status: 'paused', error: 'interrupted', errorDetail: null, bytesWritten: size, progress: size / model.sizeBytes });
+    autoResume = stalls < 3;
+  }
+
+  async function finish(result: { status: number; uri: string } | undefined, before = 0): Promise<void> {
+    if (!result) return; // paused or cancelled
+    if (!model) return;
+    const size = await partSize();
+    // 416: asked to resume past the end, the file is already whole
+    const ok = (result.status >= 200 && result.status < 300) || result.status === 416;
+    if (!ok || size < model.sizeBytes) return interrupted(before);
     task = null;
+    if (size > model.sizeBytes) {
+      // The server sent the whole file again after a resume: start clean once, no error shown
+      await fs.deleteAsync(partUri, { idempotent: true });
+      await save({ modelId: model.id, installed: false });
+      if (restarts++ < 1) {
+        set({ status: 'not_installed', progress: 0, bytesWritten: 0, error: null });
+        return startDownload(model.id);
+      }
+      return set({ status: 'not_installed', progress: 0, bytesWritten: 0, error: 'checksumFailed' });
+    }
     await verify();
   }
 
@@ -215,7 +264,7 @@ export function createModelManager(deps: {
   }
 
   /** Starts downloading the chosen model (Lite or Full). Ignored while another download runs. */
-  async function startDownload(modelId?: string) {
+  async function startDownload(modelId?: string): Promise<void> {
     if (!engine || task) return;
     if (state.status === 'paused') return resumeDownload();
     const chosen = MODELS.find((m) => m.id === (modelId ?? model?.id ?? state.suggestedId));
@@ -229,19 +278,23 @@ export function createModelManager(deps: {
     await fs.makeDirectoryAsync(dir, { intermediates: true }).catch(() => undefined);
     await fs.deleteAsync(partUri, { idempotent: true });
     task = fs.createDownloadResumable(modelUrl(chosen), partUri, {}, onProgress);
+    stalls = 0;
+    autoResume = false;
     set({ status: 'downloading' });
     await save({ modelId: chosen.id, installed: false });
     try {
-      await finish(await task.downloadAsync());
+      await finish(await task.downloadAsync(), 0);
     } catch {
-      if (state.status === 'downloading') await finish({ status: 0, uri: partUri });
+      // Cut off (network, background): keep the bytes and continue later
+      if (state.status === 'downloading') await interrupted(0);
     }
   }
 
   async function pauseDownload() {
     if (!task || state.status !== 'downloading' || !model) return;
     const current = task;
-    set({ status: 'paused' });
+    autoResume = false;
+    set({ status: 'paused', error: null });
     try {
       const paused = await current.pauseAsync();
       await save({ modelId: model.id, installed: false, resumeData: paused.resumeData ?? null });
@@ -250,19 +303,29 @@ export function createModelManager(deps: {
     }
   }
 
-  async function resumeDownload() {
-    if (!engine || !model) return;
+  async function resumeDownload(): Promise<void> {
+    if (!engine || !model || state.status === 'downloading') return;
+    autoResume = false;
     const saved = await load();
+    const before = await partSize();
     if (!(await preflight())) return;
-    if (!task) {
-      task = fs.createDownloadResumable(modelUrl(model), partUri, {}, onProgress, saved?.resumeData ?? undefined);
-    }
-    set({ status: 'downloading', error: null });
+    if (before >= model.sizeBytes) return finish({ status: 200, uri: partUri }, before);
+    // Always a new task: one cut off by the system cannot be resumed. On Android the part
+    // file's size is the exact resume point.
+    const resumeData = resumeFromBytes ? (before > 0 ? String(before) : undefined) : saved?.resumeData ?? undefined;
+    task = fs.createDownloadResumable(modelUrl(model), partUri, {}, onProgress, resumeData);
+    set({ status: 'downloading', error: null, bytesWritten: before, progress: before / model.sizeBytes });
     try {
-      await finish(await task.resumeAsync());
+      await finish(resumeData ? await task.resumeAsync() : await task.downloadAsync(), before);
     } catch {
-      if (state.status === 'downloading') await finish({ status: 0, uri: partUri });
+      // state changes while awaiting; read it fresh
+      if ((state.status as ModelStatus) === 'downloading') await interrupted(before);
     }
+  }
+
+  /** The app came back to the screen: continue a download the system cut off. */
+  async function onAppActive() {
+    if (autoResume && state.status === 'paused') await resumeDownload();
   }
 
   async function cancelDownload() {
@@ -320,6 +383,7 @@ export function createModelManager(deps: {
     startDownload,
     pauseDownload,
     resumeDownload,
+    onAppActive,
     cancelDownload,
     removeModel,
     ensureEngine,
