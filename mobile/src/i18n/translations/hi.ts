@@ -895,6 +895,8 @@ export const hi: Translations = {
   doctorContactsTitle: 'डॉक्टर',
   selectDoctor: 'डॉक्टर चुनें',
   doctorOtherOption: 'दूसरे डॉक्टर (नाम लिखें)',
+  draftWhenToTake: 'कब लेनी है',
+  draftCourseDays: 'कितने दिन',
   doctorContactsSub: 'कॉल, WhatsApp और क्लिनिक का पता',
   addDoctorBtn: 'डॉक्टर जोड़ें',
   editDoctorBtn: 'डॉक्टर एडिट करें',

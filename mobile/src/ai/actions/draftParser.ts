@@ -170,19 +170,48 @@ function defaultUnitForForm(form: MedicineDraftData['form']): string {
 
 function detectFood(line: string): MedicineDraftData['foodInstruction'] {
   const low = line.toLowerCase();
-  if (/before\s+(food|meal|breakfast|lunch|dinner)|khane\s+se\s+pehle|empty\s+stomach|खाने से पहले|जेवणापूर्वी/.test(low)) {
+  if (/before\s+(food|meal|meals|breakfast|lunch|dinner)|khane\s+se\s+pehle|empty\s+stomach|khali\s+pet|खाने से पहले|खाली पेट|जेवणापूर्वी|जेवणाआधी|उपाशीपोटी|रिकाम्या पोटी/.test(low)) {
     return 'before_food';
   }
-  if (/after\s+(food|meal|breakfast|lunch|dinner)|khane\s+ke\s+baad|खाने के बाद|जेवणानंतर/.test(low)) {
+  if (/after\s+(food|meal|meals|breakfast|lunch|dinner)|khane\s+ke\s+baad|khana\s+khane\s+ke\s+baad|खाने के बाद|खाना खाने के बाद|जेवणानंतर|जेवणा नंतर|जेवल्यानंतर/.test(low)) {
     return 'after_food';
   }
   return 'no_instruction';
 }
 
+/** Usual reminder time for each time of day the message names. */
+const SLOT_TIMES: { time: string; re: RegExp }[] = [
+  { time: '08:00', re: /\b(morning|breakfast|subah|savere)\b|सुबह|सवेरे|सकाळी|नाश्त/ },
+  { time: '14:00', re: /\b(afternoon|lunch|dopahar|dupar)\b|दोपहर|दुपारी/ },
+  { time: '18:00', re: /\b(evening|shaam|sham)\b|शाम|संध्याकाळी/ },
+  { time: '21:00', re: /\b(night|bedtime|bed time|dinner|raat)\b|रात|रात्री/ },
+];
+
+function slotTimes(line: string): string[] {
+  const low = line.toLowerCase();
+  // Prescription pattern: 1-0-1 = morning, afternoon, night
+  const pattern = low.match(/\b([01])-([01])-([01])\b/);
+  if (pattern) {
+    return [pattern[1] === '1' ? '08:00' : '', pattern[2] === '1' ? '14:00' : '', pattern[3] === '1' ? '21:00' : ''].filter(Boolean);
+  }
+  return SLOT_TIMES.filter((s) => s.re.test(low)).map((s) => s.time);
+}
+
+/** Default times for a frequency when the message names none. Once a day is left for the user to pick. */
+export function defaultTimesForFrequency(freq: MedicineDraftData['frequencyType']): string[] {
+  if (freq === 'twice_daily') return ['08:00', '21:00'];
+  if (freq === 'three_times_daily') return ['08:00', '14:00', '21:00'];
+  return [];
+}
+
 function detectFrequency(line: string): MedicineDraftData['frequencyType'] {
   const low = line.toLowerCase();
-  if (/\b(tds|tid|three\s*times|thrice|1-1-1)\b/.test(low)) return 'three_times_daily';
-  if (/\b(bd|bid|twice|two\s*times|1-0-1)\b/.test(low)) return 'twice_daily';
+  if (/\b(tds|tid|three\s*times|thrice|1-1-1|teen\s*baar)\b|तीन बार|तीन वेळा|तीनदा/.test(low)) return 'three_times_daily';
+  if (/\b(bd|bid|twice|two\s*times|1-0-1|1-1-0|0-1-1|do\s*baar)\b|दो बार|दोन वेळा|दोनदा/.test(low)) return 'twice_daily';
+  // Two or three times of day named ("morning and night") also set the frequency
+  const slots = slotTimes(line).length;
+  if (slots >= 3) return 'three_times_daily';
+  if (slots === 2) return 'twice_daily';
   return 'once_daily';
 }
 
@@ -214,6 +243,10 @@ const DEV_DROP = new Set([
   'की', 'का', 'के', 'को', 'ची', 'चा', 'चे', 'मेरी', 'मेरा', 'माझी', 'माझा', 'रोज़', 'रोज', 'रोज़ाना', 'दो', 'लो', 'करो', 'करा', 'करें', 'कर',
   'जोड़ो', 'जोडो', 'जोड़', 'जोड', 'जोड़ें', 'जोडा', 'लिखो', 'लिख', 'लिखें', 'लिहा', 'दर्ज', 'सेव', 'सेव्ह', 'ऐड', 'ॲड', 'नोट', 'नोंद', 'नोंदवा',
   'दवा', 'दवाई', 'गोली', 'गोलियां', 'औषध', 'गोळी', 'गोळ्या', 'टैबलेट', 'टॅबलेट', 'कैप्सूल', 'कॅप्सूल', 'इंजेक्शन', 'सिरप',
+  // Times of day, how often, and food words
+  'सुबह', 'सवेरे', 'दोपहर', 'शाम', 'रात', 'रात्री', 'सकाळी', 'दुपारी', 'संध्याकाळी', 'और', 'आणि', 'व',
+  'एक', 'तीन', 'बार', 'वेळा', 'दोनदा', 'तीनदा', 'दोन', 'में', 'मध्ये', 'दिन', 'दिवसातून',
+  'खाने', 'खाना', 'से', 'पहले', 'बाद', 'खाली', 'पेट', 'जेवणापूर्वी', 'जेवणानंतर', 'जेवणाआधी', 'जेवल्यानंतर', 'उपाशीपोटी',
 ]);
 
 const MED_WORDS = '(?:medicines?|medications?|meds?|tablets?|tabs?|capsules?|caps?|syrups?|injections?|pills?|dawai|dawa|goli)';
@@ -228,8 +261,9 @@ function cleanMedicineNameFromLine(line: string): string {
     .replace(/\bdr\.?\s+[a-z]+(?:\s+[a-z]+)?/gi, '')
     .replace(/\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|gm|ml|iu)\b/gi, '')
     .replace(/\b(?:od|bd|tds|tid|bid|1-0-1|1-1-1|1-0-0|0-0-1)\b/gi, '')
-    .replace(/\b(?:before|after)\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|\bempty\s+stomach\b/gi, '')
-    .replace(/\b(?:once|twice|thrice|three times|two times|daily|every\s+day|a day|per day|at night|in the morning|morning|night|for\s+\d+\s+(?:days?|weeks?))\b/gi, '')
+    .replace(/\b(?:before|after)\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|\bempty\s+stomach\b|\b(?:khana\s+)?khane\s+(?:se\s+pehle|ke\s+baad)\b/gi, '')
+    .replace(/\b(?:once|twice|thrice|three times|two times|daily|every\s+day|a day|per day|at night|in the morning|in the evening|in the afternoon|morning|afternoon|evening|night|bedtime|subah|shaam|sham|raat|dopahar|khali pet|teen baar|do baar|ek baar|roz|rozana|for\s+\d+\s+(?:days?|weeks?))\b/gi, '')
+    .replace(/\b[01]-[01]-[01]\b/g, '')
     .replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)/gi, '')
     .replace(/\b\d{1,2}:\d{2}\b/g, '')
     .replace(/\b(?:from|starting)?\s*(?:today|tomorrow)\b/gi, '')
@@ -277,9 +311,14 @@ function parseMedicineLine(
   if (!cleaned) return null;
   const form = detectForm(line);
   const { strength, strengthUnknown } = extractStrength(line);
-  const frequencyType = detectFrequency(line);
   const foodInstruction = detectFood(line);
-  const reminderTimes = extractExplicitTimes(line);
+  // Clock times first, then times of day ("morning and night"), then the frequency's usual times
+  let reminderTimes = extractExplicitTimes(line);
+  if (reminderTimes.length === 0) reminderTimes = slotTimes(line);
+  let frequencyType = detectFrequency(line);
+  if (reminderTimes.length === 0) reminderTimes = defaultTimesForFrequency(frequencyType);
+  if (reminderTimes.length >= 3) frequencyType = 'three_times_daily';
+  else if (reminderTimes.length === 2 && frequencyType === 'once_daily') frequencyType = 'twice_daily';
   const durationDays = extractDurationDays(line) ?? 30;
   const startDate = source === 'scan' ? today : extractDate(line, today, 'future') ?? today;
   const endDate = addDays(startDate, Math.max(1, Math.min(180, durationDays)) - 1);

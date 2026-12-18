@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { apiRequest } from '../api/client';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
-import { scheduleMedicineAlarm } from './localNotifications';
+import { markDoseHandled, scheduleMedicineAlarm } from './localNotifications';
 
 const ALARM_ACTION_TASK = 'medicine-alarm-action';
 const ACTIONS: Record<string, 'taken' | 'snooze' | 'skip'> = { TAKEN: 'taken', SNOOZE: 'snooze', SKIP: 'skip' };
@@ -61,6 +61,7 @@ async function handleAlarmResponse(response: Notifications.NotificationResponse)
   }
 
   const snoozeMins = (await getNotificationPrefs()).snoozeMinutes;
+  if (action === 'taken') markDoseHandled(data.doseId);
   if (action === 'snooze') {
     await scheduleMedicineAlarm(
       request.identifier,

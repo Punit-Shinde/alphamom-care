@@ -979,6 +979,14 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     return { medicine: med, upcomingDoses: upcomingDosesLocal(ud, med.id) } as T;
   }
 
+  // Next pending doses of every active medicine, so the phone can re-arm all their reminders
+  if (pathname === '/medicines/upcoming-doses' && method === 'GET') {
+    const items = ud.medicines
+      .filter((m) => m.status === 'active')
+      .map((m) => ({ medicine: m, upcomingDoses: upcomingDosesLocal(ud, m.id) }));
+    return { items } as T;
+  }
+
   if (pathname === '/medicines/doses/today' && method === 'GET') {
     const targetDate = query.get('date') || getTodayIstDate();
     const medMap = new Map(ud.medicines.map((m) => [m.id, m]));

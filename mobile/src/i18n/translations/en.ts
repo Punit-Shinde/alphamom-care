@@ -911,6 +911,8 @@ export const en = {
   doctorContactsTitle: 'Doctor',
   selectDoctor: 'Select a doctor',
   doctorOtherOption: 'Other doctor (type name)',
+  draftWhenToTake: 'When to take',
+  draftCourseDays: 'For how many days',
   doctorContactsSub: 'Call, WhatsApp & clinic address',
   addDoctorBtn: 'Add Doctor',
   editDoctorBtn: 'Edit Doctor',

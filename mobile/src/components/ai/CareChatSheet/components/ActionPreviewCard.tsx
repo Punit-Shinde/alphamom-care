@@ -2,8 +2,8 @@ import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { diffDays, addDays } from '@shared/dateUtils';
-import { DRAFT_LIMITS } from '../../../../ai/actions/draftParser';
-import type { PendingDraft } from '../../../../ai/actions/draftTypes';
+import { DRAFT_LIMITS, defaultTimesForFrequency } from '../../../../ai/actions/draftParser';
+import type { MedicineDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
 import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
@@ -14,6 +14,18 @@ import { useVoiceDictation, VoiceMicButton } from '../../../CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+
+const MED_FREQS: MedicineDraftData['frequencyType'][] = ['once_daily', 'twice_daily', 'three_times_daily'];
+const MED_FOODS: MedicineDraftData['foodInstruction'][] = ['before_food', 'after_food', 'no_instruction'];
+const MED_FORMS: MedicineDraftData['form'][] = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Drops'];
+const UNIT_FOR_FORM: Record<string, string> = {
+  Tablet: 'Tablet',
+  Capsule: 'Capsules',
+  Syrup: 'ml',
+  Injection: 'Injections',
+  Drops: 'Drops',
+};
+const ROUTE_FOR_FORM: Record<string, string> = { Injection: 'injection', Drops: 'eye_ear_nose_drops' };
 
 export function ActionPreviewCard({
   draft,
@@ -240,18 +252,26 @@ export function ActionPreviewCard({
             </Text>
           )}
           <Text style={styles.meta}>
-            {draft.medicine.quantityValue} {draft.medicine.quantityUnit} • {draft.medicine.form}
+            {draft.medicine.quantityValue} {draft.medicine.quantityUnit} • {t(lang, (`medForm_${draft.medicine.form}`) as any)}
             {draft.medicine.routeOfAdministration
               ? ` • ${translateRouteOfAdmin(lang, draft.medicine.routeOfAdministration)}`
               : ''}
           </Text>
           <Text style={styles.meta}>
-            {translateFoodInstruction(lang, draft.medicine.foodInstruction)} • {formatDate(draft.medicine.startDate)} → {formatDate(draft.medicine.endDate)}
+            {t(lang, (`freq_${draft.medicine.frequencyType}`) as any)} • {translateFoodInstruction(lang, draft.medicine.foodInstruction)} • {formatDate(draft.medicine.startDate)} → {formatDate(draft.medicine.endDate)}
           </Text>
           {draft.medicine.doctorName ? (
             <Text style={styles.meta}>
               {t(lang, 'doctorName')}: Dr. {draft.medicine.doctorName}
             </Text>
+          ) : null}
+
+          {!isDone ? (
+            <MedicineDetailsEditor
+              lang={lang}
+              med={draft.medicine}
+              onChange={(next) => onUpdate({ ...draft, medicine: next })}
+            />
           ) : null}
 
           <View style={styles.timesWrap}>
@@ -482,6 +502,94 @@ function NotesBox({
   );
 }
 
+/** How often, when (food), form and quantity, and course length, editable on the save card. */
+function MedicineDetailsEditor({
+  lang,
+  med,
+  onChange,
+}: {
+  lang: Language;
+  med: MedicineDraftData;
+  onChange: (next: MedicineDraftData) => void;
+}) {
+  const courseDays = Math.max(1, diffDays(med.startDate, med.endDate) + 1);
+  const chip = (active: boolean, label: string, onPress: () => void, key: string) => (
+    <TouchableOpacity
+      key={key}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={[styles.miniChip, active && styles.miniChipActive]}
+    >
+      <Text style={active ? styles.miniChipTxtActive : styles.miniChipTxt}>{label}</Text>
+    </TouchableOpacity>
+  );
+
+  return (
+    <View style={styles.detailsWrap}>
+      <Text style={styles.detailLabel}>{t(lang, 'reminderFrequency')}</Text>
+      <View style={styles.timesWrap}>
+        {MED_FREQS.map((f) =>
+          chip(med.frequencyType === f, t(lang, (`freq_${f}`) as any), () => {
+            // Fill in usual times when the new frequency needs more than are set
+            const need = f === 'three_times_daily' ? 3 : f === 'twice_daily' ? 2 : 1;
+            const times = med.reminderTimes.length >= need ? med.reminderTimes : defaultTimesForFrequency(f);
+            onChange({ ...med, frequencyType: f, reminderTimes: f === 'once_daily' ? med.reminderTimes.slice(0, 1) : times });
+          }, f)
+        )}
+      </View>
+
+      <Text style={styles.detailLabel}>{t(lang, 'draftWhenToTake')}</Text>
+      <View style={styles.timesWrap}>
+        {MED_FOODS.map((fd) =>
+          chip(med.foodInstruction === fd, translateFoodInstruction(lang, fd), () => onChange({ ...med, foodInstruction: fd }), fd)
+        )}
+      </View>
+
+      <Text style={styles.detailLabel}>{t(lang, 'medicineForm')}</Text>
+      <View style={styles.timesWrap}>
+        {MED_FORMS.map((fm) =>
+          chip(med.form === fm, t(lang, (`medForm_${fm}`) as any), () =>
+            onChange({
+              ...med,
+              form: fm,
+              quantityUnit: UNIT_FOR_FORM[fm] || fm,
+              routeOfAdministration: ROUTE_FOR_FORM[fm] || 'by_mouth',
+            }), fm)
+        )}
+      </View>
+
+      <View style={[styles.inlineRow, { marginTop: 6 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.detailLabel}>{t(lang, 'quantityPerDose')}</Text>
+          <View style={styles.inlineRow}>
+            <TextInput
+              value={med.quantityValue}
+              onChangeText={(v) => onChange({ ...med, quantityValue: v.replace(/[^0-9.]/g, '').slice(0, 5) })}
+              keyboardType="decimal-pad"
+              style={[styles.input, { flex: 1 }]}
+            />
+            <Text style={styles.meta}>{med.quantityUnit}</Text>
+          </View>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.detailLabel}>{t(lang, 'draftCourseDays')}</Text>
+          <TextInput
+            value={String(courseDays)}
+            onChangeText={(v) => {
+              const n = Math.max(1, Math.min(180, Number(v.replace(/[^0-9]/g, '')) || 1));
+              onChange({ ...med, endDate: addDays(med.startDate, n - 1) });
+            }}
+            keyboardType="number-pad"
+            style={styles.input}
+          />
+        </View>
+      </View>
+      <Text style={styles.detailLabel}>{t(lang, 'reminderTimes')}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   notesMic: { position: 'absolute', right: 3, top: 2 },
   card: {
@@ -530,6 +638,8 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.grey[50],
   },
   timesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  detailsWrap: { marginTop: 6 },
+  detailLabel: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: PALETTE.grey[700], marginTop: 8 },
   miniChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,

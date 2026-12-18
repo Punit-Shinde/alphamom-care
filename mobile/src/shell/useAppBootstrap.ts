@@ -16,6 +16,7 @@ import type { MainTab } from '../screens/DashboardScreen';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
 import {
   initializeNotifications,
+  rearmAllUpcomingMedicineDoses,
   triggerWebOrFallbackToast,
 } from '../services/localNotifications';
 
@@ -50,6 +51,8 @@ export function useAppBootstrap() {
           try {
             const res = await apiRequest<{ user: any }>('/account/profile');
             setUser(res.user);
+            // Days after today still ring even if Home is not opened that day
+            rearmAllUpcomingMedicineDoses().catch(() => {});
             if (res.user?.language) {
               setLang(res.user.language);
               await setStoredLanguage(res.user.language);

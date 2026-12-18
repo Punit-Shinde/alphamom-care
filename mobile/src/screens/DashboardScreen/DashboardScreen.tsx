@@ -22,6 +22,7 @@ import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import {
   applyDoseActionToLocalNotification,
   scheduleMedicineLocalNotification,
+  dismissStaleDoseNotifications,
   triggerWebOrFallbackToast,
 } from '../../services/localNotifications';
 import { InsightsHomeCard } from '../../components/ai/InsightsHomeCard';
@@ -105,6 +106,8 @@ export function DashboardScreen({
       for (const dose of dash.pendingMedicineDoses || []) {
         scheduleMedicineLocalNotification(dose).catch(() => {});
       }
+      // Reminders still in the tray for doses already taken, skipped or marked missed go away
+      dismissStaleDoseNotifications((dash.pendingMedicineDoses || []).map((d: any) => d.id)).catch(() => {});
     } catch {
       // handled cleanly
     } finally {

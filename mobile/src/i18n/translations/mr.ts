@@ -895,6 +895,8 @@ export const mr: Translations = {
   doctorContactsTitle: 'डॉक्टर',
   selectDoctor: 'डॉक्टर निवडा',
   doctorOtherOption: 'इतर डॉक्टर (नाव लिहा)',
+  draftWhenToTake: 'कधी घ्यायचे',
+  draftCourseDays: 'किती दिवस',
   doctorContactsSub: 'कॉल, WhatsApp आणि क्लिनिक पत्ता',
   addDoctorBtn: 'डॉक्टर जोडा',
   editDoctorBtn: 'डॉक्टर बदला',

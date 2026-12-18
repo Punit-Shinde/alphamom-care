@@ -129,3 +129,30 @@ test('review fixes: questions, BP vs dates, messy names, bill lines', () => {
   assert.deepEqual(bill.map((d) => d.medicine.medicineName), ['Ferrous Ascorbate', 'Omez', 'Dolo']);
   assert.equal(bill[2].medicine.endDate, '2026-12-21');
 });
+
+test('medicine timing from times of day, frequency and Hindi phrasing', () => {
+  const [a] = parseTextToDrafts('add folic acid 5 mg morning and night after food', 'chat', TODAY);
+  assert.equal(a.medicine.medicineName, 'folic acid');
+  assert.deepEqual(a.medicine.reminderTimes, ['08:00', '21:00']);
+  assert.equal(a.medicine.frequencyType, 'twice_daily');
+  assert.equal(a.medicine.foodInstruction, 'after_food');
+  assert.equal(a.warnings, undefined);
+
+  const [b] = parseTextToDrafts('add Dolo 650 tablet 1-0-1 for 5 days', 'chat', TODAY);
+  assert.equal(b.medicine.medicineName, 'Dolo');
+  assert.deepEqual(b.medicine.reminderTimes, ['08:00', '21:00']);
+  assert.equal(b.medicine.frequencyType, 'twice_daily');
+
+  const [c] = parseTextToDrafts('add iron tablet thrice daily', 'chat', TODAY);
+  assert.deepEqual(c.medicine.reminderTimes, ['08:00', '14:00', '21:00']);
+  assert.equal(c.medicine.frequencyType, 'three_times_daily');
+
+  const [d] = parseTextToDrafts('आयरन की गोली सुबह खाली पेट जोड़ो', 'chat', TODAY);
+  assert.equal(d.medicine.medicineName, 'आयरन');
+  assert.deepEqual(d.medicine.reminderTimes, ['08:00']);
+  assert.equal(d.medicine.foodInstruction, 'before_food');
+
+  const [e] = parseTextToDrafts('add calcium daily', 'chat', TODAY);
+  assert.deepEqual(e.medicine.reminderTimes, []);
+  assert.deepEqual(e.warnings, ['missing_time']);
+});

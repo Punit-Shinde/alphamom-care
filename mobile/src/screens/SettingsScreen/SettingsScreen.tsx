@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
   cancelAllScheduledMedicineNotifications,
+  rearmAllUpcomingMedicineDoses,
+  rescheduleMedicineAlarmsForSoundChange,
   initializeNotifications,
 } from '../../services/localNotifications';
 import { loadDemoData } from '../../services/demoData';
@@ -130,7 +132,13 @@ export function SettingsScreen({
         await cancelAllScheduledMedicineNotifications().catch(() => {});
       } else {
         await initializeNotifications().catch(() => {});
+        // Switched back on: bring back the reminders that were cancelled when it was turned off
+        await rearmAllUpcomingMedicineDoses().catch(() => {});
       }
+    }
+    // Reminders already set keep the sound they were made with: re-arm them with the new setting
+    if (key === 'alarmSound') {
+      await rescheduleMedicineAlarmsForSoundChange().catch(() => {});
     }
   };
 
