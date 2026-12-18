@@ -44,7 +44,7 @@ export function FamilySubPage({
 
   const saveCareProfile = async () => {
     if (!profName.trim()) {
-      setProfErr('Name is required.');
+      setProfErr(t(lang, 'errNameRequired'));
       return;
     }
     setProfErr('');
@@ -59,7 +59,7 @@ export function FamilySubPage({
       setProfileModalOpen(false);
       await loadAll();
     } catch (e: any) {
-      setProfErr(e?.message || 'Failed to add family member');
+      setProfErr(e?.message || t(lang, 'errAddFamily'));
     }
   };
 

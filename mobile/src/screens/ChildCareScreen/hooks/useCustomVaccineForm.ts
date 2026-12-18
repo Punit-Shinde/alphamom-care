@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Keyboard } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
+import { t, useLanguage } from '../../../i18n/translations';
 
 export function useCustomVaccineForm({
   selectedChildId,
@@ -12,6 +13,7 @@ export function useCustomVaccineForm({
   selectedChild: any;
   loadChildDetails: (cid: string) => Promise<void>;
 }) {
+  const lang = useLanguage();
   // Custom Vaccine Modal
   const [customVaxOpen, setCustomVaxOpen] = useState(false);
   const [editingVaxId, setEditingVaxId] = useState<string | null>(null);
@@ -34,8 +36,8 @@ export function useCustomVaccineForm({
     setVaxSaveError('');
     if (!selectedChildId) return;
     const errs: Record<string, string> = {};
-    if (!vName.trim()) errs.vName = 'Vaccine Name is required.';
-    if (!vDate.trim()) errs.vDate = 'Recommended Vaccination Date is required.';
+    if (!vName.trim()) errs.vName = t(lang, 'errVaccineNameRequired');
+    if (!vDate.trim()) errs.vDate = t(lang, 'errVaccineDateRequired');
     if (Object.keys(errs).length > 0) {
       setVaxErrors(errs);
       return;
@@ -48,7 +50,7 @@ export function useCustomVaccineForm({
         brandName: vBrand.trim(),
         doseNumber: vDose.trim() || 'Dose 1',
         recommendedDate: vDate.trim(),
-        recommendedAgeLabel: vAge.trim() || 'As advised by pediatrician',
+        recommendedAgeLabel: vAge.trim() || t(lang, 'vaxAgeAsAdvised'),
         reminderDate: vRemDate.trim() || vDate.trim(),
         hospitalOrClinic: vClinic.trim(),
         doctorName: vDoc.trim(),
@@ -63,7 +65,7 @@ export function useCustomVaccineForm({
       setEditingVaxId(null);
       await loadChildDetails(selectedChildId);
     } catch (e) {
-      setVaxSaveError(e instanceof Error ? e.message : 'Failed to save vaccine');
+      setVaxSaveError(e instanceof Error ? e.message : t(lang, 'errSaveVaccine'));
     } finally {
       setSavingVax(false);
     }

@@ -239,6 +239,12 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.ink,
   },
+  // Mic sits inside the right end of the rounded chat box
+  inputMic: {
+    position: "absolute",
+    right: 69,
+    bottom: 5,
+  },
   sendBtn: {
     width: 44,
     height: 44,

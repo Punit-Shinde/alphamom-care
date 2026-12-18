@@ -201,7 +201,7 @@ export function ClockPickerModal({
       <View style={styles.overlay}>
         <View style={styles.modalCard}>
           <View style={styles.modalHeader}>
-            <DialogHeader title={title || 'Select Time'} subtitle={t(lang, 'selectOptionSub')} />
+            <DialogHeader title={title || t(lang, 'pickTimeTitle')} subtitle={t(lang, 'selectOptionSub')} />
           </View>
 
           {/* Digital readout with Up/Down arrows + AM/PM */}
@@ -210,7 +210,7 @@ export function ClockPickerModal({
               <TouchableOpacity
                 onPress={() => stepHour(1)}
                 style={styles.arrowBtn}
-                accessibilityLabel="Increase hour"
+                accessibilityLabel={t(lang, 'a11yIncHour')}
               >
                 <Ionicons name="chevron-up" size={20} color={COLORS.deepTeal} />
               </TouchableOpacity>
@@ -225,7 +225,7 @@ export function ClockPickerModal({
               <TouchableOpacity
                 onPress={() => stepHour(-1)}
                 style={styles.arrowBtn}
-                accessibilityLabel="Decrease hour"
+                accessibilityLabel={t(lang, 'a11yDecHour')}
               >
                 <Ionicons name="chevron-down" size={20} color={COLORS.deepTeal} />
               </TouchableOpacity>
@@ -237,7 +237,7 @@ export function ClockPickerModal({
               <TouchableOpacity
                 onPress={() => stepMinute(1)}
                 style={styles.arrowBtn}
-                accessibilityLabel="Increase minute"
+                accessibilityLabel={t(lang, 'a11yIncMinute')}
               >
                 <Ionicons name="chevron-up" size={20} color={COLORS.deepTeal} />
               </TouchableOpacity>
@@ -252,7 +252,7 @@ export function ClockPickerModal({
               <TouchableOpacity
                 onPress={() => stepMinute(-1)}
                 style={styles.arrowBtn}
-                accessibilityLabel="Decrease minute"
+                accessibilityLabel={t(lang, 'a11yDecMinute')}
               >
                 <Ionicons name="chevron-down" size={20} color={COLORS.deepTeal} />
               </TouchableOpacity>
@@ -295,9 +295,7 @@ export function ClockPickerModal({
 
           <Text style={styles.dialHint}>
             {t(lang, activeTagKey)} •{' '}
-            {mode === 'hour'
-              ? 'Tap clock face or up/down arrows for Hour'
-              : 'Tap clock face or up/down arrows for Minute'}
+            {t(lang, mode === 'hour' ? 'clockHintHour' : 'clockHintMinute')}
           </Text>
 
           {/* Analog Clock Dial */}

@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { Alert, StyleSheet, type ViewStyle } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { Button as PaperButton } from 'react-native-paper';
 import { t, useLanguage } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 import { splitPaddingStyle } from './helpers';
+import { showAppAlert } from './appAlertStore';
 
 export function PrimaryButton({
   label,
@@ -29,7 +30,7 @@ export function PrimaryButton({
     try {
       await onPress();
     } catch (err: any) {
-      Alert.alert(t(lang, 'actionFailed'), err?.message || '');
+      showAppAlert({ title: t(lang, 'actionFailed'), message: err?.message || '' });
     } finally {
       busyRef.current = false;
       setBusy(false);

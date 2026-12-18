@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { apiRequest } from '../../../api/client';
+import { showAppAlert } from '../../../components/CommonUI';
+import { t, useLanguage } from '../../../i18n/translations';
 
 /** Backup export (save / share / copy) and restore state and actions for the Settings screen. */
 export function useBackupRestore({
@@ -12,6 +14,7 @@ export function useBackupRestore({
 }: {
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
 }) {
+  const lang = useLanguage();
   const [backupPreview, setBackupPreview] = useState<string | null>(null);
   const [backupFileName, setBackupFileName] = useState('alphamom-care-backup.json');
   const [backupModalMsg, setBackupModalMsg] = useState('');
@@ -38,14 +41,14 @@ export function useBackupRestore({
         a.download = fileName;
         a.click();
         URL.revokeObjectURL(url);
-        setStatusMsg(`Backup downloaded as ${fileName}.`);
+        setStatusMsg(t(lang, 'msgBackupDownloaded').replace('{v}', fileName));
         return;
       }
 
       // Open the export modal (Save / Share / Copy). No file is written until the user picks one.
       setBackupPreview(json);
     } catch (e) {
-      setStatusMsg(e instanceof Error ? e.message : 'Failed to export backup');
+      setStatusMsg(e instanceof Error ? e.message : t(lang, 'errExportBackup'));
     }
   };
 
@@ -56,7 +59,7 @@ export function useBackupRestore({
       if (Platform.OS === 'android' && FileSystem.StorageAccessFramework) {
         const perm = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
         if (!perm.granted) {
-          setBackupModalMsg('Folder selection cancelled. You can use Share or Copy Full JSON below.');
+          setBackupModalMsg(t(lang, 'msgFolderCancelled'));
           return;
         }
         const baseName = backupFileName.replace(/\.json$/i, '');
@@ -68,13 +71,13 @@ export function useBackupRestore({
         await FileSystem.writeAsStringAsync(destUri, backupPreview, {
           encoding: FileSystem.EncodingType.UTF8,
         });
-        setBackupModalMsg(`Saved ${backupFileName} to your chosen folder!`);
-        setStatusMsg(`Backup saved as ${backupFileName}.`);
+        setBackupModalMsg(t(lang, 'msgSavedToFolder').replace('{v}', backupFileName));
+        setStatusMsg(t(lang, 'msgBackupSaved').replace('{v}', backupFileName));
         return;
       }
       await handleShareBackupFile();
     } catch (e) {
-      setBackupModalMsg(e instanceof Error ? e.message : 'Could not save file. Try Share .json instead.');
+      setBackupModalMsg(e instanceof Error ? e.message : t(lang, 'errSaveFile'));
     }
   };
 
@@ -88,16 +91,16 @@ export function useBackupRestore({
       });
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
-        setBackupModalMsg('Sharing is not available on this device. Use Copy Full JSON.');
+        setBackupModalMsg(t(lang, 'msgShareUnavailable'));
         return;
       }
       await Sharing.shareAsync(targetUri, {
         mimeType: 'application/json',
         UTI: 'public.json',
-        dialogTitle: `Save or Share ${backupFileName}`,
+        dialogTitle: t(lang, 'shareBackupTitle').replace('{v}', backupFileName),
       });
     } catch (e) {
-      setBackupModalMsg(e instanceof Error ? e.message : 'Failed to share backup file.');
+      setBackupModalMsg(e instanceof Error ? e.message : t(lang, 'errShareBackup'));
     } finally {
       // The share sheet has returned: drop the unencrypted health data from the app's storage
       await FileSystem.deleteAsync(targetUri, { idempotent: true }).catch(() => {});
@@ -108,9 +111,9 @@ export function useBackupRestore({
     if (!backupPreview) return;
     try {
       await Clipboard.setStringAsync(backupPreview);
-      setBackupModalMsg(`Copied complete backup (${backupPreview.length} characters) to clipboard.`);
+      setBackupModalMsg(t(lang, 'msgBackupCopied').replace('{v}', String(backupPreview.length)));
     } catch (e) {
-      setBackupModalMsg(e instanceof Error ? e.message : 'Failed to copy backup JSON.');
+      setBackupModalMsg(e instanceof Error ? e.message : t(lang, 'errCopyBackup'));
     }
   };
 
@@ -134,13 +137,13 @@ export function useBackupRestore({
         });
       }
       if (!content.trim()) {
-        setRestoreError('The selected file is empty.');
+        setRestoreError(t(lang, 'errFileEmpty'));
         return;
       }
       setRestoreJson(content);
       setRestoreFileLabel(asset.name || 'backup.json');
     } catch (e) {
-      setRestoreError(e instanceof Error ? e.message : 'Could not read the selected JSON file.');
+      setRestoreError(e instanceof Error ? e.message : t(lang, 'errReadJson'));
     }
   };
 
@@ -148,20 +151,20 @@ export function useBackupRestore({
     setRestoreError('');
     const raw = restoreJson.trim();
     if (!raw) {
-      setRestoreError('Please choose a .json backup file or paste the complete backup JSON.');
+      setRestoreError(t(lang, 'errChooseBackup'));
       return;
     }
     let parsed: any;
     try {
       parsed = JSON.parse(raw);
-    } catch (e) {
+    } catch {
       setRestoreError(
-        `Invalid or incomplete JSON (make sure it wasn't cut off): ${e instanceof Error ? e.message : 'Parse error'}`
+        t(lang, 'errBadJson')
       );
       return;
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      setRestoreError('Backup JSON must be a valid JSON object.');
+      setRestoreError(t(lang, 'errBadJson'));
       return;
     }
     const knownKeys = [
@@ -176,7 +179,7 @@ export function useBackupRestore({
       'user',
     ];
     if (!knownKeys.some((k) => k in parsed)) {
-      setRestoreError('This JSON file does not appear to be an AlphaMom Care backup.');
+      setRestoreError(t(lang, 'errNotBackup'));
       return;
     }
 
@@ -193,8 +196,8 @@ export function useBackupRestore({
         .map(([k, n]) => `${k}: +${n}`);
       const summaryMsg =
         totalAdded > 0
-          ? `Backup restored successfully (${summaryParts.join(', ')}).`
-          : 'Backup imported cleanly. All records in this backup were already present.';
+          ? t(lang, 'msgRestoreDone').replace('{v}', summaryParts.join(', '))
+          : t(lang, 'msgRestoreNothingNew');
 
       setRestoreOpen(false);
       setRestoreJson('');
@@ -202,10 +205,10 @@ export function useBackupRestore({
       setRestoreError('');
       setStatusMsg(summaryMsg);
       if (Platform.OS !== 'web') {
-        Alert.alert('Backup Restored', summaryMsg);
+        showAppAlert({ title: t(lang, 'backupRestoredTitle'), message: summaryMsg });
       }
     } catch (e) {
-      setRestoreError(e instanceof Error ? e.message : 'Failed to restore backup');
+      setRestoreError(e instanceof Error ? e.message : t(lang, 'errRestoreBackup'));
     } finally {
       setRestoring(false);
     }

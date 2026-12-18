@@ -10,7 +10,7 @@ import {
 } from '../../components/AppointmentsModal';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
-import { useSessionState } from '../../preferences/tabSessionState';
+import { setTabSessionValue, useSessionState } from '../../preferences/tabSessionState';
 import { DoseActionModals } from '../../components/DoseActionModals';
 import {
   cancelMedicineLocalNotifications,
@@ -39,7 +39,6 @@ export function MedicineScreen({
   lang,
   initialSubTab = 'today',
   medShortcutSeq = 0,
-  medResetKey,
   activeJourney,
   onOpenPharmacy,
   onOpenDoctors,
@@ -47,7 +46,6 @@ export function MedicineScreen({
   lang: Language;
   initialSubTab?: MedSubTab;
   medShortcutSeq?: number;
-  medResetKey?: number;
   activeJourney?: string;
   onOpenPharmacy: () => void;
   onOpenDoctors?: () => void;
@@ -65,10 +63,6 @@ export function MedicineScreen({
   );
 
   useEffect(() => {
-    if (medResetKey) setSubPage('root');
-  }, [medResetKey, setSubPage]);
-
-  useEffect(() => {
     if (subPage === 'root') return;
     const h = BackHandler.addEventListener('hardwareBackPress', () => {
       setSubPage('root');
@@ -80,6 +74,8 @@ export function MedicineScreen({
   useEffect(() => {
     if (medShortcutSeq > 0 && medShortcutSeq !== appliedShortcutSeq) {
       appliedShortcutSeq = medShortcutSeq;
+      // Back from the shortcut's page lands on the matching group (Medicines or Care)
+      setTabSessionValue('med:rootSeg', initialSubTab === 'appointments' ? 'care' : 'medicines');
       if (initialSubTab === 'family' || initialSubTab === 'history' || initialSubTab === 'today' || initialSubTab === 'appointments') {
         setSubPage(initialSubTab);
       } else if (initialSubTab === 'list') {

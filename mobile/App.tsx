@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   initialWindowMetrics,
@@ -13,7 +14,8 @@ import {
 } from '@expo-google-fonts/public-sans';
 import { Ionicons } from '@expo/vector-icons';
 import { PaperProvider } from 'react-native-paper';
-import { AlphaMomLoader } from './src/components/CommonUI';
+import { setApiLanguage } from './src/api/client';
+import { AlphaMomLoader, AppAlertHost } from './src/components/CommonUI';
 import { LanguageContext } from './src/i18n/translations';
 import { DateTimePrefsProvider } from './src/preferences/dateTimePrefs';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -45,6 +47,8 @@ export default function App() {
     refreshNotifications,
     handleChangeLang,
   } = useAppBootstrap();
+  // Errors made on the phone are shown in the app's language
+  useEffect(() => setApiLanguage(lang), [lang]);
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
@@ -98,6 +102,8 @@ export default function App() {
               setUser={setUser}
             />
           )}
+          {/* App-styled replacement for system alerts (showAppAlert) */}
+          <AppAlertHost />
           </LanguageContext.Provider>
         </DateTimePrefsProvider>
       </PaperProvider>

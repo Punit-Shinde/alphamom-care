@@ -81,13 +81,13 @@ export function AppointmentFormModal({
     setError('');
     const errs: Record<string, string> = {};
     if (!doctorName.trim()) {
-      errs.doctorName = 'Doctor Name is required.';
+      errs.doctorName = t(lang, 'errDoctorNameRequired');
     }
     if (!appointmentDate.trim()) {
-      errs.appointmentDate = 'Appointment Date is required.';
+      errs.appointmentDate = t(lang, 'errApptDateRequired');
     }
     if (!appointmentTime.trim()) {
-      errs.appointmentTime = 'Appointment Time is required.';
+      errs.appointmentTime = t(lang, 'errApptTimeRequired');
     }
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
@@ -114,7 +114,7 @@ export function AppointmentFormModal({
       onClose();
       await onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to save appointment');
+      setError(e instanceof Error ? e.message : t(lang, 'errSaveAppointment'));
     }
   };
 
@@ -175,7 +175,7 @@ export function AppointmentFormModal({
           if (val.trim()) setFieldErrors((p) => ({ ...p, doctorName: '' }));
         }}
         error={fieldErrors.doctorName}
-        placeholder="e.g., Dr. Deshmukh"
+        placeholder={t(lang, 'phDoctorName')}
       />
       <DatePickerField
         label={`${t(lang, 'date')} *`}
@@ -202,7 +202,7 @@ export function AppointmentFormModal({
         badgeText={`${[clinicOrHospital, purpose, notes].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
       >
         <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} placeholder={t(lang, 'clinicName')} />
-        <LabeledInput label={t(lang, 'purposeLabel')} value={purpose} onChangeText={setPurpose} placeholder={t(lang, 'purposePlaceholder')} />
+        <LabeledInput label={t(lang, 'purposeLabel')} value={purpose} onChangeText={setPurpose} placeholder={t(lang, 'purposePlaceholder')} voice />
         <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} placeholder={t(lang, 'optionalNotesPlaceholder')} multiline />
         <MultiSelectDropdown
           label={t(lang, 'reminderTiming')}

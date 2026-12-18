@@ -113,7 +113,7 @@ export function HomeCalendarCard({
         <TouchableOpacity
           onPress={stepBackward}
           accessibilityRole="button"
-          accessibilityLabel="Previous"
+          accessibilityLabel={t(lang, 'a11yPrevMonth')}
           style={styles.calNavBtn}
         >
           <Ionicons name="chevron-back" size={18} color={COLORS.deepTeal} />
@@ -131,7 +131,7 @@ export function HomeCalendarCard({
         <TouchableOpacity
           onPress={stepForward}
           accessibilityRole="button"
-          accessibilityLabel="Next"
+          accessibilityLabel={t(lang, 'a11yNextMonth')}
           style={styles.calNavBtn}
         >
           <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />

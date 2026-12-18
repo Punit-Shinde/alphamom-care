@@ -150,7 +150,7 @@ export function CalendarDaySubPage({
                 onPress={() => stepSelectedDay(-1)}
                 style={styles.subPageNavBtn}
                 accessibilityRole="button"
-                accessibilityLabel="Previous day"
+                accessibilityLabel={t(lang, 'a11yPrevDay')}
               >
                 <Ionicons name="chevron-back" size={16} color={COLORS.deepTeal} />
               </TouchableOpacity>
@@ -163,7 +163,7 @@ export function CalendarDaySubPage({
                 onPress={() => stepSelectedDay(1)}
                 style={styles.subPageNavBtn}
                 accessibilityRole="button"
-                accessibilityLabel="Next day"
+                accessibilityLabel={t(lang, 'a11yNextDay')}
               >
                 <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
               </TouchableOpacity>

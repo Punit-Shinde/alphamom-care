@@ -73,7 +73,7 @@ export function CustomVaccineModal({ lang, form }: { lang: Language; form: Custo
           setVName(val);
           if (val.trim()) setVaxErrors((p) => ({ ...p, vName: '' }));
         }}
-        placeholder="e.g., Influenza / Typhoid / Chickenpox"
+        placeholder={t(lang, 'phVaccineName')}
       />
       <LabeledInput label={t(lang, 'doseNumberReq')} value={vDose} onChangeText={setVDose} />
       <DatePickerField
@@ -85,7 +85,7 @@ export function CustomVaccineModal({ lang, form }: { lang: Language; form: Custo
           if (val) setVaxErrors((p) => ({ ...p, vDate: '' }));
         }}
       />
-      <LabeledInput label={t(lang, 'childAgeAtVaxReq')} value={vAge} onChangeText={setVAge} placeholder="e.g., 6 Months / 15 Months" />
+      <LabeledInput label={t(lang, 'childAgeAtVaxReq')} value={vAge} onChangeText={setVAge} placeholder={t(lang, 'phVaxAge')} />
       <CollapsibleSection
         title={t(lang, 'advCustomVaxTitle')}
         subtitle={t(lang, 'advCustomVaxSub')}

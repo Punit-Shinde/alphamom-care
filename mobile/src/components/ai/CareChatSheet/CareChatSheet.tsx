@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,16 +16,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCareChat } from '../../../ai/chat/useCareChat';
 import { ai, type AiKey } from '../../../ai/i18n';
 import { modelManager, useModelState } from '../../../ai/model/modelRuntime';
-import {
-  isOnDeviceOcrSupported,
-  isVoiceInputSupported,
-  recognizeImageText,
-  startVoiceDictation,
-} from '../../../ai/native/CareAssistNative';
+import { isOnDeviceOcrSupported, recognizeImageText } from '../../../ai/native/CareAssistNative';
 import { closeCareChat, deriveBotMood, setAiState, useAiState, type BotMood } from '../../../ai/store';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS, PALETTE } from '../../../theme';
-import { PrimaryButton, useKeyboardHeight } from '../../CommonUI';
+import { PrimaryButton, useKeyboardHeight, useVoiceDictation, VoiceMicButton, showAppAlert } from '../../CommonUI';
 import { CareBotVector } from '../CareBotVector';
 import { Bubble } from './components/Bubble';
 import { ChatHistoryList } from './components/ChatHistoryList';
@@ -46,19 +40,16 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const chat = useCareChat(lang);
   const [input, setInput] = useState('');
   const [showHistory, setShowHistory] = useState(false);
-  const [listening, setListening] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const stopVoiceRef = useRef<(() => void) | null>(null);
+  const dictation = useVoiceDictation();
   /** The text in the box came from dictation (typing over it makes it typed text again). */
   const dictatedRef = useRef(false);
 
   // Closing the sheet or leaving the screen turns the microphone off
+  const stopDictation = dictation.stop;
   useEffect(() => {
-    if (open) return;
-    // The session's onEnd turns the mic icon off once the last words are in
-    stopVoiceRef.current?.();
-  }, [open]);
-  useEffect(() => () => stopVoiceRef.current?.(), []);
+    if (!open) stopDictation();
+  }, [open, stopDictation]);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const chatReady = chat.mock || ['installed', 'loading', 'ready'].includes(model.status);
@@ -109,39 +100,19 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     void chat.send(q, source);
   };
 
-  const toggleVoice = () => {
-    if (listening) {
-      stopVoiceRef.current?.();
-      stopVoiceRef.current = null;
-      setListening(false);
-      return;
-    }
-    if (!isVoiceInputSupported()) {
-      Alert.alert(t(lang, 'voiceInputBtn'), t(lang, 'voiceUnsupported'));
-      return;
-    }
-    setListening(true);
-    stopVoiceRef.current = startVoiceDictation(lang, {
-      onTranscript: (text, isFinal) => {
+  const toggleVoice = () =>
+    dictation.toggle(
+      input,
+      (text) => {
         setInput(text);
         dictatedRef.current = true;
-        if (isFinal) setListening(false);
       },
-      onEnd: () => {
-        setListening(false);
-        stopVoiceRef.current = null;
-      },
-      onError: (msg) => {
-        setListening(false);
-        stopVoiceRef.current = null;
-        Alert.alert(t(lang, 'voiceInputBtn'), msg);
-      },
-    });
-  };
+      { replace: true, maxLength: 500 }
+    );
 
   const handlePickAndScan = async (fromCamera: boolean) => {
     if (!isOnDeviceOcrSupported()) {
-      Alert.alert(t(lang, 'scanBillBtn'), t(lang, 'scanUnsupported'));
+      showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanUnsupported') });
       return;
     }
     try {
@@ -149,7 +120,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(t(lang, 'scanBillBtn'), 'Permission is needed to read your bill or prescription image.');
+        showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanPermissionNeeded') });
         return;
       }
       const res = fromCamera
@@ -160,22 +131,26 @@ export function CareChatSheet({ lang }: { lang: Language }) {
       const text = await recognizeImageText(res.assets[0].uri);
       setScanning(false);
       if (!text.trim()) {
-        Alert.alert(t(lang, 'scanBillBtn'), 'No readable text found in that image.');
+        showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanNoText') });
         return;
       }
       chat.proposeScanDrafts(text);
     } catch (e: any) {
       setScanning(false);
-      Alert.alert(t(lang, 'scanBillBtn'), e?.message || 'Failed to scan image');
+      showAppAlert({ title: t(lang, 'scanBillBtn'), message: e?.message || t(lang, 'scanFailed') });
     }
   };
 
   const promptScanSource = () => {
-    Alert.alert(t(lang, 'scanBillBtn'), t(lang, 'selectOptionSub'), [
-      { text: t(lang, 'scanTakePhoto'), onPress: () => void handlePickAndScan(true) },
-      { text: t(lang, 'scanChooseGallery'), onPress: () => void handlePickAndScan(false) },
-      { text: t(lang, 'cancel'), style: 'cancel' },
-    ]);
+    showAppAlert({
+      title: t(lang, 'scanBillBtn'),
+      message: t(lang, 'selectOptionSub'),
+      buttons: [
+        { label: t(lang, 'scanTakePhoto'), onPress: () => void handlePickAndScan(true) },
+        { label: t(lang, 'scanChooseGallery'), onPress: () => void handlePickAndScan(false) },
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+      ],
+    });
   };
 
   return (
@@ -281,16 +256,6 @@ export function CareChatSheet({ lang }: { lang: Language }) {
               <Text style={styles.disclaimer}>{ai(lang, 'chatDisclaimer')}</Text>
               <View style={styles.quickActionBar}>
                 <TouchableOpacity
-                  onPress={toggleVoice}
-                  accessibilityRole="button"
-                  style={[styles.assistChip, listening && styles.assistChipActive]}
-                >
-                  <Ionicons name={listening ? 'mic' : 'mic-outline'} size={15} color={listening ? '#FFFFFF' : COLORS.deepTeal} />
-                  <Text style={[styles.assistChipTxt, listening && styles.assistChipTxtActive]}>
-                    {listening ? t(lang, 'voiceListening') : t(lang, 'voiceInputBtn')}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
                   onPress={promptScanSource}
                   disabled={scanning}
                   accessibilityRole="button"
@@ -311,13 +276,14 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   }}
                   placeholder={ai(lang, 'placeholder')}
                   placeholderTextColor={PALETTE.grey[500]}
-                  style={styles.input}
+                  style={[styles.input, { paddingRight: 44 }]}
                   multiline
                   maxLength={500}
                   onSubmitEditing={submit}
                   blurOnSubmit
                   returnKeyType="send"
                 />
+                <VoiceMicButton listening={dictation.listening} onPress={toggleVoice} style={styles.inputMic} />
                 {chat.busy ? (
                   <TouchableOpacity onPress={chat.stop} accessibilityRole="button" accessibilityLabel={ai(lang, 'stop')} style={[styles.sendBtn, { backgroundColor: PALETTE.error.main }]}>
                     <Ionicons name="stop" size={18} color="#FFFFFF" />

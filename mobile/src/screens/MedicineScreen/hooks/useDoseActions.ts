@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import { t, type Language } from '../../../i18n/translations';
 import { getNotificationPrefs } from '../../../preferences/notificationPrefs';
 import { applyDoseActionToLocalNotification } from '../../../services/localNotifications';
+import { showAppAlert } from '../../../components/CommonUI';
 
 export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
   const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
@@ -16,7 +17,7 @@ export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
     try {
       await fn();
     } catch (err: any) {
-      Alert.alert(t(lang, 'actionFailed'), err?.message || '');
+      showAppAlert({ title: t(lang, 'actionFailed'), message: err?.message || '' });
     }
   };
 

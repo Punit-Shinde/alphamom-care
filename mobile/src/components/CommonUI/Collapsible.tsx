@@ -10,7 +10,7 @@ import { useFormScroll } from './FormModal';
  * Starts collapsed by default so primary forms stay clean and unintimidating.
  */
 export function CollapsibleSection({
-  title = 'Advanced Medical Details',
+  title,
   subtitle,
   badgeText,
   defaultExpanded = false,
@@ -22,6 +22,7 @@ export function CollapsibleSection({
   defaultExpanded?: boolean;
   children: React.ReactNode;
 }) {
+  const lang = useLanguage();
   const [expanded, setExpanded] = useState(defaultExpanded);
   const formScroll = useFormScroll();
 
@@ -42,7 +43,7 @@ export function CollapsibleSection({
           <Ionicons name="options-outline" size={17} color={COLORS.deepTeal} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.collapsibleTitle}>{title}</Text>
+          <Text style={styles.collapsibleTitle}>{title ?? t(lang, 'advMedicalDetails')}</Text>
           {subtitle ? <Text style={styles.collapsibleSub}>{subtitle}</Text> : null}
         </View>
         {badgeText ? (

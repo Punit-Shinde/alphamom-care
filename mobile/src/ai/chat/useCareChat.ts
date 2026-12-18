@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PendingDraft } from '../actions/draftTypes';
-import { parseTextToDrafts } from '../actions/draftParser';
+import { parseTextToDrafts, SCAN_NOTE_TITLE } from '../actions/draftParser';
 import type { Language } from '../../i18n/translations';
 import { t } from '../../i18n/translations';
 import { ai } from '../i18n';
@@ -144,7 +144,9 @@ export function useCareChat(lang: Language) {
     (ocrText: string) => {
       const trimmed = ocrText.trim();
       if (!trimmed) return;
-      const drafts = parseTextToDrafts(trimmed, 'scan');
+      const drafts = parseTextToDrafts(trimmed, 'scan').map((d) =>
+        d.note?.title === SCAN_NOTE_TITLE ? { ...d, note: { ...d.note, title: t(lang, 'scanNoteTitle') } } : d
+      );
       dirtyRef.current = true;
       setMessages((m) => [
         ...m,

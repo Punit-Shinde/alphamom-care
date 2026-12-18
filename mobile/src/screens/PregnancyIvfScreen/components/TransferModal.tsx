@@ -72,8 +72,8 @@ export function TransferModal({
         subtitle={t(lang, 'advTransferSub')}
         badgeText={`${[transferDetails, betaHcgResult].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
       >
-        <LabeledInput label={t(lang, 'embryoTransferDetails')} value={transferDetails} onChangeText={setTransferDetails} />
-        <LabeledInput label={t(lang, 'betaHcgResult')} value={betaHcgResult} onChangeText={setBetaHcgResult} />
+        <LabeledInput label={t(lang, 'embryoTransferDetails')} value={transferDetails} onChangeText={setTransferDetails} voice />
+        <LabeledInput label={t(lang, 'betaHcgResult')} value={betaHcgResult} onChangeText={setBetaHcgResult} voice />
       </CollapsibleSection>
     </FormModal>
   );

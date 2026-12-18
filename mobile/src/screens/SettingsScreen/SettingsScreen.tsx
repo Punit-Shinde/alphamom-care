@@ -22,7 +22,7 @@ import {
   updateNotificationPrefs,
   type NotificationPrefs,
 } from '../../preferences/notificationPrefs';
-import { clearTabSessionState } from '../../preferences/tabSessionState';
+import { clearTabSessionState, useSessionState } from '../../preferences/tabSessionState';
 import { useModelState } from '../../ai/model/modelRuntime';
 import { PharmacyContactScreen } from '../PharmacyContactScreen';
 import { AboutScreen } from '../AboutScreen';
@@ -98,8 +98,9 @@ export function SettingsScreen({
   const [appMode, setModeState] = useState<AppMode>('offline');
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
+  // Kept per session like other tabs' sub pages, so the header and nav can close them (resetTabPages)
+  const [aboutOpen, setAboutOpen] = useSessionState('settings:aboutOpen', false);
+  const [helpOpen, setHelpOpen] = useSessionState('settings:helpOpen', false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
@@ -114,7 +115,7 @@ export function SettingsScreen({
       await loadDemoData((s) => setDemoStep(s));
       setDemoMsg(t(lang, 'demoDataLoaded'));
     } catch (e) {
-      setDemoMsg(e instanceof Error ? e.message : 'Could not load sample data');
+      setDemoMsg(e instanceof Error ? e.message : t(lang, 'errLoadSample'));
     } finally {
       setDemoStep(null);
     }
@@ -153,7 +154,7 @@ export function SettingsScreen({
     });
     onUserUpdated(res.user);
     setProfileModalOpen(false);
-    setStatusMsg('Profile & preferences saved.');
+    setStatusMsg(t(lang, 'msgProfileSaved'));
   };
 
   const handleLanguageChange = async (nextLang: Language) => {

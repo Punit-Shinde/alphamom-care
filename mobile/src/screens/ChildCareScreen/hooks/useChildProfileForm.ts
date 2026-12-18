@@ -3,6 +3,7 @@ import { Keyboard } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { parseOptionalNumber } from '../utils';
+import { t, useLanguage } from '../../../i18n/translations';
 
 export function useChildProfileForm({
   setSelectedChildId,
@@ -13,6 +14,7 @@ export function useChildProfileForm({
   loadChildren: () => Promise<void>;
   loadChildDetails: (cid: string) => Promise<void>;
 }) {
+  const lang = useLanguage();
   // Child Profile Modal
   const [childModalOpen, setChildModalOpen] = useState(false);
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
@@ -71,17 +73,17 @@ export function useChildProfileForm({
     Keyboard.dismiss();
     setChildSaveError('');
     const errs: Record<string, string> = {};
-    if (!cName.trim()) errs.cName = 'Child Name is required.';
+    if (!cName.trim()) errs.cName = t(lang, 'errChildNameRequired');
     if (!cDob.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(cDob.trim())) {
-      errs.cDob = 'Please select a valid Date of Birth.';
+      errs.cDob = t(lang, 'errChildDob');
     }
     const parsedWeight = parseOptionalNumber(cWeight);
     if (parsedWeight === 'invalid' || (typeof parsedWeight === 'number' && (parsedWeight < 0.3 || parsedWeight > 25))) {
-      errs.cWeight = 'Enter valid weight in kg (e.g., 3.2).';
+      errs.cWeight = t(lang, 'errWeightKg');
     }
     const parsedHeight = parseOptionalNumber(cHeight);
     if (parsedHeight === 'invalid' || (typeof parsedHeight === 'number' && (parsedHeight < 20 || parsedHeight > 150))) {
-      errs.cHeight = 'Enter valid height in cm (e.g., 50).';
+      errs.cHeight = t(lang, 'errHeightCm');
     }
 
     if (Object.keys(errs).length > 0) {
@@ -116,7 +118,7 @@ export function useChildProfileForm({
       await loadChildren();
       if (savedId) await loadChildDetails(savedId);
     } catch (e) {
-      setChildSaveError(e instanceof Error ? e.message : 'Failed to save child profile');
+      setChildSaveError(e instanceof Error ? e.message : t(lang, 'errSaveChild'));
     } finally {
       setSavingChild(false);
     }

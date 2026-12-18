@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { apiRequest } from '../../../api/client';
+import { t, useLanguage } from '../../../i18n/translations';
 
 export function useFamilyInvite(loadAll: () => Promise<void>) {
+  const lang = useLanguage();
   // Family invite form modal
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -31,14 +33,16 @@ export function useFamilyInvite(loadAll: () => Promise<void>) {
           },
         },
       });
-      setInviteResult(`Invitation sent to ${res.familyMobileMasked}. Share invite code: ${res.inviteCode}`);
+      setInviteResult(
+        t(lang, 'msgInviteSent').replace('{mobile}', res.familyMobileMasked).replace('{code}', res.inviteCode)
+      );
       setFamMobile('');
       setFamName('');
       setFamConsent(false);
       setInviteModalOpen(false);
       await loadAll();
     } catch (e) {
-      setInviteError(e instanceof Error ? e.message : 'Failed to invite');
+      setInviteError(e instanceof Error ? e.message : t(lang, 'errInvite'));
     }
   };
 

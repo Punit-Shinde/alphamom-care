@@ -1,6 +1,17 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { getCachedNotificationPrefs, getNotificationPrefs } from '../preferences/notificationPrefs';
+import { getStoredLanguage } from '../api/client';
+import { t, translateFoodInstruction, TRANSLATIONS } from '../i18n/translations';
+
+/** A medicine form ("Tablet") or food label ("After Food") in the user's language, as phone notifications show it. */
+function localizeDoseParts(lang: Awaited<ReturnType<typeof getStoredLanguage>>, form: string, foodLabel: string) {
+  const formKey = `medForm_${form}`;
+  const formText = formKey in TRANSLATIONS.en ? t(lang, formKey as any) : form;
+  const instr =
+    foodLabel === 'Before Food' ? 'before_food' : foodLabel === 'After Food' ? 'after_food' : foodLabel === 'No Food Instruction' ? 'no_instruction' : null;
+  return { formText, foodText: translateFoodInstruction(lang, instr, foodLabel) };
+}
 
 const MEDICINE_ALARM_CHANNEL = 'medicine-alarm';
 /** Android fixes a channel's sound once created, so "alarm sound off" needs its own channel. */
@@ -32,16 +43,17 @@ export async function initializeNotifications(): Promise<boolean> {
     return true;
   }
 
+  const lang = await getStoredLanguage();
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('alphamom-reminders', {
-      name: 'AlphaMom Care Reminders',
+      name: t(lang, 'notifChannelReminders'),
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#5BB5B5',
     });
     await Notifications.setNotificationChannelAsync(MEDICINE_ALARM_CHANNEL, {
-      name: 'Medicine alarms',
-      description: 'Rings like an alarm when a dose is due',
+      name: t(lang, 'notifChannelAlarms'),
+      description: t(lang, 'notifChannelAlarmsDesc'),
       importance: Notifications.AndroidImportance.MAX,
       sound: ALARM_SOUND,
       audioAttributes: {
@@ -54,8 +66,8 @@ export async function initializeNotifications(): Promise<boolean> {
       lightColor: '#5BB5B5',
     });
     await Notifications.setNotificationChannelAsync(MEDICINE_SILENT_CHANNEL, {
-      name: 'Medicine reminders (no sound)',
-      description: 'Used when the alarm sound is turned off',
+      name: t(lang, 'notifChannelSilent'),
+      description: t(lang, 'notifChannelSilentDesc'),
       importance: Notifications.AndroidImportance.HIGH,
       sound: null,
       vibrationPattern: [0, 800, 400, 800],
@@ -65,9 +77,9 @@ export async function initializeNotifications(): Promise<boolean> {
   }
 
   await Notifications.setNotificationCategoryAsync('MEDICINE_DOSE', [
-    { identifier: 'TAKEN', buttonTitle: 'Taken', options: { opensAppToForeground: false } },
-    { identifier: 'SNOOZE', buttonTitle: 'Snooze', options: { opensAppToForeground: false } },
-    { identifier: 'SKIP', buttonTitle: 'Skip', options: { opensAppToForeground: true } },
+    { identifier: 'TAKEN', buttonTitle: t(lang, 'taken'), options: { opensAppToForeground: false } },
+    { identifier: 'SNOOZE', buttonTitle: t(lang, 'snooze'), options: { opensAppToForeground: false } },
+    { identifier: 'SKIP', buttonTitle: t(lang, 'skip'), options: { opensAppToForeground: true } },
   ]);
 
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
@@ -98,12 +110,15 @@ export async function scheduleMedicineLocalNotification(dose: {
     return;
   }
 
+  const lang = await getStoredLanguage();
+  const { formText, foodText } = localizeDoseParts(lang, dose.form, dose.foodInstructionLabel);
   await scheduleMedicineAlarm(
     `dose-${dose.id}`,
     {
-      title: `Medicine: ${dose.medicineName}`,
-      body: `${dose.quantity} (${dose.form}) • ${dose.scheduledTime} • ${dose.foodInstructionLabel}`,
-      data: { doseId: dose.id, medicineId: dose.medicineId ?? null, type: 'medicine' },
+      title: t(lang, 'notifMedicineTitle').replace('{name}', dose.medicineName),
+      body: [`${dose.quantity} (${formText})`, dose.scheduledTime, foodText].filter(Boolean).join(' • '),
+      // medicineName is kept in data: the title is translated, so Skip cannot read the name from it
+      data: { doseId: dose.id, medicineId: dose.medicineId ?? null, medicineName: dose.medicineName, type: 'medicine' },
     },
     triggerDate
   );

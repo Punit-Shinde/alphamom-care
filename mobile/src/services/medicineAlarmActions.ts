@@ -53,8 +53,9 @@ async function handleAlarmResponse(response: Notifications.NotificationResponse)
 
   // When user taps Skip on a notification, open the app to let them add a reason / skip-upto note
   if (action === 'skip') {
+    // Name from the data (titles are translated); older reminders only carry it in an English title
     const titleStr = String(request.content.title || '');
-    const parsedName = titleStr.replace(/^Medicine:\s*/i, '').trim() || data.medicineName;
+    const parsedName = data.medicineName || titleStr.replace(/^Medicine:\s*/i, '').trim();
     setPendingSkipPrompt({ doseId: data.doseId, medicineName: parsedName });
     return;
   }

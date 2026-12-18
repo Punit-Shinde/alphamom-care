@@ -86,7 +86,7 @@ export function AuthScreen({
       return;
     }
     if (!mobile.trim()) {
-      setError('Please enter your 10-digit Indian mobile number.');
+      setError(t(lang, 'errMobileInvalid'));
       return;
     }
     setTermsOpen(true);
@@ -113,7 +113,7 @@ export function AuthScreen({
       await setAuthToken(res.token);
       onAuthenticated(res.user);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Registration failed');
+      setError(e instanceof Error ? e.message : t(lang, 'errRegistrationFailed'));
     } finally {
       setBusy(false);
     }
@@ -244,7 +244,7 @@ export function AuthScreen({
             label={t(lang, 'fullName')}
             value={fullName}
             onChangeText={setFullName}
-            placeholder="e.g., Priya Sharma"
+            placeholder={t(lang, 'phFullName')}
           />
 
           <LabeledInput

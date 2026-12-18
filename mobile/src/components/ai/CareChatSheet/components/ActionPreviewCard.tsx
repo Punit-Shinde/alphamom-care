@@ -10,6 +10,7 @@ import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } fro
 import { useDateTimePrefs } from '../../../../preferences/dateTimePrefs';
 import { scheduleUpcomingMedicineDoses } from '../../../../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
+import { useVoiceDictation, VoiceMicButton } from '../../../CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
@@ -72,7 +73,7 @@ export function ActionPreviewCard({
       setSaving(true);
       if (draft.kind === 'medicine' && draft.medicine) {
         const m = draft.medicine;
-        if (!m.medicineName.trim()) return fail('Medicine name is required.');
+        if (!m.medicineName.trim()) return fail(t(lang, 'errMedicineNameRequired'));
         const minTimes = m.frequencyType === 'twice_daily' ? 2 : m.frequencyType === 'three_times_daily' ? 3 : 1;
         if (m.reminderTimes.length < minTimes) return setErr(t(lang, 'draftMissingTimeHint'));
         const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>('/medicines', {
@@ -98,7 +99,7 @@ export function ActionPreviewCard({
         await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(() => {});
       } else if (draft.kind === 'note' && draft.note) {
         const n = draft.note;
-        if (!n.content.trim()) return fail('Note details are required.');
+        if (!n.content.trim()) return fail(t(lang, 'errNoteRequired'));
         await apiRequest('/notes', {
           method: 'POST',
           body: {
@@ -156,7 +157,7 @@ export function ActionPreviewCard({
       setEditing(false);
       onUpdate({ ...draft, status: 'added', warnings: undefined });
     } catch (e: any) {
-      setErr(e?.message || 'Failed to save entry.');
+      setErr(e?.message || t(lang, 'errSaveEntry'));
     } finally {
       setSaving(false);
       // A saved card stays locked; a failed or rejected one can be tried again
@@ -288,11 +289,10 @@ export function ActionPreviewCard({
         <View style={styles.body}>
           <Text style={styles.meta}>{formatDate(draft.note.date)} • {draft.note.category}</Text>
           {editing ? (
-            <TextInput
+            <NotesBox
               value={draft.note.content}
               onChangeText={(v) => onUpdate({ ...draft, note: { ...draft.note!, content: v } })}
-              multiline
-              style={styles.input}
+              maxLength={DRAFT_LIMITS.noteContent}
             />
           ) : (
             <Text style={styles.mainVal}>{draft.note.content}</Text>
@@ -380,13 +380,7 @@ export function ActionPreviewCard({
       ) : null}
 
       {editing && extraNotes !== undefined ? (
-        <TextInput
-          value={extraNotes}
-          onChangeText={setExtraNotes}
-          placeholder={t(lang, 'notes')}
-          multiline
-          style={styles.input}
-        />
+        <NotesBox value={extraNotes} onChangeText={setExtraNotes} placeholder={t(lang, 'notes')} />
       ) : null}
 
       {err ? <Text style={styles.errTxt}>{err}</Text> : null}
@@ -455,7 +449,41 @@ export function ActionPreviewCard({
   );
 }
 
+/** Multi-line notes box on a save card, with the mic end icon for speech-to-text. */
+function NotesBox({
+  value,
+  onChangeText,
+  placeholder,
+  maxLength,
+}: {
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+}) {
+  const dictation = useVoiceDictation();
+  return (
+    <View>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        multiline
+        style={[styles.input, { paddingRight: 40 }]}
+      />
+      <VoiceMicButton
+        listening={dictation.listening}
+        size={18}
+        style={styles.notesMic}
+        onPress={() => dictation.toggle(value, onChangeText, { maxLength })}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  notesMic: { position: 'absolute', right: 3, top: 2 },
   card: {
     marginTop: 8,
     backgroundColor: '#FFFFFF',

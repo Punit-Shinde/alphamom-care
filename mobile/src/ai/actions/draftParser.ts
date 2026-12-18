@@ -5,6 +5,8 @@ let draftSeq = 0;
 const nextDraftId = () => `draft_${Date.now().toString(36)}_${++draftSeq}`;
 
 /** Server limits for free text, so a long message never makes the save fail. */
+/** Placeholder title of a scanned note; the chat swaps in the translated title. */
+export const SCAN_NOTE_TITLE = 'Scanned Note / Document';
 export const DRAFT_LIMITS = { periodNotes: 500, healthNotes: 1000, appointmentNotes: 1000, noteContent: 2000, scanNote: 1500 };
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
@@ -387,7 +389,7 @@ export function parseTextToDrafts(
           category: 'doctor_visit',
           date: today,
           moodTag: '',
-          title: 'Scanned Note / Document',
+          title: SCAN_NOTE_TITLE,
           content: clip(text, DRAFT_LIMITS.scanNote),
         },
       },

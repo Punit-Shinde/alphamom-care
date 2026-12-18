@@ -107,11 +107,11 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     const errs: Record<string, string> = {};
     const filled = draftCycles.filter((c) => c.startDate.trim());
     if (filled.length === 0) {
-      errs['c_0_start'] = 'Please select a Period Start Date.';
+      errs['c_0_start'] = t(lang, 'errPeriodStartRequired');
     }
     draftCycles.forEach((c, i) => {
       if (c.startDate && c.endDate && c.endDate < c.startDate) {
-        errs[`c_${i}_end`] = 'End date cannot be earlier than start date.';
+        errs[`c_${i}_end`] = t(lang, 'errEndBeforeStart');
       }
     });
     if (Object.keys(errs).length > 0) {
@@ -164,7 +164,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
       setMsg(t(lang, 'cyclesSavedHomeHint'));
       await loadAll();
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Failed to save period records');
+      setErrorMsg(e instanceof Error ? e.message : t(lang, 'errSavePeriod'));
     } finally {
       setSavingSetup(false);
     }
@@ -181,7 +181,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
         irregularCycles: irregular,
       },
     });
-    setMsg('Cycle settings updated.');
+    setMsg(t(lang, 'msgCycleSettingsUpdated'));
     setShowSettings(false);
     await loadAll();
   };
@@ -214,10 +214,10 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     setModalError('');
     const errs: Record<string, string> = {};
     if (!periodStart) {
-      errs.periodStart = 'Period Start Date is required.';
+      errs.periodStart = t(lang, 'errPeriodStartRequired');
     }
     if (periodStart && periodEnd && periodEnd < periodStart) {
-      errs.periodEnd = 'Period End Date cannot be earlier than Start Date.';
+      errs.periodEnd = t(lang, 'errEndBeforeStart');
     }
     if (Object.keys(errs).length > 0) {
       setModalFieldErrors(errs);
@@ -237,7 +237,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
             notes: periodNotes,
           },
         });
-        setMsg('Period entry updated.');
+        setMsg(t(lang, 'msgPeriodUpdated'));
       } else {
         await apiRequest('/fertility/cycles', {
           method: 'POST',
@@ -251,12 +251,12 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
             notes: periodNotes,
           },
         });
-        setMsg('New period entry added.');
+        setMsg(t(lang, 'msgPeriodAdded'));
       }
       setPeriodModalOpen(false);
       await loadAll();
     } catch (e) {
-      setModalError(e instanceof Error ? e.message : 'Failed to save period entry');
+      setModalError(e instanceof Error ? e.message : t(lang, 'errSavePeriod'));
     }
   };
 
@@ -264,7 +264,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     if (!deleteTargetId) return;
     await apiRequest(`/fertility/cycles/${deleteTargetId}`, { method: 'DELETE' });
     setDeleteTargetId(null);
-    setMsg('Period entry deleted.');
+    setMsg(t(lang, 'msgPeriodDeleted'));
     await loadAll();
   };
 

@@ -205,7 +205,7 @@ export function MedicineFormModal({
           if (val.trim()) clearFieldError('medicineName');
         }}
         error={fieldErrors.medicineName}
-        placeholder="e.g., Folic Acid"
+        placeholder={t(lang, 'phMedicineName')}
       />
 
       {/* 2. Strength (mg / power) with "Don't know" end icon button */}
@@ -218,7 +218,7 @@ export function MedicineFormModal({
           if (val.trim()) clearFieldError('strength');
         }}
         error={fieldErrors.strength}
-        placeholder="e.g., 5 mg / 200 mg"
+        placeholder={t(lang, 'phStrength')}
         rightAccessoryPadding={108}
         rightAccessory={
           <TouchableOpacity

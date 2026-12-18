@@ -60,9 +60,9 @@ export function usePeriodModal({
   const savePeriodModal = async () => {
     setModalError('');
     const errs: Record<string, string> = {};
-    if (!periodStart) errs.periodStart = 'Period Start Date is required.';
+    if (!periodStart) errs.periodStart = t(lang, 'errPeriodStartRequired');
     if (periodStart && periodEnd && periodEnd < periodStart) {
-      errs.periodEnd = 'Period End Date cannot be earlier than Start Date.';
+      errs.periodEnd = t(lang, 'errEndBeforeStart');
     }
     if (Object.keys(errs).length > 0) {
       setModalFieldErrors(errs);
@@ -103,7 +103,7 @@ export function usePeriodModal({
       await loadCalendarData();
       await onDataChanged();
     } catch (e) {
-      setModalError(e instanceof Error ? e.message : 'Failed to save period entry');
+      setModalError(e instanceof Error ? e.message : t(lang, 'errSavePeriod'));
     }
   };
 

@@ -1,12 +1,10 @@
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { setAiState } from '../../../ai/store';
 import { CareBotButton } from '../../../components/ai/CareBotButton';
 import { ProfileAvatar } from '../../../components/AvatarMedia';
 import { AlphaMomLogo, ILLUSTRATIONS } from '../../../components/CommonUI';
 import { TourTarget } from '../../../components/Tour';
 import { t, type Language } from '../../../i18n/translations';
-import type { MainTab } from '../../../screens/DashboardScreen';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 
@@ -19,8 +17,8 @@ export function AppHeader({
   accountActive,
   refreshNotifications,
   setDrawerOpen,
-  setPharmacyOpen,
-  setActiveTab,
+  closeOverlays,
+  onAccountPress,
 }: {
   lang: Language;
   user: any;
@@ -29,8 +27,9 @@ export function AppHeader({
   accountActive: boolean;
   refreshNotifications: () => Promise<void>;
   setDrawerOpen: (open: boolean) => void;
-  setPharmacyOpen: (open: boolean) => void;
-  setActiveTab: (t: MainTab) => void;
+  closeOverlays: () => void;
+  /** Opens Settings, or takes it back to its main page when it is already open. */
+  onAccountPress: () => void;
 }) {
   return (
     <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
@@ -70,9 +69,8 @@ export function AppHeader({
         <TourTarget id="header.account">
           <TouchableOpacity
             onPress={() => {
-              setPharmacyOpen(false);
-              setAiState({ insightsOpen: false });
-              setActiveTab('settings');
+              closeOverlays();
+              onAccountPress();
             }}
             accessibilityRole="button"
             accessibilityLabel={t(lang, 'tab_settings')}

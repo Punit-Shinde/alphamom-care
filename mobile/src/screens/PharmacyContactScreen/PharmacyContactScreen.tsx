@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   BackHandler,
   Image,
   Linking,
@@ -24,6 +23,7 @@ import { t, type Language } from '../../i18n/translations';
 import { COLORS, PALETTE } from '../../theme';
 import { PharmacyMapPreview } from './components/PharmacyMapPreview';
 import { styles } from './styles';
+import { showAppAlert } from '../../components/CommonUI';
 
 /**
  * Contact page for the user's linked pharmacy: one-tap call, WhatsApp and email,
@@ -53,7 +53,7 @@ export function PharmacyContactScreen({
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert(PHARMACY_INFO.storeName, PHARMACY_INFO.phoneDisplay);
+      showAppAlert({ title: PHARMACY_INFO.storeName, message: PHARMACY_INFO.phoneDisplay });
     }
   };
 
@@ -62,7 +62,7 @@ export function PharmacyContactScreen({
     try {
       await Linking.openURL(`https://wa.me/${PHARMACY_INFO.whatsappNumber}?text=${text}`);
     } catch {
-      Alert.alert(PHARMACY_INFO.storeName, PHARMACY_INFO.phoneDisplay);
+      showAppAlert({ title: PHARMACY_INFO.storeName, message: PHARMACY_INFO.phoneDisplay });
     }
   };
 
@@ -71,7 +71,7 @@ export function PharmacyContactScreen({
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert(PHARMACY_INFO.storeName, PHARMACY_INFO.email);
+      showAppAlert({ title: PHARMACY_INFO.storeName, message: PHARMACY_INFO.email });
     }
   };
 
@@ -91,7 +91,7 @@ export function PharmacyContactScreen({
       try {
         await Linking.openURL(webMapsUrl);
       } catch {
-        Alert.alert(t(lang, 'openInMapsTitle'), PHARMACY_INFO.address);
+        showAppAlert({ title: t(lang, 'openInMapsTitle'), message: PHARMACY_INFO.address });
       }
     }
   };

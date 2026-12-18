@@ -1,7 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { isVoiceInputSupported, startVoiceDictation } from '../../ai/native/CareAssistNative';
+import React, { useCallback, useEffect, useState } from 'react';
+import { BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
   Card,
@@ -46,41 +44,6 @@ export function CareNotesScreen({
   const [content, setContent] = useState('');
   const [err, setErr] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [listening, setListening] = useState(false);
-  const stopVoiceRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => stopVoiceRef.current?.(), []);
-
-  const toggleVoiceNote = () => {
-    if (listening) {
-      stopVoiceRef.current?.();
-      stopVoiceRef.current = null;
-      setListening(false);
-      return;
-    }
-    if (!isVoiceInputSupported()) {
-      Alert.alert(t(lang, 'voiceInputBtn'), t(lang, 'voiceUnsupported'));
-      return;
-    }
-    setListening(true);
-    // Each partial result repeats the whole phrase so far: replace it after the text typed before, never append
-    const before = content.trim();
-    stopVoiceRef.current = startVoiceDictation(lang, {
-      onTranscript: (txt, isFinal) => {
-        setContent(before ? `${before} ${txt}` : txt);
-        if (isFinal) setListening(false);
-      },
-      onEnd: () => {
-        setListening(false);
-        stopVoiceRef.current = null;
-      },
-      onError: (msg) => {
-        setListening(false);
-        stopVoiceRef.current = null;
-        Alert.alert(t(lang, 'voiceInputBtn'), msg);
-      },
-    });
-  };
-
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       onBack();
@@ -134,7 +97,7 @@ export function CareNotesScreen({
 
   const saveNote = async () => {
     if (!content.trim()) {
-      setErr('Please enter note details.');
+      setErr(t(lang, 'errNoteDetails'));
       return;
     }
     setErr('');
@@ -154,7 +117,7 @@ export function CareNotesScreen({
       setModalOpen(false);
       await loadNotes();
     } catch (e: any) {
-      setErr(e?.message || 'Failed to save note');
+      setErr(e?.message || t(lang, 'errSaveNote'));
     }
   };
 
@@ -303,18 +266,8 @@ export function CareNotesScreen({
             </View>
           </>
         ) : null}
-        <LabeledInput label={t(lang, 'noteTitleLabel')} value={title} onChangeText={setTitle} />
+        <LabeledInput label={t(lang, 'noteTitleLabel')} value={title} onChangeText={setTitle} voice />
         <LabeledInput label={`${t(lang, 'noteContentLabel')} *`} value={content} onChangeText={setContent} multiline />
-        <TouchableOpacity
-          onPress={toggleVoiceNote}
-          accessibilityRole="button"
-          style={[styles.chip, listening && styles.chipActive, { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }]}
-        >
-          <Ionicons name={listening ? 'mic' : 'mic-outline'} size={15} color={listening ? '#FFFFFF' : COLORS.deepTeal} />
-          <Text style={[styles.chipTxt, listening && styles.chipTxtActive]}>
-            {listening ? t(lang, 'voiceListening') : t(lang, 'voiceInputBtn')}
-          </Text>
-        </TouchableOpacity>
       </FormModal>
 
       <ConfirmDialog

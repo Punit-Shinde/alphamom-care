@@ -29,7 +29,7 @@ import { DoseActionModals } from '../../components/DoseActionModals';
 import { clearPendingSkipPrompt, subscribePendingSkipPrompt } from '../../services/medicineAlarmActions';
 import { applyDoseActionToLocalNotification, triggerWebOrFallbackToast } from '../../services/localNotifications';
 import { t, type Language } from '../../i18n/translations';
-import { clearTabSessionState } from '../../preferences/tabSessionState';
+import { clearTabSessionState, resetTabPages } from '../../preferences/tabSessionState';
 import { CareNotesScreen } from '../../screens/CareNotesScreen';
 import { ChildCareScreen } from '../../screens/ChildCareScreen';
 import { DashboardScreen, type MainTab } from '../../screens/DashboardScreen';
@@ -135,8 +135,6 @@ export function MainAppShell({
       })();
     });
   }, []);
-  const [homeResetKey, setHomeResetKey] = useState(0);
-  const [medResetKey, setMedResetKey] = useState(0);
   const [medShortcutSeq, setMedShortcutSeq] = useState(0);
   const closeOverlays = () => {
     setPharmacyOpen(false);
@@ -161,11 +159,14 @@ export function MainAppShell({
   useFirstVisitTour(pharmacyOpen || insightsOpen ? null : activeTab);
   /** Replays a tour from Get help: open its page first so the tour points at the right things. */
   const playTour = (id: TourId) => {
-    setPharmacyOpen(false);
-    setAiState({ insightsOpen: false, chatOpen: false, playgroundOpen: false });
+    closeOverlays();
+    setAiState({ chatOpen: false, playgroundOpen: false });
     if (drawerOpen) closeDrawer();
     const tab = TOURS[id].tab;
-    if (tab) setActiveTab(tab);
+    if (tab) {
+      resetTabPages(tab);
+      setActiveTab(tab);
+    }
     setTimeout(() => startTour(id), 500);
   };
   // The tour store opens pages through this when tours play one after another
@@ -184,11 +185,13 @@ export function MainAppShell({
   const goToNotificationTarget = (target: NotificationTarget) => {
     setOpenNotif(null);
     if (drawerOpen) closeDrawer();
-    setPharmacyOpen(false);
-    setAiState({ insightsOpen: false });
+    closeOverlays();
     if (target.tab === 'medicines') {
       setMedSubTab(target.sub);
       setMedShortcutSeq((s) => s + 1);
+    } else {
+      // Land on the tab's main page, not on a sub page left open earlier
+      resetTabPages(target.tab);
     }
     setActiveTab(target.tab);
   };
@@ -215,7 +218,8 @@ export function MainAppShell({
     await refreshNotifications();
   };
 
-  const accountActive = !pharmacyOpen && activeTab === 'settings';
+  const overlayOpen = pharmacyOpen || doctorsOpen || notesOpen || healthOpen || insightsOpen;
+  const accountActive = !overlayOpen && activeTab === 'settings';
 
   // The nav floats over the page, so it steps aside while typing in a form
   const hideDock = useKeyboardHeight() > 0;
@@ -231,8 +235,11 @@ export function MainAppShell({
         accountActive={accountActive}
         refreshNotifications={refreshNotifications}
         setDrawerOpen={setDrawerOpen}
-        setPharmacyOpen={setPharmacyOpen}
-        setActiveTab={setActiveTab}
+        closeOverlays={closeOverlays}
+        onAccountPress={() => {
+          resetTabPages('settings');
+          setActiveTab('settings');
+        }}
       />
 
       {liveAlert ? (
@@ -287,9 +294,10 @@ export function MainAppShell({
           <DashboardScreen
             lang={lang}
             user={user}
-            homeResetKey={homeResetKey}
             onNavigateTab={(tab) => {
               closeOverlays();
+              // Home's links open a tab's main page; Meds & Care pages come from their own shortcut
+              if (tab !== 'medicines') resetTabPages(tab);
               setActiveTab(tab);
             }}
             onOpenMedicineSubTab={(sub) => {
@@ -322,13 +330,16 @@ export function MainAppShell({
         ) : activeTab === 'fertility' ? (
           <FertilityScreen lang={lang} onManageMedicines={openAllMedicines} />
         ) : activeTab === 'pregnancy' ? (
-          <PregnancyIvfScreen lang={lang} activeJourney={user?.activeJourney} onManageMedicines={openAllMedicines} />
+          <PregnancyIvfScreen
+            lang={lang}
+            activeJourney={user?.activeJourney}
+            onManageMedicines={openAllMedicines}
+          />
         ) : activeTab === 'medicines' ? (
           <MedicineScreen
             lang={lang}
             initialSubTab={medSubTab}
             medShortcutSeq={medShortcutSeq}
-            medResetKey={medResetKey}
             activeJourney={user?.activeJourney}
             onOpenPharmacy={() => {
               closeOverlays();
@@ -390,13 +401,10 @@ export function MainAppShell({
       <BottomNav
         lang={lang}
         activeTab={activeTab}
-        pharmacyOpen={pharmacyOpen}
+        overlayOpen={overlayOpen}
         hideDock={hideDock}
         bottomInset={bottomInset}
-        setPharmacyOpen={setPharmacyOpen}
-        setHomeResetKey={setHomeResetKey}
-        setMedSubTab={setMedSubTab}
-        setMedResetKey={setMedResetKey}
+        closeOverlays={closeOverlays}
         setActiveTab={setActiveTab}
       />
 

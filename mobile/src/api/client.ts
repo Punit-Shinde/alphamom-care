@@ -3,6 +3,36 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { handleOfflineRequest } from '../offline/offlineApi';
 import { ApiError } from './errors';
+import { t, type Language } from '../i18n/translations';
+
+type TranslationKey = Parameters<typeof t>[1];
+
+/** The app's language, so errors made on the phone (offline mode) can be shown translated. */
+let apiLang: Language = 'en';
+export function setApiLanguage(lang: Language): void {
+  apiLang = lang;
+}
+
+/** Known on-phone error messages (offlineApi.ts) and the translated text to show instead. */
+const OFFLINE_ERROR_KEYS: [RegExp, TranslationKey][] = [
+  [/not found\.?$/i, 'errNotFound'],
+  [/^Explicit DPDP data consent/i, 'errConsentRequired'],
+  [/already registered on this device/i, 'errAlreadyRegistered'],
+  [/^Invalid mobile number format/i, 'errMobileInvalid'],
+  [/^Provide LMP date/i, 'errLmpRequired'],
+  [/custom medicine form/i, 'errCustomFormRequired'],
+  [/^Explicit patient permission/i, 'errPermissionRequired'],
+  [/^Government schedule vaccines/i, 'errGovVaccineLocked'],
+  [/^Authentication required/i, 'errSessionExpired'],
+];
+
+function translateOfflineError(err: unknown): unknown {
+  const msg = err instanceof Error ? err.message : '';
+  const hit = OFFLINE_ERROR_KEYS.find(([re]) => re.test(msg));
+  if (!hit) return err;
+  const text = t(apiLang, hit[1]);
+  return err instanceof ApiError ? new ApiError(text, err.status) : new Error(text);
+}
 
 export { isAuthError } from './errors';
 
@@ -188,11 +218,15 @@ async function apiRequestOnce<T>(
   const token = options.skipAuth ? null : await getAuthToken();
 
   if (mode === 'offline') {
-    return handleOfflineRequest<T>(path, {
-      method: options.method,
-      body: options.body,
-      token,
-    });
+    try {
+      return await handleOfflineRequest<T>(path, {
+        method: options.method,
+        body: options.body,
+        token,
+      });
+    } catch (err) {
+      throw translateOfflineError(err);
+    }
   }
 
   const baseUrl = await getApiBaseUrl();

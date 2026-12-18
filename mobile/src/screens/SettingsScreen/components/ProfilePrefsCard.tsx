@@ -101,7 +101,7 @@ export function ProfilePrefsCard({
         onChange={async (val) => {
           const fmt = val as DateFormatPref;
           await setDateFormat(fmt);
-          setStatusMsg(`Date format updated to ${fmt}`);
+          setStatusMsg(t(lang, 'msgDateFormatUpdated').replace('{v}', fmt));
         }}
       />
       <SelectDropdown
@@ -114,7 +114,7 @@ export function ProfilePrefsCard({
         onChange={async (val) => {
           const fmt = val as TimeFormatPref;
           await setTimeFormat(fmt);
-          setStatusMsg(`Time format updated to ${fmt === '12h' ? t(lang, 'timeFormat12h') : t(lang, 'timeFormat24h')}`);
+          setStatusMsg(t(lang, 'msgTimeFormatUpdated').replace('{v}', fmt === '12h' ? t(lang, 'timeFormat12h') : t(lang, 'timeFormat24h')));
         }}
         style={{ marginBottom: 0 }}
       />

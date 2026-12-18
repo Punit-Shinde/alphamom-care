@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
 import type { PregLogTab } from '../utils';
+import { t, useLanguage } from '../../../i18n/translations';
 
 /** Pregnancy activation and milestone / health / scan log state, modals and actions. */
 export function usePregnancyLogs({
@@ -13,6 +14,7 @@ export function usePregnancyLogs({
   loadAll: () => Promise<void>;
   setMsg: (msg: string) => void;
 }) {
+  const lang = useLanguage();
   const [pregLogTab, setPregLogTab] = useState<PregLogTab>('milestones');
 
   // Modals
@@ -51,7 +53,7 @@ export function usePregnancyLogs({
       method: 'POST',
       body,
     });
-    setMsg('Pregnancy Mode activated!');
+    setMsg(t(lang, 'msgPregModeActivated'));
     setActivateModalOpen(false);
     await loadAll();
   };

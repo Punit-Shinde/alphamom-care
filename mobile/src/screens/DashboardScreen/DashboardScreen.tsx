@@ -1,7 +1,6 @@
 import { onTabSessionClear } from '../../preferences/tabSessionState';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   BackHandler,
   RefreshControl,
   ScrollView,
@@ -9,7 +8,7 @@ import {
 } from 'react-native';
 import { useDoseChangeRefresh } from '../../services/doseRefresh';
 import { apiRequest } from '../../api/client';
-import { AlphaMomLoader, InfoNotice, useRememberedScroll } from '../../components/CommonUI';
+import { AlphaMomLoader, InfoNotice, useRememberedScroll, showAppAlert } from '../../components/CommonUI';
 import {
   CalendarDaySubPage,
   HomeCalendarCard,
@@ -45,7 +44,6 @@ export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'childr
 export function DashboardScreen({
   lang,
   user,
-  homeResetKey,
   onNavigateTab,
   onOpenMedicineSubTab,
   onOpenPharmacy,
@@ -56,7 +54,6 @@ export function DashboardScreen({
 }: {
   lang: Language;
   user: any;
-  homeResetKey?: number;
   onNavigateTab: (tab: MainTab) => void;
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
   onOpenPharmacy: () => void;
@@ -85,10 +82,6 @@ export function DashboardScreen({
   userJourneyRef.current = user?.activeJourney;
   const onJourneySyncedRef = useRef(onJourneySynced);
   onJourneySyncedRef.current = onJourneySynced;
-
-  useEffect(() => {
-    if (homeResetKey) setSubPage('home');
-  }, [homeResetKey]);
 
   useEffect(() => {
     if (subPage === 'home') return;
@@ -168,7 +161,7 @@ export function DashboardScreen({
       await loadDashboard();
       setCalendarRefresh((n) => n + 1);
     } catch (err: any) {
-      Alert.alert(t(lang, 'actionFailed'), err?.message || '');
+      showAppAlert({ title: t(lang, 'actionFailed'), message: err?.message || '' });
     }
   };
 

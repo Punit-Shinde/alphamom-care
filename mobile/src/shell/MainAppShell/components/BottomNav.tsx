@@ -1,37 +1,32 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { setAiState } from '../../../ai/store';
 import { forgetScroll } from '../../../components/CommonUI';
 import { TourTarget } from '../../../components/Tour';
+import { resetTabPages } from '../../../preferences/tabSessionState';
 import { t, type Language } from '../../../i18n/translations';
 import type { MainTab } from '../../../screens/DashboardScreen';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
-import { navItems, type MedSubTab } from '../utils';
+import { navItems } from '../utils';
 
 /** The floating bottom tab bar. */
 export function BottomNav({
   lang,
   activeTab,
-  pharmacyOpen,
+  overlayOpen,
   hideDock,
   bottomInset,
-  setPharmacyOpen,
-  setHomeResetKey,
-  setMedSubTab,
-  setMedResetKey,
+  closeOverlays,
   setActiveTab,
 }: {
   lang: Language;
   activeTab: MainTab;
-  pharmacyOpen: boolean;
+  /** A full-screen page opened from a tab (Doctors, Pharmacy, Care Notes, Health, Insights). */
+  overlayOpen: boolean;
   hideDock: boolean;
   bottomInset: number;
-  setPharmacyOpen: (open: boolean) => void;
-  setHomeResetKey: React.Dispatch<React.SetStateAction<number>>;
-  setMedSubTab: (s: MedSubTab) => void;
-  setMedResetKey: React.Dispatch<React.SetStateAction<number>>;
+  closeOverlays: () => void;
   setActiveTab: (t: MainTab) => void;
 }) {
   return (
@@ -39,21 +34,17 @@ export function BottomNav({
       <TourTarget id="nav" style={[styles.bottomNav, { marginBottom: bottomInset }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bottomNavContent}>
           {navItems.map((item) => {
-            const active = !pharmacyOpen && activeTab === item.key;
+            const active = !overlayOpen && activeTab === item.key;
             return (
               <TourTarget key={item.key} id={`nav.${item.key}` as const} style={styles.navTarget}>
                 <TouchableOpacity
                   onPress={() => {
-                    setPharmacyOpen(false);
-                    setAiState({ insightsOpen: false });
-                    // Tapping the tab you are on goes back to its top, not to where it was left
-                    if (item.key === activeTab) forgetScroll(`tab:${item.key}`);
-                    if (item.key === 'home' && activeTab === 'home') {
-                      setHomeResetKey((k) => k + 1);
-                    }
-                    if (item.key === 'medicines' && activeTab === 'medicines') {
-                      setMedSubTab('today');
-                      setMedResetKey((k) => k + 1);
+                    // Any page opened over the tabs (Doctors, Care Notes, Health...) closes first
+                    closeOverlays();
+                    // Tapping the tab you are on goes back to its main page and its top
+                    if (item.key === activeTab) {
+                      forgetScroll(`tab:${item.key}`);
+                      resetTabPages(item.key);
                     }
                     setActiveTab(item.key);
                   }}

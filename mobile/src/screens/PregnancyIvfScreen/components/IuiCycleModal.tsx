@@ -60,11 +60,11 @@ export function IuiCycleModal({ lang, iui }: { lang: Language; iui: IuiForm }) {
         subtitle={t(lang, 'advIuiSub')}
         badgeText={`${[iuiFollicle, iuiOvulation, triggerDate, iuiTestResult].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
       >
-        <LabeledInput label={t(lang, 'follicleMonitoring')} value={iuiFollicle} onChangeText={setIuiFollicle} />
-        <LabeledInput label={t(lang, 'ovulationMonitoring')} value={iuiOvulation} onChangeText={setIuiOvulation} />
+        <LabeledInput label={t(lang, 'follicleMonitoring')} value={iuiFollicle} onChangeText={setIuiFollicle} voice />
+        <LabeledInput label={t(lang, 'ovulationMonitoring')} value={iuiOvulation} onChangeText={setIuiOvulation} voice />
         <DatePickerField label={t(lang, 'triggerInjectionDate')} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} onChange={setTriggerDate} optional />
         <TimePickerField label={t(lang, 'triggerInjectionTime')} value={triggerTime} onChange={setTriggerTime} />
-        <LabeledInput label={t(lang, 'pregTestResult')} value={iuiTestResult} onChangeText={setIuiTestResult} />
+        <LabeledInput label={t(lang, 'pregTestResult')} value={iuiTestResult} onChangeText={setIuiTestResult} voice />
       </CollapsibleSection>
     </FormModal>
   );

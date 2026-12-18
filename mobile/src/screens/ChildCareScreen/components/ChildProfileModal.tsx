@@ -123,7 +123,7 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
             setChildErrors((p) => ({ ...p, cWeight: '' }));
           }}
           keyboardType="decimal-pad"
-          placeholder="e.g., 3.2"
+          placeholder={t(lang, 'phWeightKg')}
         />
         <LabeledInput
           label={t(lang, 'birthHeight')}
@@ -134,11 +134,11 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
             setChildErrors((p) => ({ ...p, cHeight: '' }));
           }}
           keyboardType="decimal-pad"
-          placeholder="e.g., 50"
+          placeholder={t(lang, 'phHeightCm')}
         />
         <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
         <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
-        <LabeledInput label={t(lang, 'hospitalDetailsLabel')} value={cHosp} onChangeText={setCHosp} />
+        <LabeledInput label={t(lang, 'hospitalDetailsLabel')} value={cHosp} onChangeText={setCHosp} voice />
         <LabeledInput label={t(lang, 'medicalHistoryOpt')} value={cHist} onChangeText={setCHist} multiline />
         <TouchableOpacity onPress={() => setCJeEndemic(!cJeEndemic)} style={styles.checkRow}>
           <View style={[styles.checkbox, cJeEndemic && styles.checkboxChecked]}>

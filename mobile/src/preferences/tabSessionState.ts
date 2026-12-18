@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 const sessionStore = new Map<string, any>();
 
@@ -6,8 +6,30 @@ export function getTabSessionValue<T>(key: string): T | undefined {
   return sessionStore.has(key) ? (sessionStore.get(key) as T) : undefined;
 }
 
+/** Mounted useSessionState hooks, so a value set from outside (e.g. the nav) shows at once. */
+const listeners = new Map<string, Set<(value: any) => void>>();
+
 export function setTabSessionValue<T>(key: string, value: T): void {
   sessionStore.set(key, value);
+  listeners.get(key)?.forEach((fn) => fn(value));
+}
+
+/** Session keys of each tab's own pages, and the value that means "main page". */
+const TAB_PAGE_KEYS: Record<string, [string, unknown][]> = {
+  home: [['home_sub_page', 'home']],
+  fertility: [['fertility:subPage', 'root']],
+  pregnancy: [['preg:subPage', 'root']],
+  children: [['child:subPage', 'root']],
+  medicines: [['med:subPage', 'root']],
+  settings: [
+    ['settings:helpOpen', false],
+    ['settings:aboutOpen', false],
+  ],
+};
+
+/** Sends a tab back to its main page, whether it is on screen or not. */
+export function resetTabPages(tab: string): void {
+  (TAB_PAGE_KEYS[tab] || []).forEach(([key, value]) => setTabSessionValue(key, value));
 }
 
 /** Page data caches and remembered scroll positions that must not outlive the signed-in user. */
@@ -52,6 +74,20 @@ export function useSessionState<T>(
     },
     [key]
   );
+
+  // Follow changes made from outside this screen (see setTabSessionValue)
+  useEffect(() => {
+    let set = listeners.get(key);
+    if (!set) {
+      set = new Set();
+      listeners.set(key, set);
+    }
+    const fn = (value: T) => setVal(value);
+    set.add(fn);
+    return () => {
+      set.delete(fn);
+    };
+  }, [key]);
 
   return [val, setPersisted];
 }

@@ -6,6 +6,7 @@ import {
 } from '../../../services/localNotifications';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { TABLET_QUANTITIES, journeyToMedContext } from '../utils';
+import { t, useLanguage } from '../../../i18n/translations';
 
 export function useMedicineForm({
   activeJourney,
@@ -14,6 +15,7 @@ export function useMedicineForm({
   activeJourney?: string;
   loadAll: () => Promise<void>;
 }) {
+  const lang = useLanguage();
   // Add / Edit Manual Medicine Form Modal
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -152,31 +154,31 @@ export function useMedicineForm({
     setFormError('');
     const errs: Record<string, string> = {};
     if (!medicineName.trim()) {
-      errs.medicineName = 'Medicine Name is required.';
+      errs.medicineName = t(lang, 'errMedicineNameRequired');
     }
     if (!strengthUnknown && !strength.trim()) {
-      errs.strength = 'Enter strength (e.g., 500 mg) or tap "Don\'t know".';
+      errs.strength = t(lang, 'errStrengthRequired');
     }
     if (form === 'Other' && !customForm.trim()) {
-      errs.customForm = 'Please specify the custom medicine form.';
+      errs.customForm = t(lang, 'errCustomFormRequired');
     }
     if (!startDate) {
-      errs.startDate = 'Please select a Start Date.';
+      errs.startDate = t(lang, 'errStartDateRequired');
     }
     if (!endDate) {
-      errs.endDate = 'Please select an End Date.';
+      errs.endDate = t(lang, 'errEndDateRequired');
     } else if (startDate && endDate < startDate) {
-      errs.endDate = 'End Date cannot be earlier than Start Date.';
+      errs.endDate = t(lang, 'errEndBeforeStart');
     }
     if (!foodInstruction) {
-      errs.foodInstruction = 'Please tap one option: Before Food, After Food, or No Food Instruction.';
+      errs.foodInstruction = t(lang, 'errFoodInstruction');
     }
     const minTimes = frequencyType === 'twice_daily' ? 2 : frequencyType === 'three_times_daily' ? 3 : 1;
     if (reminderTimes.length < minTimes) {
       errs.reminderTimes =
         minTimes > 1
-          ? `Please add at least ${minTimes} reminder times manually.`
-          : 'Please add at least 1 reminder time manually.';
+          ? t(lang, 'errReminderTimesMin').replace('{n}', String(minTimes))
+          : t(lang, 'errReminderTimeOne');
     }
 
     if (Object.keys(errs).length > 0) {
@@ -258,7 +260,7 @@ export function useMedicineForm({
       resetForm();
       await loadAll();
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'Failed to save medicine');
+      setFormError(e instanceof Error ? e.message : t(lang, 'errSaveMedicine'));
     }
   };
 

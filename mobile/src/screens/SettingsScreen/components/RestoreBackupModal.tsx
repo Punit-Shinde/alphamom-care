@@ -62,6 +62,7 @@ export function RestoreBackupModal({
       />
       <LabeledInput
         label={t(lang, 'orPasteJsonLabel')}
+        voice={false}
         value={restoreJson}
         onChangeText={(txt) => {
           setRestoreJson(txt);

@@ -89,7 +89,7 @@ export function CalendarPickerModal({
       <View style={styles.overlay}>
         <View style={styles.modalCard}>
           <View style={styles.modalHeader}>
-            <DialogHeader title={title || 'Select Date'} subtitle={t(lang, 'selectOptionSub')} />
+            <DialogHeader title={title || t(lang, 'pickDateTitle')} subtitle={t(lang, 'selectOptionSub')} />
           </View>
 
           <View style={styles.calTopBar}>

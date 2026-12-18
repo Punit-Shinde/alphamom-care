@@ -70,7 +70,7 @@ export function GlobalHealthScreen({
 
   const saveRecord = async () => {
     if (!weightKg.trim() && !bloodPressure.trim() && !bloodSugar.trim() && !notes.trim()) {
-      setErr('Enter at least one measurement or note.');
+      setErr(t(lang, 'errHealthAtLeastOne'));
       return;
     }
     setErr('');
@@ -92,7 +92,7 @@ export function GlobalHealthScreen({
       setModalOpen(false);
       await loadRecords();
     } catch (e: any) {
-      setErr(e?.message || 'Failed to save health record');
+      setErr(e?.message || t(lang, 'errSaveHealth'));
     }
   };
 

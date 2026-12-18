@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 import { HelperText, TextInput as PaperTextInput } from 'react-native-paper';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
+import { t, useLanguage } from '../../i18n/translations';
+import { useVoiceDictation } from './useVoiceDictation';
 
 export function LabeledInput({
   label,
@@ -10,6 +12,7 @@ export function LabeledInput({
   contentStyle,
   rightAccessory,
   rightAccessoryPadding = 112,
+  voice,
   ...props
 }: TextInputProps & {
   label: string;
@@ -17,7 +20,17 @@ export function LabeledInput({
   contentStyle?: StyleProp<TextStyle>;
   rightAccessory?: ReactNode;
   rightAccessoryPadding?: number;
+  /** Mic end icon for speech-to-text. On by default for multi-line (notes) fields; pass false to hide it. */
+  voice?: boolean;
 }) {
+  const lang = useLanguage();
+  const dictation = useVoiceDictation();
+  const onChangeText = props.onChangeText;
+  const showMic =
+    (voice ?? Boolean(props.multiline)) &&
+    !rightAccessory &&
+    typeof onChangeText === 'function' &&
+    props.editable !== false;
   return (
     <View style={{ marginBottom: 12 }}>
       <View style={{ position: 'relative' }}>
@@ -38,6 +51,21 @@ export function LabeledInput({
             contentStyle,
           ]}
           style={[styles.paperInput, error ? styles.paperInputError : null, style]}
+          right={
+            showMic ? (
+              <PaperTextInput.Icon
+                icon={dictation.listening ? 'microphone' : 'microphone-outline'}
+                color={dictation.listening ? PALETTE.error.main : COLORS.deepTeal}
+                forceTextInputFocus={false}
+                accessibilityLabel={dictation.listening ? t(lang, 'voiceListening') : t(lang, 'voiceInputBtn')}
+                onPress={() =>
+                  dictation.toggle(String(props.value ?? ''), (text) => onChangeText?.(text), {
+                    maxLength: props.maxLength,
+                  })
+                }
+              />
+            ) : undefined
+          }
           {...(props as any)}
         />
         {rightAccessory ? <View style={styles.rightAccessoryWrap}>{rightAccessory}</View> : null}

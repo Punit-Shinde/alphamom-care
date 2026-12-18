@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   BackHandler,
   Image,
   Linking,
@@ -27,6 +26,7 @@ import {
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
+import { showAppAlert } from '../../components/CommonUI';
 
 export function DoctorContactsScreen({
   lang,
@@ -110,7 +110,7 @@ export function DoctorContactsScreen({
 
   const saveDoctor = async () => {
     if (!doctorName.trim()) {
-      setErr('Doctor Name is required.');
+      setErr(t(lang, 'errDoctorNameRequired'));
       return;
     }
     setErr('');
@@ -133,7 +133,7 @@ export function DoctorContactsScreen({
       setModalOpen(false);
       await loadDoctors();
     } catch (e: any) {
-      setErr(e?.message || 'Failed to save doctor contact');
+      setErr(e?.message || t(lang, 'errSaveDoctor'));
     }
   };
 
@@ -141,7 +141,7 @@ export function DoctorContactsScreen({
     try {
       await Linking.openURL(`tel:${num}`);
     } catch {
-      Alert.alert(name, num);
+      showAppAlert({ title: name, message: num });
     }
   };
 
@@ -151,7 +151,7 @@ export function DoctorContactsScreen({
     try {
       await Linking.openURL(`https://wa.me/${waNum}`);
     } catch {
-      Alert.alert(name, num);
+      showAppAlert({ title: name, message: num });
     }
   };
 
@@ -161,7 +161,7 @@ export function DoctorContactsScreen({
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert(name, addr);
+      showAppAlert({ title: name, message: addr });
     }
   };
 
@@ -255,7 +255,7 @@ export function DoctorContactsScreen({
         }
       >
         {err ? <InfoNotice text={err} tone="error" /> : null}
-        <LabeledInput label={`${t(lang, 'doctorName')} *`} value={doctorName} onChangeText={setDoctorName} placeholder="e.g., Deshmukh" />
+        <LabeledInput label={`${t(lang, 'doctorName')} *`} value={doctorName} onChangeText={setDoctorName} placeholder={t(lang, 'phDoctorSurname')} />
         <LabeledInput label={t(lang, 'doctorSpecialtyLabel')} value={specialty} onChangeText={setSpecialty} />
         <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} />
         <LabeledInput label={t(lang, 'phoneNumberLabel')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
