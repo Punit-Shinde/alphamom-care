@@ -576,7 +576,7 @@ export const mr: Translations = {
   timelineTab: 'टाइमलाइन',
   prefsAndProfile: 'अकाउंट आणि प्रेफरन्सेस',
   advancedSetup: 'ॲडव्हान्स्ड व डेमो टूल्स',
-  advancedSetupSub: 'स्टोरेज मोड, सर्व्हर URL आणि डेमो डेटा',
+  advancedSetupSub: 'ॲप वापरून पाहण्यासाठी डेमो डेटा लोड करा',
   botPlayBtn: 'अल्फीसोबत खेळा',
   botPlayTitle: 'अल्फी',
   botPlaySub: 'अल्फीसोबत खेळा, किंवा खाली एखादा मूड निवडा',

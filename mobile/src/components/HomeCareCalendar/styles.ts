@@ -169,6 +169,10 @@ export const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 8,
   },
+  legendAllRow: {
+    alignItems: 'center',
+    marginBottom: 4,
+  },
   legendColLeft: {
     flex: 1,
     gap: 3,

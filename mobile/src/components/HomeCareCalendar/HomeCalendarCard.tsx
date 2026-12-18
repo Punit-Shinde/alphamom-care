@@ -218,28 +218,31 @@ export function HomeCalendarCard({
 
       {/* Always-visible Interactive Calendar Legend (tap to filter calendar) */}
       <View style={styles.legendWrapper}>
+        {/* "All" on its own row, centred; the eight filters below, four a side */}
+        <View style={styles.legendAllRow}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={clearFilters}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !hasActiveFilter }}
+            style={[
+              styles.legendItem,
+              !hasActiveFilter ? styles.legendItemSelected : styles.legendItemDimmed,
+            ]}
+          >
+            <Ionicons
+              name={!hasActiveFilter ? 'checkmark-circle' : 'apps-outline'}
+              size={13}
+              color={!hasActiveFilter ? COLORS.deepTeal : PALETTE.grey[600]}
+              style={{ flexShrink: 0 }}
+            />
+            <Text style={[styles.legendTxt, !hasActiveFilter && styles.legendTxtSelected]}>
+              {t(lang, 'filterAll')}
+            </Text>
+          </TouchableOpacity>
+        </View>
         <View style={styles.legendContainer}>
           <View style={styles.legendColLeft}>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={clearFilters}
-              accessibilityRole="button"
-              accessibilityState={{ selected: !hasActiveFilter }}
-              style={[
-                styles.legendItem,
-                !hasActiveFilter ? styles.legendItemSelected : styles.legendItemDimmed,
-              ]}
-            >
-              <Ionicons
-                name={!hasActiveFilter ? 'checkmark-circle' : 'apps-outline'}
-                size={13}
-                color={!hasActiveFilter ? COLORS.deepTeal : PALETTE.grey[600]}
-                style={{ flexShrink: 0 }}
-              />
-              <Text style={[styles.legendTxt, !hasActiveFilter && styles.legendTxtSelected]}>
-                {t(lang, 'filterAll')}
-              </Text>
-            </TouchableOpacity>
             {renderLegendOption(
               'period',
               t(lang, 'legendPeriodEst'),
@@ -273,14 +276,14 @@ export function HomeCalendarCard({
               t(lang, 'legendOvulationEst'),
               <View style={[styles.legendSwatch, { backgroundColor: CALENDAR_COLORS.ovulationBg }]} />
             )}
-          </View>
-
-          <View style={styles.legendColRight}>
             {renderLegendOption(
               'appointment',
               t(lang, 'legendAppointment'),
               <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} />
             )}
+          </View>
+
+          <View style={styles.legendColRight}>
             {renderLegendOption(
               'vaccination',
               t(lang, 'legendVaccination'),

@@ -587,7 +587,7 @@ export const en = {
   timelineTab: 'Timeline',
   prefsAndProfile: 'Account & Preferences',
   advancedSetup: 'Advanced & Demo Tools',
-  advancedSetupSub: 'Storage mode, server URL & sample data',
+  advancedSetupSub: 'Load sample data to try the app',
   botPlayBtn: 'Play with Alphi',
   botPlayTitle: 'Alphi',
   botPlaySub: 'Play with Alphi, or pick a pose below',

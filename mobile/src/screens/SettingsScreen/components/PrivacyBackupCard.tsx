@@ -14,7 +14,7 @@ import { t, type Language } from '../../../i18n/translations';
 import { ai } from '../../../ai/i18n';
 import { formatBytes } from '../../../ai/model/catalog';
 import { modelManager, useModelState } from '../../../ai/model/modelRuntime';
-import { openCareChat, setAiState } from '../../../ai/store';
+import { openCareChat } from '../../../ai/store';
 import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 export function PrivacyBackupCard({
@@ -155,7 +155,6 @@ export function PrivacyBackupCard({
           style={{ marginBottom: 10 }}
         />
         {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
-        <PrimaryButton label={t(lang, 'botPlayBtn')} tone="outline" onPress={() => setAiState({ playgroundOpen: true })} style={{ marginBottom: 10 }} />
       </CollapsibleSection>
         </>
       ) : null}
