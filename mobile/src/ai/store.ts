@@ -25,10 +25,29 @@ export type ModelStatus =
 
 export type ChatActivity = 'none' | 'thinking' | 'streaming';
 
+/** App pages Alphi can send the user to, for things it cannot do from chat. */
+export type AlphiPage =
+  | 'home'
+  | 'fertility'
+  | 'pregnancy'
+  | 'children'
+  | 'settings'
+  | 'medicines'
+  | 'medList'
+  | 'appointments'
+  | 'family'
+  | 'doctors'
+  | 'careNotes'
+  | 'health'
+  | 'pharmacy'
+  | 'insights';
+
 export interface AiState {
   chatOpen: boolean;
   /** Prompt to send as soon as the chat opens (from Insights "Ask about these charts"). */
   seedPrompt: string | null;
+  /** Set by an "Open page" button in the chat; the app shell opens the page and clears it. */
+  navRequest: AlphiPage | null;
   insightsOpen: boolean;
   /** Alphi's play page: opened by holding Alphi in the header, or from Settings. */
   playgroundOpen: boolean;
@@ -60,6 +79,7 @@ export function istMinutesNow(): number {
 let state: AiState = {
   chatOpen: false,
   seedPrompt: null,
+  navRequest: null,
   insightsOpen: false,
   playgroundOpen: false,
   modelStatus: 'unsupported',
@@ -92,6 +112,11 @@ export function useAiState<T>(select: (s: AiState) => T): T {
 
 export function openCareChat(seedPrompt?: string) {
   setAiState({ chatOpen: true, seedPrompt: seedPrompt ?? null });
+}
+
+/** Closes the chat and opens an app page (the shell does the navigation). */
+export function openAppPage(page: AlphiPage) {
+  setAiState({ chatOpen: false, seedPrompt: null, navRequest: page });
 }
 
 export function closeCareChat() {

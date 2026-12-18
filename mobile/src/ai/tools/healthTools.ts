@@ -7,6 +7,7 @@
  * unit-tested without React Native, SQLite or the network.
  */
 import { addDays, diffDays, getTodayIstDate } from '@shared/dateUtils';
+import { getDailyLogTrends, getDoseTiming, getNext30Days, getVitalsTrends } from '../insightsTrends';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isIso = (v: unknown): v is string => typeof v === 'string' && ISO.test(v);
@@ -41,6 +42,9 @@ export interface HealthSnapshot {
   careNotes: any[];
   /** Sleep, water and baby kicks, one row per day. */
   dailyLogs: any[];
+  /** Saved doctors (Doctor page) and family members being cared for. */
+  doctorContacts: any[];
+  familyCareProfiles: any[];
 }
 
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
@@ -63,6 +67,8 @@ export function toHealthSnapshot(raw: any): HealthSnapshot {
     motherHealthRecords: arr(raw?.motherHealthRecords).map((r) => ({ ...r, date: r?.date ?? r?.recordDate })),
     careNotes: arr(raw?.careNotes).map((n) => ({ ...n, date: n?.date ?? n?.noteDate })),
     dailyLogs: arr(raw?.dailyLogs),
+    doctorContacts: arr(raw?.doctorContacts),
+    familyCareProfiles: arr(raw?.familyCareProfiles),
   };
 }
 
@@ -535,6 +541,71 @@ export function getChildSummary(s: HealthSnapshot, args: { childName?: string },
   };
 }
 
+// 10. Daily log, trends, next 30 days, doctors --------------------------------------------
+
+const lookback = (days: unknown, today: string, def: number) => addDays(today, -(clampInt(days, 1, 365, def) - 1));
+
+export function getDailyLog(s: HealthSnapshot, args: { days?: number }, today = getTodayIstDate()) {
+  const from = lookback(args?.days, today, 7);
+  const t = getDailyLogTrends(s, from, today);
+  const recent = s.dailyLogs
+    .filter((l) => isIso(l?.date) && l.date >= from && l.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 7)
+    .map((l) => ({ date: l.date, sleepHours: l.sleepHours ?? null, waterGlasses: l.waterGlasses ?? null, kickCount: l.kickCount ?? null }));
+  return {
+    from,
+    daysLogged: new Set([...t.sleep, ...t.water, ...t.kicks].map((p) => p.date)).size,
+    avgSleepHours: t.avgSleep,
+    avgWaterGlasses: t.avgWater,
+    avgKicks: t.avgKicks,
+    today: t.today ? { sleepHours: t.today.sleepHours ?? null, waterGlasses: t.today.waterGlasses ?? null, kickCount: t.today.kickCount ?? null } : null,
+    recent,
+  };
+}
+
+export function getHealthTrends(s: HealthSnapshot, args: { days?: number }, today = getTodayIstDate()) {
+  const from = lookback(args?.days, today, 30);
+  const v = getVitalsTrends(s, from, today);
+  const timing = getDoseTiming(s, from, today);
+  const last = <T,>(a: T[]) => (a.length ? a[a.length - 1] : null);
+  return {
+    from,
+    weight: v.weight.length ? { first: v.weight[0], latest: last(v.weight), readings: v.weight.length } : null,
+    latestBp: v.latestBp,
+    highBpReadings: v.highBpReadings,
+    latestSugar: last(v.sugar),
+    pregnancyWeightGain: v.pregnancyGain,
+    doseTimingBySlot: timing.rows.filter((r) => r.total > 0).map((r) => ({ slot: r.slot, takenPercent: r.takenPercent, missed: r.missed, skipped: r.skipped })),
+    mostMissedTimeOfDay: timing.worstSlot,
+    typicalDelayMinutes: timing.medianDelayMin,
+  };
+}
+
+export function getUpcoming(s: HealthSnapshot, _args: unknown, today = getTodayIstDate()) {
+  return { from: today, until: addDays(today, 30), items: getNext30Days(s, today) };
+}
+
+export function getDoctors(s: HealthSnapshot, args: { name?: string }) {
+  const want = str(args?.name).toLowerCase().replace(/^dr\.?\s+/, '').trim();
+  const doctors = s.doctorContacts
+    .filter((d) => !want || str(d.doctorName).toLowerCase().includes(want) || str(d.specialty).toLowerCase().includes(want))
+    .slice(0, 8)
+    .map((d) => ({
+      name: str(d.doctorName),
+      specialty: str(d.specialty) || null,
+      clinic: str(d.clinicOrHospital) || null,
+      phone: str(d.phone) || null,
+      whatsapp: str(d.whatsapp) || null,
+      address: clip(str(d.address)) || null,
+    }));
+  const family = s.familyCareProfiles.slice(0, 6).map((f) => ({
+    name: str(f.name ?? f.fullName),
+    relation: str(f.relation ?? f.relationship) || null,
+  }));
+  return { doctors, savedDoctors: s.doctorContacts.length, family };
+}
+
 // Tool registry -------------------------------------------------------------------------
 
 export interface ToolSchema {
@@ -629,6 +700,35 @@ export const HEALTH_TOOL_SCHEMAS: ToolSchema[] = [
     },
   },
   {
+    name: 'getDailyLog',
+    description: 'Daily log: sleep hours, glasses of water and baby kicks per day, with averages and today\'s values.',
+    parameters: {
+      type: 'object',
+      properties: { days: { type: 'number', description: 'Lookback window in days, default 7' } },
+    },
+  },
+  {
+    name: 'getHealthTrends',
+    description: 'Trends over a period: weight change, latest BP and sugar, high BP count, pregnancy weight gain against the expected range, and which time of day doses are missed most.',
+    parameters: {
+      type: 'object',
+      properties: { days: { type: 'number', description: 'Lookback window in days, default 30' } },
+    },
+  },
+  {
+    name: 'getUpcoming',
+    description: 'Everything in the next 30 days: appointments, vaccines due and medicine courses ending.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'getDoctors',
+    description: 'Saved doctors with specialty, clinic, phone and WhatsApp, and family members being cared for.',
+    parameters: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'Optional doctor name or specialty filter' } },
+    },
+  },
+  {
     name: 'getChildSummary',
     description: 'Per child: age, vaccines given, overdue and next due, and latest growth measurement.',
     parameters: {
@@ -647,7 +747,11 @@ export type ToolName =
   | 'getAppointments'
   | 'searchNotes'
   | 'getHealthRecords'
-  | 'getChildSummary';
+  | 'getChildSummary'
+  | 'getDailyLog'
+  | 'getHealthTrends'
+  | 'getUpcoming'
+  | 'getDoctors';
 
 export const HEALTH_TOOLS: Record<ToolName, (s: HealthSnapshot, args: any, today?: string) => unknown> = {
   getCycleSummary,
@@ -659,6 +763,10 @@ export const HEALTH_TOOLS: Record<ToolName, (s: HealthSnapshot, args: any, today
   searchNotes,
   getHealthRecords,
   getChildSummary,
+  getDailyLog,
+  getHealthTrends,
+  getUpcoming,
+  getDoctors,
 };
 
 export const MAX_TOOL_JSON_CHARS = 1500;

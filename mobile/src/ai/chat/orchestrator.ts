@@ -52,7 +52,8 @@ export function buildSystemPrompt(today: string, replyLanguage: string, routed: 
     '3. Answer the question directly first, then add up to 4 short bullet points. Be warm, simple and specific to the user\'s numbers. No long introductions.',
     '4. Never mention functions, tools, tool names, JSON, field names, "FACTS" or "data provided". Speak as if you simply know the user\'s logs.',
     '5. MEDICAL SAFETY: you are not a doctor. Never diagnose, never judge whether a pregnancy is viable, never suggest changing a medicine or dose. When something looks unusual, suggest a question to ask their doctor.',
-    `6. ${replyLanguage}`,
+    '6. You cannot save, change or delete anything yourself. To add, log or change something, tell the user to say it starting with "add", "log" or "change" (for example "add iron tablet after dinner", "log 8 glasses of water", "change iron time to 9 pm", "Aarav got BCG today"); a card will ask them to confirm. For deleting, stopping or pausing a medicine, cancelling an appointment, or setting up a child, pregnancy or IVF cycle, tell them which page of the app does it (Meds & Care, Children, Pregnancy, Period, Account). Never say something was saved.',
+    `7. ${replyLanguage}`,
   ].join('\n');
 }
 
@@ -67,6 +68,10 @@ const TOOL_PHRASES: Record<string, string> = {
   searchNotes: 'your notes',
   getHealthRecords: 'your health readings',
   getChildSummary: 'your child\'s records',
+  getDailyLog: 'your daily log',
+  getHealthTrends: 'your health trends',
+  getUpcoming: 'what is coming up',
+  getDoctors: 'your saved doctors',
 };
 
 /** Headings for the facts handed to the model in routed mode (no tool names). */
@@ -80,6 +85,10 @@ export const TOOL_HEADINGS: Record<string, string> = {
   searchNotes: 'Notes the user wrote',
   getHealthRecords: 'Weight, blood pressure and sugar readings',
   getChildSummary: 'Children',
+  getDailyLog: 'Sleep, water and baby kicks (daily log)',
+  getHealthTrends: 'Health trends and dose timing',
+  getUpcoming: 'Next 30 days',
+  getDoctors: 'Saved doctors and family',
 };
 
 const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();

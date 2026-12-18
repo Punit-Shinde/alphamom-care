@@ -74,6 +74,24 @@ const PREPARE = [
   'क्या पूछ', 'क्या बोल', 'काय विचार', 'काय सांग', 'डॉक्टर को बता', 'डॉक्टर से पूछ', 'डॉक्टरांना सांग', 'डॉक्टरांना विचार', 'डॉक्टरला सांग', 'डॉक्टरला विचार',
   'kya puch', 'kya pooch', 'kay vichar', 'kay sang',
 ];
+const DAILY = [
+  'sleep', 'slept', 'water', 'drank', 'hydrat', 'kick', 'daily log',
+  'स्लीप', 'वॉटर', 'किक', 'नींद', 'सोई', 'पानी', 'पिया', 'झोप', 'झोपले', 'पाणी', 'प्याले',
+  'neend', 'nind', 'paani', 'pani', 'zop',
+];
+const TRENDS = [
+  'trend', 'gain', 'gained', 'pattern', 'which time', 'what time', 'most missed', 'miss most', 'usually miss', 'late', 'progress', 'improv', 'compare',
+  'ट्रेंड', 'पैटर्न', 'बढ़', 'वाढ', 'किस समय', 'कोणत्या वेळी', 'सबसे ज़्यादा', 'सबसे ज्यादा', 'सर्वात जास्त',
+];
+const UPCOMING = [
+  'upcoming', 'coming up', 'next 30', 'next month', 'this month', 'next week', 'due soon', 'what is next', "what's next", 'plan',
+  'आने वाल', 'अगले', 'इस महीने', 'पुढील', 'पुढच्या', 'या महिन्यात', 'येणार',
+  'aane wale', 'agle', 'pudhil',
+];
+const CONTACT = [
+  'number', 'phone', 'contact', 'call', 'whatsapp', 'address', 'my doctors', 'which doctor', 'family member',
+  'नंबर', 'फ़ोन', 'फोन', 'संपर्क', 'कॉल', 'व्हाट्सएप', 'पता', 'पत्ता', 'परिवार', 'कुटुंब',
+];
 const PREP_NOTE_DAYS = 60;
 /** A visit summary reads more of the history than a normal question. */
 const MAX_PREP_CALLS = 7;
@@ -105,6 +123,27 @@ function routePrepare(snapshot: HealthSnapshot | undefined): RoutedCall[] {
   return [...calls.slice(0, MAX_PREP_CALLS - 1), { name: 'searchNotes', args: { startDate: isoDaysAgo(PREP_NOTE_DAYS) } }];
 }
 
+
+/** Which subjects a question names, for spotting questions too vague to answer well. */
+export function questionTopics(question: string) {
+  const q = ` ${question.toLowerCase()} `;
+  return {
+    cycle: has(q, CYCLE),
+    meds: has(q, MEDS),
+    visit: has(q, VISIT),
+    pregnancy: has(q, PREG),
+    vitals: has(q, VITALS),
+    treatment: has(q, TREATMENT),
+    child: has(q, CHILD),
+    symptoms: SYMPTOMS.some((w) => q.includes(w)),
+    notes: has(q, NOTES),
+    prepare: has(q, PREPARE),
+    daily: has(q, DAILY),
+    trends: has(q, TRENDS),
+    upcoming: has(q, UPCOMING),
+    contact: has(q, CONTACT),
+  };
+}
 
 export function routeQuestion(question: string, snapshot?: HealthSnapshot): RoutedCall[] {
   const q = ` ${question.toLowerCase()} `;
@@ -141,6 +180,13 @@ export function routeQuestion(question: string, snapshot?: HealthSnapshot): Rout
   if (has(q, VITALS) && activePregnancy !== true) add('getHealthRecords', {});
   if (has(q, PREG) && !has(q, CHILD) && (activePregnancy !== false || !has(q, VITALS))) add('getPregnancyProgress', {});
   if (has(q, CHILD)) add('getChildSummary', {});
+  if (has(q, DAILY)) add('getDailyLog', { days: Math.min(90, days === 30 && !daysMatch ? 7 : days) });
+  if (has(q, TRENDS)) add('getHealthTrends', { days: days === 30 && !daysMatch && !weeksMatch ? 30 : days });
+  if (has(q, UPCOMING)) add('getUpcoming', {});
+  if (has(q, CONTACT) || /\bdr\.?\s+[a-z]/.test(q)) {
+    const drName = q.match(/\bdr\.?\s+([a-z]{3,})/)?.[1];
+    add('getDoctors', drName ? { name: drName } : {});
+  }
   if (has(q, VISIT)) add('getAppointments', { status: /past|last|previous|पिछल|पिछले|मागील|मागच|लास्ट|पास्ट|गयी|झालेल|pichl|magch/.test(q) ? 'past' : 'upcoming', limit: 3 });
 
   const symptom = SYMPTOMS.find((s) => q.includes(s));

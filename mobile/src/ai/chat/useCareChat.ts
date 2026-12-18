@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PendingDraft } from '../actions/draftTypes';
+import { enrichDrafts } from '../actions/draftEnrich';
 import { parseTextToDrafts, SCAN_NOTE_TITLE } from '../actions/draftParser';
 import type { Language } from '../../i18n/translations';
 import { t } from '../../i18n/translations';
@@ -8,6 +9,7 @@ import { modelManager } from '../model/modelRuntime';
 import { setAiState } from '../store';
 import { loadHealthSnapshot } from '../tools/snapshot';
 import { createDevMockEngine, createNativeEngine, isMockAiEnabled } from './engines';
+import { clarifyQuestion, type Clarification } from './clarify';
 import { CareChatSession } from './orchestrator';
 import { deleteChat, listChats, loadChat, newChatId, renameChat as renameSavedChat, saveChat, type ChatSummary } from './history';
 
@@ -18,6 +20,8 @@ export interface ChatMessage {
   error?: boolean;
   pending?: boolean;
   drafts?: PendingDraft[];
+  /** Choices for an unclear question; `chosen` is the label picked (then the card is locked). */
+  clarify?: Clarification & { original: string; chosen?: string };
 }
 
 // Time-based so ids never clash with messages loaded from saved history
@@ -93,14 +97,16 @@ export function useCareChat(lang: Language) {
   );
 
   const send = useCallback(
-    async (question: string, source: 'chat' | 'voice' = 'chat') => {
+    async (question: string, source: 'chat' | 'voice' = 'chat', opts: { skipClarify?: boolean } = {}) => {
       const q = question.trim();
       if (!q || busy) return;
 
       // Check if the user is asking Alphi to add/log a medicine, note, period, health record, or appointment.
       // Never auto-save: show a structured verification preview card first!
-      const parsedDrafts = parseTextToDrafts(q, source);
+      let parsedDrafts = parseTextToDrafts(q, source);
       if (parsedDrafts.length > 0) {
+        // Choices from the user's records (saved doctors, today's doses); questions are asked, not guessed
+        parsedDrafts = await enrichDrafts(parsedDrafts, q).catch(() => parsedDrafts);
         dirtyRef.current = true;
         setMessages((m) => [
           ...m,
@@ -108,11 +114,30 @@ export function useCareChat(lang: Language) {
           {
             id: nextId(),
             role: 'assistant',
-            text: `${t(lang, 'draftPreviewTitle')}:`,
+            text: parsedDrafts.every((d) => d.kind === 'redirect')
+              ? ''
+              : parsedDrafts.some((d) => d.asks?.length)
+                ? t(lang, 'askIntro')
+                : `${t(lang, 'draftPreviewTitle')}:`,
             drafts: parsedDrafts,
           },
         ]);
         return;
+      }
+
+      // An unclear question gets choices first, so Alphi answers what was meant instead of guessing
+      if (!opts.skipClarify) {
+        const snapshot = await loadHealthSnapshot().catch(() => null);
+        const clarify = snapshot ? clarifyQuestion(q, snapshot, lang) : null;
+        if (clarify) {
+          dirtyRef.current = true;
+          setMessages((m) => [
+            ...m,
+            { id: nextId(), role: 'user', text: q },
+            { id: nextId(), role: 'assistant', text: '', clarify: { ...clarify, original: q } },
+          ]);
+          return;
+        }
       }
 
       if (!mock && !(await modelManager.ensureEngine())) return;
@@ -122,7 +147,8 @@ export function useCareChat(lang: Language) {
       dirtyRef.current = true;
       setMessages((m) => [
         ...m,
-        { id: nextId(), role: 'user', text: q },
+        // A chosen clarification already shows the question; only the answer is added
+        ...(opts.skipClarify ? [] : [{ id: nextId(), role: 'user' as const, text: q }]),
         { id: answerId, role: 'assistant', text: '', pending: true },
       ]);
       setBusy(true);
@@ -160,6 +186,19 @@ export function useCareChat(lang: Language) {
       ]);
     },
     [lang]
+  );
+
+  /** A choice on a clarification card: lock the card and ask the clearer question. */
+  const answerClarify = useCallback(
+    (messageId: string, label: string, question: string) => {
+      if (busy) return;
+      dirtyRef.current = true;
+      setMessages((m) =>
+        m.map((msg) => (msg.id === messageId && msg.clarify ? { ...msg, clarify: { ...msg.clarify, chosen: label } } : msg))
+      );
+      void send(question, 'chat', { skipClarify: true });
+    },
+    [busy, send]
   );
 
   const updateDraft = useCallback((messageId: string, nextDraft: PendingDraft) => {
@@ -220,6 +259,7 @@ export function useCareChat(lang: Language) {
     send,
     proposeScanDrafts,
     updateDraft,
+    answerClarify,
     stop,
     newChat,
     openChat,

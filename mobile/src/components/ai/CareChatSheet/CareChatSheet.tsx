@@ -249,7 +249,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   </>
                 ) : (
                   chat.messages.map((m) => (
-                    <Bubble key={m.id} message={m} lang={lang} onUpdateDraft={chat.updateDraft} />
+                    <Bubble key={m.id} message={m} lang={lang} onUpdateDraft={chat.updateDraft} onClarify={chat.answerClarify} />
                   ))
                 )}
               </ScrollView>

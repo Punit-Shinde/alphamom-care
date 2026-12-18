@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { setAiState, useAiState } from '../../ai/store';
+import { getAiState, setAiState, subscribeAi, useAiState, type AlphiPage } from '../../ai/store';
 import { initModelRuntime } from '../../ai/model/modelRuntime';
 import { initBotFlagSync } from '../../ai/botFlags';
 import { invalidateHealthSnapshot } from '../../ai/tools/snapshot';
@@ -151,6 +151,47 @@ export function MainAppShell({
     setActiveTab('medicines');
   };
   const { slideAnim, fadeAnim, closeDrawer } = useDrawerAnimation(drawerOpen, setDrawerOpen);
+
+  // "Open page" buttons in Alphi's chat, for things Alphi cannot do there
+  const openPageRef = useRef<(page: AlphiPage) => void>(() => {});
+  useEffect(() => {
+    openPageRef.current = (page) => {
+      if (drawerOpen) closeDrawer();
+      closeOverlays();
+      const medSub: Partial<Record<AlphiPage, 'today' | 'list' | 'family' | 'appointments'>> = {
+        medicines: 'today',
+        medList: 'list',
+        appointments: 'appointments',
+        family: 'family',
+      };
+      const sub = medSub[page];
+      if (sub) {
+        setMedSubTab(sub);
+        setMedShortcutSeq((n) => n + 1);
+        setActiveTab('medicines');
+      } else if (page === 'doctors') setDoctorsOpen(true);
+      else if (page === 'careNotes') setNotesOpen(true);
+      else if (page === 'health') setHealthOpen(true);
+      else if (page === 'pharmacy') setPharmacyOpen(true);
+      else if (page === 'insights') setAiState({ insightsOpen: true });
+      else {
+        const tab = page as MainTab;
+        resetTabPages(tab);
+        setActiveTab(tab);
+      }
+    };
+  });
+  useEffect(() => {
+    const unsubscribe = subscribeAi(() => {
+      const page = getAiState().navRequest;
+      if (!page) return;
+      setAiState({ navRequest: null });
+      openPageRef.current(page);
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   // Each main page plays its tour when opened while it is empty and this user has not seen it
   useEffect(() => {

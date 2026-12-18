@@ -6,16 +6,21 @@ import type { Language } from '../../../../i18n/translations';
 import { COLORS } from '../../../../theme';
 import { styles } from '../styles';
 import { ActionPreviewCard } from './ActionPreviewCard';
+import { ClarifyCard } from './ClarifyCard';
+import { DraftQuestionCard } from './DraftQuestionCard';
+import { RedirectCard } from './RedirectCard';
 import { SimpleMarkdown } from './SimpleMarkdown';
 
 export function Bubble({
   message,
   lang,
   onUpdateDraft,
+  onClarify,
 }: {
   message: ChatMessage;
   lang: Language;
   onUpdateDraft?: (messageId: string, nextDraft: PendingDraft) => void;
+  onClarify?: (messageId: string, label: string, question: string) => void;
 }) {
   const mine = message.role === 'user';
   if (message.pending && !message.text) {
@@ -28,15 +33,28 @@ export function Bubble({
   }
   return (
     <View style={[styles.bubble, mine ? styles.userBubble : styles.botBubble, message.error && styles.errBubble]}>
-      {mine ? <Text style={styles.userTxt}>{message.text}</Text> : <SimpleMarkdown text={message.text} />}
-      {(message.drafts || []).map((draft) => (
-        <ActionPreviewCard
-          key={draft.id}
-          draft={draft}
-          lang={lang}
-          onUpdate={(next) => onUpdateDraft?.(message.id, next)}
-        />
-      ))}
+      {mine ? <Text style={styles.userTxt}>{message.text}</Text> : message.text ? <SimpleMarkdown text={message.text} /> : null}
+      {message.clarify ? <ClarifyCard message={message} lang={lang} onChoose={onClarify} /> : null}
+      {(message.drafts || []).map((draft) =>
+        // Questions first (one at a time), then the card to confirm
+        draft.kind === 'redirect' && draft.redirect ? (
+          <RedirectCard key={draft.id} draft={draft} lang={lang} />
+        ) : draft.status === 'pending' && draft.asks?.length ? (
+          <DraftQuestionCard
+            key={`${draft.id}-q${draft.asks.length}`}
+            draft={draft}
+            lang={lang}
+            onUpdate={(next) => onUpdateDraft?.(message.id, next)}
+          />
+        ) : (
+          <ActionPreviewCard
+            key={draft.id}
+            draft={draft}
+            lang={lang}
+            onUpdate={(next) => onUpdateDraft?.(message.id, next)}
+          />
+        )
+      )}
     </View>
   );
 }

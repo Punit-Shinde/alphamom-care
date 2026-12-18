@@ -3,12 +3,19 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { diffDays, addDays } from '@shared/dateUtils';
 import { DRAFT_LIMITS, defaultTimesForFrequency } from '../../../../ai/actions/draftParser';
-import type { MedicineDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
+import type { EditField, MedicineDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
 import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
 import { useDateTimePrefs } from '../../../../preferences/dateTimePrefs';
-import { scheduleUpcomingMedicineDoses } from '../../../../services/localNotifications';
+import {
+  cancelDoseLocalNotification,
+  cancelMedicineLocalNotifications,
+  markDoseHandled,
+  scheduleUpcomingMedicineDoses,
+} from '../../../../services/localNotifications';
+import { editFieldLabel, relationLabel } from '../../../../ai/actions/draftQuestions';
+import { ai } from '../../../../ai/i18n';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
 import { useVoiceDictation, VoiceMicButton } from '../../../CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
@@ -46,13 +53,25 @@ export function ActionPreviewCard({
   const [picker, setPicker] = useState<null | 'medTime' | 'apptTime' | 'date'>(null);
 
   const isDone = draft.status !== 'pending';
+  /** A change on an edit card, in the user's words and formats. */
+  const showChange = (f: EditField, v: string, start: string) => {
+    if (f === 'times') return v.split(',').map((x) => formatTimeWithSlot(x, lang)).join(', ');
+    if (f === 'time') return formatTimeWithSlot(v, lang);
+    if (f === 'food') return translateFoodInstruction(lang, v);
+    if (f === 'date') return formatDate(v);
+    if (f === 'endDate') return formatDate(resolveEndDate(v, start));
+    return v;
+  };
 
   /** The one date each kind of entry has; the parser guesses it, the user can change it here. */
   const entryDate =
-    draft.period?.startDate ?? draft.health?.date ?? draft.appointment?.appointmentDate ?? draft.note?.date ?? draft.medicine?.startDate ?? '';
+    draft.vaccine?.actualDate ??
+    draft.dailyLog?.date ?? draft.period?.startDate ?? draft.health?.date ?? draft.appointment?.appointmentDate ?? draft.note?.date ?? draft.medicine?.startDate ?? '';
   const setEntryDate = (iso: string) => {
     setErr('');
-    if (draft.kind === 'period' && draft.period) onUpdate({ ...draft, period: { ...draft.period, startDate: iso } });
+    if (draft.kind === 'vaccine' && draft.vaccine) onUpdate({ ...draft, vaccine: { ...draft.vaccine, actualDate: iso } });
+    else if (draft.kind === 'dailyLog' && draft.dailyLog) onUpdate({ ...draft, dailyLog: { ...draft.dailyLog, date: iso } });
+    else if (draft.kind === 'period' && draft.period) onUpdate({ ...draft, period: { ...draft.period, startDate: iso } });
     else if (draft.kind === 'health' && draft.health) onUpdate({ ...draft, health: { ...draft.health, date: iso } });
     else if (draft.kind === 'appointment' && draft.appointment)
       onUpdate({ ...draft, appointment: { ...draft.appointment, appointmentDate: iso } });
@@ -163,6 +182,72 @@ export function ActionPreviewCard({
             notes: clip(a.notes.trim(), DRAFT_LIMITS.appointmentNotes),
           },
         });
+      } else if (draft.kind === 'dailyLog' && draft.dailyLog) {
+        const l = draft.dailyLog;
+        const body: Record<string, number> = {};
+        if (Number(l.sleepHours) > 0) body.sleepHours = Number(l.sleepHours);
+        if (Number(l.waterGlasses) > 0) body.waterGlasses = Number(l.waterGlasses);
+        if (Number(l.kickCount) > 0) body.kickCount = Number(l.kickCount);
+        if (!Object.keys(body).length) return fail(t(lang, 'draftNeedDailyValue'));
+        await apiRequest(`/daily-logs/${l.date}`, { method: 'PUT', body });
+      } else if (draft.kind === 'doctor' && draft.doctor) {
+        const d = draft.doctor;
+        if (!d.doctorName.trim()) return fail(t(lang, 'draftNeedDoctor'));
+        await apiRequest('/doctors', {
+          method: 'POST',
+          body: {
+            doctorName: d.doctorName.trim().replace(/^dr\.?\s+/i, ''),
+            specialty: d.specialty.trim(),
+            clinicOrHospital: d.clinicOrHospital.trim(),
+            phone: d.phone.trim(),
+          },
+        });
+      } else if (draft.kind === 'vaccine' && draft.vaccine) {
+        const v = draft.vaccine;
+        if (!v.vaccineId || !v.childId) return setErr(t(lang, 'draftPickVaccine'));
+        await apiRequest(`/children/${v.childId}/vaccines/${v.vaccineId}/complete`, {
+          method: 'POST',
+          body: { actualDate: v.actualDate },
+        });
+      } else if (draft.kind === 'family' && draft.family) {
+        const f = draft.family;
+        if (!f.name.trim()) return fail(t(lang, 'draftNeedFamilyName'));
+        await apiRequest('/family/profiles', {
+          method: 'POST',
+          body: { name: f.name.trim(), relationship: f.relationship.trim(), mobile: f.mobile.trim() },
+        });
+      } else if (draft.kind === 'edit' && draft.edit) {
+        const e = draft.edit;
+        if (!e.recordId) return setErr(t(lang, 'draftNeedEditRecord'));
+        const c = e.changes;
+        if (!Object.keys(c).length) return setErr(t(lang, 'draftNeedEditChange'));
+        if (e.target === 'medicine') {
+          const body: Record<string, unknown> = {};
+          if (c.times) {
+            const times = c.times.split(',').filter(Boolean);
+            body.reminderTimes = times;
+            body.frequencyType = times.length >= 3 ? 'three_times_daily' : times.length === 2 ? 'twice_daily' : 'once_daily';
+          }
+          if (c.food) body.foodInstruction = c.food;
+          if (c.endDate) body.endDate = resolveEndDate(c.endDate, e.recordStart);
+          const res = await apiRequest<{ medicine: any; upcomingDoses: any[] }>(`/medicines/${e.recordId}`, { method: 'PUT', body });
+          // Old reminders go, the new schedule is armed
+          await cancelMedicineLocalNotifications(e.recordId).catch(() => {});
+          await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(() => {});
+        } else if (e.target === 'appointment') {
+          await apiRequest(`/appointments/${e.recordId}`, {
+            method: 'PUT',
+            body: { ...(c.date ? { appointmentDate: c.date } : {}), ...(c.time ? { appointmentTime: c.time } : {}) },
+          });
+        } else {
+          await apiRequest(`/doctors/${e.recordId}`, { method: 'PUT', body: { phone: c.phone ?? '' } });
+        }
+      } else if (draft.kind === 'dose' && draft.dose) {
+        const d = draft.dose;
+        if (!d.doseId) return setErr(t(lang, 'draftPickDose'));
+        if (d.action === 'taken') markDoseHandled(d.doseId);
+        await apiRequest(`/medicines/doses/${d.doseId}/action`, { method: 'POST', body: { action: d.action } });
+        await cancelDoseLocalNotification(d.doseId).catch(() => {});
       }
       saved = true;
       invalidateHealthSnapshot();
@@ -186,7 +271,19 @@ export function ActionPreviewCard({
           ? t(lang, 'sub_fertility')
           : draft.kind === 'health'
             ? t(lang, 'globalHealthTitle')
-            : t(lang, 'appointmentsTitle');
+            : draft.kind === 'dailyLog'
+              ? t(lang, 'dailyLogTitle')
+              : draft.kind === 'doctor'
+                ? t(lang, 'doctorContactsTitle')
+                : draft.kind === 'dose'
+                  ? t(lang, 'draftDoseTitle')
+                  : draft.kind === 'vaccine'
+                    ? t(lang, 'draftVaccineTitle')
+                    : draft.kind === 'family'
+                      ? t(lang, 'draftFamilyTitle')
+                      : draft.kind === 'edit'
+                        ? t(lang, 'draftEditTitle')
+                        : t(lang, 'appointmentsTitle');
 
   return (
     <View style={styles.card}>
@@ -378,7 +475,135 @@ export function ActionPreviewCard({
         </View>
       ) : null}
 
-      {!isDone ? (
+      {draft.kind === 'dailyLog' && draft.dailyLog ? (
+        <View style={styles.body}>
+          {editing ? (
+            <View style={styles.inlineRow}>
+              {(
+                [
+                  ['sleepHours', 'sleepWord'],
+                  ['waterGlasses', 'waterWord'],
+                  ['kickCount', 'kicksWord'],
+                ] as const
+              ).map(([field, label]) => (
+                <TextInput
+                  key={field}
+                  value={draft.dailyLog![field]}
+                  onChangeText={(v) =>
+                    onUpdate({ ...draft, dailyLog: { ...draft.dailyLog!, [field]: v.replace(/[^0-9.]/g, '').slice(0, 4) } })
+                  }
+                  placeholder={ai(lang, label)}
+                  keyboardType="decimal-pad"
+                  style={[styles.input, { flex: 1 }]}
+                />
+              ))}
+            </View>
+          ) : (
+            <>
+              {draft.dailyLog.sleepHours ? <Text style={styles.mainVal}>{ai(lang, 'sleepWord')}: {draft.dailyLog.sleepHours}</Text> : null}
+              {draft.dailyLog.waterGlasses ? <Text style={styles.mainVal}>{ai(lang, 'waterWord')}: {draft.dailyLog.waterGlasses}</Text> : null}
+              {draft.dailyLog.kickCount ? <Text style={styles.mainVal}>{ai(lang, 'kicksWord')}: {draft.dailyLog.kickCount}</Text> : null}
+            </>
+          )}
+        </View>
+      ) : null}
+
+      {draft.kind === 'doctor' && draft.doctor ? (
+        <View style={styles.body}>
+          {editing ? (
+            <>
+              {(
+                [
+                  ['doctorName', t(lang, 'doctorName'), 'default'],
+                  ['specialty', t(lang, 'draftSpecialty'), 'default'],
+                  ['clinicOrHospital', t(lang, 'clinicName'), 'default'],
+                  ['phone', t(lang, 'draftPhone'), 'phone-pad'],
+                ] as const
+              ).map(([field, label, kb]) => (
+                <TextInput
+                  key={field}
+                  value={draft.doctor![field]}
+                  onChangeText={(v) => onUpdate({ ...draft, doctor: { ...draft.doctor!, [field]: v.slice(0, 60) } })}
+                  placeholder={label}
+                  keyboardType={kb}
+                  style={styles.input}
+                />
+              ))}
+            </>
+          ) : (
+            <>
+              <Text style={styles.mainVal}>{draft.doctor.doctorName ? `Dr. ${draft.doctor.doctorName.replace(/^dr\.?\s+/i, '')}` : `${t(lang, 'doctorName')}: —`}</Text>
+              {draft.doctor.specialty ? <Text style={styles.meta}>{draft.doctor.specialty}</Text> : null}
+              {draft.doctor.clinicOrHospital ? <Text style={styles.meta}>{draft.doctor.clinicOrHospital}</Text> : null}
+              <Text style={styles.meta}>{t(lang, 'draftPhone')}: {draft.doctor.phone || '—'}</Text>
+            </>
+          )}
+          {!isDone && !draft.doctor.doctorName.trim() ? <Text style={styles.warnTxt}>{t(lang, 'draftNeedDoctor')}</Text> : null}
+        </View>
+      ) : null}
+
+      {draft.kind === 'dose' && draft.dose ? (
+        <View style={styles.body}>
+          <Text style={styles.mainVal}>
+            {draft.dose.medicineName}
+            {draft.dose.scheduledTime ? ` • ${formatTimeWithSlot(draft.dose.scheduledTime, lang)}` : ''}
+          </Text>
+          <Text style={styles.meta}>{t(lang, draft.dose.action === 'taken' ? 'draftDoseTaken' : 'draftDoseSkip')}</Text>
+        </View>
+      ) : null}
+
+      {draft.kind === 'vaccine' && draft.vaccine ? (
+        <View style={styles.body}>
+          <Text style={styles.mainVal}>{draft.vaccine.vaccineName || '—'}</Text>
+          {draft.vaccine.childName ? <Text style={styles.meta}>{draft.vaccine.childName}</Text> : null}
+        </View>
+      ) : null}
+
+      {draft.kind === 'family' && draft.family ? (
+        <View style={styles.body}>
+          {editing ? (
+            <>
+              {(
+                [
+                  ['name', t(lang, 'familyMemberName'), 'default'],
+                  ['relationship', t(lang, 'relationship'), 'default'],
+                  ['mobile', t(lang, 'draftPhone'), 'phone-pad'],
+                ] as const
+              ).map(([field, label, kb]) => (
+                <TextInput
+                  key={field}
+                  value={draft.family![field]}
+                  onChangeText={(v) => onUpdate({ ...draft, family: { ...draft.family!, [field]: v.slice(0, 60) } })}
+                  placeholder={label}
+                  keyboardType={kb}
+                  style={styles.input}
+                />
+              ))}
+            </>
+          ) : (
+            <>
+              <Text style={styles.mainVal}>{draft.family.name || '—'}</Text>
+              {draft.family.relationship ? <Text style={styles.meta}>{relationLabel(lang, draft.family.relationship)}</Text> : null}
+              <Text style={styles.meta}>{t(lang, 'draftPhone')}: {draft.family.mobile || '—'}</Text>
+            </>
+          )}
+        </View>
+      ) : null}
+
+      {draft.kind === 'edit' && draft.edit ? (
+        <View style={styles.body}>
+          <Text style={styles.mainVal}>{draft.edit.recordLabel || '—'}</Text>
+          {(Object.entries(draft.edit.changes) as [EditField, string][]).map(([f, v]) => (
+            <Text key={f} style={styles.meta}>
+              {editFieldLabel(lang, f)} → {showChange(f, v, draft.edit!.recordStart)}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {draft.warnings?.includes('dose_none') ? <Text style={styles.warnTxt}>{t(lang, 'draftDoseNone')}</Text> : null}
+
+      {!isDone && !['dose', 'doctor', 'family', 'edit'].includes(draft.kind) ? (
         <View style={styles.timesWrap}>
           <TouchableOpacity onPress={() => setPicker('date')} style={styles.miniChip} accessibilityRole="button">
             <Text style={styles.miniChipTxt}>
@@ -407,13 +632,15 @@ export function ActionPreviewCard({
 
       {!isDone ? (
         <View style={styles.actions}>
-          <TouchableOpacity
-            onPress={() => setEditing((e) => !e)}
-            style={[styles.btn, styles.btnOutline]}
-          >
-            <Ionicons name="create-outline" size={14} color={COLORS.deepTeal} />
-            <Text style={styles.btnOutlineTxt}>{editing ? t(lang, 'done') : t(lang, 'draftEditBtn')}</Text>
-          </TouchableOpacity>
+          {!['dose', 'vaccine', 'edit'].includes(draft.kind) ? (
+            <TouchableOpacity
+              onPress={() => setEditing((e) => !e)}
+              style={[styles.btn, styles.btnOutline]}
+            >
+              <Ionicons name="create-outline" size={14} color={COLORS.deepTeal} />
+              <Text style={styles.btnOutlineTxt}>{editing ? t(lang, 'done') : t(lang, 'draftEditBtn')}</Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             onPress={() => onUpdate({ ...draft, status: 'cancelled' })}
             style={[styles.btn, styles.btnCancel]}
@@ -590,7 +817,7 @@ function MedicineDetailsEditor({
   );
 }
 
-const styles = StyleSheet.create({
+export const draftCardStyles = StyleSheet.create({
   notesMic: { position: 'absolute', right: 3, top: 2 },
   card: {
     marginTop: 8,
@@ -674,3 +901,12 @@ const styles = StyleSheet.create({
   btnPrimary: { flex: 1, backgroundColor: COLORS.deepTeal },
   btnPrimaryTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: '#FFFFFF' },
 });
+
+const styles = draftCardStyles;
+
+/** "+N" is a course of N days from the medicine's start; anything else is already a date. */
+function resolveEndDate(v: string, start: string): string {
+  if (!v.startsWith('+')) return v;
+  const n = Math.max(1, Math.min(365, Number(v.slice(1)) || 1));
+  return addDays(start || new Date().toISOString().slice(0, 10), n - 1);
+}

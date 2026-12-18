@@ -1,5 +1,6 @@
 import { addDays, getDayOfWeek, getTodayIstDate } from '@shared/dateUtils';
-import type { MedicineDraftData, PendingDraft } from './draftTypes';
+import type { AlphiPage } from '../store';
+import type { DraftAsk, MedicineDraftData, PendingDraft } from './draftTypes';
 
 let draftSeq = 0;
 const nextDraftId = () => `draft_${Date.now().toString(36)}_${++draftSeq}`;
@@ -27,6 +28,20 @@ const ANY_ADD_DEVANAGARI = [
   'जोडा', 'लिहा', 'लिहून ठेवा', 'नोंद करा', 'नोंदवा', 'सेव्ह करा', 'ॲड करा', 'अ‍ॅड करा', 'ऍड करा', 'नोट करा',
 ];
 
+/** "I took my iron", "skipped progesterone today": marking a dose, not a question. */
+const DOSE_STATEMENT =
+  /^(?:i\s+)?(?:(?:have|had|just|already)\s+)*(?:took|taken|skipped|missed|forgot to take)\b|मैंने .*(?:ले ली|ली है|लिया)|मी .*घेतल/i;
+
+/** Changing something already saved. */
+export const EDIT_START =
+  /^(?:change|update|edit|modify|move|reschedule|shift|postpone|prepone|correct|fix|badlo|badal do)\b|^(?:बदलो|बदल दो|बदला|बदलून टाका)/i;
+/** Deleting, stopping or cancelling: done on the page itself, not from chat. */
+export const RESTRICTED_START =
+  /^(?:delete|remove|cancel|stop|pause|resume|restart|discontinue|erase|clear|hatao|hata do)\b|^(?:हटाओ|हटा दो|डिलीट|रद्द|बंद करो|बंद करा|काढून टाका)/i;
+const VAX_RE =
+  /\b(?:vaccin\w*|shots?|jabs?|teeka|tika|immuni[sz]\w*|bcg|opv|ipv|penta\w*|rota\w*|mmr|measles|hep(?:atitis)?\s*b|dpt|pcv|typhoid)\b|टीका|टीके|वैक्सीन|लस/i;
+const VAX_GIVEN = /\b(?:got|given|gave|took|taken|done|completed|lagwaya|lagaya|lagwa)\b|लगवाया|लगाया|लगा|लगी|दिली|दिला|घेतली|घेतला|झाली|झाला/i;
+
 const QUESTION_START =
   /^(?:what|whats|what's|how|when|which|why|who|where|is|are|am|do|does|did|was|were|have|has|can|could|should|would|will|show|tell|list|give|explain|summari[sz]e|compare|check|kya|kab|kitn|kaun|kaise|kyon|kyu|kay|kadhi|kiti|kont|kasa|kase)\b/i;
 const QUESTION_START_DEVANAGARI = ['क्या', 'कब', 'कितन', 'कौन', 'कैसे', 'क्यों', 'क्यूं', 'बताओ', 'बताइए', 'दिखाओ', 'काय', 'कधी', 'किती', 'कोणत', 'कसे', 'कसा', 'सांगा', 'दाखवा'];
@@ -43,9 +58,13 @@ export function isSaveRequest(raw: string): boolean {
   // "Remind me why…?" asks Alphi something; "remind me to take iron at 9?" is still a reminder
   if (endsWithQuestionMark && /^remind me\b(?!\s+to\b)/i.test(text)) return false;
   if (LEADING_ADD.test(text)) return true;
+  if (DOSE_STATEMENT.test(text) && !endsWithQuestionMark) return true;
+  if ((EDIT_START.test(text) || RESTRICTED_START.test(text)) && !endsWithQuestionMark) return true;
   const isQuestion =
     endsWithQuestionMark || QUESTION_START.test(text) || QUESTION_START_DEVANAGARI.some((w) => text.startsWith(w));
   if (isQuestion) return false;
+  // "Aarav got his BCG today"
+  if (VAX_RE.test(text) && VAX_GIVEN.test(text)) return true;
   return ANY_ADD_LATIN.test(text) || ANY_ADD_DEVANAGARI.some((w) => text.includes(w));
 }
 
@@ -319,7 +338,14 @@ function parseMedicineLine(
   if (reminderTimes.length === 0) reminderTimes = defaultTimesForFrequency(frequencyType);
   if (reminderTimes.length >= 3) frequencyType = 'three_times_daily';
   else if (reminderTimes.length === 2 && frequencyType === 'once_daily') frequencyType = 'twice_daily';
-  const durationDays = extractDurationDays(line) ?? 30;
+  const statedDays = extractDurationDays(line);
+  const durationDays = statedDays ?? 30;
+  // Anything the message did not say is asked, not assumed
+  const asks: DraftAsk[] = [];
+  if (strengthUnknown && source !== 'scan') asks.push({ key: 'medStrength' });
+  if (extractExplicitTimes(line).length === 0 && slotTimes(line).length === 0) asks.push({ key: 'medTimes' });
+  if (foodInstruction === 'no_instruction' && !/any\s*time|no (?:food )?instruction|with or without/i.test(line)) asks.push({ key: 'medFood' });
+  if (statedDays === null) asks.push({ key: 'medDays' });
   const startDate = source === 'scan' ? today : extractDate(line, today, 'future') ?? today;
   const endDate = addDays(startDate, Math.max(1, Math.min(180, durationDays)) - 1);
 
@@ -329,6 +355,7 @@ function parseMedicineLine(
     status: 'pending',
     source,
     warnings: reminderTimes.length === 0 ? ['missing_time'] : undefined,
+    asks,
     medicine: {
       medicineName: cleaned.slice(0, 80),
       strength,
@@ -354,6 +381,19 @@ function parseMedicineLine(
 // ---------------------------------------------------------------------------------------
 
 const hasAny = (low: string, words: string[]) => words.some((w) => low.includes(w));
+
+/** Family relations Alphi recognises, saved in English like the Family form. */
+export const RELATIONS: [RegExp, string][] = [
+  [/\b(mother[- ]in[- ]law|saas|sasu)\b|सास|सासू/i, 'Mother-in-law'],
+  [/\b(father[- ]in[- ]law|sasur|sasre)\b|ससुर|सासरे/i, 'Father-in-law'],
+  [/\b(grand ?mother|grandma|dadi|nani|aaji)\b|दादी|नानी|आजी/i, 'Grandmother'],
+  [/\b(grand ?father|grandpa|dada ji|nana|ajoba)\b|दादा जी|नाना|आजोबा/i, 'Grandfather'],
+  [/\b(mother|mom|mum|maa|mummy|aai)\b|माँ|मां|आई|मम्मी/i, 'Mother'],
+  [/\b(father|dad|papa|baba|pappa)\b|पिता|पापा|बाबा|वडील/i, 'Father'],
+  [/\b(husband|pati|navra|hubby)\b|पति|नवरा/i, 'Husband'],
+  [/\b(sister|didi|behen|bahen|tai)\b|बहन|दीदी|बहीण|ताई/i, 'Sister'],
+  [/\b(brother|bhai|bhaiya|dada)\b|भाई|भैया|भाऊ|दादा/i, 'Brother'],
+];
 
 const PERIOD_RE = /\b(period|periods|menstrual|menses|mahavari|mahwari|paali|pali)\b/i;
 const PERIOD_DEV = ['पीरियड', 'पिरियड', 'माहवारी', 'मासिक धर्म', 'पाळी', 'एमसी'];
@@ -437,12 +477,164 @@ export function parseTextToDrafts(
 
   // 2. Chat / Voice: only an explicit request to save makes a draft
   if (!isSaveRequest(text)) return [];
+  const redirect = (page: AlphiPage): PendingDraft[] => [
+    { id: nextDraftId(), kind: 'redirect', status: 'pending', source, redirect: { page } },
+  ];
+  const isAppt = APPT_RE.test(low) || hasAny(low, APPT_DEV) || /\b(reschedule|postpone|prepone)\b/i.test(low);
+  const isDoctorWord = /\b(?:doctor|dr\.?)(?=\s|$)|डॉक्टर/i.test(low);
+  const phoneM = text.match(/(?:\+?91[\s-]?)?\b([6-9]\d{4}\s?\d{5})\b/);
+  const pageFor = (): AlphiPage | null =>
+    isAppt
+      ? 'appointments'
+      : /\bnotes?\b|नोट|नोंद/i.test(low)
+        ? 'careNotes'
+        : /\b(family|caregiver)\b|परिवार|कुटुंब/i.test(low)
+          ? 'family'
+          : VAX_RE.test(low) || /\b(child|baby|son|daughter|kid|growth|height)\b|बच्च|बाळ/i.test(low)
+            ? 'children'
+            : /\b(ivf|iui|embryo|transfer|scan|ultrasound|milestone|pregnan\w*|lmp|due date)\b|प्रेग्न|गर्भ|गरोदर/i.test(low)
+              ? 'pregnancy'
+              : PERIOD_RE.test(low) || hasAny(low, PERIOD_DEV) || /\bcycle\b/i.test(low)
+                ? 'fertility'
+                : /\b(weight|bp|blood pressure|sugar|reading|vitals)\b|वजन|बीपी|शुगर/i.test(low)
+                  ? 'health'
+                  : /\b(daily log|sleep|water)\b/i.test(low)
+                    ? 'home'
+                    : isDoctorWord
+                      ? 'doctors'
+                      : /\b(pharmacy|chemist)\b/i.test(low)
+                        ? 'pharmacy'
+                        : /\b(backup|restore|language|setting|settings|account|profile|notification|alarm sound|password)\b|भाषा|सेटिंग/i.test(low)
+                          ? 'settings'
+                          : MED_RE.test(low) || hasAny(low, MED_DEV)
+                            ? 'medList'
+                            : null;
+
+  // Deleting, stopping, pausing or cancelling: open the page where it is done
+  if (RESTRICTED_START.test(text.replace(POLITE, ''))) return redirect(pageFor() ?? 'medList');
+
+  // Things only the app's own forms handle: a child, growth, a custom vaccine, pregnancy and IVF setup, settings
+  if (
+    /\b(?:child|baby|son|daughter|kid)\b.*\b(?:profile|details)\b|\badd\s+(?:a\s+|my\s+|new\s+)?(?:child|baby|son|daughter|kid)\b|\b(?:growth|height|head circumference)\b|\bcustom vaccine\b/i.test(low)
+  ) {
+    return redirect('children');
+  }
+  if (
+    /\b(?:ivf|iui)\s+cycle|\bembryo\s+transfer|\begg\s+retrieval|\b(?:ultrasound|scan|sonography)\s+(?:report|result|record|finding)s?|\bmilestone|\b(?:start|set\s*up|add|new)\s+(?:a\s+|my\s+)?pregnancy\b|\blmp\b|\bdue date\b/i.test(low) &&
+    !isAppt &&
+    !/\bnote\b/i.test(low) &&
+    !MED_RE.test(low)
+  ) {
+    return redirect('pregnancy');
+  }
+  if (/\b(backup|restore|language|settings?|password|alarm sound|notification settings?)\b|भाषा|सेटिंग/i.test(low)) return redirect('settings');
+  if (/\bcycle (?:length|settings?)\b/i.test(low)) return redirect('fertility');
+
+  // Changing something saved: a medicine, an appointment or a doctor's phone here; the rest on its page
+  if (EDIT_START.test(text.replace(POLITE, ''))) {
+    const target: 'medicine' | 'appointment' | 'doctor' | null = isAppt
+      ? 'appointment'
+      : isDoctorWord && (phoneM || /\b(phone|number|mobile|contact)\b|नंबर/i.test(low))
+        ? 'doctor'
+        : pageFor() && !['medList', 'home'].includes(pageFor()!)
+          ? null
+          : 'medicine';
+    if (!target) return redirect(pageFor()!);
+    const changes: Partial<Record<'times' | 'food' | 'endDate' | 'date' | 'time' | 'phone', string>> = {};
+    let query = '';
+    if (target === 'medicine') {
+      const times = extractExplicitTimes(text).length ? extractExplicitTimes(text) : slotTimes(text);
+      if (times.length) changes.times = times.join(',');
+      const food = detectFood(text);
+      if (food !== 'no_instruction') changes.food = food;
+      const until = /\b(?:till|until|upto|up to|end(?:s|ing)?(?: on)?)\b/i.test(low) ? extractDate(text, today, 'future') : null;
+      const days = extractDurationDays(text);
+      if (until) changes.endDate = until;
+      else if (days) changes.endDate = `+${days}`;
+      query = cleanMedicineNameFromLine(
+        text
+          .replace(POLITE, '')
+          .replace(EDIT_START, ' ')
+          .replace(/\b(?:the|my|of|for|to|time|times|timing|timings|reminder|reminders|alarm|schedule|dose|course|end date|from|till|until|upto)\b/gi, ' ')
+      );
+    } else if (target === 'appointment') {
+      const d = extractDate(text, today, 'future');
+      const tm = extractExplicitTimes(text)[0];
+      if (d) changes.date = d;
+      if (tm) changes.time = tm;
+      query = sharedDoctor;
+    } else {
+      if (phoneM) changes.phone = phoneM[1].replace(/\s/g, '');
+      query = sharedDoctor;
+    }
+    const hasChange = Object.keys(changes).length > 0;
+    return [
+      {
+        id: nextDraftId(),
+        kind: 'edit',
+        status: 'pending',
+        source,
+        asks: [{ key: 'editWhich' }, ...(hasChange ? [] : [{ key: 'editField' as const }, { key: 'editValue' as const }])],
+        edit: { target, query: query.slice(0, 80), recordId: '', recordLabel: '', recordStart: '', changes, pendingField: '' },
+      },
+    ];
+  }
+
+  // A child's vaccine given ("Aarav got BCG today", "mark penta 1 as given")
+  if (VAX_RE.test(low) && (VAX_GIVEN.test(low) || /^mark\b/i.test(text.replace(POLITE, '')))) {
+    const stated = extractDate(text, today, 'past');
+    return [
+      {
+        id: nextDraftId(),
+        kind: 'vaccine',
+        status: 'pending',
+        source,
+        asks: [{ key: 'vaxWhich' }, ...(stated ? [] : [{ key: 'date' as const }])],
+        vaccine: { childId: '', childName: '', vaccineId: '', vaccineName: '', query: text.slice(0, 160), actualDate: stated ?? today },
+      },
+    ];
+  }
+
+  // A family member being cared for ("add my mother Sunita to family, 98xxxxxxxx")
+  const relation = RELATIONS.find(([re]) => re.test(low))?.[1] ?? '';
+  const familyWord = /\b(family|parivar)\b|परिवार|कुटुंब/i.test(low);
+  if ((familyWord || (relation && (phoneM || /\b(care for|look after|caring for)\b/i.test(low)))) && !isAppt && !MED_RE.test(low) && !hasAny(low, MED_DEV)) {
+    const name = text
+      .replace(POLITE, '')
+      .replace(/^(?:add|save|create|new)\s+/i, '')
+      .replace(phoneM?.[0] ?? '\u0000', ' ')
+      .replace(/\b(?:my|a|an|new|the|as|to|in|into|family|member|members|profile|parivar|list|care|for|look|after|caring|mobile|phone|number|is|named|called|with)\b/gi, ' ')
+      .replace(RELATIONS.find(([re]) => re.test(low))?.[0] ?? /\u0000/, ' ')
+      .replace(/[,;:.]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .slice(0, 3)
+      .join(' ');
+    return [
+      {
+        id: nextDraftId(),
+        kind: 'family',
+        status: 'pending',
+        source,
+        asks: [
+          ...(name ? [] : [{ key: 'familyName' as const }]),
+          ...(relation ? [] : [{ key: 'familyRelation' as const }]),
+          ...(phoneM ? [] : [{ key: 'familyMobile' as const }]),
+        ],
+        family: { name: name.slice(0, 60), relationship: relation, mobile: phoneM ? phoneM[1].replace(/\s/g, '') : '' },
+      },
+    ];
+  }
 
   const isNote = NOTE_RE.test(low) || hasAny(low, NOTE_DEV);
+  // "I took my progesterone" marks a dose; which dose is asked once today's doses are known
+  const aboutADose = /\b(took|taken|missed|skipped|forgot)\b|ले ली|ली है|लिया|घेतल/i.test(low);
   const explicitNote = /\bnote\b|नोट|नोंद/i.test(low);
 
   // Period intent ("add a note about my period cramps" is a note, not a new period)
-  if ((PERIOD_RE.test(low) || hasAny(low, PERIOD_DEV)) && !explicitNote) {
+  if ((PERIOD_RE.test(low) || hasAny(low, PERIOD_DEV)) && !explicitNote && !aboutADose) {
+    const statedStart = extractDate(text, today, 'past');
     const flowIntensity = /\bheavy\b|ज़्यादा|जास्त/i.test(low)
       ? 'heavy'
       : /\b(medium|moderate|normal)\b/i.test(low)
@@ -464,8 +656,9 @@ export function parseTextToDrafts(
         kind: 'period',
         status: 'pending',
         source,
+        asks: [...(statedStart ? [] : [{ key: 'date' as const }]), ...(flowIntensity ? [] : [{ key: 'periodFlow' as const }])],
         period: {
-          startDate: extractDate(text, today, 'past') ?? today,
+          startDate: statedStart ?? today,
           endDate: '',
           flowIntensity,
           symptoms,
@@ -475,9 +668,84 @@ export function parseTextToDrafts(
     ];
   }
 
+  // Marking a dose taken or skipped
+  if (aboutADose && !explicitNote && !PERIOD_RE.test(low) && !hasAny(low, PERIOD_DEV)) {
+    const name = cleanMedicineNameFromLine(
+      text.replace(/\b(?:i|have|has|had|just|already|took|taken|take|missed|skipped|skip|forgot(?:\s+to\s+take)?|mark(?:ed)?|as|my|dose|doses|today|it|this|morning|night)\b/gi, ' ')
+    ).replace(/^(?:of|the)\s+/i, '');
+    return [
+      {
+        id: nextDraftId(),
+        kind: 'dose',
+        status: 'pending',
+        source,
+        asks: [{ key: 'doseWhich' }],
+        dose: {
+          medicineName: name.slice(0, 80),
+          action: /\b(skipped|missed|forgot)\b/i.test(low) ? 'skip' : 'taken',
+          doseId: '',
+          scheduledTime: '',
+        },
+      },
+    ];
+  }
+
+  // A doctor's contact ("add doctor Dr Mehta, gynecologist, 98xxxxxxxx")
+  const phoneMatch = text.match(/(?:\+?91[\s-]?)?\b([6-9]\d{4}\s?\d{5})\b/);
+  const doctorWord = /\b(?:doctor|dr\.?)(?=\s|$)|डॉक्टर/i.test(low);
+  const doctorContact =
+    doctorWord &&
+    !APPT_RE.test(low) &&
+    !hasAny(low, APPT_DEV) &&
+    !explicitNote &&
+    (Boolean(phoneMatch) ||
+      /\b(contact|number|phone|mobile|whatsapp)\b|नंबर|संपर्क/i.test(low) ||
+      /^(?:(?:please|pls)\s+)?(?:add|save)\s+(?:a\s+|new\s+|my\s+)?(?:doctor|dr\b)/i.test(text));
+  if (doctorContact) {
+    const SPECIALTIES: [RegExp, string][] = [
+      [/\b(gyn(?:a?e)?c(?:ologist)?|obgyn|ob-gyn|obstetrician)\b|गायन/i, 'Gynecologist'],
+      [/\b(p(?:a)?ediatrician|child specialist|baby doctor)\b|बाल रोग/i, 'Pediatrician'],
+      [/\b(general physician|gp|physician|family doctor)\b/i, 'General Physician'],
+      [/\b(ivf|fertility|reproductive)\b/i, 'Fertility Specialist'],
+      [/\b(dentist)\b/i, 'Dentist'],
+      [/\b(dermatologist|skin)\b/i, 'Dermatologist'],
+      [/\b(radiologist|sonologist)\b/i, 'Radiologist'],
+    ];
+    const specialty = SPECIALTIES.find(([re]) => re.test(text))?.[1] ?? '';
+    const clinic = text.match(/\b(?:at|from)\s+([A-Za-z][A-Za-z .'&]{1,50}?(?:clinic|hospital|nursing home|centre|center|maternity))\b/i)?.[1]?.trim() ?? '';
+    const name =
+      sharedDoctor ||
+      text
+        .replace(POLITE, '')
+        .replace(/^(?:add|save|create|new)\s+/i, '')
+        .replace(/^(?:(?:a|my|new|the)\s+)*(?:doctor(?:'s)?|dr\.?)\s*(?:contact|number)?\s*/i, '')
+        .split(/[,;]|\s+(?:at|from|phone|number|mobile|is)\s+|\d/i)[0]
+        .replace(/\b(?:contact|number|phone|mobile)\b/gi, '')
+        .trim();
+    // "Dr Mehta gynecologist": the specialty is not part of the name
+    const cleanName = SPECIALTIES.reduce((n, [re]) => n.replace(new RegExp(re.source, 'gi'), ''), name).replace(/\s+/g, ' ').trim();
+    return [
+      {
+        id: nextDraftId(),
+        kind: 'doctor',
+        status: 'pending',
+        source,
+        warnings: cleanName ? undefined : ['missing_doctor'],
+        asks: [...(specialty ? [] : [{ key: 'doctorSpecialty' as const }]), ...(phoneMatch ? [] : [{ key: 'doctorPhone' as const }])],
+        doctor: {
+          doctorName: cleanName.slice(0, 60),
+          specialty,
+          clinicOrHospital: clinic,
+          phone: phoneMatch ? phoneMatch[1].replace(/\s/g, '') : '',
+        },
+      },
+    ];
+  }
+
   // Appointment intent (skip if explicitly framed as a note for the doctor's next visit)
   if ((APPT_RE.test(low) || hasAny(low, APPT_DEV) || (sharedDoctor && /\b(schedule|book)\b/i.test(low))) && !explicitNote) {
     const times = extractExplicitTimes(text);
+    const statedDate = extractDate(text, today, 'future');
     return [
       {
         id: nextDraftId(),
@@ -485,14 +753,51 @@ export function parseTextToDrafts(
         status: 'pending',
         source,
         warnings: [...(sharedDoctor ? [] : ['missing_doctor']), ...(times[0] ? [] : ['missing_time'])],
+        asks: [
+          ...(sharedDoctor ? [] : [{ key: 'apptDoctor' as const }]),
+          ...(statedDate ? [] : [{ key: 'date' as const }]),
+          ...(times[0] ? [] : [{ key: 'apptTime' as const }]),
+        ],
         appointment: {
           appointmentType: 'Gynecologist',
           doctorName: sharedDoctor,
           clinicOrHospital: '',
-          appointmentDate: extractDate(text, today, 'future') ?? today,
+          appointmentDate: statedDate ?? today,
           appointmentTime: times[0] || '',
           purpose: '',
           notes: clip(stripCommand(text), DRAFT_LIMITS.appointmentNotes),
+        },
+      },
+    ];
+  }
+
+  // Daily log: sleep hours, glasses of water, baby kicks
+  const sleepM =
+    low.match(/\b(?:slept|sleep|sleeping|neend|zop)\b\D{0,15}?(\d{1,2}(?:\.\d)?)\s*(?:h|hr|hrs|hours?|ghante)?\b/) ??
+    low.match(/\b(\d{1,2}(?:\.\d)?)\s*(?:h|hr|hrs|hours?|ghante)\s+(?:of\s+)?(?:sleep|neend)/) ??
+    low.match(/(?:नींद|झोप)\D{0,10}?(\d{1,2}(?:\.\d)?)/) ??
+    low.match(/(\d{1,2}(?:\.\d)?)\s*(?:घंटे|तास)\s*(?:की\s*)?(?:नींद|झोप)/);
+  const waterM =
+    low.match(/\b(\d{1,2})\s*(?:glass(?:es)?|gilas|glas)\b/) ??
+    low.match(/\b(?:water|pani|paani)\b\D{0,12}?(\d{1,2})\b/) ??
+    low.match(/(\d{1,2})\s*(?:गिलास|ग्लास)/) ??
+    low.match(/(?:पानी|पाणी)\D{0,10}?(\d{1,2})/);
+  const kicksM =
+    low.match(/\b(\d{1,3})\s*(?:kicks?|movements?)\b/) ?? low.match(/\bkicks?\b\D{0,12}?(\d{1,3})\b/) ?? low.match(/(\d{1,3})\s*(?:किक)/);
+  if ((sleepM || waterM || kicksM) && !explicitNote) {
+    const statedDay = extractDate(text, today, 'past');
+    return [
+      {
+        id: nextDraftId(),
+        kind: 'dailyLog',
+        status: 'pending',
+        source,
+        asks: statedDay || /\blast night\b|कल रात|काल रात्री/i.test(low) ? [] : [{ key: 'date' }],
+        dailyLog: {
+          date: statedDay ?? (/\blast night\b|कल रात|काल रात्री/i.test(low) ? addDays(today, -1) : today),
+          sleepHours: sleepM ? sleepM[1] : '',
+          waterGlasses: waterM ? waterM[1] : '',
+          kickCount: kicksM ? kicksM[1] : '',
         },
       },
     ];
@@ -507,14 +812,16 @@ export function parseTextToDrafts(
   const bpMatch = bpRaw && +bpRaw[1] >= 70 && +bpRaw[1] <= 250 && +bpRaw[2] >= 40 && +bpRaw[2] <= 150 ? bpRaw : null;
   const sugarMatch = text.match(/\b(?:sugar|glucose|शुगर)\s*(?:level)?\s*(?:is|was|:|=|of)?\s*(\d{2,3})\b/i);
   if ((weightMatch || bpMatch || sugarMatch) && !explicitNote) {
+    const statedReading = extractDate(text, today, 'past');
     return [
       {
         id: nextDraftId(),
         kind: 'health',
         status: 'pending',
         source,
+        asks: statedReading ? [] : [{ key: 'date' }],
         health: {
-          date: extractDate(text, today, 'past') ?? today,
+          date: statedReading ?? today,
           weightKg: weightMatch ? weightMatch[1] : '',
           bloodPressure: bpMatch ? `${bpMatch[1]}/${bpMatch[2]}` : '',
           bloodSugar: sugarMatch ? sugarMatch[1] : '',
@@ -525,8 +832,6 @@ export function parseTextToDrafts(
   }
 
   // Medicine intent (before notes, so "add folic acid, I feel better on it" is still a medicine).
-  // "I took my progesterone, log it" is about a dose, not a new medicine: it becomes a note.
-  const aboutADose = /\b(took|taken|missed|skipped|forgot)\b/i.test(low);
   if ((MED_RE.test(low) || hasAny(low, MED_DEV)) && !explicitNote && !aboutADose) {
     const medDraft = parseMedicineLine(text, source, today, sharedDoctor);
     if (medDraft) return [medDraft];
