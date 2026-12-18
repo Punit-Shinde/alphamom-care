@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { secureKv as AsyncStorage } from '../../offline/storage/secureKv';
 import type { ChatMessage } from './useCareChat';
 
 /**
@@ -54,6 +54,12 @@ async function migrateLegacy() {
   if (migrated) return;
   migrated = true;
   try {
+    // Chats saved before encryption sit in plain AsyncStorage: move them into the encrypted file
+    await AsyncStorage.adoptFromAsyncStorage((k) => k.startsWith('alphamom_chat'));
+  } catch {
+    // stays where it is; read through the fallback next time
+  }
+  try {
     const raw = await AsyncStorage.getItem(LEGACY_KEY);
     if (!raw) return;
     const old = JSON.parse(raw) as ChatMessage[];
@@ -71,6 +77,7 @@ export async function listChats(): Promise<ChatSummary[]> {
 }
 
 export async function loadChat(id: string): Promise<ChatMessage[]> {
+  await migrateLegacy();
   try {
     const raw = await AsyncStorage.getItem(CHAT_KEY(id));
     const list = raw ? (JSON.parse(raw) as ChatMessage[]) : [];

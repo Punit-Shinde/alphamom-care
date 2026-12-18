@@ -14,6 +14,8 @@ import { PHARMACY_INFO } from '../../../constants/pharmacy';
 import { t, type Language } from '../../../i18n/translations';
 import { useSessionState } from '../../../preferences/tabSessionState';
 import { styles } from '../styles';
+import { FAMILY_SHARING_ENABLED } from '../../../config/features';
+import { showFamilyComingSoon } from '../../../config/comingSoon';
 
 export function MedicineRootPage({
   lang,
@@ -97,13 +99,24 @@ export function MedicineRootPage({
             count={historyTotal}
             onPress={() => onOpenSubPage('history')}
           />
-          <SummaryLinkCard
-            title={t(lang, 'authorizedFamilyTitle')}
-            subtitle={t(lang, 'familyShortSub')}
-            imageSource={ILLUSTRATIONS.familyCare}
-            count={totalFamilyCount}
-            onPress={() => onOpenSubPage('family')}
-          />
+          {FAMILY_SHARING_ENABLED ? (
+            <SummaryLinkCard
+              title={t(lang, 'authorizedFamilyTitle')}
+              subtitle={t(lang, 'familyShortSub')}
+              imageSource={ILLUSTRATIONS.familyCare}
+              count={totalFamilyCount}
+              onPress={() => onOpenSubPage('family')}
+            />
+          ) : (
+            <SummaryLinkCard
+              title={t(lang, 'authorizedFamilyTitle')}
+              subtitle={t(lang, 'familyShortSub')}
+              imageSource={ILLUSTRATIONS.familyCare}
+              badgeText={t(lang, 'comingSoonBadge')}
+              badgeTone="warning"
+              onPress={() => showFamilyComingSoon(lang)}
+            />
+          )}
         </>
       ) : (
         <>

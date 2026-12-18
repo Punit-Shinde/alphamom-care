@@ -1,3 +1,5 @@
+import * as FileSystem from 'expo-file-system/legacy';
+import * as SecureStore from 'expo-secure-store';
 import * as SQLite from 'expo-sqlite';
 import { makeId } from '../ids';
 import { COLLECTIONS, MIGRATIONS } from './schema';
@@ -32,10 +34,122 @@ function emptySnapshot(): Snapshot {
 
 const rowKey = (userId: string, id: string) => `${userId}|${id}`;
 
+// ---------------------------------------------------------------------------------------------
+// Encryption at rest (SQLCipher, turned on with expo-sqlite's `useSQLCipher` in app.json).
+// A random 256-bit key is kept in the phone's secure keystore (expo-secure-store). A database
+// written before encryption is converted once with sqlcipher_export. Builds without SQLCipher
+// (Expo Go) keep a plain database, since they cannot read an encrypted one.
+// ---------------------------------------------------------------------------------------------
+const KEY_NAME = 'alphamom_db_key_v1';
+const ENC_TMP = 'alphamom.enc.db';
+const fileUri = (name: string) => `file://${SQLite.defaultDatabaseDirectory}/${name}`;
+
+async function canRead(db: SQLite.SQLiteDatabase): Promise<boolean> {
+  try {
+    await db.getFirstAsync('SELECT count(*) AS n FROM sqlite_master');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function exists(name: string): Promise<boolean> {
+  return (await FileSystem.getInfoAsync(fileUri(name))).exists;
+}
+
+async function removeFiles(name: string): Promise<void> {
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    await FileSystem.deleteAsync(fileUri(name + suffix), { idempotent: true });
+  }
+}
+
+/** True when this build's SQLite is SQLCipher (PRAGMA cipher_version answers). */
+async function isCipherBuild(): Promise<boolean> {
+  const mem = await SQLite.openDatabaseAsync(':memory:');
+  try {
+    const row = await mem.getFirstAsync<{ cipher_version?: string }>('PRAGMA cipher_version');
+    return Boolean(row?.cipher_version);
+  } catch {
+    return false;
+  } finally {
+    await mem.closeAsync();
+  }
+}
+
+/** 32 random bytes as hex, from SQLite's OS-seeded generator (no extra crypto library needed). */
+async function newKey(): Promise<string> {
+  const mem = await SQLite.openDatabaseAsync(':memory:');
+  try {
+    const row = await mem.getFirstAsync<{ k: string }>('SELECT lower(hex(randomblob(32))) AS k');
+    if (!row?.k || row.k.length !== 64) throw new Error('Could not create the data key');
+    await SecureStore.setItemAsync(KEY_NAME, row.k);
+    return row.k;
+  } finally {
+    await mem.closeAsync();
+  }
+}
+
+const keyPragma = (key: string) => `PRAGMA key = "x'${key}'";`;
+
+/** Copies a plain database into an encrypted one and swaps the files. */
+async function encryptPlainDatabase(key: string): Promise<void> {
+  const plain = await SQLite.openDatabaseAsync(DB_NAME);
+  const uv = (await plain.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
+  await removeFiles(ENC_TMP);
+  await plain.execAsync('PRAGMA wal_checkpoint(TRUNCATE);');
+  await plain.execAsync(`ATTACH DATABASE '${SQLite.defaultDatabaseDirectory}/${ENC_TMP}' AS enc KEY "x'${key}'";`);
+  await plain.getFirstAsync("SELECT sqlcipher_export('enc')");
+  await plain.execAsync(`PRAGMA enc.user_version = ${Number(uv) || 0}; DETACH DATABASE enc;`);
+  await plain.closeAsync();
+  // Check the copy opens with the key before the plain file is removed
+  const check = await SQLite.openDatabaseAsync(ENC_TMP);
+  await check.execAsync(keyPragma(key));
+  const ok = await canRead(check);
+  await check.closeAsync();
+  if (!ok) {
+    await removeFiles(ENC_TMP);
+    throw new Error('Encrypting the offline database failed');
+  }
+  await removeFiles(DB_NAME);
+  await FileSystem.moveAsync({ from: fileUri(ENC_TMP), to: fileUri(DB_NAME) });
+}
+
+async function openEncryptedDatabase(): Promise<SQLite.SQLiteDatabase> {
+  if (!(await isCipherBuild())) return SQLite.openDatabaseAsync(DB_NAME);
+
+  let key = await SecureStore.getItemAsync(KEY_NAME);
+  if (!key || !/^[0-9a-f]{64}$/.test(key)) {
+    if (await exists(DB_NAME)) {
+      const probe = await SQLite.openDatabaseAsync(DB_NAME);
+      const plain = await canRead(probe);
+      await probe.closeAsync();
+      if (!plain) {
+        // Encrypted file whose key is gone (e.g. files restored without the keystore): it can
+        // never be read again. Keep it aside and start empty so the app still works.
+        await FileSystem.moveAsync({ from: fileUri(DB_NAME), to: fileUri(`${DB_NAME}.unreadable-${Date.now()}`) });
+        await removeFiles(DB_NAME);
+      }
+    }
+    key = await newKey();
+  }
+
+  const db = await SQLite.openDatabaseAsync(DB_NAME);
+  await db.execAsync(keyPragma(key));
+  if (await canRead(db)) return db;
+
+  // Written before encryption was turned on: convert it once
+  await db.closeAsync();
+  await encryptPlainDatabase(key);
+  const enc = await SQLite.openDatabaseAsync(DB_NAME);
+  await enc.execAsync(keyPragma(key));
+  if (!(await canRead(enc))) throw new Error('Could not open the encrypted offline database');
+  return enc;
+}
+
 export function getSqliteDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const db = await SQLite.openDatabaseAsync(DB_NAME);
+      const db = await openEncryptedDatabase();
       await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
       await migrate(db);
       return db;

@@ -2,6 +2,7 @@ import { apiRequest } from '../api/client';
 import { addDays, getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
 import { makeId } from '../offline/ids';
 import { generateScheduledOccurrences, type FrequencyType } from '@shared/medicineSchedule';
+import { FAMILY_SHARING_ENABLED } from '../config/features';
 
 type DemoMedicine = {
   medicineName: string;
@@ -440,7 +441,8 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
     }
   }
 
-  // 7. Family member who gets missed-dose alerts
+  // 7. Family member who gets missed-dose alerts (only while family sharing is shown)
+  if (FAMILY_SHARING_ENABLED) {
   step('Family alerts');
   await apiRequest('/family/invite', {
     method: 'POST',
@@ -460,6 +462,7 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
     { name: 'Vijay Kulkarni', relationship: 'Father', mobile: '9876500022' },
   ]) {
     await apiRequest('/family/profiles', { method: 'POST', body: fp });
+  }
   }
 
   // 9. Doctor contacts (the appointment form lists these)

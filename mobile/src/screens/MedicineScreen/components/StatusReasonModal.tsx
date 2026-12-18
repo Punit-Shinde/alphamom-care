@@ -4,6 +4,7 @@ import { DialogHeader, FormModal, LabeledInput, PrimaryButton } from '../../../c
 import { t, type Language } from '../../../i18n/translations';
 import { PAUSE_REASON_KEYS, RESUME_REASON_KEYS } from '../utils';
 import { styles } from '../styles';
+import { offerPharmacyRestock } from '../../../services/pharmacyRestock';
 
 export function StatusReasonModal({
   lang,
@@ -48,7 +49,14 @@ export function StatusReasonModal({
           />
           <PrimaryButton
             label={t(lang, statusReasonTarget?.mode === 'pause' ? 'pauseConfirmBtn' : 'resumeConfirmBtn')}
-            onPress={executePauseOrResume}
+            onPress={() => {
+              const restock =
+                statusReasonTarget?.mode === 'pause' && statusPreset === t(lang, 'pauseReason_outOfStock');
+              const name = statusReasonTarget?.medicine?.medicineName;
+              void Promise.resolve(executePauseOrResume()).then(() => {
+                if (restock) offerPharmacyRestock(lang, name);
+              });
+            }}
             style={{ flex: 1 }}
           />
         </View>

@@ -32,7 +32,7 @@ export function BackupExportModal({
       onRequestClose={() => setBackupPreview(null)}
       header={
         <>
-          <DialogHeader title={t(lang, 'exportBackupModalTitle')} subtitle={t(lang, 'privacyShortSub')} />
+          <DialogHeader title={t(lang, 'exportBackupModalTitle')} subtitle={t(lang, 'backupPlainNote')} />
           {backupModalMsg ? (
             <View style={{ marginTop: 8 }}>
               <InfoNotice text={backupModalMsg} tone="success" />

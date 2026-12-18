@@ -255,6 +255,8 @@ export function AuthScreen({
             placeholder="9876543210"
             maxLength={10}
           />
+          {/* Honest about what the number is for while the app is phone-only (no OTP) */}
+          <Text style={styles.mobileHint}>{t(lang, 'localMobileHint')}</Text>
 
           <PrimaryButton
             label={busy ? t(lang, 'loading') : t(lang, 'localRegisterBtn')}

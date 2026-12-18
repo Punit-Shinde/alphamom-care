@@ -1,6 +1,7 @@
 import { addDays, getDayOfWeek, getTodayIstDate } from '@shared/dateUtils';
 import type { AlphiPage } from '../store';
 import type { DraftAsk, MedicineDraftData, PendingDraft } from './draftTypes';
+import { FAMILY_SHARING_ENABLED } from '../../config/features';
 
 let draftSeq = 0;
 const nextDraftId = () => `draft_${Date.now().toString(36)}_${++draftSeq}`;
@@ -488,7 +489,7 @@ export function parseTextToDrafts(
       ? 'appointments'
       : /\bnotes?\b|नोट|नोंद/i.test(low)
         ? 'careNotes'
-        : /\b(family|caregiver)\b|परिवार|कुटुंब/i.test(low)
+        : FAMILY_SHARING_ENABLED && /\b(family|caregiver)\b|परिवार|कुटुंब/i.test(low)
           ? 'family'
           : VAX_RE.test(low) || /\b(child|baby|son|daughter|kid|growth|height)\b|बच्च|बाळ/i.test(low)
             ? 'children'
@@ -598,7 +599,9 @@ export function parseTextToDrafts(
   // A family member being cared for ("add my mother Sunita to family, 98xxxxxxxx")
   const relation = RELATIONS.find(([re]) => re.test(low))?.[1] ?? '';
   const familyWord = /\b(family|parivar)\b|परिवार|कुटुंब/i.test(low);
-  if ((familyWord || (relation && (phoneM || /\b(care for|look after|caring for)\b/i.test(low)))) && !isAppt && !MED_RE.test(low) && !hasAny(low, MED_DEV)) {
+  // Family sharing is hidden: don't turn "add my mother to family" into a note card
+  if (!FAMILY_SHARING_ENABLED && familyWord && !isAppt && !MED_RE.test(low)) return [];
+  if (FAMILY_SHARING_ENABLED && (familyWord || (relation && (phoneM || /\b(care for|look after|caring for)\b/i.test(low)))) && !isAppt && !MED_RE.test(low) && !hasAny(low, MED_DEV)) {
     const name = text
       .replace(POLITE, '')
       .replace(/^(?:add|save|create|new)\s+/i, '')

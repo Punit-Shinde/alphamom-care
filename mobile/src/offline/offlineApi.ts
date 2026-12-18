@@ -1003,6 +1003,37 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
   }
 
   // Next pending doses of every active medicine, so the phone can re-arm all their reminders
+  // Phone reminders for appointments, vaccines and beta-hCG tests in the next 60 days
+  if (pathname === '/reminders/upcoming' && method === 'GET') {
+    const today = getTodayIstDate();
+    const until = addDays(today, 60);
+    const inRange = (d?: string | null) => typeof d === 'string' && d >= today && d <= until;
+    const childNames = new Map(ud.children.map((c) => [c.id, c.name]));
+    return {
+      appointments: ud.appointments
+        .filter((a) => a.status === 'scheduled' && inRange(a.appointmentDate))
+        .map((a) => ({
+          id: a.id,
+          date: a.appointmentDate,
+          time: a.appointmentTime || null,
+          doctorName: a.doctorName || '',
+          appointmentType: a.appointmentType || '',
+        })),
+      vaccines: ud.vaccineRecords
+        .filter((v) => !v.actualDate && inRange(v.reminderDate || v.recommendedDate))
+        .map((v) => ({
+          id: v.id,
+          childId: v.childId,
+          childName: childNames.get(v.childId) || '',
+          vaccineName: v.vaccineName,
+          date: v.reminderDate || v.recommendedDate,
+        })),
+      betaHcg: [...ud.ivfCycles, ...ud.iuiCycles]
+        .filter((c: any) => c.status !== 'completed' && c.status !== 'cancelled' && inRange(c.betaHcgDate))
+        .map((c: any) => ({ id: c.id, date: c.betaHcgDate })),
+    } as T;
+  }
+
   if (pathname === '/medicines/upcoming-doses' && method === 'GET') {
     const items = ud.medicines
       .filter((m) => m.status === 'active')

@@ -48,6 +48,7 @@ import { MarkAllReadDialog } from './components/MarkAllReadDialog';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { useDrawerAnimation } from './hooks/useDrawerAnimation';
 import { styles } from './styles';
+import { clearCareReminders } from '../../services/careReminders';
 
 export function MainAppShell({
   lang,
@@ -402,6 +403,7 @@ export function MainAppShell({
             onLoggedOut={() => {
               closeOverlays();
               clearTabSessionState();
+              void clearCareReminders();
               // Analytics caches hold the previous user's records.
               invalidateHealthSnapshot();
               clearInsightsCache();

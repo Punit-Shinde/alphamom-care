@@ -30,6 +30,7 @@ import { FamilySubPage } from './components/FamilySubPage';
 import { FamilyInviteModal } from './components/FamilyInviteModal';
 import { MedicineFormModal } from './components/MedicineFormModal';
 import { StatusReasonModal } from './components/StatusReasonModal';
+import { FAMILY_SHARING_ENABLED } from '../../config/features';
 
 // Last shortcut (from Home, a notification, etc.) already applied. Kept outside the component so a
 // shortcut that mounts this screen still opens its sub-page, but a later remount does not repeat it.
@@ -51,10 +52,15 @@ export function MedicineScreen({
   onOpenDoctors?: () => void;
 }) {
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
-  const [subPage, setSubPage] = useSessionState<'root' | 'today' | 'all' | 'history' | 'family' | 'appointments'>(
+  const [storedSubPage, setSubPage] = useSessionState<'root' | 'today' | 'all' | 'history' | 'family' | 'appointments'>(
     'med:subPage',
-    () => (medShortcutSeq > 0 && (initialSubTab === 'family' || initialSubTab === 'history') ? initialSubTab : 'root')
+    () =>
+      medShortcutSeq > 0 && ((FAMILY_SHARING_ENABLED && initialSubTab === 'family') || initialSubTab === 'history')
+        ? initialSubTab
+        : 'root'
   );
+  // While family sharing is hidden, a remembered 'family' page shows the main page instead
+  const subPage = !FAMILY_SHARING_ENABLED && storedSubPage === 'family' ? 'root' : storedSubPage;
   const [expandedMedGroup, setExpandedMedGroup] = useSessionState<'active' | 'paused' | 'completed' | null>('med:expandedGroup', 'active');
 
   const formatTimeWithTag = useCallback(
@@ -76,7 +82,7 @@ export function MedicineScreen({
       appliedShortcutSeq = medShortcutSeq;
       // Back from the shortcut's page lands on the matching group (Medicines or Care)
       setTabSessionValue('med:rootSeg', initialSubTab === 'appointments' ? 'care' : 'medicines');
-      if (initialSubTab === 'family' || initialSubTab === 'history' || initialSubTab === 'today' || initialSubTab === 'appointments') {
+      if ((FAMILY_SHARING_ENABLED && initialSubTab === 'family') || initialSubTab === 'history' || initialSubTab === 'today' || initialSubTab === 'appointments') {
         setSubPage(initialSubTab);
       } else if (initialSubTab === 'list') {
         setSubPage('all');

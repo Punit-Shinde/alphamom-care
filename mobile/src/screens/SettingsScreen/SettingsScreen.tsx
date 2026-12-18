@@ -37,6 +37,7 @@ import { ProfilePrefsCard } from './components/ProfilePrefsCard';
 import { RestoreBackupModal } from './components/RestoreBackupModal';
 import { useBackupRestore } from './hooks/useBackupRestore';
 import { styles } from './styles';
+import { clearCareReminders, syncCareReminders } from '../../services/careReminders';
 
 export function SettingsScreen({
   lang,
@@ -138,6 +139,10 @@ export function SettingsScreen({
         await rearmAllUpcomingMedicineDoses().catch(() => {});
       }
     }
+    if (key === 'appointmentAlerts' || key === 'vaccinationAlerts') {
+      if (nextVal) await initializeNotifications().catch(() => {});
+      await syncCareReminders().catch(() => {});
+    }
     // Reminders already set keep the sound they were made with: re-arm them with the new setting
     if (key === 'alarmSound') {
       await rescheduleMedicineAlarmsForSoundChange().catch(() => {});
@@ -190,6 +195,7 @@ export function SettingsScreen({
     await apiRequest('/account', { method: 'DELETE' });
     setDeleteAccOpen(false);
     await cancelAllScheduledMedicineNotifications().catch(() => {});
+    await clearCareReminders();
     await clearAuthToken();
     clearTabSessionState();
     onLoggedOut();

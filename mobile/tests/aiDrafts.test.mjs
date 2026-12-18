@@ -252,11 +252,16 @@ test('edits, vaccines, family and redirects', async () => {
   assert.equal(v.kind, 'vaccine');
   assert.deepEqual(v.asks.map((a) => a.key), ['vaxWhich']);
 
+  const { FAMILY_SHARING_ENABLED } = await import('../src/config/features.ts');
   const [f] = parseTextToDrafts('add my mother Sunita to family 9876543210', 'chat', TODAY);
-  assert.equal(f.kind, 'family');
-  assert.equal(f.family.name, 'Sunita');
-  assert.equal(f.family.relationship, 'Mother');
-  assert.deepEqual(f.asks, []);
+  if (FAMILY_SHARING_ENABLED) {
+    assert.equal(f.kind, 'family');
+    assert.equal(f.family.name, 'Sunita');
+    assert.equal(f.family.relationship, 'Mother');
+    assert.deepEqual(f.asks, []);
+  } else {
+    assert.notEqual(f?.kind, 'family');
+  }
 
   const page = (msg) => parseTextToDrafts(msg, 'chat', TODAY)[0]?.redirect?.page;
   assert.equal(page('delete my iron medicine'), 'medList');

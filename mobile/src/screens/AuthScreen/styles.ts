@@ -28,6 +28,7 @@ export const styles = StyleSheet.create({
   brandTagline: { fontFamily: FONT_FAMILY.regular, fontSize: 14, color: COLORS.inkMuted, marginTop: 3 },
   authHeaderRow: { marginBottom: 14, alignItems: 'center' },
   authHeading: { fontFamily: FONT_FAMILY.bold, fontSize: 20, color: PALETTE.text.primary, textAlign: 'center' },
+  mobileHint: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.text.secondary, marginTop: -4, marginBottom: 8 },
   authSub: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.text.secondary, marginTop: 2, textAlign: 'center' },
   switchFooter: { marginTop: 16, alignItems: 'center', paddingVertical: 4 },
   switchFooterMuted: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.text.secondary, textAlign: 'center' },

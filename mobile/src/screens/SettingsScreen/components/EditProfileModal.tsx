@@ -62,7 +62,8 @@ export function EditProfileModal({
         onChange={setAvatarUrl}
       />
       <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
-      <LabeledInput label={t(lang, 'emailOptLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" />
+      {/* Email is hidden: nothing uses it yet (no email reminders or sign-in). The saved value is kept. */}
+      {/* <LabeledInput label={t(lang, 'emailOptLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" /> */}
       <SelectDropdown
         label={t(lang, 'selectJourney')}
         value={activeJourney}

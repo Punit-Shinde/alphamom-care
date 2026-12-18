@@ -198,4 +198,6 @@ export const MIGRATIONS: string[] = [
   ].join('\n'),
   V2_COLLECTIONS.map(collectionTableSql).join('\n'),
   V3_COLLECTIONS.map(collectionTableSql).join('\n'),
+  // v4: small private values (Alphi chat history) kept in the encrypted file, not AsyncStorage
+  `CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
 ];

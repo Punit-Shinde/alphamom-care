@@ -8,6 +8,7 @@
  */
 import { addDays, diffDays, getTodayIstDate } from '@shared/dateUtils';
 import { getDailyLogTrends, getDoseTiming, getNext30Days, getVitalsTrends } from '../insightsTrends';
+import { FAMILY_SHARING_ENABLED } from '../../config/features';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isIso = (v: unknown): v is string => typeof v === 'string' && ISO.test(v);
@@ -599,7 +600,7 @@ export function getDoctors(s: HealthSnapshot, args: { name?: string }) {
       whatsapp: str(d.whatsapp) || null,
       address: clip(str(d.address)) || null,
     }));
-  const family = s.familyCareProfiles.slice(0, 6).map((f) => ({
+  const family = (FAMILY_SHARING_ENABLED ? s.familyCareProfiles : []).slice(0, 6).map((f) => ({
     name: str(f.name ?? f.fullName),
     relation: str(f.relation ?? f.relationship) || null,
   }));

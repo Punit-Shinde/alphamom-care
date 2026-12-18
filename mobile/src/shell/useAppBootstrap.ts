@@ -19,6 +19,7 @@ import {
   rearmAllUpcomingMedicineDoses,
   triggerWebOrFallbackToast,
 } from '../services/localNotifications';
+import { startCareReminderSync, syncCareReminders } from '../services/careReminders';
 
 /**
  * App start-up and signed-in state: language, the restored session, the active tab and the
@@ -109,6 +110,8 @@ export function useAppBootstrap() {
       return;
     }
     void refreshNotifications();
+    // Phone reminders for appointments, vaccines and beta-hCG, kept in step with the records
+    startCareReminderSync();
     const timer = setInterval(() => {
       void refreshNotifications();
     }, 30_000);
@@ -118,6 +121,8 @@ export function useAppBootstrap() {
   const handleChangeLang = async (next: Language) => {
     setLang(next);
     await setStoredLanguage(next);
+    // Scheduled reminders carry their text: rebuild them in the new language
+    void syncCareReminders().catch(() => {});
   };
 
   return {

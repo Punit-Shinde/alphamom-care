@@ -8,6 +8,7 @@ import { t, type Language } from '../i18n/translations';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import type { TimeOfDaySlot } from '../utils/listOrder';
+import { offerPharmacyRestock } from '../services/pharmacyRestock';
 
 export const SNOOZE_CHOICES = [5, 10, 15, 20, 25, 30] as const;
 
@@ -120,6 +121,8 @@ export function DoseActionModals({
     if (!reasonTarget || !reasonMode) return;
     const parts = [selectedPreset, customReason.trim()].filter(Boolean);
     const note = parts.join(' — ');
+    const outOfStock = selectedPreset === t(lang, 'skipReason_outOfStock');
+    const medName = reasonTarget?.medicineName ?? reasonTarget?.medicine_name;
     if (reasonMode === 'missed') {
       onConfirmMissed?.(reasonTarget, note);
     } else {
@@ -128,6 +131,7 @@ export function DoseActionModals({
         ...(skipScope === 'until_date' ? { skipUntilDate } : {}),
       });
     }
+    if (outOfStock) offerPharmacyRestock(lang, medName);
   };
 
   return (

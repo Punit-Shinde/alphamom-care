@@ -1,11 +1,13 @@
 import React from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ILLUSTRATIONS } from '../../../components/CommonUI';
+import { ILLUSTRATIONS, PillBadge } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS, PALETTE } from '../../../theme';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
+import { FAMILY_SHARING_ENABLED } from '../../../config/features';
+import { showFamilyComingSoon } from '../../../config/comingSoon';
 
 export function UtilitiesFooter({
   lang,
@@ -98,21 +100,31 @@ export function UtilitiesFooter({
         )}
 
         <TouchableOpacity
-          activeOpacity={0.82}
-          onPress={() => {
-            onOpenMedicineSubTab('family');
-            onNavigateTab('medicines');
-          }}
-          accessibilityRole="button"
-          style={styles.utilityCard}
-        >
-          <Image source={ILLUSTRATIONS.familyCare} style={styles.utilityThumb} resizeMode="cover" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'addFamilyMemberShort')}</Text>
-            <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'familyAlertsShort')}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
-        </TouchableOpacity>
+            activeOpacity={0.82}
+            onPress={() => {
+              if (!FAMILY_SHARING_ENABLED) {
+                showFamilyComingSoon(lang);
+                return;
+              }
+              onOpenMedicineSubTab('family');
+              onNavigateTab('medicines');
+            }}
+            accessibilityRole="button"
+            style={styles.utilityCard}
+          >
+            <Image source={ILLUSTRATIONS.familyCare} style={styles.utilityThumb} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'addFamilyMemberShort')}</Text>
+              {FAMILY_SHARING_ENABLED ? (
+                <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'familyAlertsShort')}</Text>
+              ) : (
+                <View style={{ alignSelf: 'flex-start', marginTop: 3 }}>
+                  <PillBadge label={t(lang, 'comingSoonBadge')} tone="warning" />
+                </View>
+              )}
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
+          </TouchableOpacity>
       </View>
 
       {onOpenDoctors ? (
