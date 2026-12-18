@@ -102,7 +102,10 @@ async function withExclusiveTxn(
   task: (txn: SQLite.SQLiteDatabase) => Promise<void>
 ): Promise<void> {
   if (!activeKey) return db.withExclusiveTransactionAsync(task);
-  const txn = await SQLite.openDatabaseAsync(db.databasePath, { useNewConnection: true });
+  // Open by file name: openDatabaseAsync joins its argument onto the database folder, so the
+  // full path would create a second, empty file inside it
+  const name = db.databasePath.substring(db.databasePath.lastIndexOf('/') + 1);
+  const txn = await SQLite.openDatabaseAsync(name, { useNewConnection: true });
   let error: unknown;
   try {
     await txn.execAsync(keyPragma(activeKey));
@@ -123,21 +126,42 @@ async function withExclusiveTxn(
   if (error) throw error;
 }
 
+/**
+ * Every connection here is its own (useNewConnection): expo-sqlite otherwise hands back a cached
+ * connection for the same file, which may still be open without the key (or with it) from an
+ * earlier attempt or a JS reload, and PRAGMA key on it would not take effect.
+ */
+const openOwn = (name: string) => SQLite.openDatabaseAsync(name, { useNewConnection: true });
+
+/** Opens a connection, runs `fn`, and always closes it. */
+async function withConnection<T>(name: string, fn: (db: SQLite.SQLiteDatabase) => Promise<T>): Promise<T> {
+  const db = await openOwn(name);
+  try {
+    return await fn(db);
+  } finally {
+    await db.closeAsync().catch(() => {});
+  }
+}
+
 /** Copies a plain database into an encrypted one and swaps the files. */
 async function encryptPlainDatabase(key: string): Promise<void> {
-  const plain = await SQLite.openDatabaseAsync(DB_NAME);
-  const uv = (await plain.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
   await removeFiles(ENC_TMP);
-  await plain.execAsync('PRAGMA wal_checkpoint(TRUNCATE);');
-  await plain.execAsync(`ATTACH DATABASE '${SQLite.defaultDatabaseDirectory}/${ENC_TMP}' AS enc KEY "x'${key}'";`);
-  await plain.getFirstAsync("SELECT sqlcipher_export('enc')");
-  await plain.execAsync(`PRAGMA enc.user_version = ${Number(uv) || 0}; DETACH DATABASE enc;`);
-  await plain.closeAsync();
+  await withConnection(DB_NAME, async (plain) => {
+    const uv = (await plain.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
+    await plain.execAsync('PRAGMA wal_checkpoint(TRUNCATE);');
+    await plain.execAsync(`ATTACH DATABASE '${SQLite.defaultDatabaseDirectory}/${ENC_TMP}' AS enc KEY "x'${key}'";`);
+    try {
+      await plain.getFirstAsync("SELECT sqlcipher_export('enc')");
+      await plain.execAsync(`PRAGMA enc.user_version = ${Number(uv) || 0};`);
+    } finally {
+      await plain.execAsync('DETACH DATABASE enc;').catch(() => {});
+    }
+  });
   // Check the copy opens with the key before the plain file is removed
-  const check = await SQLite.openDatabaseAsync(ENC_TMP);
-  await check.execAsync(keyPragma(key));
-  const ok = await canRead(check);
-  await check.closeAsync();
+  const ok = await withConnection(ENC_TMP, async (check) => {
+    await check.execAsync(keyPragma(key));
+    return canRead(check);
+  });
   if (!ok) {
     await removeFiles(ENC_TMP);
     throw new Error('Encrypting the offline database failed');
@@ -146,15 +170,37 @@ async function encryptPlainDatabase(key: string): Promise<void> {
   await FileSystem.moveAsync({ from: fileUri(ENC_TMP), to: fileUri(DB_NAME) });
 }
 
+/**
+ * The first keyed-transaction version opened transactions by full path, which made an empty
+ * copy at <folder>/<full path> and wrote there. Remove that stray folder; the real file is intact.
+ */
+async function removeStrayNestedCopy(): Promise<void> {
+  const top = String(SQLite.defaultDatabaseDirectory).replace(/^\/+/, '').split('/')[0];
+  if (!top) return;
+  await FileSystem.deleteAsync(`file://${SQLite.defaultDatabaseDirectory}/${top}`, { idempotent: true }).catch(() => {});
+}
+
+/** Opens the main file with the key; null if the key doesn't open it (a plain file). */
+async function openKeyed(key: string): Promise<SQLite.SQLiteDatabase | null> {
+  const db = await openOwn(DB_NAME);
+  try {
+    await db.execAsync(keyPragma(key));
+    if (await canRead(db)) return db;
+  } catch {
+    // falls through to close
+  }
+  await db.closeAsync().catch(() => {});
+  return null;
+}
+
 async function openEncryptedDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (!(await isCipherBuild())) return SQLite.openDatabaseAsync(DB_NAME);
+  await removeStrayNestedCopy();
 
   let key = await SecureStore.getItemAsync(KEY_NAME);
   if (!key || !/^[0-9a-f]{64}$/.test(key)) {
     if (await exists(DB_NAME)) {
-      const probe = await SQLite.openDatabaseAsync(DB_NAME);
-      const plain = await canRead(probe);
-      await probe.closeAsync();
+      const plain = await withConnection(DB_NAME, canRead);
       if (!plain) {
         // Encrypted file whose key is gone (e.g. files restored without the keystore): it can
         // never be read again. Keep it aside and start empty so the app still works.
@@ -165,17 +211,14 @@ async function openEncryptedDatabase(): Promise<SQLite.SQLiteDatabase> {
     key = await newKey();
   }
 
-  const db = await SQLite.openDatabaseAsync(DB_NAME);
-  await db.execAsync(keyPragma(key));
   activeKey = key;
-  if (await canRead(db)) return db;
+  const db = await openKeyed(key);
+  if (db) return db;
 
   // Written before encryption was turned on: convert it once
-  await db.closeAsync();
   await encryptPlainDatabase(key);
-  const enc = await SQLite.openDatabaseAsync(DB_NAME);
-  await enc.execAsync(keyPragma(key));
-  if (!(await canRead(enc))) throw new Error('Could not open the encrypted offline database');
+  const enc = await openKeyed(key);
+  if (!enc) throw new Error('Could not open the encrypted offline database');
   return enc;
 }
 
@@ -183,8 +226,14 @@ export function getSqliteDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const db = await openEncryptedDatabase();
-      await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-      await migrate(db);
+      try {
+        await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+        await migrate(db);
+      } catch (e) {
+        // Don't leave a half-set-up connection open: the next request opens a fresh one
+        await db.closeAsync().catch(() => {});
+        throw e;
+      }
       return db;
     })();
     dbPromise.catch(() => {
