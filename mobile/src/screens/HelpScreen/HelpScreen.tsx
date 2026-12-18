@@ -44,12 +44,6 @@ export function HelpScreen({
       <SubPageHeader
         onBack={onBack}
         breadcrumbs={[{ label: t(lang, 'tab_settings'), onPress: onBack }, { label: t(lang, 'helpTitle') }]}
-        left={
-          <View style={styles.headerIcon}>
-            <Ionicons name="help-buoy-outline" size={24} color={COLORS.deepTeal} />
-          </View>
-        }
-        title={t(lang, 'helpTitle')}
       />
 
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>

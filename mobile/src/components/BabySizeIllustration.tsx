@@ -28,31 +28,45 @@ export function BabySizeIllustration({
   comparison,
   size = 56,
   bgColor = '#FFF8F5',
+  banner = false,
+  bannerRadius = 0,
 }: {
   comparison?: string;
   size?: number;
   bgColor?: string;
+  /** Fill the parent's width at height `size`, rounded on top only (card cover image). */
+  banner?: boolean;
+  bannerRadius?: number;
 }) {
+  const boxStyle = banner
+    ? {
+        width: '100%' as const,
+        height: size,
+        borderTopLeftRadius: bannerRadius,
+        borderTopRightRadius: bannerRadius,
+        overflow: 'hidden' as const,
+        backgroundColor: bgColor,
+      }
+    : {
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.26),
+        overflow: 'hidden' as const,
+        backgroundColor: bgColor,
+        borderWidth: 1,
+        borderColor: PALETTE.grey[200],
+      };
   const key = String(comparison || '').trim().toLowerCase();
 
   const matchedKey = Object.keys(BABY_SIZE_IMAGES).find((k) => key.includes(k));
   if (matchedKey) {
     return (
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: Math.round(size * 0.26),
-          overflow: 'hidden',
-          backgroundColor: bgColor,
-          borderWidth: 1,
-          borderColor: PALETTE.grey[200],
-        }}
-      >
+      <View style={boxStyle}>
         <Image
           source={BABY_SIZE_IMAGES[matchedKey]}
-          style={{ width: size, height: size }}
-          resizeMode="cover"
+          style={{ width: banner ? '100%' : size, height: size }}
+          // Banner is wider than the square art: show it whole on its matching cream background
+          resizeMode={banner ? 'contain' : 'cover'}
         />
       </View>
     );
@@ -139,19 +153,7 @@ export function BabySizeIllustration({
   };
 
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: Math.round(size * 0.26),
-        backgroundColor: bgColor,
-        borderWidth: 1,
-        borderColor: PALETTE.grey[200],
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
-      }}
-    >
+    <View style={[boxStyle, { alignItems: 'center', justifyContent: 'center' }]}>
       <Svg width={size} height={size} viewBox="0 0 48 48">
         {renderDetailedSvg()}
       </Svg>

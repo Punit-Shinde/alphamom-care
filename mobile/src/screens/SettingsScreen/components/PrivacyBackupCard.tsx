@@ -1,16 +1,13 @@
 import React from 'react';
-import { Image } from 'react-native';
 // LOCAL-ONLY: storage mode switch is hidden
 // import { setApiBaseUrl, setAppMode } from '../../../api/client';
 import { type AppMode } from '../../../api/client';
 import {
   Card,
   CollapsibleSection,
-  ILLUSTRATIONS,
   InfoNotice,
   // LabeledInput, // LOCAL-ONLY
   PrimaryButton,
-  SectionTitle,
   // SelectDropdown, // LOCAL-ONLY
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
@@ -18,7 +15,7 @@ import { ai } from '../../../ai/i18n';
 import { formatBytes } from '../../../ai/model/catalog';
 import { modelManager, useModelState } from '../../../ai/model/modelRuntime';
 import { openCareChat, setAiState } from '../../../ai/store';
-import { styles } from '../styles';
+import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 export function PrivacyBackupCard({
   lang,
@@ -53,13 +50,17 @@ export function PrivacyBackupCard({
   demoMsg: string;
   setDemoConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
+  const [open, toggleOpen] = useSettingsCardOpen('privacy');
   return (
     <Card>
-      <SectionTitle
+      <ExpandableSectionHeader
         title={t(lang, 'privacyBackupTitle')}
         subtitle={t(lang, 'privacyShortSub')}
-        left={<Image source={ILLUSTRATIONS.familyCare} style={styles.profileIllus} resizeMode="cover" />}
+        expanded={open}
+        onToggle={toggleOpen}
       />
+      {open ? (
+        <>
       <InfoNotice text={t(lang, 'privacyComplianceBody')} tone="aqua" />
       <InfoNotice text={ai(lang, 'aiPrivacyNote')} tone="aqua" />
       {['installed', 'ready', 'paused'].includes(aiModel.status) ? (
@@ -156,6 +157,8 @@ export function PrivacyBackupCard({
         {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
         <PrimaryButton label={t(lang, 'botPlayBtn')} tone="outline" onPress={() => setAiState({ playgroundOpen: true })} style={{ marginBottom: 10 }} />
       </CollapsibleSection>
+        </>
+      ) : null}
     </Card>
   );
 }

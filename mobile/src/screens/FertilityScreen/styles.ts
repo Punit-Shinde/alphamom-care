@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../../theme';
 
 export const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.appBg },
+  center: { paddingBottom: NAV_CLEARANCE, flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.appBg },
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: NAV_CLEARANCE },
   subPageScrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },

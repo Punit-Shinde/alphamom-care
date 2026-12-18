@@ -102,12 +102,13 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   // Pill highlight behind the active icon; paired with the tab label below
+  // Round highlight behind the selected tab's icon
   navIconWrap: {
-    width: 48,
-    height: 30,
-    minHeight: 30,
+    width: 32,
+    height: 32,
+    minHeight: 32,
     flexShrink: 0,
-    borderRadius: 15,
+    borderRadius: 16,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

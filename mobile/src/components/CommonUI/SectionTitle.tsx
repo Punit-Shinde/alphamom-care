@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 
 export function SectionTitle({
@@ -8,15 +8,18 @@ export function SectionTitle({
   left,
   right,
   divider = true,
+  alone = false,
 }: {
   title: string;
   subtitle?: string;
   left?: React.ReactNode;
   right?: React.ReactNode;
   divider?: boolean;
+  /** Nothing below it in the card (a link card or a closed card): drop the gap under the title. */
+  alone?: boolean;
 }) {
   return (
-    <View style={[styles.sectionHeaderWrap, divider && styles.sectionHeaderDivider]}>
+    <View style={[styles.sectionHeaderWrap, divider && styles.sectionHeaderDivider, alone && styles.alone] as StyleProp<ViewStyle>}>
       {left}
       <View style={{ flex: 1, flexShrink: 1 }}>
         <Text style={styles.sectionTitle}>{title}</Text>
@@ -32,6 +35,7 @@ export function SectionTitle({
 }
 
 const styles = StyleSheet.create({
+  alone: { marginBottom: 0, paddingBottom: 0, borderBottomWidth: 0 },
   sectionHeaderWrap: {
     flexDirection: 'row',
     alignItems: 'center',

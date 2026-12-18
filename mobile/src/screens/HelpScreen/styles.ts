@@ -4,14 +4,6 @@ import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE } from '../../theme';
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: NAV_CLEARANCE },
-  headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.softAqua,
-  },
   hint: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, lineHeight: 18, color: PALETTE.grey[700], marginBottom: 10 },
   row: {
     flexDirection: 'row',

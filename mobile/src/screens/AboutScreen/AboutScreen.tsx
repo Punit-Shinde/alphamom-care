@@ -52,8 +52,6 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
       <SubPageHeader
         onBack={onBack}
         breadcrumbs={[{ label: t(lang, 'tab_settings'), onPress: onBack }, { label: t(lang, 'aboutTitle') }]}
-        left={<AlphaMomLogo size={44} variant="mark" />}
-        title={t(lang, 'appName')}
       />
 
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>

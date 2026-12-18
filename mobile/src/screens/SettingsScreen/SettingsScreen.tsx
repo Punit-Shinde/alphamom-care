@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
   cancelAllScheduledMedicineNotifications,
@@ -7,12 +6,10 @@ import {
 } from '../../services/localNotifications';
 import { loadDemoData } from '../../services/demoData';
 import {
-  Card,
   ConfirmDialog,
   InfoNotice,
   KeyboardAwareScrollView,
-  PrimaryButton,
-  SectionTitle,
+  // PrimaryButton, // LOCAL-ONLY: only the hidden logout button used it
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
@@ -24,7 +21,6 @@ import {
 } from '../../preferences/notificationPrefs';
 import { clearTabSessionState, useSessionState } from '../../preferences/tabSessionState';
 import { useModelState } from '../../ai/model/modelRuntime';
-import { PharmacyContactScreen } from '../PharmacyContactScreen';
 import { AboutScreen } from '../AboutScreen';
 import { AboutCard } from './components/AboutCard';
 import { HelpCard } from './components/HelpCard';
@@ -34,7 +30,6 @@ import { BackupExportModal } from './components/BackupExportModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { EditProfileModal } from './components/EditProfileModal';
 import { NotificationSettingsCard } from './components/NotificationSettingsCard';
-import { PharmacyCard } from './components/PharmacyCard';
 import { PrivacyBackupCard } from './components/PrivacyBackupCard';
 import { ProfilePrefsCard } from './components/ProfilePrefsCard';
 import { RestoreBackupModal } from './components/RestoreBackupModal';
@@ -47,9 +42,6 @@ export function SettingsScreen({
   onChangeLang,
   onUserUpdated,
   onLoggedOut,
-  onOpenPharmacy,
-  onOpenDoctors,
-  onOpenFamily,
   onStartTour,
   onReplayAllTours,
 }: {
@@ -58,9 +50,6 @@ export function SettingsScreen({
   onChangeLang: (l: Language) => void;
   onUserUpdated: (u: any) => void;
   onLoggedOut: () => void;
-  onOpenPharmacy?: () => void;
-  onOpenDoctors?: () => void;
-  onOpenFamily?: () => void;
   /** Opens a tour's page and plays it (from Get help). */
   onStartTour: (id: TourId) => void;
   /** Forgets every seen tour and starts again from Home. */
@@ -97,7 +86,6 @@ export function SettingsScreen({
   const [serverUrl, setServerUrl] = useState('');
   const [appMode, setModeState] = useState<AppMode>('offline');
   const [deleteAccOpen, setDeleteAccOpen] = useState(false);
-  const [pharmacyOpen, setPharmacyOpen] = useState(false);
   // Kept per session like other tabs' sub pages, so the header and nav can close them (resetTabPages)
   const [aboutOpen, setAboutOpen] = useSessionState('settings:aboutOpen', false);
   const [helpOpen, setHelpOpen] = useSessionState('settings:helpOpen', false);
@@ -170,17 +158,18 @@ export function SettingsScreen({
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await apiRequest('/auth/logout', { method: 'POST' });
-    } catch {
-      // ignore
-    }
-    await cancelAllScheduledMedicineNotifications().catch(() => {});
-    await clearAuthToken();
-    clearTabSessionState();
-    onLoggedOut();
-  };
+  // LOCAL-ONLY: logout hidden, like login and registration. Restore with server mode.
+  // const handleLogout = async () => {
+  //   try {
+  //     await apiRequest('/auth/logout', { method: 'POST' });
+  //   } catch {
+  //     // ignore
+  //   }
+  //   await cancelAllScheduledMedicineNotifications().catch(() => {});
+  //   await clearAuthToken();
+  //   clearTabSessionState();
+  //   onLoggedOut();
+  // };
 
   const handleDeleteAccount = () => {
     setProfileModalOpen(false);
@@ -215,16 +204,6 @@ export function SettingsScreen({
 
   if (aboutOpen) {
     return <AboutScreen lang={lang} onBack={() => setAboutOpen(false)} />;
-  }
-
-  if (pharmacyOpen) {
-    return (
-      <PharmacyContactScreen
-        lang={lang}
-        parentBreadcrumb={t(lang, 'tab_settings')}
-        onBack={() => setPharmacyOpen(false)}
-      />
-    );
   }
 
   return (
@@ -278,48 +257,18 @@ export function SettingsScreen({
         setDemoConfirmOpen={setDemoConfirmOpen}
       />
 
-      {/* 4. PHARMACY, DOCTOR CONTACTS & FAMILY */}
-      <PharmacyCard
-        lang={lang}
-        onOpenPharmacy={onOpenPharmacy}
-        setPharmacyOpen={setPharmacyOpen}
-      />
-
-      {(onOpenDoctors || onOpenFamily) ? (
-        <Card>
-          <SectionTitle title={t(lang, 'addFamilyMemberShort')} subtitle={t(lang, 'doctorContactsTitle')} />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            {onOpenFamily ? (
-              <PrimaryButton
-                label={`+ ${t(lang, 'addFamilyMemberShort')}`}
-                tone="outline"
-                onPress={onOpenFamily}
-                style={{ flex: 1 }}
-              />
-            ) : null}
-            {onOpenDoctors ? (
-              <PrimaryButton
-                label={t(lang, 'doctorContactsTitle')}
-                tone="outline"
-                onPress={onOpenDoctors}
-                style={{ flex: 1 }}
-              />
-            ) : null}
-          </View>
-        </Card>
-      ) : null}
-
-      {/* 5. ABOUT CARD */}
+      {/* 4. ABOUT CARD */}
       <AboutCard
         lang={lang}
         setAboutOpen={setAboutOpen}
       />
 
-      {/* 6. GET HELP CARD: app tours and Ask Alphi */}
+      {/* 5. GET HELP CARD: app tours and Ask Alphi */}
       <HelpCard lang={lang} onOpen={() => setHelpOpen(true)} />
 
-      {/* 7. LOGOUT ACTION (no card around it) */}
+      {/* LOCAL-ONLY: logout hidden, like login and registration. Restore with server mode.
       <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} style={{ width: '100%', marginBottom: 16 }} />
+      */}
 
       {/* EDIT PROFILE MODAL */}
       <EditProfileModal

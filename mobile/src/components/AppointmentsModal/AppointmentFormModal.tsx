@@ -50,10 +50,22 @@ export function AppointmentFormModal({
 
   useEffect(() => {
     if (!visible) return;
+    // Pick from saved doctors; "other" means type a name by hand
+    const editingName = String(editingItem?.doctorName || '').trim().toLowerCase();
+    setSavedDoctors([]);
+    setSelectedDoctorId(editingItem ? 'other' : '');
     apiRequest<{ doctors: any[] }>('/doctors')
-      .then((res) => setSavedDoctors(res.doctors || []))
-      .catch(() => {});
-    setSelectedDoctorId('');
+      .then((res) => {
+        const list = res.doctors || [];
+        setSavedDoctors(list);
+        if (editingItem) {
+          const match = list.find((d) => String(d.doctorName || '').trim().toLowerCase() === editingName);
+          setSelectedDoctorId(match ? match.id : 'other');
+        } else if (list.length === 0) {
+          setSelectedDoctorId('other');
+        }
+      })
+      .catch(() => setSelectedDoctorId((cur) => cur || 'other'));
     if (editingItem) {
       setAppointmentType(editingItem.appointmentType);
       setDoctorName(editingItem.doctorName);
@@ -146,14 +158,16 @@ export function AppointmentFormModal({
 
       {savedDoctors.length > 0 ? (
         <SelectDropdown
-          label={t(lang, 'doctorContactsTitle')}
+          label={`${t(lang, 'doctorContactsTitle')} *`}
           value={selectedDoctorId}
+          placeholder={t(lang, 'selectDoctor')}
+          error={selectedDoctorId === 'other' ? undefined : fieldErrors.doctorName}
           options={[
-            { value: '', label: t(lang, 'optional') },
             ...savedDoctors.map((d) => ({
               value: d.id,
               label: `Dr. ${d.doctorName}${d.clinicOrHospital ? ` (${d.clinicOrHospital})` : ''}`,
             })),
+            { value: 'other', label: t(lang, 'doctorOtherOption') },
           ]}
           onChange={(id) => {
             setSelectedDoctorId(id);
@@ -162,21 +176,26 @@ export function AppointmentFormModal({
               setDoctorName(doc.doctorName);
               if (doc.clinicOrHospital) setClinicOrHospital(doc.clinicOrHospital);
               setFieldErrors((p) => ({ ...p, doctorName: '' }));
+            } else if (id === 'other') {
+              setDoctorName('');
             }
           }}
         />
       ) : null}
 
-      <LabeledInput
-        label={`${t(lang, 'doctorName')} *`}
-        value={doctorName}
-        onChangeText={(val) => {
-          setDoctorName(val);
-          if (val.trim()) setFieldErrors((p) => ({ ...p, doctorName: '' }));
-        }}
-        error={fieldErrors.doctorName}
-        placeholder={t(lang, 'phDoctorName')}
-      />
+      {/* Typed name only when no saved doctor fits */}
+      {selectedDoctorId === 'other' ? (
+        <LabeledInput
+          label={`${t(lang, 'doctorName')} *`}
+          value={doctorName}
+          onChangeText={(val) => {
+            setDoctorName(val);
+            if (val.trim()) setFieldErrors((p) => ({ ...p, doctorName: '' }));
+          }}
+          error={fieldErrors.doctorName}
+          placeholder={t(lang, 'phDoctorName')}
+        />
+      ) : null}
       <DatePickerField
         label={`${t(lang, 'date')} *`}
         value={appointmentDate}

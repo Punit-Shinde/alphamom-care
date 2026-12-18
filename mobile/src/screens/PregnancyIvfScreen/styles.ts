@@ -43,6 +43,8 @@ export const styles = StyleSheet.create({
   },
   smallBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
   loaderCenter: {
+    // Centre in the part of the page the floating nav does not cover
+    paddingBottom: NAV_CLEARANCE,
     flex: 1,
     backgroundColor: COLORS.appBg,
     alignItems: 'center',
@@ -68,17 +70,11 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  weekCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
+  weekCardBody: { padding: 12 },
   weekPillCard: {
     width: 176,
     backgroundColor: '#FFFFFF',
     borderRadius: RADII.md,
-    padding: 12,
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
     ...SHADOWS.z1,

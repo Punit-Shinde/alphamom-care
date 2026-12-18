@@ -108,6 +108,8 @@ export const styles = StyleSheet.create({
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.pastelTeal, alignItems: 'center', justifyContent: 'center' },
   checkboxChecked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
   loaderCenter: {
+    // Centre in the part of the page the floating nav does not cover
+    paddingBottom: NAV_CLEARANCE,
     flex: 1,
     backgroundColor: COLORS.appBg,
     alignItems: 'center',

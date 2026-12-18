@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Switch } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, PrimaryButton, SectionTitle, SelectDropdown } from '../../../components/CommonUI';
+import { Card, PrimaryButton, SelectDropdown } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import {
   updateNotificationPrefs,
@@ -12,6 +12,7 @@ import {
 import { initializeNotifications } from '../../../services/localNotifications';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
+import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 export function NotificationSettingsCard({
   lang,
@@ -29,12 +30,17 @@ export function NotificationSettingsCard({
   ) => Promise<void>;
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
 }) {
+  const [open, toggleOpen] = useSettingsCardOpen('notifications');
   return (
     <Card>
-      <SectionTitle
+      <ExpandableSectionHeader
         title={t(lang, 'notificationSettingsTitle')}
         subtitle={t(lang, 'notificationSettingsSub')}
+        expanded={open}
+        onToggle={toggleOpen}
       />
+      {open ? (
+        <>
       {(
         [
           {
@@ -115,6 +121,8 @@ export function NotificationSettingsCard({
           style={{ marginBottom: 0 }}
         />
       </View>
+        </>
+      ) : null}
     </Card>
   );
 }

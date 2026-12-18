@@ -81,6 +81,8 @@ export const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   loaderCenter: {
+    // Centre in the part of the page the floating nav does not cover
+    paddingBottom: NAV_CLEARANCE,
     flex: 1,
     backgroundColor: COLORS.appBg,
     alignItems: 'center',

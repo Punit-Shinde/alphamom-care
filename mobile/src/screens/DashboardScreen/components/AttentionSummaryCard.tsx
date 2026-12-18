@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, PillBadge, SectionTitle } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
@@ -28,11 +28,13 @@ export function AttentionSummaryCard({
   upcomingVaccinations?: any[];
   openAttentionSubPage: (section: 'pending' | 'missed' | 'vaccines') => void;
 }) {
-  const { width } = useWindowDimensions();
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
-  const [activeSlide, setActiveSlide] = useState(0);
-
-  const cardWidth = Math.min(488, Math.max(250, width - 64));
+  const [activePage, setActivePage] = useState(0);
+  // Width of the carousel area, measured on layout; one page fills it
+  const [pageWidth, setPageWidth] = useState(0);
+  // Bumped on a manual swipe so the 5 s auto-advance timer starts over
+  const [timerKey, setTimerKey] = useState(0);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const slides: {
     key: 'pending' | 'missed' | 'vaccines';
@@ -96,6 +98,25 @@ export function AttentionSummaryCard({
     sub: nextVax ? `${t(lang, 'dueWord')}: ${formatDate(nextVax.recommendedDate)}` : t(lang, 'tapChipForDetails'),
   });
 
+  // Two cards per page; an odd last card gets the full width on its own page
+  const pages: (typeof slides)[] = [];
+  for (let i = 0; i < slides.length; i += 2) pages.push(slides.slice(i, i + 2));
+  const pageCount = pages.length;
+  const safePage = Math.min(activePage, pageCount - 1);
+
+  // Auto-advance every 5 s, looping back to the first page
+  useEffect(() => {
+    if (pageCount < 2 || pageWidth <= 0) return undefined;
+    const id = setInterval(() => {
+      setActivePage((prev) => {
+        const next = (Math.min(prev, pageCount - 1) + 1) % pageCount;
+        scrollRef.current?.scrollTo({ x: next * pageWidth, animated: true });
+        return next;
+      });
+    }, 5000);
+    return () => clearInterval(id);
+  }, [pageCount, pageWidth, timerKey]);
+
   return (
     <Card style={styles.attentionCard}>
       <SectionTitle
@@ -104,61 +125,68 @@ export function AttentionSummaryCard({
         right={allCaughtUp ? <PillBadge label={t(lang, 'allCaughtUpToday')} tone="success" /> : undefined}
       />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        snapToInterval={cardWidth + 10}
-        decelerationRate="fast"
-        onMomentumScrollEnd={(e) => {
-          const idx = Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 10));
-          setActiveSlide(Math.max(0, Math.min(slides.length - 1, idx)));
-        }}
-      >
-        {slides.map((s) => (
-          <TouchableOpacity
-            key={s.key}
-            activeOpacity={0.8}
-            onPress={() => openAttentionSubPage(s.key)}
-            accessibilityRole="button"
-            style={[
-              styles.carouselSlide,
-              {
-                width: cardWidth,
-                backgroundColor: s.bg,
-                borderColor: s.border,
-              },
-            ]}
-          >
-            <View style={styles.carouselTop}>
-              <View style={styles.carouselTitleRow}>
-                <Ionicons name={s.icon} size={18} color={s.accent} />
-                <Text style={[styles.sectionTitle, { color: s.accent, fontSize: 14.5 }]} numberOfLines={1}>
-                  {s.title}
-                </Text>
-              </View>
-              <View style={[styles.carouselCountBadge, { backgroundColor: '#FFFFFF' }]}>
-                <Text style={[styles.carouselCountTxt, { color: s.accent }]}>{s.count}</Text>
-              </View>
-            </View>
-            <Text style={styles.carouselPreview} numberOfLines={1}>
-              {s.preview}
-            </Text>
-            <View style={[styles.carouselTop, { marginTop: 4 }]}>
-              <Text style={[styles.carouselSub, { flex: 1 }]} numberOfLines={1}>
-                {s.sub}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={s.accent} />
-            </View>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      <View onLayout={(e) => setPageWidth(Math.round(e.nativeEvent.layout.width))}>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScrollBeginDrag={() => setTimerKey((k) => k + 1)}
+          onMomentumScrollEnd={(e) => {
+            if (pageWidth <= 0) return;
+            const idx = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
+            setActivePage(Math.max(0, Math.min(pageCount - 1, idx)));
+            setTimerKey((k) => k + 1);
+          }}
+        >
+          {pageWidth > 0
+            ? pages.map((page, pageIdx) => (
+                <View key={pageIdx} style={[styles.attentionPage, { width: pageWidth }]}>
+                  {page.map((s) => (
+                    <TouchableOpacity
+                      key={s.key}
+                      activeOpacity={0.8}
+                      onPress={() => openAttentionSubPage(s.key)}
+                      accessibilityRole="button"
+                      style={[
+                        styles.carouselSlide,
+                        { flex: 1, marginRight: 0, backgroundColor: s.bg, borderColor: s.border },
+                      ]}
+                    >
+                      <View style={styles.carouselTop}>
+                        <View style={[styles.carouselTitleRow, { flex: 1 }]}>
+                          <Ionicons name={s.icon} size={18} color={s.accent} />
+                          <Text style={[styles.sectionTitle, { color: s.accent, fontSize: 14.5, flexShrink: 1 }]} numberOfLines={1}>
+                            {s.title}
+                          </Text>
+                        </View>
+                        <View style={[styles.carouselCountBadge, { backgroundColor: '#FFFFFF' }]}>
+                          <Text style={[styles.carouselCountTxt, { color: s.accent }]}>{s.count}</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.carouselPreview} numberOfLines={page.length > 1 ? 2 : 1}>
+                        {s.preview}
+                      </Text>
+                      <View style={[styles.carouselTop, { marginTop: 4 }]}>
+                        <Text style={[styles.carouselSub, { flex: 1 }]} numberOfLines={1}>
+                          {s.sub}
+                        </Text>
+                        <Ionicons name="chevron-forward" size={16} color={s.accent} />
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ))
+            : null}
+        </ScrollView>
+      </View>
 
-      {slides.length > 1 ? (
+      {pageCount > 1 ? (
         <View style={styles.carouselDots}>
-          {slides.map((s, idx) => (
+          {pages.map((_, idx) => (
             <View
-              key={s.key}
-              style={[styles.carouselDot, idx === activeSlide && styles.carouselDotActive]}
+              key={idx}
+              style={[styles.carouselDot, idx === safePage && styles.carouselDotActive]}
             />
           ))}
         </View>

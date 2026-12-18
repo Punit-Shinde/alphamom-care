@@ -1,10 +1,11 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { ProfileAvatar } from '../../../components/AvatarMedia';
-import { Card, HeaderActionButton, ILLUSTRATIONS, PillBadge, SectionTitle, SelectDropdown } from '../../../components/CommonUI';
+import { Card, HeaderActionButton, ILLUSTRATIONS, PillBadge, SelectDropdown } from '../../../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs, type DateFormatPref, type TimeFormatPref } from '../../../preferences/dateTimePrefs';
 import { styles } from '../styles';
+import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 type DateTimePrefs = ReturnType<typeof useDateTimePrefs>;
 
@@ -41,9 +42,12 @@ export function ProfilePrefsCard({
   formatTime: DateTimePrefs['formatTime'];
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
 }) {
+  const [open, toggleOpen] = useSettingsCardOpen('prefs');
   return (
+    <>
+    {/* Profile hero */}
     <Card>
-      <View style={styles.profileBanner}>
+      <View style={styles.profileHero}>
         <TouchableOpacity
           activeOpacity={0.82}
           onPress={() => {
@@ -55,34 +59,41 @@ export function ProfilePrefsCard({
         >
           <ProfileAvatar
             value={user?.avatarUrl || avatarUrl}
-            size={54}
-            borderRadius={16}
+            size={96}
+            borderRadius={48}
             fallback={ILLUSTRATIONS.heroMotherBaby}
           />
         </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.profileNameText}>{fullName || user?.fullName || 'Mom'}</Text>
-          <Text style={styles.profileMetaText}>{user?.mobileMasked || ''}</Text>
-          <View style={{ marginTop: 4 }}>
-            <PillBadge label={t(lang, (`journey_${activeJourney}`) as any)} tone="peach" />
-          </View>
+        <Text style={styles.profileNameText}>{fullName || user?.fullName || 'Mom'}</Text>
+        {user?.mobileMasked ? <Text style={styles.profileMetaText}>{user.mobileMasked}</Text> : null}
+        <View style={{ marginTop: 8 }}>
+          <PillBadge label={t(lang, (`journey_${activeJourney}`) as any)} tone="peach" />
         </View>
-        <HeaderActionButton
-          label={t(lang, 'edit')}
-          tone="soft"
-          onPress={() => {
-            setAvatarUrl(user?.avatarUrl || 'preset:mom_hero');
-            setProfileModalOpen(true);
-          }}
-        />
+        {/* Edit sits in the hero's top-right corner */}
+        <View style={styles.profileEditCorner}>
+          <HeaderActionButton
+            label={t(lang, 'edit')}
+            tone="soft"
+            onPress={() => {
+              setAvatarUrl(user?.avatarUrl || 'preset:mom_hero');
+              setProfileModalOpen(true);
+            }}
+          />
+        </View>
       </View>
+    </Card>
 
-      <View style={styles.prefsDivider} />
+    {/* Account & Preferences: its own card, opens and closes */}
+    <Card>
 
-      <SectionTitle
+      <ExpandableSectionHeader
         title={t(lang, 'prefsAndProfile')}
         subtitle={`${formatDate('2026-12-05')} • ${formatTime('14:30')}`}
+        expanded={open}
+        onToggle={toggleOpen}
       />
+      {open ? (
+        <>
 
       <SelectDropdown
         label={t(lang, 'selectLanguage')}
@@ -118,6 +129,9 @@ export function ProfilePrefsCard({
         }}
         style={{ marginBottom: 0 }}
       />
+        </>
+      ) : null}
     </Card>
+    </>
   );
 }

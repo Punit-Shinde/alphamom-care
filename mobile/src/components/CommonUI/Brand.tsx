@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AlphaMomBrandSvg } from '../AlphaMomBrandSvg';
 import { COLORS, PALETTE, SHADOWS, TYPOGRAPHY } from '../../theme';
 
@@ -57,6 +57,9 @@ export function AlphaMomLoader({
   showText?: boolean;
 }) {
   const pulse = useRef(new Animated.Value(0)).current;
+  // Optical centre: a little above the true middle, where a centred mark looks centred to the eye
+  const { height: screenH } = useWindowDimensions();
+  const opticalLift = Math.round(screenH * 0.03);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -82,7 +85,12 @@ export function AlphaMomLoader({
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.65, 0.16] });
 
   return (
-    <View style={styles.loaderWrap} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
+    <View
+      style={[styles.loaderWrap, { transform: [{ translateY: -opticalLift }] }]}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+    >
       <View style={styles.loaderStage}>
         <Animated.View
           style={[
@@ -97,7 +105,7 @@ export function AlphaMomLoader({
           ]}
         />
         <Animated.View style={[styles.loaderLogoBox, { transform: [{ scale: logoScale }] }]}>
-          <AlphaMomLogo size={size} />
+          <AlphaMomLogo size={size} variant="mark" />
         </Animated.View>
       </View>
       {showText ? <Text style={styles.loaderTitle}>{label}</Text> : null}

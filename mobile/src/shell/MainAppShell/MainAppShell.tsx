@@ -369,20 +369,6 @@ export function MainAppShell({
               resetTourSession();
               setUser(null);
             }}
-            onOpenPharmacy={() => {
-              closeOverlays();
-              setPharmacyOpen(true);
-            }}
-            onOpenDoctors={() => {
-              closeOverlays();
-              setDoctorsOpen(true);
-            }}
-            onOpenFamily={() => {
-              closeOverlays();
-              setMedSubTab('family');
-              setMedShortcutSeq((s) => s + 1);
-              setActiveTab('medicines');
-            }}
             onStartTour={playTour}
             onReplayAllTours={() => playTours(TOUR_ORDER)}
           />

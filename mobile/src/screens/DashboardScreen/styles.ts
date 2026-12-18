@@ -124,6 +124,8 @@ export const styles = StyleSheet.create({
   },
   statusNum: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17 },
   statusLbl: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700], textAlign: 'center' },
+  // One page of the attention carousel: up to two cards side by side
+  attentionPage: { flexDirection: 'row', gap: 10 },
   carouselSlide: {
     borderRadius: RADII.md,
     borderWidth: 1.2,
@@ -257,6 +259,8 @@ export const styles = StyleSheet.create({
   },
   privacyLinkTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700] },
   loaderCenter: {
+    // Centre in the part of the page the floating nav does not cover
+    paddingBottom: NAV_CLEARANCE,
     flex: 1,
     backgroundColor: COLORS.appBg,
     alignItems: 'center',

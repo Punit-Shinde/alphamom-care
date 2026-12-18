@@ -13,7 +13,7 @@ import {
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
-import { COLORS, PALETTE } from '../../../theme';
+import { COLORS, PALETTE, RADII } from '../../../theme';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
 import { styles } from '../styles';
 import type { SubPage } from '../utils';
@@ -112,16 +112,21 @@ export function PregnancyTrackerSection({
                         isCurrentStage && { borderWidth: 1.5, borderColor: COLORS.deepTeal },
                       ]}
                     >
-                      <View style={styles.weekCardTop}>
-                        <PillBadge label={`${t(lang, 'weekLabel')} ${wt.week} • T${wt.trimester}`} tone="teal" />
-                        <BabySizeIllustration
-                          comparison={wt.babySizeComparison}
-                          size={72}
-                          bgColor="#FFF8F5"
-                        />
+                      {/* Full-width cover image on top, details below */}
+                      <BabySizeIllustration
+                        comparison={wt.babySizeComparison}
+                        size={112}
+                        bgColor="#FFF8F5"
+                        banner
+                        bannerRadius={RADII.md - 1}
+                      />
+                      <View style={styles.weekCardBody}>
+                        <View style={{ alignSelf: 'flex-start' }}>
+                          <PillBadge label={`${t(lang, 'weekLabel')} ${wt.week} • T${wt.trimester}`} tone="teal" />
+                        </View>
+                        <Text style={[styles.bold, { marginTop: 6 }]}>{wt.babySizeComparison}</Text>
+                        <Text style={styles.muted}>{wt.milestone}</Text>
                       </View>
-                      <Text style={[styles.bold, { marginTop: 6 }]}>{wt.babySizeComparison}</Text>
-                      <Text style={styles.muted}>{wt.milestone}</Text>
                     </TouchableOpacity>
                   );
                 })}
