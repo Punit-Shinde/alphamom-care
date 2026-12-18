@@ -70,7 +70,7 @@ export function SummaryLinkCard({
 
 const styles = StyleSheet.create({
   accordionCountPill: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: COLORS.aquaBorder,
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
     borderRadius: RADII.lg,

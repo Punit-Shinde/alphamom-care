@@ -10,7 +10,7 @@ export const styles = StyleSheet.create({
   sheet: {
     height: "90%",
     flexShrink: 1,
-    backgroundColor: COLORS.appBg,
+    backgroundColor: "#FFFFFF",
     borderTopLeftRadius: RADII.lg,
     borderTopRightRadius: RADII.lg,
     // Not clipped, so Alphi can rise above the sheet's top edge
@@ -24,7 +24,7 @@ export const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: "#F0F8FF",
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
     borderBottomColor: PALETTE.grey[200],
   },
@@ -76,7 +76,7 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#F0F8FF",
+    backgroundColor: "#FFFFFF",
     borderRadius: RADII.md,
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
@@ -143,7 +143,7 @@ export const styles = StyleSheet.create({
   },
   botBubble: {
     alignSelf: "flex-start",
-    backgroundColor: "#F0F8FF",
+    backgroundColor: "#FFFFFF",
     borderBottomLeftRadius: 4,
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
@@ -169,7 +169,7 @@ export const styles = StyleSheet.create({
   chip: {
     borderWidth: 1.5,
     borderColor: COLORS.aquaBorder,
-    backgroundColor: "#F0F8FF",
+    backgroundColor: "#FFFFFF",
     borderRadius: RADII.pill,
     paddingHorizontal: 12,
     minHeight: 36,
@@ -228,7 +228,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     maxHeight: 110,
-    backgroundColor: "#F0F8FF",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
     borderColor: COLORS.aquaBorder,
     borderRadius: 22,
@@ -310,7 +310,7 @@ export const styles = StyleSheet.create({
     borderRadius: RADII.md,
     borderWidth: 1.5,
     borderColor: PALETTE.grey[300],
-    backgroundColor: "#F0F8FF",
+    backgroundColor: "#FFFFFF",
   },
   optionSuggested: {
     borderColor: COLORS.deepTeal,

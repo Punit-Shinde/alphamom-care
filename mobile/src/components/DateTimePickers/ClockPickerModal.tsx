@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.lg,
     padding: 16,
     borderWidth: 1,

@@ -34,7 +34,7 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.aquaBorder,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
   },
   mapFooterBar: {
     flexDirection: 'row',
@@ -43,7 +43,7 @@ export const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
   },
   mapFooterText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.ink, flex: 1 },
   mapFooterLink: { fontFamily: FONT_FAMILY.extraBold, fontSize: 12, color: COLORS.deepTeal },

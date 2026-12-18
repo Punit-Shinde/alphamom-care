@@ -14,7 +14,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.md,
     borderWidth: 1,
     borderColor: PALETTE.grey[200],

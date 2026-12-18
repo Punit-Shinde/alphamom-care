@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     paddingVertical: 11,
     paddingHorizontal: 12,
     borderRadius: RADII.sm,
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     color: COLORS.deepTeal,
   },
   accordionCountPill: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: COLORS.aquaBorder,

@@ -123,7 +123,7 @@ export function SubPageHeader({
 
 const styles = StyleSheet.create({
   subPageHeaderSurface: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 9,

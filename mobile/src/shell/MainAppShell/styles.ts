@@ -6,7 +6,7 @@ export const styles = StyleSheet.create({
   topHeader: {
     paddingHorizontal: 16,
     paddingBottom: 10,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     flexDirection: 'row',
@@ -72,7 +72,7 @@ export const styles = StyleSheet.create({
   badgeDotText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
   bottomDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bottomNav: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     marginHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 30,
@@ -132,7 +132,7 @@ export const styles = StyleSheet.create({
   drawerSheet: {
     flex: 1,
     width: '100%',
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
   },
   drawerHeader: {
@@ -212,5 +212,5 @@ export const styles = StyleSheet.create({
   },
   liveBannerTitle: { fontSize: 13, fontWeight: '800', color: '#2B6E70' },
   liveBannerBody: { fontSize: 12, color: '#1E343B', marginTop: 2 },
-  liveClose: { backgroundColor: '#F0F8FF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  liveClose: { backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });

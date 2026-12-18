@@ -14,7 +14,14 @@ const CACHED_USER_KEY = 'alphamom_cached_user';
 
 export type AppMode = 'offline' | 'server';
 
+/**
+ * Local-only release: every request is answered on the phone and nothing goes to a server.
+ * Set to false to bring back server mode (and the login/OTP code commented out in AuthScreen).
+ */
+export const LOCAL_ONLY = true;
+
 export async function getAppMode(): Promise<AppMode> {
+  if (LOCAL_ONLY) return 'offline';
   const custom = await getStoredValue(APP_MODE_KEY);
   if (custom === 'server' || custom === 'offline') return custom;
   return 'offline';
@@ -240,7 +247,7 @@ export function friendlyServerError(error: unknown): string {
   const trimmed = error.trim();
   if (!trimmed.startsWith('[')) return trimmed;
   try {
-    const issues = JSON.parse(trimmed) as Array<{ path?: Array<string | number>; message?: string }>;
+    const issues = JSON.parse(trimmed) as { path?: (string | number)[]; message?: string }[];
     const first = Array.isArray(issues) ? issues[0] : null;
     if (!first?.message) return trimmed;
     const field = (first.path ?? []).filter((p) => typeof p === 'string').pop();

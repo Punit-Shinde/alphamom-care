@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     paddingTop: 32,
   },
   formModalCard: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.lg,
     padding: 16,
     maxHeight: '90%',

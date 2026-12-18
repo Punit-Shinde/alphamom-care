@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Image,
+  // Image, // gradient background hidden
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { apiRequest, getApiBaseUrl, getAppMode, setAuthToken, type AppMode } from '../../api/client';
+import { apiRequest, setAuthToken } from '../../api/client';
+// LOCAL-ONLY: server mode is off, see LOCAL_ONLY in api/client.ts
+// import { getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
   AlphaMomLogo,
   Card,
@@ -23,11 +25,12 @@ import {
 import { t, type Language } from '../../i18n/translations';
 import { COLORS } from '../../theme';
 import { LanguagePickerModal } from './components/LanguagePickerModal';
-import { ServerConfigModal } from './components/ServerConfigModal';
+// LOCAL-ONLY: no server to configure
+// import { ServerConfigModal } from './components/ServerConfigModal';
 import { TermsConsentModal } from './components/TermsConsentModal';
 import { styles } from './styles';
 
-const AUTH_BG_ASSET = require('../../../assets/auth-bg.png');
+// const AUTH_BG_ASSET = require('../../../assets/auth-bg.png');
 
 export function AuthScreen({
   lang,
@@ -38,21 +41,24 @@ export function AuthScreen({
   onChangeLang: (l: Language) => void;
   onAuthenticated: (user: any) => void;
 }) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  // LOCAL-ONLY: registration only, no login and no OTP. The commented code below is the
+  // server login/OTP flow, kept to switch back on later.
+  // const [mode, setMode] = useState<'login' | 'register'>('login');
   const [mobile, setMobile] = useState('');
   const [fullName, setFullName] = useState('');
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [otp, setOtp] = useState('');
-  const [devOtp, setDevOtp] = useState<string | null>(null);
+  // const [sessionId, setSessionId] = useState<string | null>(null);
+  // const [otp, setOtp] = useState('');
+  // const [devOtp, setDevOtp] = useState<string | null>(null);
   const [dpdpConsent, setDpdpConsent] = useState(false);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [disclaimerText, setDisclaimerText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showServerCfg, setShowServerCfg] = useState(false);
-  const [serverUrl, setServerUrl] = useState('');
-  const [appMode, setModeState] = useState<AppMode>('offline');
+  // LOCAL-ONLY: server settings
+  // const [showServerCfg, setShowServerCfg] = useState(false);
+  // const [serverUrl, setServerUrl] = useState('');
+  // const [appMode, setModeState] = useState<AppMode>('offline');
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
@@ -60,8 +66,9 @@ export function AuthScreen({
   const kbHeight = useKeyboardHeight();
 
   useEffect(() => {
-    getAppMode().then(setModeState).catch(() => {});
-    getApiBaseUrl().then(setServerUrl).catch(() => {});
+    // LOCAL-ONLY: server settings
+    // getAppMode().then(setModeState).catch(() => {});
+    // getApiBaseUrl().then(setServerUrl).catch(() => {});
     apiRequest<{ title: string; text: string }>('/disclaimer', { skipAuth: true })
       .then((res) => setDisclaimerText(res.text))
       .catch(() => {
@@ -71,68 +78,34 @@ export function AuthScreen({
       });
   }, []);
 
-  const handleSendOtpPress = () => {
+  /** Checks name and mobile, then shows the terms; the account is made once they are accepted. */
+  const handleContinuePress = () => {
     setError('');
+    if (!fullName.trim()) {
+      setError(t(lang, 'nameRequired'));
+      return;
+    }
     if (!mobile.trim()) {
       setError('Please enter your 10-digit Indian mobile number.');
       return;
     }
-    if (mode === 'register') setTermsOpen(true);
-    else void handleRequestOtp();
+    setTermsOpen(true);
   };
 
+  /** Creates the account on this phone (no OTP) and opens the app. */
   const handleAcceptTerms = async () => {
     setTermsOpen(false);
-    await handleRequestOtp();
-  };
-
-  const handleRequestOtp = async () => {
     setError('');
     setBusy(true);
     try {
-      const res = await apiRequest<{
-        sessionId: string;
-        devOtp?: string;
-        isExistingUser: boolean;
-      }>('/auth/request-otp', {
-        method: 'POST',
-        skipAuth: true,
-        body: { mobile: mobile.trim(), purpose: mode },
-      });
-      if (mode === 'login' && !res.isExistingUser) {
-        setMode('register');
-        setError('This mobile number is not registered yet. Add your name and tap Send OTP to register.');
-        return;
-      }
-      setSessionId(res.sessionId);
-      setDevOtp(res.devOtp || null);
-      if (res.devOtp) setOtp(res.devOtp);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to request OTP');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    setError('');
-    if (!sessionId) return;
-    if (mode === 'register' && (!dpdpConsent || !disclaimerAccepted)) {
-      setError('Please accept the DPDP data consent and Terms and Conditions to register.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await apiRequest<{ token: string; user: any }>('/auth/verify-otp', {
+      const res = await apiRequest<{ token: string; user: any }>('/auth/local-register', {
         method: 'POST',
         skipAuth: true,
         body: {
-          sessionId,
           mobile: mobile.trim(),
-          otp: otp.trim(),
-          fullName: mode === 'register' ? fullName.trim() || 'AlphaMom Care User' : undefined,
+          fullName: fullName.trim(),
           language: lang,
-          activeJourney: mode === 'register' ? 'planning' : undefined,
+          activeJourney: 'planning',
           acceptDpdpConsent: dpdpConsent,
           acceptDisclaimer: disclaimerAccepted,
         },
@@ -140,18 +113,95 @@ export function AuthScreen({
       await setAuthToken(res.token);
       onAuthenticated(res.user);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'OTP verification failed');
+      setError(e instanceof Error ? e.message : 'Registration failed');
     } finally {
       setBusy(false);
     }
   };
 
+  // LOCAL-ONLY: server login / OTP flow, kept for later
+  // const handleSendOtpPress = () => {
+  //   setError('');
+  //   if (!mobile.trim()) {
+  //     setError('Please enter your 10-digit Indian mobile number.');
+  //     return;
+  //   }
+  //   if (mode === 'register') setTermsOpen(true);
+  //   else void handleRequestOtp();
+  // };
+  //
+  // const handleAcceptTerms = async () => {
+  //   setTermsOpen(false);
+  //   await handleRequestOtp();
+  // };
+  //
+  // const handleRequestOtp = async () => {
+  //   setError('');
+  //   setBusy(true);
+  //   try {
+  //     const res = await apiRequest<{
+  //       sessionId: string;
+  //       devOtp?: string;
+  //       isExistingUser: boolean;
+  //     }>('/auth/request-otp', {
+  //       method: 'POST',
+  //       skipAuth: true,
+  //       body: { mobile: mobile.trim(), purpose: mode },
+  //     });
+  //     if (mode === 'login' && !res.isExistingUser) {
+  //       setMode('register');
+  //       setError('This mobile number is not registered yet. Add your name and tap Send OTP to register.');
+  //       return;
+  //     }
+  //     setSessionId(res.sessionId);
+  //     setDevOtp(res.devOtp || null);
+  //     if (res.devOtp) setOtp(res.devOtp);
+  //   } catch (e) {
+  //     setError(e instanceof Error ? e.message : 'Failed to request OTP');
+  //   } finally {
+  //     setBusy(false);
+  //   }
+  // };
+  //
+  // const handleVerifyOtp = async () => {
+  //   setError('');
+  //   if (!sessionId) return;
+  //   if (mode === 'register' && (!dpdpConsent || !disclaimerAccepted)) {
+  //     setError('Please accept the DPDP data consent and Terms and Conditions to register.');
+  //     return;
+  //   }
+  //   setBusy(true);
+  //   try {
+  //     const res = await apiRequest<{ token: string; user: any }>('/auth/verify-otp', {
+  //       method: 'POST',
+  //       skipAuth: true,
+  //       body: {
+  //         sessionId,
+  //         mobile: mobile.trim(),
+  //         otp: otp.trim(),
+  //         fullName: mode === 'register' ? fullName.trim() || 'AlphaMom Care User' : undefined,
+  //         language: lang,
+  //         activeJourney: mode === 'register' ? 'planning' : undefined,
+  //         acceptDpdpConsent: dpdpConsent,
+  //         acceptDisclaimer: disclaimerAccepted,
+  //       },
+  //     });
+  //     await setAuthToken(res.token);
+  //     onAuthenticated(res.user);
+  //   } catch (e) {
+  //     setError(e instanceof Error ? e.message : 'OTP verification failed');
+  //   } finally {
+  //     setBusy(false);
+  //   }
+  // };
+
   return (
     <View style={[styles.container, { paddingTop: topInset, paddingBottom: bottomInset }]}>
-      {/* Soft Pastel Gradient Background matching the AlphaMom Care App Icon */}
+      {/* Gradient image background removed: page uses plain #F0F8FF.
       <View pointerEvents="none" style={styles.bgLayer}>
         <Image source={AUTH_BG_ASSET} style={styles.bgImage} resizeMode="cover" />
       </View>
+      */}
 
       {/* Top-right floating language FAB */}
       <TouchableOpacity
@@ -185,12 +235,17 @@ export function AuthScreen({
             </View>
 
             <Card>
-          <SectionTitle
-            title={mode === 'login' ? t(lang, 'loginTab') : t(lang, 'registerTab')}
-            subtitle={mode === 'login' ? t(lang, 'loginSubtitle') : t(lang, 'registerSubtitle')}
-          />
+          {/* LOCAL-ONLY: always the registration card (was: login or register by mode) */}
+          <SectionTitle title={t(lang, 'registerTab')} subtitle={t(lang, 'registerSubtitle')} />
 
           {error ? <InfoNotice text={error} tone="error" /> : null}
+
+          <LabeledInput
+            label={t(lang, 'fullName')}
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="e.g., Priya Sharma"
+          />
 
           <LabeledInput
             label={t(lang, 'mobileNumber')}
@@ -198,17 +253,19 @@ export function AuthScreen({
             onChangeText={setMobile}
             keyboardType="phone-pad"
             placeholder="9876543210"
+            maxLength={10}
           />
 
-          {mode === 'register' ? (
-            <LabeledInput
-              label={t(lang, 'fullName')}
-              value={fullName}
-              onChangeText={setFullName}
-              placeholder="e.g., Priya Sharma"
-            />
-          ) : null}
+          <PrimaryButton
+            label={busy ? t(lang, 'loading') : t(lang, 'localRegisterBtn')}
+            onPress={handleContinuePress}
+            disabled={busy}
+          />
+          <View style={styles.localNoticeWrap}>
+            <InfoNotice text={t(lang, 'localOnlyNotice')} tone="info" />
+          </View>
 
+          {/* LOCAL-ONLY: OTP entry and the login/register switch, kept for later
           {!sessionId ? (
             <PrimaryButton
               label={busy ? t(lang, 'loading') : t(lang, 'requestOtp')}
@@ -254,9 +311,10 @@ export function AuthScreen({
               </Text>
             </Text>
           </TouchableOpacity>
-
+          */}
             </Card>
 
+            {/* LOCAL-ONLY: storage mode button, kept for later
             <TouchableOpacity
               onPress={() => setShowServerCfg(true)}
               accessibilityRole="button"
@@ -267,11 +325,13 @@ export function AuthScreen({
                 {appMode === 'offline' ? t(lang, 'offlineModeTapCfg') : t(lang, 'serverModeTapCfg')}
               </Text>
             </TouchableOpacity>
+            */}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Connection & Storage Mode Modal (keeps main auth card uncluttered) */}
+      {/* LOCAL-ONLY: server settings dialog, kept for later
+      Connection & Storage Mode Modal (keeps main auth card uncluttered)
       <ServerConfigModal
         lang={lang}
         showServerCfg={showServerCfg}
@@ -282,6 +342,7 @@ export function AuthScreen({
         setServerUrl={setServerUrl}
         setError={setError}
       />
+      */}
 
       {/* Terms & Consent Modal: the consent boxes sit at the end of the terms and scroll with
           them, so they are ticked after reading; only the hint and buttons stay pinned. */}
@@ -295,6 +356,7 @@ export function AuthScreen({
         disclaimerAccepted={disclaimerAccepted}
         setDisclaimerAccepted={setDisclaimerAccepted}
         handleAcceptTerms={handleAcceptTerms}
+        acceptLabel={t(lang, 'acceptAndContinue')}
       />
 
       {/* Language Picker Popover */}

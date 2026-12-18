@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   loaderLogoBox: {
     padding: 4,
     borderRadius: 24,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     ...SHADOWS.card,
   },
   loaderTitle: {

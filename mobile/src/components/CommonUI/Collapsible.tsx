@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 9,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     ...SHADOWS.z1,
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     color: COLORS.inkMuted,
   },
   collapsibleBadge: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.pill,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -168,6 +168,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 12,
     paddingBottom: 2,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
   },
 });

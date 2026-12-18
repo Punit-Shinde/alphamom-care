@@ -1,15 +1,17 @@
 import React from 'react';
 import { Image } from 'react-native';
-import { setApiBaseUrl, setAppMode, type AppMode } from '../../../api/client';
+// LOCAL-ONLY: storage mode switch is hidden
+// import { setApiBaseUrl, setAppMode } from '../../../api/client';
+import { type AppMode } from '../../../api/client';
 import {
   Card,
   CollapsibleSection,
   ILLUSTRATIONS,
   InfoNotice,
-  LabeledInput,
+  // LabeledInput, // LOCAL-ONLY
   PrimaryButton,
   SectionTitle,
-  SelectDropdown,
+  // SelectDropdown, // LOCAL-ONLY
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { ai } from '../../../ai/i18n';
@@ -97,6 +99,7 @@ export function PrivacyBackupCard({
         title={t(lang, 'advancedSetup')}
         subtitle={t(lang, 'advancedSetupSub')}
       >
+        {/* LOCAL-ONLY: storage mode (offline / server) and server URL, kept for later
         <SelectDropdown
           label={t(lang, 'appStorageModeLabel')}
           value={appMode}
@@ -141,6 +144,7 @@ export function PrivacyBackupCard({
             />
           </>
         ) : null}
+        */}
 
         <PrimaryButton
           label={demoStep ? `${t(lang, 'loadingDemoData')}: ${demoStep}` : t(lang, 'loadDemoData')}

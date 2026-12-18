@@ -6,11 +6,13 @@ import {
   ILLUSTRATIONS,
   InfoNotice,
   KeyboardAwareScrollView,
+  SegmentedTabs,
   SummaryLinkCard,
 } from '../../../components/CommonUI';
 import { AppointmentsSummaryCard } from '../../../components/AppointmentsModal';
 import { PHARMACY_INFO } from '../../../constants/pharmacy';
 import { t, type Language } from '../../../i18n/translations';
+import { useSessionState } from '../../../preferences/tabSessionState';
 import { styles } from '../styles';
 
 export function MedicineRootPage({
@@ -38,67 +40,90 @@ export function MedicineRootPage({
   onOpenPharmacy: () => void;
   onOpenDoctors?: () => void;
 }) {
+  // Two groups, like the Pregnancy tab: medicine tracking, and the care team (visits, doctors, pharmacy).
+  const [seg, setSeg] = useSessionState<'medicines' | 'care'>('med:rootSeg', 'medicines');
+  const isCare = seg === 'care';
   return (
     <KeyboardAwareScrollView scrollKey="tab:medicines" style={styles.container} contentContainerStyle={styles.content}>
       <Card style={styles.heroCard}>
         <View style={styles.heroRow}>
-          <Image source={ILLUSTRATIONS.medicine} style={styles.heroIllus} resizeMode="cover" />
+          <Image
+            source={isCare ? ILLUSTRATIONS.doctorAvatar : ILLUSTRATIONS.medicine}
+            style={styles.heroIllus}
+            resizeMode="cover"
+          />
           <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>{t(lang, 'mod_medicines')}</Text>
-            <Text style={styles.muted}>{t(lang, 'medHeaderSub')}</Text>
+            <Text style={styles.heroTitle}>{t(lang, isCare ? 'careHeroTitle' : 'bcMedicines')}</Text>
+            <Text style={styles.muted}>{t(lang, isCare ? 'careHeroSub' : 'medHeroMedsSub')}</Text>
           </View>
           <HeaderActionButton
             label={`+ ${t(lang, 'add')}`}
-            onPress={onAddMedicine}
+            onPress={isCare ? apptCtrl.openNew : onAddMedicine}
           />
         </View>
+        <SegmentedTabs
+          value={seg}
+          onChange={(v) => setSeg(v as 'medicines' | 'care')}
+          style={{ marginTop: 12 }}
+          options={[
+            { value: 'medicines', label: t(lang, 'bcMedicines') },
+            { value: 'care', label: t(lang, 'medsSegCare') },
+          ]}
+        />
       </Card>
 
       {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
 
-      <SummaryLinkCard
-        title={t(lang, 'todaysMedicines')}
-        subtitle={t(lang, 'todayDosesSub')}
-        imageSource={ILLUSTRATIONS.medicine}
-        count={todayCount}
-        onPress={() => onOpenSubPage('today')}
-      />
-      <SummaryLinkCard
-        title={t(lang, 'allMedicinesTab')}
-        subtitle={t(lang, 'medHeaderSub')}
-        imageSource={ILLUSTRATIONS.medSchedule}
-        count={totalMedsCount}
-        onPress={() => onOpenSubPage('all')}
-      />
-      <SummaryLinkCard
-        title={t(lang, 'quickMedicineHistory')}
-        subtitle={t(lang, 'historyDosesSub')}
-        imageSource={ILLUSTRATIONS.medHistory}
-        count={historyTotal}
-        onPress={() => onOpenSubPage('history')}
-      />
-      <SummaryLinkCard
-        title={t(lang, 'authorizedFamilyTitle')}
-        subtitle={t(lang, 'familyShortSub')}
-        imageSource={ILLUSTRATIONS.familyCare}
-        count={totalFamilyCount}
-        onPress={() => onOpenSubPage('family')}
-      />
-      <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => onOpenSubPage('appointments')} />
-      {onOpenDoctors ? (
-        <SummaryLinkCard
-          title={t(lang, 'doctorContactsTitle')}
-          subtitle={t(lang, 'doctorContactsSub')}
-          imageSource={ILLUSTRATIONS.doctorAvatar}
-          onPress={onOpenDoctors}
-        />
-      ) : null}
-      <SummaryLinkCard
-        title={t(lang, 'yourPharmacyTitle')}
-        subtitle={PHARMACY_INFO.storeName}
-        imageSource={ILLUSTRATIONS.pharmacy}
-        onPress={onOpenPharmacy}
-      />
+      {seg === 'medicines' ? (
+        <>
+          <SummaryLinkCard
+            title={t(lang, 'todaysMedicines')}
+            subtitle={t(lang, 'todayDosesSub')}
+            imageSource={ILLUSTRATIONS.medicine}
+            count={todayCount}
+            onPress={() => onOpenSubPage('today')}
+          />
+          <SummaryLinkCard
+            title={t(lang, 'allMedicinesTab')}
+            subtitle={t(lang, 'medHeaderSub')}
+            imageSource={ILLUSTRATIONS.medSchedule}
+            count={totalMedsCount}
+            onPress={() => onOpenSubPage('all')}
+          />
+          <SummaryLinkCard
+            title={t(lang, 'quickMedicineHistory')}
+            subtitle={t(lang, 'historyDosesSub')}
+            imageSource={ILLUSTRATIONS.medHistory}
+            count={historyTotal}
+            onPress={() => onOpenSubPage('history')}
+          />
+          <SummaryLinkCard
+            title={t(lang, 'authorizedFamilyTitle')}
+            subtitle={t(lang, 'familyShortSub')}
+            imageSource={ILLUSTRATIONS.familyCare}
+            count={totalFamilyCount}
+            onPress={() => onOpenSubPage('family')}
+          />
+        </>
+      ) : (
+        <>
+          <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => onOpenSubPage('appointments')} />
+          {onOpenDoctors ? (
+            <SummaryLinkCard
+              title={t(lang, 'doctorContactsTitle')}
+              subtitle={t(lang, 'doctorContactsSub')}
+              imageSource={ILLUSTRATIONS.doctorAvatar}
+              onPress={onOpenDoctors}
+            />
+          ) : null}
+          <SummaryLinkCard
+            title={t(lang, 'yourPharmacyTitle')}
+            subtitle={PHARMACY_INFO.storeName}
+            imageSource={ILLUSTRATIONS.pharmacy}
+            onPress={onOpenPharmacy}
+          />
+        </>
+      )}
     </KeyboardAwareScrollView>
   );
 }

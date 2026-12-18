@@ -14,6 +14,7 @@ export function TermsConsentModal({
   disclaimerAccepted,
   setDisclaimerAccepted,
   handleAcceptTerms,
+  acceptLabel,
 }: {
   lang: Language;
   termsOpen: boolean;
@@ -24,6 +25,8 @@ export function TermsConsentModal({
   disclaimerAccepted: boolean;
   setDisclaimerAccepted: React.Dispatch<React.SetStateAction<boolean>>;
   handleAcceptTerms: () => void;
+  /** Accept button text; defaults to the OTP flow's "Accept & Send OTP". */
+  acceptLabel?: string;
 }) {
   return (
     <FormModal
@@ -48,7 +51,7 @@ export function TermsConsentModal({
               style={{ flex: 1 }}
             />
             <PrimaryButton
-              label={t(lang, 'acceptAndSendOtp')}
+              label={acceptLabel ?? t(lang, 'acceptAndSendOtp')}
               onPress={handleAcceptTerms}
               disabled={!dpdpConsent || !disclaimerAccepted}
               style={{ flex: 1 }}

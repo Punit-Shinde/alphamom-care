@@ -35,7 +35,7 @@ export const styles = StyleSheet.create({
     borderRadius: RADII.sm,
     borderWidth: 1.5,
     borderColor: COLORS.deepTeal,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -191,7 +191,7 @@ export const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   legendItemSelected: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderColor: COLORS.aquaBorder,
   },
   legendItemDimmed: {
@@ -262,7 +262,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.md,
     padding: 14,
     marginBottom: 8,
@@ -276,7 +276,7 @@ export const styles = StyleSheet.create({
   eventActionRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   inlineBtn: {
     flex: 1,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
     paddingVertical: 9,
     borderRadius: RADII.sm,
@@ -300,7 +300,7 @@ export const styles = StyleSheet.create({
     borderColor: PALETTE.error.dark,
   },
   inlineCompactBtn: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: COLORS.deepTeal,
     paddingHorizontal: 14,
@@ -353,7 +353,7 @@ export const styles = StyleSheet.create({
     padding: 20,
   },
   filterModalCard: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.lg,
     padding: 16,
     width: '100%',

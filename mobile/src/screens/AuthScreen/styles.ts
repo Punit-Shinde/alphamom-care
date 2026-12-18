@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
 
 export const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F1FAF8' },
+  container: { flex: 1, backgroundColor: '#F0F8FF' },
   bgLayer: {
     position: 'absolute',
     left: 0,
@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 0,
   },
+  localNoticeWrap: { marginTop: 14 },
   bgImage: {
     width: '100%',
     height: '100%',
@@ -56,7 +57,7 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     right: 16,
     width: 210,
-    backgroundColor: '#F0F8FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADII.md,
     padding: 10,
     borderWidth: 1,

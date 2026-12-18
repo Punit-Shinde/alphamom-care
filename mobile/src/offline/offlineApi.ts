@@ -508,6 +508,39 @@ async function executeOfflineRequest<T = any>(
     } as T;
   }
 
+  // Local-only registration: name, mobile and consent, no OTP. A mobile already registered on
+  // this phone signs back in to its own records instead of creating a second account.
+  if (pathname === '/auth/local-register' && method === 'POST') {
+    const mobile = normalizeMobile(String(body.mobile || '')); // throws on a bad number
+    let userId = db.usersByMobile[mobile];
+    const now = new Date().toISOString();
+    if (!userId) {
+      if (!body.acceptDpdpConsent || !body.acceptDisclaimer) {
+        throw new Error('Explicit DPDP data consent and Terms and Conditions acceptance are required to register.');
+      }
+      userId = makeId();
+      const user = {
+        id: userId,
+        mobile,
+        mobileMasked: maskMobile(mobile),
+        fullName: String(body.fullName || '').trim() || 'AlphaMom Care User',
+        email: '',
+        language: body.language || 'en',
+        activeJourney: body.activeJourney || 'planning',
+        dpdpConsentAt: now,
+        disclaimerAcceptedAt: now,
+        privacySettings: { allowFamilyAlerts: true, hideSensitiveConditionsInDashboard: false },
+        createdAt: now,
+      };
+      db.usersByMobile[mobile] = userId;
+      db.userData[userId] = createEmptyUserData(user);
+    }
+    const token = `offline_${makeId()}`;
+    db.tokens[token] = userId;
+    await saveDb(db);
+    return { token, user: db.userData[userId].user } as T;
+  }
+
   if (pathname === '/auth/verify-otp' && method === 'POST') {
     const mobile = normalizeMobile(String(body.mobile || ''));
     const sess = db.otpSessions[body.sessionId];

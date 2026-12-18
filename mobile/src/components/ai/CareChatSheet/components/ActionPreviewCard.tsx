@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: RADII.sm,
   },
-  btnOutline: { borderWidth: 1, borderColor: COLORS.deepTeal, backgroundColor: '#F0F8FF' },
+  btnOutline: { borderWidth: 1, borderColor: COLORS.deepTeal, backgroundColor: '#FFFFFF' },
   btnOutlineTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
   btnCancel: { backgroundColor: PALETTE.grey[200] },
   btnCancelTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: PALETTE.grey[700] },
