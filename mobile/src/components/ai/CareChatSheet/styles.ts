@@ -245,6 +245,19 @@ export const styles = StyleSheet.create({
     right: 69,
     bottom: 5,
   },
+  inputIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Left of the mic, inside the field
+  inputScan: {
+    position: "absolute",
+    right: 103,
+    bottom: 5,
+  },
   sendBtn: {
     width: 44,
     height: 44,

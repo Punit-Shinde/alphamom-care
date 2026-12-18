@@ -46,6 +46,8 @@ export interface AiState {
   chatOpen: boolean;
   /** Prompt to send as soon as the chat opens (from Insights "Ask about these charts"). */
   seedPrompt: string | null;
+  /** Set by "Scan prescription or bill" outside the chat: the sheet opens the scan picker. */
+  scanRequest: boolean;
   /** Set by an "Open page" button in the chat; the app shell opens the page and clears it. */
   navRequest: AlphiPage | null;
   insightsOpen: boolean;
@@ -79,6 +81,7 @@ export function istMinutesNow(): number {
 let state: AiState = {
   chatOpen: false,
   seedPrompt: null,
+  scanRequest: false,
   navRequest: null,
   insightsOpen: false,
   playgroundOpen: false,
@@ -117,6 +120,11 @@ export function openCareChat(seedPrompt?: string) {
 /** Closes the chat and opens an app page (the shell does the navigation). */
 export function openAppPage(page: AlphiPage) {
   setAiState({ chatOpen: false, seedPrompt: null, navRequest: page });
+}
+
+/** Opens Alphi and goes straight to scanning a prescription or bill. */
+export function openCareChatScan() {
+  setAiState({ chatOpen: true, seedPrompt: null, scanRequest: true });
 }
 
 export function closeCareChat() {

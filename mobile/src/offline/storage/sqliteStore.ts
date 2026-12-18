@@ -90,6 +90,38 @@ async function newKey(): Promise<string> {
 }
 
 const keyPragma = (key: string) => `PRAGMA key = "x'${key}'";`;
+/** The key the open database uses (null when this build has no SQLCipher). */
+let activeKey: string | null = null;
+
+/**
+ * expo-sqlite's withExclusiveTransactionAsync opens a second connection that never gets the
+ * key, so SQLCipher answers "file is not a database". This does the same with the key applied.
+ */
+async function withExclusiveTxn(
+  db: SQLite.SQLiteDatabase,
+  task: (txn: SQLite.SQLiteDatabase) => Promise<void>
+): Promise<void> {
+  if (!activeKey) return db.withExclusiveTransactionAsync(task);
+  const txn = await SQLite.openDatabaseAsync(db.databasePath, { useNewConnection: true });
+  let error: unknown;
+  try {
+    await txn.execAsync(keyPragma(activeKey));
+    await txn.execAsync('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    await txn.execAsync('BEGIN IMMEDIATE');
+    try {
+      await task(txn);
+      await txn.execAsync('COMMIT');
+    } catch (e) {
+      await txn.execAsync('ROLLBACK').catch(() => {});
+      throw e;
+    }
+  } catch (e) {
+    error = e;
+  } finally {
+    await txn.closeAsync().catch(() => {});
+  }
+  if (error) throw error;
+}
 
 /** Copies a plain database into an encrypted one and swaps the files. */
 async function encryptPlainDatabase(key: string): Promise<void> {
@@ -135,6 +167,7 @@ async function openEncryptedDatabase(): Promise<SQLite.SQLiteDatabase> {
 
   const db = await SQLite.openDatabaseAsync(DB_NAME);
   await db.execAsync(keyPragma(key));
+  activeKey = key;
   if (await canRead(db)) return db;
 
   // Written before encryption was turned on: convert it once
@@ -150,7 +183,7 @@ export function getSqliteDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const db = await openEncryptedDatabase();
-      await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+      await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
       await migrate(db);
       return db;
     })();
@@ -167,7 +200,7 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   while (version < MIGRATIONS.length) {
     const sql = MIGRATIONS[version];
     const next = version + 1;
-    await db.withExclusiveTransactionAsync(async (txn) => {
+    await withExclusiveTxn(db, async (txn) => {
       await txn.execAsync(sql);
       await txn.execAsync(`PRAGMA user_version = ${next}`);
     });
@@ -284,7 +317,7 @@ export async function saveToSqlite(data: OfflineDatabase): Promise<void> {
   const mobileByUser: Record<string, string> = {};
   for (const [mobile, userId] of Object.entries(data.usersByMobile)) mobileByUser[userId] = mobile;
 
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withExclusiveTxn(db, async (txn) => {
     // Users first: collection rows reference them
     for (const [userId, ud] of Object.entries(data.userData)) {
       const mobile = mobileByUser[userId] ?? ud.user?.mobile ?? userId;
@@ -413,7 +446,7 @@ export async function setMeta(key: string, value: string): Promise<void> {
 /** Empties every table, so a failed import can start again from a clean file. */
 export async function clearSqlite(): Promise<void> {
   const db = await getSqliteDb();
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withExclusiveTxn(db, async (txn) => {
     for (const spec of COLLECTIONS) await txn.runAsync(`DELETE FROM ${spec.table}`);
     await txn.runAsync('DELETE FROM auth_tokens');
     await txn.runAsync('DELETE FROM otp_sessions');

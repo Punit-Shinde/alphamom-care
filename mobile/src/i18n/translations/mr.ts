@@ -1061,7 +1061,7 @@ export const mr: Translations = {
   voiceInputBtn: 'बोला',
   voiceListening: 'ऐकत आहोत... थांबण्यासाठी टॅप करा',
   voiceUnsupported: 'इथे व्हॉइस इनपुट उपलब्ध नाही. हे इंस्टॉल केलेल्या ॲपमध्ये (Expo Go मध्ये नाही) Google व्हॉइस टायपिंग असलेल्या फोनवर चालते.',
-  scanBillBtn: 'बिल / प्रिस्क्रिप्शन स्कॅन',
+  scanBillBtn: 'चिठ्ठी किंवा बिल स्कॅन करा',
   scanTakePhoto: 'फोटो काढा',
   scanChooseGallery: 'गॅलरीतून निवडा',
   scanUnsupported: 'ऑन-डिव्हाइस बिल स्कॅनिंगसाठी नेटिव्ह बिल्ड आवश्यक आहे.',

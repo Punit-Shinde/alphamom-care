@@ -1078,7 +1078,7 @@ export const en = {
   voiceInputBtn: 'Speak',
   voiceListening: 'Listening... Tap to stop',
   voiceUnsupported: "Voice input isn't available here. It works in the installed app (not Expo Go) on a phone with Google voice typing.",
-  scanBillBtn: 'Scan Bill / Rx',
+  scanBillBtn: 'Scan prescription or bill',
   scanTakePhoto: 'Take Photo',
   scanChooseGallery: 'Choose from Gallery',
   scanUnsupported: 'On-device bill & image scanning requires a native development build.',

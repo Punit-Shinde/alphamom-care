@@ -33,6 +33,7 @@ const QUICK_PROMPTS: AiKey[] = ['qp_cycles', 'qp_meds', 'qp_visit', 'qp_child'];
 export function CareChatSheet({ lang }: { lang: Language }) {
   const open = useAiState((s) => s.chatOpen);
   const seedPrompt = useAiState((s) => s.seedPrompt);
+  const scanRequest = useAiState((s) => s.scanRequest);
   const model = useModelState();
   const insets = useSafeAreaInsets();
   const kbHeight = useKeyboardHeight();
@@ -153,6 +154,15 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     });
   };
 
+  // "Scan prescription or bill" from the Add medicine form opens the photo picker right away.
+  // Reading the photo needs no AI model; without one the setup panel shows instead.
+  useEffect(() => {
+    if (!open || !scanRequest) return;
+    setAiState({ scanRequest: false });
+    if (chatReady) promptScanSource();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scanRequest, chatReady]);
+
   return (
     // Closes only with the X: no swipe, no back gesture, no tap outside.
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => undefined} statusBarTranslucent>
@@ -254,19 +264,6 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                 )}
               </ScrollView>
               <Text style={styles.disclaimer}>{ai(lang, 'chatDisclaimer')}</Text>
-              <View style={styles.quickActionBar}>
-                <TouchableOpacity
-                  onPress={promptScanSource}
-                  disabled={scanning}
-                  accessibilityRole="button"
-                  style={styles.assistChip}
-                >
-                  <Ionicons name="scan-outline" size={15} color={COLORS.deepTeal} />
-                  <Text style={styles.assistChipTxt}>
-                    {scanning ? t(lang, 'scanProcessing') : t(lang, 'scanBillBtn')}
-                  </Text>
-                </TouchableOpacity>
-              </View>
               <View style={styles.inputRow}>
                 <TextInput
                   value={input}
@@ -276,13 +273,28 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   }}
                   placeholder={ai(lang, 'placeholder')}
                   placeholderTextColor={PALETTE.grey[500]}
-                  style={[styles.input, { paddingRight: 44 }]}
+                  style={[styles.input, { paddingRight: 80 }]}
                   multiline
                   maxLength={500}
                   onSubmitEditing={submit}
                   blurOnSubmit
                   returnKeyType="send"
                 />
+                {/* End icons: scan a bill or prescription, then voice */}
+                <TouchableOpacity
+                  onPress={promptScanSource}
+                  disabled={scanning}
+                  accessibilityRole="button"
+                  accessibilityLabel={scanning ? t(lang, 'scanProcessing') : t(lang, 'scanBillBtn')}
+                  hitSlop={6}
+                  style={[styles.inputIconBtn, styles.inputScan]}
+                >
+                  {scanning ? (
+                    <ActivityIndicator size="small" color={COLORS.deepTeal} />
+                  ) : (
+                    <Ionicons name="scan-outline" size={20} color={COLORS.deepTeal} />
+                  )}
+                </TouchableOpacity>
                 <VoiceMicButton listening={dictation.listening} onPress={toggleVoice} style={styles.inputMic} />
                 {chat.busy ? (
                   <TouchableOpacity onPress={chat.stop} accessibilityRole="button" accessibilityLabel={ai(lang, 'stop')} style={[styles.sendBtn, { backgroundColor: PALETTE.error.main }]}>

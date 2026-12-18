@@ -18,6 +18,7 @@ import { COLORS } from '../../../theme';
 import { FREQUENCY_OPTIONS, MEDICINE_FORMS, OTHER_UNITS, TABLET_QUANTITIES, WEEKDAYS } from '../utils';
 import type { MedicineFormController } from '../hooks/useMedicineForm';
 import { styles } from '../styles';
+import { openCareChatScan } from '../../../ai/store';
 
 export function MedicineFormModal({
   lang,
@@ -127,6 +128,19 @@ export function MedicineFormModal({
       }
     >
       {formError ? <InfoNotice text={formError} tone="error" /> : null}
+
+      {/* Faster way to add: photo of the prescription or bill, read by Alphi */}
+      {!editingId ? (
+        <PrimaryButton
+          label={t(lang, 'scanBillBtn')}
+          tone="outline"
+          onPress={() => {
+            setFormOpen(false);
+            openCareChatScan();
+          }}
+          style={{ marginBottom: 10 }}
+        />
+      ) : null}
 
       {/* WHO IS THIS MEDICINE FOR (Visible outside Advanced Options) */}
       <Text style={styles.fieldLabel}>{t(lang, 'medForWhomLabel')}</Text>
