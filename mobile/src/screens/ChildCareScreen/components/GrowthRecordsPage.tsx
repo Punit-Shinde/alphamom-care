@@ -4,7 +4,7 @@ import {
   Card,
   EmptyState,
   ILLUSTRATIONS,
-  InfoNotice,
+  Footnote,
   SubPageHeader,
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
@@ -38,7 +38,6 @@ export function GrowthRecordsPage({
         fullWidthAction={{ label: `+ ${t(lang, 'addMeasurement')}`, onPress: () => setGrowthOpen(true) }}
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
-        <InfoNotice text={t(lang, 'growthDisclaimer')} tone="info" />
         {records.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
@@ -53,6 +52,7 @@ export function GrowthRecordsPage({
             </View>
           ))
         )}
+        <Footnote text={t(lang, 'growthDisclaimerShort')} style={{ marginTop: 8 }} />
       </ScrollView>
     </View>
   );

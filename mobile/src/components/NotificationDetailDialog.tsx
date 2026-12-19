@@ -45,7 +45,7 @@ const istDate = (iso?: string) => {
   return Number.isFinite(ms) ? new Date(ms + 330 * 60_000).toISOString().slice(0, 10) : null;
 };
 
-async function findDose(doseId: string, hints: Array<string | undefined>) {
+export async function findDose(doseId: string, hints: Array<string | undefined>) {
   const dates = [...new Set([...hints.map(istDate), getTodayIstDate()].filter(Boolean) as string[])];
   for (const date of dates) {
     const res = await apiRequest<{ doses: any[] }>(`/medicines/doses/today?date=${date}`);

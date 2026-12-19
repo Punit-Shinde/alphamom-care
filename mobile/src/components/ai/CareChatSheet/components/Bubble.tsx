@@ -9,7 +9,7 @@ import { ActionPreviewCard } from './ActionPreviewCard';
 import { ClarifyCard } from './ClarifyCard';
 import { DraftQuestionCard } from './DraftQuestionCard';
 import { RedirectCard } from './RedirectCard';
-import { SaveAllMedicinesBar } from './SaveAllMedicinesBar';
+import { ScanStepperCard } from './ScanStepperCard';
 import { SimpleMarkdown } from './SimpleMarkdown';
 
 export function Bubble({
@@ -24,6 +24,9 @@ export function Bubble({
   onClarify?: (messageId: string, label: string, question: string) => void;
 }) {
   const mine = message.role === 'user';
+  // Several medicines from one scan go through one step-by-step card instead of a stack of cards
+  const meds = (message.drafts || []).filter((d) => d.kind === 'medicine' && d.medicine);
+  const stepper = meds.length >= 2;
   if (message.pending && !message.text) {
     return (
       <View style={[styles.bubble, styles.botBubble, styles.pendingRow]}>
@@ -36,7 +39,10 @@ export function Bubble({
     <View style={[styles.bubble, mine ? styles.userBubble : styles.botBubble, message.error && styles.errBubble]}>
       {mine ? <Text style={styles.userTxt}>{message.text}</Text> : message.text ? <SimpleMarkdown text={message.text} /> : null}
       {message.clarify ? <ClarifyCard message={message} lang={lang} onChoose={onClarify} /> : null}
-      {(message.drafts || []).map((draft) =>
+      {stepper ? (
+        <ScanStepperCard drafts={meds} lang={lang} onUpdate={(next) => onUpdateDraft?.(message.id, next)} />
+      ) : null}
+      {(message.drafts || []).filter((d) => !(stepper && meds.includes(d))).map((draft) =>
         // Questions first (one at a time), then the card to confirm
         draft.kind === 'redirect' && draft.redirect ? (
           <RedirectCard key={draft.id} draft={draft} lang={lang} />
@@ -56,8 +62,6 @@ export function Bubble({
           />
         )
       )}
-      {/* Several scanned medicines: save them together, only once every card is ready */}
-      <SaveAllMedicinesBar drafts={message.drafts} lang={lang} onUpdate={(next) => onUpdateDraft?.(message.id, next)} />
     </View>
   );
 }

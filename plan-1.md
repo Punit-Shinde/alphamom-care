@@ -1,6 +1,6 @@
 # Plan 1: UI/UX, data, notification and AI/OCR fixes
 
-Status: Phase 1 committed (34f7d53). Phase 2 committed. Phase 3 committed. Not fixed: bug 14 (duplicate Doctor not found in code); bug 10 only blocks new misread scans. Phases 4 to 6 not started.
+Status: Phase 1 committed (34f7d53). Phase 2 committed. Phase 3 committed. Not fixed: bug 14 (duplicate Doctor not found in code); bug 10 only blocks new misread scans. Phase 4 committed. Phases 5 and 6 not started.
 
 ## Notes before starting
 

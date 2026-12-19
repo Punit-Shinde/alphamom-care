@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../../ai/i18n';
 import type { Insights } from '../../../ai/insights';
-import { CountBars, Legend, LineChart, PercentBar } from '../../../components/ai/charts';
+import { CountBars, Legend, LineChart, PercentBar, TargetBars } from '../../../components/ai/charts';
 import { Card, PillBadge, SectionTitle } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
@@ -175,7 +175,7 @@ export function DoseTimingCard({ lang, data }: { lang: Language; data: Insights 
               <Text style={styles.medName}>{ai(lang, `slot_${r.slot}`)}</Text>
               <Text style={styles.medPct}>{r.takenPercent ?? '—'}%</Text>
             </View>
-            <PercentBar percent={r.takenPercent} />
+            <PercentBar percent={r.takenPercent} emptyLabel={ai(lang, 'zeroDosesTaken')} />
             {r.missed + r.skipped > 0 ? (
               <Text style={styles.small}>
                 {ai(lang, 'missed')} {r.missed} • {ai(lang, 'skipped')} {r.skipped}
@@ -317,12 +317,30 @@ export function DailyLogCard({ lang, data }: { lang: Language; data: Insights })
       </View>
     ) : null;
 
+  // Sleep and water: soft bars against the 8 h / 8 glass target instead of a jagged line
+  const bars = (points: { date: string; value: number }[], color: string, avg: number | null, title: string, targetLabel: string) =>
+    points.length > 0 ? (
+      <View style={styles.block}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.caption}>{title}</Text>
+          {avg != null ? <Text style={styles.medPct}>{ai(lang, 'avgWord', { v: avg })}</Text> : null}
+        </View>
+        <TargetBars
+          values={points.map((p) => p.value)}
+          target={8}
+          targetLabel={targetLabel}
+          color={color}
+          labels={points.length > 1 ? [formatDate(points[0].date), formatDate(points[points.length - 1].date)] : undefined}
+        />
+      </View>
+    ) : null;
+
   return (
     <Card>
       <SectionTitle title={ai(lang, 'dailyCardTitle')} subtitle={ai(lang, 'dailySub')} />
       {!hasAny ? <Text style={styles.muted}>{ai(lang, 'dailyEmpty')}</Text> : null}
-      {trend(d.sleep, COLORS.deepTeal, d.avgSleep, ai(lang, 'sleepWord'))}
-      {trend(d.water, PALETTE.info.main, d.avgWater, ai(lang, 'waterWord'))}
+      {bars(d.sleep, COLORS.deepTeal, d.avgSleep, ai(lang, 'sleepWord'), ai(lang, 'sleepTarget'))}
+      {bars(d.water, PALETTE.info.main, d.avgWater, ai(lang, 'waterWord'), ai(lang, 'waterTarget'))}
       {showKicks ? trend(d.kicks, COLORS.pinkDeep, d.avgKicks, ai(lang, 'kicksWord')) : null}
     </Card>
   );

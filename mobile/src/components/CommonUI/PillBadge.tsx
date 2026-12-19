@@ -1,13 +1,19 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
+
+export type PillTone =
+  | 'teal' | 'peach' | 'pink' | 'blue' | 'cobalt' | 'purple' | 'slate' | 'success' | 'warning' | 'danger' | 'info' | 'muted';
 
 export function PillBadge({
   label,
   tone = 'teal',
+  size = 'md',
 }: {
   label: string;
-  tone?: 'teal' | 'peach' | 'pink' | 'blue' | 'cobalt' | 'purple' | 'slate' | 'success' | 'warning' | 'danger' | 'info';
+  tone?: PillTone;
+  /** sm: a quiet, small pill (e.g. "Coming soon") that does not compete with the card. */
+  size?: 'sm' | 'md';
 }) {
   const map = {
     teal: { bg: COLORS.softAqua, fg: COLORS.deepTeal },
@@ -21,7 +27,18 @@ export function PillBadge({
     success: { bg: PALETTE.success.lighter, fg: PALETTE.success.darker },
     warning: { bg: PALETTE.warning.lighter, fg: PALETTE.warning.darker },
     danger: { bg: PALETTE.error.lighter, fg: PALETTE.error.darker },
+    muted: { bg: PALETTE.grey[100], fg: PALETTE.grey[600] },
   }[tone];
+
+  if (size === 'sm') {
+    return (
+      <View style={[styles.smBadge, { backgroundColor: map.bg }]}>
+        <Text style={[styles.smBadgeText, { color: map.fg }]} numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <Chip
@@ -44,5 +61,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginVertical: 2,
     marginHorizontal: 6,
+  },
+  smBadge: {
+    borderRadius: RADII.pill,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  smBadgeText: {
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 10.5,
   },
 });

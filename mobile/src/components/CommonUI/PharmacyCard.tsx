@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PHARMACY_INFO } from '../../constants/pharmacy';
 import { t, useLanguage } from '../../i18n/translations';
@@ -14,9 +15,8 @@ export function PharmacyCard({ onPress }: { onPress: () => void }) {
         <Text style={styles.pharmacyTitle}>{t(lang, 'yourPharmacyTitle')} • {PHARMACY_INFO.storeName}</Text>
         <Text style={styles.pharmacyDesc}>{t(lang, 'yourPharmacySub')}</Text>
       </View>
-      <View style={styles.pharmacyPill}>
-        <Text style={styles.pharmacyPillTxt}>{t(lang, 'openBtn')} →</Text>
-      </View>
+      {/* Opens a sub page: the app-wide › chevron */}
+      <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
     </TouchableOpacity>
   );
 }
@@ -40,6 +40,4 @@ const styles = StyleSheet.create({
   pharmacyIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: '#FFFFFF' },
   pharmacyTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.ink },
   pharmacyDesc: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
-  pharmacyPill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: RADII.pill, backgroundColor: COLORS.deepTeal },
-  pharmacyPillTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: '#FFFFFF' },
 });

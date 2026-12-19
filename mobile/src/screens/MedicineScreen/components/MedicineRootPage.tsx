@@ -113,7 +113,8 @@ export function MedicineRootPage({
               subtitle={t(lang, 'familyShortSub')}
               imageSource={ILLUSTRATIONS.familyCare}
               badgeText={t(lang, 'comingSoonBadge')}
-              badgeTone="warning"
+              badgeTone="muted"
+              badgeSmall
               onPress={() => showFamilyComingSoon(lang)}
             />
           )}

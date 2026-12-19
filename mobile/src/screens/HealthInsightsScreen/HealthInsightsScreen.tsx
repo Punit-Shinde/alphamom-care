@@ -10,6 +10,7 @@ import {
   AlphaMomLoader,
   Card,
   EmptyState,
+  Footnote,
   ILLUSTRATIONS,
   InfoNotice,
   PillBadge,
@@ -82,8 +83,6 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
     const preg: any = pregnancy;
     return (
       <>
-        <InfoNotice text={ai(lang, 'estimatesNote')} tone="info" />
-
         <SegmentedTabs
           scrollable
           value={range}
@@ -182,7 +181,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
                     <Text style={styles.medName} numberOfLines={1}>{m.name}</Text>
                     <Text style={styles.medPct}>{m.adherencePercent ?? '—'}%</Text>
                   </View>
-                  <PercentBar percent={m.adherencePercent} />
+                  <PercentBar percent={m.adherencePercent} emptyLabel={ai(lang, 'zeroDosesTaken')} />
                   {m.currentTakenStreak > 1 ? (
                     <Text style={[styles.small, styles.streakTxt]}>{ai(lang, 'streak', { n: m.currentTakenStreak })}</Text>
                   ) : null}
@@ -288,6 +287,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
                 <Ionicons name="sparkles" size={16} color="#FFFFFF" />
                 <Text style={styles.stickyTxt}>{ai(lang, 'askAboutCharts')}</Text>
               </TouchableOpacity>
+              <Footnote text={ai(lang, 'estimatesNote')} style={{ marginTop: 12, alignSelf: 'stretch' }} />
             </View>
           ) : null}
         </ScrollView>

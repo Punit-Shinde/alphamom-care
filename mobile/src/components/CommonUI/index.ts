@@ -20,6 +20,7 @@ export { LabeledInput } from './LabeledInput';
 export { useVoiceDictation } from './useVoiceDictation';
 export { VoiceMicButton } from './VoiceMicButton';
 export { InfoNotice } from './InfoNotice';
+export { Footnote } from './Footnote';
 export { useKeyboardHeight, KeyboardAwareScrollView } from './KeyboardAware';
 export { useRememberedScroll, forgetScroll } from './rememberedScroll';
 export { FormModal } from './FormModal';

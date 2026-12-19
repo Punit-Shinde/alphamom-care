@@ -24,7 +24,8 @@ import {
   useFirstVisitTour,
   type TourId,
 } from '../../components/Tour';
-import { NotificationDetailDialog, type NotificationTarget } from '../../components/NotificationDetailDialog';
+import { findDose, NotificationDetailDialog, type NotificationTarget } from '../../components/NotificationDetailDialog';
+import { getNotificationPrefs } from '../../preferences/notificationPrefs';
 import { DoseActionModals } from '../../components/DoseActionModals';
 import {
   clearPendingSkipPrompt,
@@ -248,6 +249,32 @@ export function MainAppShell({
     setActiveTab(target.tab);
   };
 
+  // Taken / Snooze / Skip straight from a dose card in the bell
+  const quickDoseAction = async (n: any, action: 'taken' | 'snooze' | 'skip') => {
+    try {
+      const dose = await findDose(String(n.meta?.doseId), [n.meta?.scheduledFor, n.created_at]);
+      if (!dose || (dose.status !== 'pending' && dose.status !== 'snoozed')) {
+        await refreshNotifications();
+        return;
+      }
+      if (action === 'skip') {
+        // The skip sheet asks for a reason and how long to skip
+        setNotifSkipTarget(dose);
+        return;
+      }
+      const snoozeMinutes = (await getNotificationPrefs()).snoozeMinutes;
+      await apiRequest(`/medicines/doses/${dose.id}/action`, {
+        method: 'POST',
+        body: { action, snoozeMinutes },
+      });
+      await applyDoseActionToLocalNotification(dose, action, snoozeMinutes).catch(() => {});
+      if (liveAlert?.id === n.id) setLiveAlert(null);
+      await refreshNotifications();
+    } catch {
+      // The card stays as it was; opening it shows the full actions
+    }
+  };
+
   const markRead = async (id: string) => {
     try {
       await apiRequest(`/notifications/${id}/read`, { method: 'POST' });
@@ -465,7 +492,7 @@ export function MainAppShell({
         unreadCount={unreadCount}
         openNotification={openNotification}
         setConfirmMarkAll={setConfirmMarkAll}
-        setPharmacyOpen={setPharmacyOpen}
+        onDoseAction={(n, action) => void quickDoseAction(n, action)}
       />
 
       {/* A plain Modal (not a Paper Portal) so it shows above the notification drawer's Modal. */}

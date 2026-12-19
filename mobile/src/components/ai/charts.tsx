@@ -37,13 +37,71 @@ export function BarSparkline({
   );
 }
 
-/** Horizontal percentage bar. */
-export function PercentBar({ percent, color }: { percent: number | null; color?: string }) {
+/** Horizontal percentage bar. An empty bar can say why it is empty ("0 doses taken"). */
+export function PercentBar({ percent, color, emptyLabel }: { percent: number | null; color?: string; emptyLabel?: string }) {
   const p = Math.max(0, Math.min(100, percent ?? 0));
   const tone = color ?? (p >= 85 ? PALETTE.success.main : p >= 60 ? PALETTE.warning.main : PALETTE.error.main);
+  if (percent === 0 && emptyLabel) {
+    return (
+      <View style={styles.emptyTrack}>
+        <Text style={styles.emptyTrackTxt}>{emptyLabel}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.barTrack}>
       <View style={[styles.barFill, { width: `${p}%`, backgroundColor: tone }]} />
+    </View>
+  );
+}
+
+/**
+ * Soft daily bars against a dashed target line (sleep 8 h, water 8 glasses). Bars that reach the
+ * target are full colour, the rest lighter, so short days stand out without a jagged line.
+ */
+export function TargetBars({
+  values,
+  target,
+  targetLabel,
+  color = COLORS.deepTeal,
+  height = 72,
+  labels,
+}: {
+  values: number[];
+  target: number;
+  targetLabel: string;
+  color?: string;
+  height?: number;
+  labels?: [string, string];
+}) {
+  if (values.length === 0) return null;
+  const top = Math.max(target * 1.2, ...values);
+  const targetY = (target / top) * height;
+  return (
+    <View accessibilityElementsHidden>
+      <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: 3 }}>
+        {values.map((v, i) => (
+          <View
+            key={i}
+            style={{
+              flex: 1,
+              height: Math.max(2, (v / top) * height),
+              borderTopLeftRadius: 3,
+              borderTopRightRadius: 3,
+              backgroundColor: color,
+              opacity: v >= target ? 0.9 : 0.4,
+            }}
+          />
+        ))}
+        <View style={[styles.targetLine, { bottom: targetY }]} />
+        <Text style={[styles.targetTxt, { bottom: targetY + 2 }]}>{targetLabel}</Text>
+      </View>
+      {labels ? (
+        <View style={styles.axisRow}>
+          <Text style={styles.axisTxt}>{labels[0]}</Text>
+          <Text style={styles.axisTxt}>{labels[1]}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -206,6 +264,17 @@ const styles = StyleSheet.create({
   sparkVal: { fontFamily: FONT_FAMILY.bold, fontSize: 10, color: PALETTE.grey[700], marginBottom: 2 },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: PALETTE.grey[200], overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 4 },
+  emptyTrack: { height: 16, borderRadius: 8, backgroundColor: PALETTE.grey[200], justifyContent: 'center', paddingHorizontal: 8 },
+  emptyTrackTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 10.5, color: PALETTE.grey[600] },
+  targetLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: PALETTE.grey[500],
+  },
+  targetTxt: { position: 'absolute', right: 0, fontFamily: FONT_FAMILY.semiBold, fontSize: 10, color: PALETTE.grey[600] },
   heatCell: { flex: 1, aspectRatio: 1, borderRadius: 4, maxHeight: 30 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },

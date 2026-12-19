@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, InfoNotice, PillBadge, SectionTitle } from '../../../components/CommonUI';
+import { Card, Footnote, PillBadge, SectionTitle } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS, PALETTE } from '../../../theme';
 import { styles } from '../styles';
@@ -22,7 +22,6 @@ export function FertilityWindowCard({
         subtitle={t(lang, 'fertilityWindowSub')}
         right={<PillBadge label={t(lang, 'estimatesOnlyLabel')} tone="pink" />}
       />
-      <InfoNotice text={t(lang, 'estimatesNotMedical')} tone="info" />
       <View style={styles.windowGrid}>
         <View style={[styles.windowTile, { backgroundColor: COLORS.lavender }]}>
           <Ionicons name="flower-outline" size={18} color={COLORS.lavenderDeep} />
@@ -43,6 +42,7 @@ export function FertilityWindowCard({
           <Text style={styles.windowDate}>{formatDate(estimates.expectedNextPeriodDate)}</Text>
         </View>
       </View>
+      <Footnote text={t(lang, 'estimatesNotMedical')} style={{ marginTop: 10, marginBottom: 0 }} />
     </Card>
   );
 }

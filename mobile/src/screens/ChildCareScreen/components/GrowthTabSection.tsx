@@ -3,7 +3,7 @@ import {
   Card,
   HeaderActionButton,
   ILLUSTRATIONS,
-  InfoNotice,
+  Footnote,
   SectionTitle,
   SegmentedTabs,
   SummaryLinkCard,
@@ -35,7 +35,6 @@ export function GrowthTabSection({
 }) {
   return (
     <>
-      <InfoNotice text={t(lang, 'growthDisclaimer')} tone="info" />
       <Card>
         <SectionTitle
           title={t(lang, 'growthTracking')}
@@ -64,6 +63,7 @@ export function GrowthTabSection({
           setChartWidth={setChartWidth}
         />
       </Card>
+      <Footnote text={t(lang, 'growthDisclaimerShort')} />
 
       <SummaryLinkCard
         title={t(lang, 'growthRecordsTitle')}

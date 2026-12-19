@@ -1,7 +1,5 @@
 import { Animated, Image, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { ILLUSTRATIONS, PillBadge, PrimaryButton } from '../../../components/CommonUI';
-import { PHARMACY_INFO } from '../../../constants/pharmacy';
 import {
   formatLocalizedNotification,
   t,
@@ -9,11 +7,10 @@ import {
   type Language,
 } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
-import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { notificationIllustration } from '../utils';
 
-/** The notification list, sliding in from the right, with the pharmacy shortcut below it. */
+/** The notification list, sliding in from the right. Open dose cards act right on the card. */
 export function NotificationDrawer({
   lang,
   drawerOpen,
@@ -26,7 +23,7 @@ export function NotificationDrawer({
   unreadCount,
   openNotification,
   setConfirmMarkAll,
-  setPharmacyOpen,
+  onDoseAction,
 }: {
   lang: Language;
   drawerOpen: boolean;
@@ -39,9 +36,10 @@ export function NotificationDrawer({
   unreadCount: number;
   openNotification: (n: any) => void;
   setConfirmMarkAll: (open: boolean) => void;
-  setPharmacyOpen: (open: boolean) => void;
+  /** Taken / Snooze / Skip from a dose card, without opening it. */
+  onDoseAction: (n: any, action: 'taken' | 'snooze' | 'skip') => void;
 }) {
-  const { formatDate, formatTimeWithSlot, formatDateTime } = useDateTimePrefs();
+  const { formatDate, formatTime, formatTimeWithSlot, formatDateTime } = useDateTimePrefs();
   return (
     <Modal
       visible={drawerOpen}
@@ -87,11 +85,21 @@ export function NotificationDrawer({
                 const rawCat = String(n.category || 'alert').toUpperCase();
                 const catLabel = translateCategoryLabel(lang, n.category);
                 const locN = formatLocalizedNotification(n, lang, formatDate, (tm) => formatTimeWithSlot(tm, lang));
+                const meta = n.meta || {};
+                // When it is for (large) and when the alert was sent (small)
+                const scheduled = meta.scheduledTime
+                  ? formatTime(meta.scheduledTime)
+                  : meta.appointmentDate
+                    ? `${formatDate(meta.appointmentDate)}${meta.appointmentTime ? ` • ${formatTime(meta.appointmentTime)}` : ''}`
+                    : meta.recommendedDate
+                      ? formatDate(meta.recommendedDate)
+                      : '';
+                const doseOpen = isUnread && n.category === 'medicine' && Boolean(meta.doseId);
                 return (
                   <TouchableOpacity
                     key={n.id}
                     onPress={() => openNotification(n)}
-                    style={[styles.drawerItem, isUnread && styles.drawerItemUnread]}
+                    style={[styles.drawerItem, isUnread ? styles.drawerItemUnread : styles.drawerItemRead]}
                   >
                     <Image source={notificationIllustration(n.category)} style={styles.drawerItemIllus} resizeMode="cover" />
                     <View style={{ flex: 1 }}>
@@ -100,13 +108,28 @@ export function NotificationDrawer({
                           label={catLabel}
                           tone={rawCat === 'MEDICINE' ? 'teal' : rawCat === 'VACCINATION' ? 'peach' : 'pink'}
                         />
-                        <Text style={styles.drawerTime}>
-                          {n.created_at ? formatDateTime(String(n.created_at)) : ''}
-                        </Text>
+                        {scheduled ? <Text style={styles.drawerScheduled}>{scheduled}</Text> : null}
                       </View>
                       <Text style={styles.drawerItemTitle}>{locN.title}</Text>
                       <Text style={styles.drawerItemBody}>{locN.body}</Text>
-                      {isUnread ? <Text style={styles.unreadHint}>{t(lang, 'tapToMarkRead')}</Text> : null}
+                      {n.created_at ? (
+                        <Text style={styles.drawerTime}>
+                          {t(lang, 'sentLabel')} {formatDateTime(String(n.created_at))}
+                        </Text>
+                      ) : null}
+                      {doseOpen ? (
+                        <View style={styles.drawerActions}>
+                          <TouchableOpacity onPress={() => onDoseAction(n, 'taken')} style={[styles.drawerActBtn, styles.drawerActPrimary]} accessibilityRole="button">
+                            <Text style={[styles.drawerActTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => onDoseAction(n, 'snooze')} style={styles.drawerActBtn} accessibilityRole="button">
+                            <Text style={styles.drawerActTxt}>{t(lang, 'snooze')}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => onDoseAction(n, 'skip')} style={styles.drawerActBtn} accessibilityRole="button">
+                            <Text style={styles.drawerActTxt}>{t(lang, 'skip')}</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -114,22 +137,6 @@ export function NotificationDrawer({
             )}
           </ScrollView>
 
-          <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={() => {
-              closeDrawer();
-              setPharmacyOpen(true);
-            }}
-            style={styles.drawerPharmacyBtn}
-          >
-            <Image source={ILLUSTRATIONS.pharmacy} style={styles.drawerPharmacyIllus} resizeMode="cover" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.drawerPharmacyLabel}>{t(lang, 'yourPharmacyTitle')}</Text>
-              <Text style={styles.drawerPharmacyTitle}>{PHARMACY_INFO.storeName}</Text>
-              <Text style={styles.drawerPharmacySub} numberOfLines={1}>{t(lang, 'yourPharmacySub')}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
-          </TouchableOpacity>
           <View style={styles.drawerFooter}>
             <PrimaryButton label={t(lang, 'close')} tone="cancel" onPress={closeDrawer} />
           </View>

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
-import { PillBadge } from './PillBadge';
+import { PillBadge, type PillTone } from './PillBadge';
 
 /**
  * Pharmacy-style compact summary navigation card that links to a dedicated sub-page.
@@ -21,6 +21,7 @@ export function SummaryLinkCard({
   count,
   badgeText,
   badgeTone = 'teal',
+  badgeSmall = false,
   onPress,
 }: {
   title: string;
@@ -29,7 +30,9 @@ export function SummaryLinkCard({
   icon?: keyof typeof Ionicons.glyphMap;
   count?: number;
   badgeText?: string;
-  badgeTone?: 'teal' | 'peach' | 'pink' | 'blue' | 'cobalt' | 'purple' | 'slate' | 'success' | 'warning' | 'danger' | 'info';
+  badgeTone?: PillTone;
+  /** Small, quiet badge (Coming soon). */
+  badgeSmall?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -61,7 +64,7 @@ export function SummaryLinkCard({
           <Text style={styles.accordionCountTxt}>{count}</Text>
         </View>
       ) : badgeText ? (
-        <PillBadge label={badgeText} tone={badgeTone} />
+        <PillBadge label={badgeText} tone={badgeTone} size={badgeSmall ? 'sm' : 'md'} />
       ) : null}
       <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
     </TouchableOpacity>

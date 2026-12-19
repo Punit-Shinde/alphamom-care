@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { BabySizeIllustration } from '../../../components/BabySizeIllustration';
 import {
   Card,
+  Footnote,
   ILLUSTRATIONS,
-  InfoNotice,
   JourneyMedicinesCard,
   PillBadge,
   PrimaryButton,
@@ -44,10 +44,11 @@ export function PregnancyTrackerSection({
   const { activatePregnancyMode } = logs;
   const totalHealthCount =
     globalHealthRecords.length + (pregData?.activePregnancy?.motherHealthRecords || []).length;
+  // The weekly timeline opens at the current week instead of week 1
+  const timelineRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrolledToWeek = useRef(false);
   return (
     <>
-      <InfoNotice text={t(lang, 'pregDisclaimerNotice')} tone="info" />
-
       {pregData?.activePregnancy ? (
         <>
           <Card>
@@ -94,6 +95,7 @@ export function PregnancyTrackerSection({
               </View>
             </TouchableOpacity>
           </Card>
+          <Footnote text={t(lang, 'pregDisclaimerShort')} />
 
           {/* Past the due date: ask whether to close it, so the app does not stay in Pregnancy Mode */}
           {isPastDueDate(pregData.activePregnancy.eddDate) ? (
@@ -111,7 +113,7 @@ export function PregnancyTrackerSection({
           {/* Visual 40-Week Pregnancy Timeline */}
           <Card>
             <SectionTitle title={t(lang, 'weeklyTimelineTitle')} subtitle={t(lang, 'weeklyTimelineSub')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView ref={timelineRef} horizontal showsHorizontalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 {(pregData.activePregnancy.progress.weeklyTimeline || []).map((wt: any) => {
                   const isReached = pregData.activePregnancy.progress.gestationalWeek >= wt.week;
@@ -119,6 +121,15 @@ export function PregnancyTrackerSection({
                   return (
                     <TouchableOpacity
                       key={wt.week}
+                      onLayout={
+                        isCurrentStage
+                          ? (e) => {
+                              if (scrolledToWeek.current) return;
+                              scrolledToWeek.current = true;
+                              timelineRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 16), animated: false });
+                            }
+                          : undefined
+                      }
                       activeOpacity={0.8}
                       onPress={() => setSelectedWeekInfo(wt)}
                       accessibilityRole="button"

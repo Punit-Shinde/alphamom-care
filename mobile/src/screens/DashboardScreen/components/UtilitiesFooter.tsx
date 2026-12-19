@@ -119,7 +119,7 @@ export function UtilitiesFooter({
                 <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'familyAlertsShort')}</Text>
               ) : (
                 <View style={{ alignSelf: 'flex-start', marginTop: 3 }}>
-                  <PillBadge label={t(lang, 'comingSoonBadge')} tone="warning" />
+                  <PillBadge label={t(lang, 'comingSoonBadge')} tone="muted" size="sm" />
                 </View>
               )}
             </View>
