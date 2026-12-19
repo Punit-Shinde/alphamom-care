@@ -891,7 +891,8 @@ export const draftCardStyles = StyleSheet.create({
   miniChipTxtActive: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: '#FFFFFF' },
   warnTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.warning.darker, marginTop: 2 },
   errTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.error.darker },
-  actions: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  // Buttons keep their text on one line; when they don't fit side by side they move to the next line
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -900,12 +901,15 @@ export const draftCardStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: RADII.sm,
+    flexShrink: 0,
+    maxWidth: '100%',
   },
   btnOutline: { borderWidth: 1, borderColor: COLORS.deepTeal, backgroundColor: '#FFFFFF' },
   btnOutlineTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
   btnCancel: { backgroundColor: PALETTE.grey[200] },
   btnCancelTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: PALETTE.grey[700] },
-  btnPrimary: { flex: 1, backgroundColor: COLORS.deepTeal },
+  // Grows to fill the rest of its line, but never squeezes its own label onto two lines
+  btnPrimary: { flexGrow: 1, backgroundColor: COLORS.deepTeal },
   btnPrimaryTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: '#FFFFFF' },
 });
 

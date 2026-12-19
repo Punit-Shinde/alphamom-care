@@ -13,6 +13,7 @@ import {
   KeyboardAwareScrollView,
   // PrimaryButton, // LOCAL-ONLY: only the hidden logout button used it
 } from '../../components/CommonUI';
+import { showAppAlert } from '../../components/CommonUI/appAlertStore';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import {
@@ -60,6 +61,7 @@ export function SettingsScreen({
 }) {
   const aiModel = useModelState();
   const [fullName, setFullName] = useState(user?.fullName || '');
+  const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth || '');
   const [email, setEmail] = useState(user?.email || '');
   const [activeJourney, setActiveJourney] = useState(user?.activeJourney || 'planning');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || 'preset:mom_hero');
@@ -101,7 +103,12 @@ export function SettingsScreen({
   // Opening the editor starts from the journey she picked (as stored), never from the mode
   const setProfileModalOpen: React.Dispatch<React.SetStateAction<boolean>> = (next) => {
     const open = typeof next === 'function' ? next(profileModalOpen) : next;
-    if (open) setActiveJourney(user?.activeJourney || 'planning');
+    if (open) {
+      // Start from what is saved, so a cancelled edit doesn't linger
+      setActiveJourney(user?.activeJourney || 'planning');
+      setFullName(user?.fullName || '');
+      setDateOfBirth(user?.dateOfBirth || '');
+    }
     setProfileModalOpenRaw(open);
   };
   const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
@@ -157,13 +164,17 @@ export function SettingsScreen({
 
   const saveProfile = async () => {
     setStatusMsg('');
-    const res = await apiRequest<{ user: any }>('/account/profile', {
-      method: 'PUT',
-      body: { fullName, email, language: lang, activeJourney, avatarUrl },
-    });
-    onUserUpdated(res.user);
-    setProfileModalOpen(false);
-    setStatusMsg(t(lang, 'msgProfileSaved'));
+    try {
+      const res = await apiRequest<{ user: any }>('/account/profile', {
+        method: 'PUT',
+        body: { fullName, dateOfBirth, email, language: lang, activeJourney, avatarUrl },
+      });
+      onUserUpdated(res.user);
+      setProfileModalOpen(false);
+      setStatusMsg(t(lang, 'msgProfileSaved'));
+    } catch (e) {
+      showAppAlert({ title: t(lang, 'editProfile'), message: e instanceof Error ? e.message : String(e) });
+    }
   };
 
   const handleLanguageChange = async (nextLang: Language) => {
@@ -302,6 +313,8 @@ export function SettingsScreen({
         setAvatarUrl={setAvatarUrl}
         fullName={fullName}
         setFullName={setFullName}
+        dateOfBirth={dateOfBirth}
+        setDateOfBirth={setDateOfBirth}
         email={email}
         setEmail={setEmail}
         activeJourney={activeJourney}

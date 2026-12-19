@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../../ai/i18n';
 import type { Insights } from '../../../ai/insights';
 import { CountBars, Legend, LineChart, PercentBar, TargetBars } from '../../../components/ai/charts';
-import { Card, PillBadge, SectionTitle } from '../../../components/CommonUI';
+import { Card, PillBadge, SectionTitle, SegmentedTabs } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../../theme';
@@ -266,13 +266,34 @@ const KIND_ICON = { appointment: 'calendar-outline', vaccine: 'shield-checkmark-
 
 export function Next30Card({ lang, data }: { lang: Language; data: Insights }) {
   const { formatDate } = useDateTimePrefs();
+  const [owner, setOwner] = useState('all');
+  // Chips only for people who have something coming up: Mom, each child, Meds
+  const owners = new Set(data.next30.map((it) => it.owner));
+  const kids = new Map<string, string>();
+  for (const it of data.next30) if (it.ownerName) kids.set(it.owner, it.ownerName);
+  const chips = [
+    ...(owners.has('mom') ? [{ value: 'mom', label: ai(lang, 'ownerMom') }] : []),
+    ...[...kids].map(([value, label]) => ({ value, label })),
+    ...(owners.has('meds') ? [{ value: 'meds', label: ai(lang, 'ownerMeds') }] : []),
+  ];
+  const active = owner !== 'all' && owners.has(owner) ? owner : 'all';
+  const items = (active === 'all' ? data.next30 : data.next30.filter((it) => it.owner === active)).slice(0, 12);
   return (
     <Card>
       <SectionTitle title={ai(lang, 'next30Title')} />
-      {data.next30.length === 0 ? (
+      {chips.length > 1 ? (
+        <SegmentedTabs
+          scrollable
+          value={active}
+          onChange={setOwner}
+          options={[{ value: 'all', label: ai(lang, 'ownerAll') }, ...chips]}
+          style={{ marginBottom: 10 }}
+        />
+      ) : null}
+      {items.length === 0 ? (
         <Text style={styles.muted}>{ai(lang, 'nothingNext30')}</Text>
       ) : (
-        data.next30.map((it, i) => (
+        items.map((it, i) => (
           <View key={`${it.kind}-${it.date}-${i}`} style={styles.apptRow}>
             <View style={styles.apptWhen}>
               <Text style={styles.apptWhenTxt}>{formatDate(it.date)}</Text>

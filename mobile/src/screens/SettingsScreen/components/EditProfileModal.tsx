@@ -10,6 +10,8 @@ import {
   PrimaryButton,
   SelectDropdown,
 } from '../../../components/CommonUI';
+import { getTodayIstDate } from '@shared/dateUtils';
+import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import { useActiveMode } from '../../../state/useActiveMode';
 import { JOURNEYS } from '../utils';
@@ -23,6 +25,8 @@ export function EditProfileModal({
   setAvatarUrl,
   fullName,
   setFullName,
+  dateOfBirth,
+  setDateOfBirth,
   email,
   setEmail,
   activeJourney,
@@ -37,6 +41,8 @@ export function EditProfileModal({
   setAvatarUrl: React.Dispatch<React.SetStateAction<string>>;
   fullName: string;
   setFullName: React.Dispatch<React.SetStateAction<string>>;
+  dateOfBirth: string;
+  setDateOfBirth: React.Dispatch<React.SetStateAction<string>>;
   email: string;
   setEmail: React.Dispatch<React.SetStateAction<string>>;
   activeJourney: string;
@@ -65,6 +71,15 @@ export function EditProfileModal({
         onChange={setAvatarUrl}
       />
       <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
+      <DatePickerField
+        label={t(lang, 'yourDob')}
+        value={dateOfBirth}
+        onChange={setDateOfBirth}
+        maxDate={getTodayIstDate()}
+        initialFocusDate="1995-01-01"
+        yearsBack={70}
+        optional
+      />
       {/* Email is hidden: nothing uses it yet (no email reminders or sign-in). The saved value is kept. */}
       {/* <LabeledInput label={t(lang, 'emailOptLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" /> */}
       <SelectDropdown

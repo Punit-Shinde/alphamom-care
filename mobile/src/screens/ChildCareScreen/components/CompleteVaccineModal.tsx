@@ -1,3 +1,4 @@
+import { getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { View } from 'react-native';
 import {
@@ -42,7 +43,7 @@ export function CompleteVaccineModal({ lang, form }: { lang: Language; form: Com
         </View>
       }
     >
-      <DatePickerField label={t(lang, 'actualDate')} value={actualDate} onChange={setActualDate} />
+      <DatePickerField label={t(lang, 'actualDate')} value={actualDate} onChange={setActualDate} maxDate={getTodayIstDate()} />
       <CollapsibleSection
         title={t(lang, 'advClinicDetails')}
         subtitle={t(lang, 'advClinicDetailsSub')}

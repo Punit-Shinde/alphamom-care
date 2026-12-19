@@ -1,3 +1,4 @@
+import { getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { View } from 'react-native';
 import { DialogHeader, FormModal, LabeledInput, PrimaryButton, SegmentedTabs } from '../../../components/CommonUI';
@@ -34,7 +35,7 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
         ]}
       />
       {pregStartMode === 'lmp' ? (
-        <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} />
+        <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} maxDate={getTodayIstDate()} />
       ) : pregStartMode === 'week' ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>

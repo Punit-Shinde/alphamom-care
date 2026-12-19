@@ -15,6 +15,8 @@ export function CalendarPickerModal({
   value,
   initialFocusDate,
   minDate,
+  maxDate,
+  yearsBack = 25,
   title,
   optional,
   onSelect,
@@ -24,6 +26,10 @@ export function CalendarPickerModal({
   value?: string;
   initialFocusDate?: string;
   minDate?: string;
+  /** Last date that can be picked (e.g. today for a date of birth) */
+  maxDate?: string;
+  /** How many years back the year grid reaches (default 25; a date of birth needs more) */
+  yearsBack?: number;
   title?: string;
   optional?: boolean;
   onSelect: (isoDate: string) => void;
@@ -67,9 +73,10 @@ export function CalendarPickerModal({
   const currentYear = new Date().getFullYear();
   const years = useMemo(() => {
     const list: number[] = [];
-    for (let y = currentYear + 5; y >= currentYear - 25; y--) list.push(y);
+    const top = maxDate ? Number(maxDate.slice(0, 4)) : currentYear + 5;
+    for (let y = top; y >= currentYear - yearsBack; y--) list.push(y);
     return list;
-  }, [currentYear]);
+  }, [currentYear, maxDate, yearsBack]);
 
   const shiftMonth = (delta: number) => {
     const next = viewMonth + delta;
@@ -146,7 +153,7 @@ export function CalendarPickerModal({
                       const selected = cell.iso === value;
                       const isToday = cell.iso === todayIso;
                       const isAnchor = Boolean(initialFocusDate && cell.iso === initialFocusDate && !selected);
-                      const disabled = Boolean(minDate && cell.iso < minDate);
+                      const disabled = Boolean((minDate && cell.iso < minDate) || (maxDate && cell.iso > maxDate));
                       return (
                         <TouchableOpacity
                           key={cell.iso}
@@ -185,7 +192,7 @@ export function CalendarPickerModal({
           )}
 
           <View style={styles.modalActions}>
-            {!minDate || todayIso >= minDate ? (
+            {(!minDate || todayIso >= minDate) && (!maxDate || todayIso <= maxDate) ? (
               <TouchableOpacity
                 onPress={() => {
                   onSelect(todayIso);

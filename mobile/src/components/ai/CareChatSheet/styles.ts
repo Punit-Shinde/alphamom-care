@@ -131,13 +131,14 @@ export const styles = StyleSheet.create({
   },
   msgList: { padding: 14, gap: 10 },
   bubble: {
-    maxWidth: "88%",
+    maxWidth: "96%",
     borderRadius: 16,
     paddingHorizontal: 13,
     paddingVertical: 10,
   },
   userBubble: {
     alignSelf: "flex-end",
+    maxWidth: "88%",
     backgroundColor: COLORS.deepTeal,
     borderBottomRightRadius: 4,
   },

@@ -28,6 +28,17 @@ import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '@shared/discl
 import { loadDb, saveDb, type OfflineUserData } from './storage';
 import { deriveActiveMode, journeyAfterClose, modeToJourney, predictionsPausedFor } from '../state/activeMode';
 
+/** A date of birth the app accepts: YYYY-MM-DD, not in the future, not before 1900. '' clears it. */
+function cleanDateOfBirth(v: unknown): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  const s = String(v).trim();
+  if (!s) return '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || s < '1900-01-01' || s > getTodayIstDate()) {
+    throw new Error('Invalid date of birth.');
+  }
+  return s;
+}
+
 function normalizeMobile(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (digits.length === 10 && /^[6-9]/.test(digits)) return `+91${digits}`;
@@ -615,6 +626,7 @@ async function executeOfflineRequest<T = any>(
         mobile,
         mobileMasked: maskMobile(mobile),
         fullName: String(body.fullName || '').trim() || 'AlphaMom Care User',
+        dateOfBirth: cleanDateOfBirth(body.dateOfBirth) || '',
         email: '',
         language: body.language || 'en',
         activeJourney: body.activeJourney || 'planning',
@@ -652,6 +664,7 @@ async function executeOfflineRequest<T = any>(
         mobile,
         mobileMasked: maskMobile(mobile),
         fullName: (body.fullName || 'AlphaMom Care User').trim(),
+        dateOfBirth: cleanDateOfBirth(body.dateOfBirth) || '',
         email: '',
         language: body.language || 'en',
         activeJourney: body.activeJourney || 'planning',
@@ -688,8 +701,10 @@ async function executeOfflineRequest<T = any>(
   if (pathname === '/account/profile') {
     if (method === 'GET') return { user: ud.user } as T;
     if (method === 'PUT') {
+      const dateOfBirth = cleanDateOfBirth(body.dateOfBirth);
       ud.user = {
         ...ud.user,
+        ...(dateOfBirth !== undefined ? { dateOfBirth } : {}),
         ...(body.fullName !== undefined ? { fullName: body.fullName } : {}),
         ...(body.email !== undefined ? { email: body.email } : {}),
         ...(body.language !== undefined ? { language: body.language } : {}),
@@ -780,6 +795,9 @@ async function executeOfflineRequest<T = any>(
       }
       if (!ud.user.fullName && typeof bu.fullName === 'string') ud.user.fullName = bu.fullName;
       if (!ud.user.email && typeof bu.email === 'string') ud.user.email = bu.email;
+      if (!ud.user.dateOfBirth && typeof bu.dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bu.dateOfBirth)) {
+        ud.user.dateOfBirth = bu.dateOfBirth;
+      }
     }
     // Restored medicines need their future doses generated, or they never remind
     for (const m of restoredMedicines) {

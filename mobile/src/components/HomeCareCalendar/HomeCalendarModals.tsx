@@ -1,3 +1,4 @@
+import { getTodayIstDate } from '@shared/dateUtils';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { AppointmentFormModal } from '../AppointmentsModal';
 import {
@@ -164,6 +165,7 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
         {modalError ? <InfoNotice text={modalError} tone="error" /> : null}
         <DatePickerField
           label={t(lang, 'periodStartDateReq')}
+          maxDate={getTodayIstDate()}
           value={periodStart}
           error={modalFieldErrors.periodStart}
           onChange={(val) => {

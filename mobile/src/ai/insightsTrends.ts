@@ -260,27 +260,36 @@ export type UpcomingItem = {
   kind: 'appointment' | 'vaccine' | 'courseEnd';
   title: string;
   sub: string;
+  /** Whose item it is, for the filter chips: 'mom', 'meds', or a child's id */
+  owner: string;
+  /** The child's name when owner is a child's id */
+  ownerName?: string;
 };
 
 export function getNext30Days(s: HealthSnapshot, today: string): UpcomingItem[] {
   const until = addDays(today, 30);
   const items: UpcomingItem[] = [];
+  const childName = new Map(s.children.map((c) => [c.id, str(c.name)]));
   for (const a of s.appointments) {
     if (!isIso(a?.appointmentDate) || a.appointmentDate < today || a.appointmentDate > until) continue;
     if (a.status && a.status !== 'scheduled') continue;
-    items.push({ date: a.appointmentDate, kind: 'appointment', title: str(a.doctorName), sub: str(a.purpose || a.appointmentType) });
+    const kid = a.childId && childName.has(a.childId) ? String(a.childId) : '';
+    const sub = [kid ? childName.get(kid) : '', str(a.purpose || a.appointmentType)].filter(Boolean).join(' • ');
+    items.push({ date: a.appointmentDate, kind: 'appointment', title: str(a.doctorName), sub, owner: kid || 'mom', ownerName: kid ? childName.get(kid) : undefined });
   }
-  const childName = new Map(s.children.map((c) => [c.id, str(c.name)]));
   for (const v of s.vaccineRecords) {
     if (isIso(v?.actualDate) || !isIso(v?.recommendedDate)) continue;
     if (v.recommendedDate < today || v.recommendedDate > until) continue;
-    items.push({ date: v.recommendedDate, kind: 'vaccine', title: str(v.vaccineName), sub: childName.get(v.childId) ?? '' });
+    // A vaccine whose child was deleted has nobody to show it for
+    if (!childName.has(v.childId)) continue;
+    items.push({ date: v.recommendedDate, kind: 'vaccine', title: str(v.vaccineName), sub: childName.get(v.childId) ?? '', owner: String(v.childId), ownerName: childName.get(v.childId) });
   }
   for (const m of s.medicines) {
     if (m?.status !== 'active' || !isIso(m?.endDate) || m.endDate < today || m.endDate > until) continue;
-    items.push({ date: m.endDate, kind: 'courseEnd', title: str(m.medicineName), sub: '' });
+    items.push({ date: m.endDate, kind: 'courseEnd', title: str(m.medicineName), sub: '', owner: 'meds' });
   }
-  return items.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
+  // Callers cap the list after any filtering, so a filter never hides items cut by the cap
+  return items.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // 7. Daily log (sleep, water, kicks) ----------------------------------------------------------

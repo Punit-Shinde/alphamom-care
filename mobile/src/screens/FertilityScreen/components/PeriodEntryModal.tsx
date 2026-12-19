@@ -1,3 +1,4 @@
+import { getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import {
@@ -91,6 +92,7 @@ export function PeriodEntryModal({
       {modalError ? <InfoNotice text={modalError} tone="error" /> : null}
       <DatePickerField
         label={t(lang, 'periodStartDateReq')}
+        maxDate={getTodayIstDate()}
         value={periodStart}
         error={modalFieldErrors.periodStart}
         onChange={(val) => {

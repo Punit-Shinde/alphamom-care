@@ -19,6 +19,7 @@ const OFFLINE_ERROR_KEYS: [RegExp, TranslationKey][] = [
   [/^Explicit DPDP data consent/i, 'errConsentRequired'],
   [/already registered on this device/i, 'errAlreadyRegistered'],
   [/^Invalid mobile number format/i, 'errMobileInvalid'],
+  [/^Invalid date of birth/i, 'errDobInvalid'],
   [/^Provide LMP date/i, 'errLmpRequired'],
   [/custom medicine form/i, 'errCustomFormRequired'],
   [/^Explicit patient permission/i, 'errPermissionRequired'],

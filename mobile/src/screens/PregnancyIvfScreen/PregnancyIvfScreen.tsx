@@ -69,6 +69,25 @@ export function PregnancyIvfScreen({
   const { ivfCycles, iuiCycles, pregData, globalHealthRecords, loading, medicines, loadAll } = usePregnancyData();
   const ivf = useIvfForm({ ivfCycles, loadAll, setMsg });
   const iui = useIuiForm({ iuiCycles, loadAll, setMsg });
+  // "+ Log Cycle Event": events are fields of the cycle, so open the active cycle's form
+  // (or a new cycle when none is active)
+  const activeIvf = ivfCycles.find((c: any) => (c.status || 'active') === 'active');
+  const activeIui = iuiCycles.find((c: any) => (c.status || 'active') === 'active');
+  const logIvfEvent = () => {
+    if (activeIvf) ivf.loadIvfForEdit(activeIvf);
+    else ivf.resetIvfForm();
+    ivf.setIvfModalOpen(true);
+  };
+  const logTransferEvent = () => {
+    if (latestTransferCycle) ivf.loadIvfForEdit(latestTransferCycle);
+    else ivf.resetIvfForm();
+    ivf.setTransferModalOpen(true);
+  };
+  const logIuiEvent = () => {
+    if (activeIui) iui.loadIuiForEdit(activeIui);
+    else iui.resetIuiForm();
+    iui.setIuiModalOpen(true);
+  };
   const logs = usePregnancyLogs({ pregData, loadAll, setMsg });
   const { editingIvfId, loadIvfForEdit } = ivf;
   // After ending a pregnancy or closing a cycle: back to the tab's page with the result shown
@@ -221,6 +240,13 @@ export function PregnancyIvfScreen({
             title={t(lang, 'ivfMedsTitle')}
             onPress={() => setSubPage('medicines')}
           />
+
+          <SummaryLinkCard
+            title={`+ ${t(lang, 'logCycleEvent')}`}
+            subtitle={activeIvf ? t(lang, 'logIvfEventSub') : t(lang, 'logCycleEventNewSub')}
+            icon="add-circle-outline"
+            onPress={logIvfEvent}
+          />
         </>
       ) : null}
 
@@ -241,6 +267,13 @@ export function PregnancyIvfScreen({
             title={t(lang, 'postTransferMedsTitle')}
             onPress={() => setSubPage('medicines')}
           />
+
+          <SummaryLinkCard
+            title={`+ ${t(lang, 'logCycleEvent')}`}
+            subtitle={t(lang, 'logTransferEventSub')}
+            icon="add-circle-outline"
+            onPress={logTransferEvent}
+          />
         </>
       ) : null}
 
@@ -260,6 +293,13 @@ export function PregnancyIvfScreen({
             contexts={['iui']}
             title={t(lang, 'postIuiMedsTitle')}
             onPress={() => setSubPage('medicines')}
+          />
+
+          <SummaryLinkCard
+            title={`+ ${t(lang, 'logCycleEvent')}`}
+            subtitle={activeIui ? t(lang, 'logIuiEventSub') : t(lang, 'logCycleEventNewSub')}
+            icon="add-circle-outline"
+            onPress={logIuiEvent}
           />
         </>
       ) : null}

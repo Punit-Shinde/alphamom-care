@@ -42,6 +42,11 @@ const updateProfileSchema = z.object({
   language: z.enum(['en', 'hi', 'mr']).optional(),
   activeJourney: z.enum(['planning', 'ivf', 'iui', 'embryo_transfer', 'pregnancy', 'child_care']).optional(),
   avatarUrl: z.string().max(900000).optional(),
+  // YYYY-MM-DD, not in the future; '' clears it
+  dateOfBirth: z
+    .union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)])
+    .refine((v) => !v || (v >= '1900-01-01' && v <= new Date().toISOString().slice(0, 10)), 'Invalid date of birth.')
+    .optional(),
   privacySettings: z
     .object({
       allowFamilyAlerts: z.boolean().optional(),
@@ -219,7 +224,7 @@ export function createAuthRouter(db: DatabaseSync) {
 
       db.prepare(
         `UPDATE users
-         SET full_name = ?, email_encrypted = ?, language = ?, active_journey = ?, avatar_url = ?, privacy_settings_json = ?, updated_at = ?
+         SET full_name = ?, email_encrypted = ?, language = ?, active_journey = ?, avatar_url = ?, date_of_birth = ?, privacy_settings_json = ?, updated_at = ?
          WHERE id = ?`
       ).run(
         parsed.fullName ?? String(user.full_name),
@@ -227,6 +232,7 @@ export function createAuthRouter(db: DatabaseSync) {
         parsed.language ?? String(user.language),
         parsed.activeJourney ?? String(user.active_journey),
         parsed.avatarUrl !== undefined ? parsed.avatarUrl : String(user.avatar_url || ''),
+        parsed.dateOfBirth !== undefined ? parsed.dateOfBirth : String(user.date_of_birth || ''),
         JSON.stringify(mergedPrivacy),
         now,
         req.userId!
@@ -317,6 +323,7 @@ export function formatUser(row: Record<string, unknown>) {
     language: String(row.language || 'en') as 'en' | 'hi' | 'mr',
     activeJourney: String(row.active_journey || 'planning'),
     avatarUrl: String(row.avatar_url || ''),
+    dateOfBirth: String(row.date_of_birth || ''),
     dpdpConsentAt: row.dpdp_consent_at,
     disclaimerAcceptedAt: row.disclaimer_accepted_at,
     privacySettings: decryptJsonOrRaw(row.privacy_settings_json),

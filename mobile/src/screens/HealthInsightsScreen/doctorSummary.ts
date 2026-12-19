@@ -77,7 +77,7 @@ export function buildDoctorSummary(
 
   if (data.next30.length > 0) {
     section(ai(lang, 'next30Title'));
-    for (const it of data.next30) {
+    for (const it of data.next30.slice(0, 20)) {
       add(`• ${formatDate(it.date)}: ${ai(lang, `kind_${it.kind}`)} ${it.kind === 'appointment' ? `Dr. ${it.title}` : it.title}`);
     }
   }

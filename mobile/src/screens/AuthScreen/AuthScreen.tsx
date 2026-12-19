@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { getTodayIstDate } from '@shared/dateUtils';
 import { apiRequest, setAuthToken } from '../../api/client';
+import { DatePickerField } from '../../components/DateTimePickers';
 // LOCAL-ONLY: server mode is off, see LOCAL_ONLY in api/client.ts
 // import { getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
@@ -46,6 +48,7 @@ export function AuthScreen({
   // const [mode, setMode] = useState<'login' | 'register'>('login');
   const [mobile, setMobile] = useState('');
   const [fullName, setFullName] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   // const [sessionId, setSessionId] = useState<string | null>(null);
   // const [otp, setOtp] = useState('');
   // const [devOtp, setDevOtp] = useState<string | null>(null);
@@ -104,6 +107,7 @@ export function AuthScreen({
         body: {
           mobile: mobile.trim(),
           fullName: fullName.trim(),
+          dateOfBirth,
           language: lang,
           activeJourney: 'planning',
           acceptDpdpConsent: dpdpConsent,
@@ -246,6 +250,17 @@ export function AuthScreen({
             onChangeText={setFullName}
             placeholder={t(lang, 'phFullName')}
           />
+
+          <DatePickerField
+            label={t(lang, 'yourDob')}
+            value={dateOfBirth}
+            onChange={setDateOfBirth}
+            maxDate={getTodayIstDate()}
+            initialFocusDate="1995-01-01"
+            yearsBack={70}
+            optional
+          />
+          <Text style={styles.mobileHint}>{t(lang, 'dobOptionalHint')}</Text>
 
           <LabeledInput
             label={t(lang, 'mobileNumber')}

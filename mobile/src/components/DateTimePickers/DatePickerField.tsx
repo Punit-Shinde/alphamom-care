@@ -14,6 +14,8 @@ export function DatePickerField({
   onChange,
   initialFocusDate,
   minDate,
+  maxDate,
+  yearsBack,
   optional,
   error,
   style,
@@ -23,6 +25,8 @@ export function DatePickerField({
   onChange: (isoDate: string) => void;
   initialFocusDate?: string;
   minDate?: string;
+  maxDate?: string;
+  yearsBack?: number;
   placeholder?: string;
   optional?: boolean;
   error?: string;
@@ -50,6 +54,8 @@ export function DatePickerField({
         value={value}
         initialFocusDate={initialFocusDate}
         minDate={minDate}
+        maxDate={maxDate}
+        yearsBack={yearsBack}
         title={label}
         optional={optional}
         onSelect={onChange}

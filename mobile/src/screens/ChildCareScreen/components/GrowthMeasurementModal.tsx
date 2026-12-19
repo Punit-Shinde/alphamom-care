@@ -1,3 +1,4 @@
+import { getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { View } from 'react-native';
 import {
@@ -39,7 +40,7 @@ export function GrowthMeasurementModal({ lang, form }: { lang: Language; form: G
         </View>
       }
     >
-      <DatePickerField label={t(lang, 'date')} value={gDate} onChange={setGDate} />
+      <DatePickerField label={t(lang, 'date')} value={gDate} onChange={setGDate} maxDate={getTodayIstDate()} />
       <LabeledInput label={t(lang, 'weightKgLabel')} value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
       <LabeledInput label={t(lang, 'heightCmLabel')} value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
       <CollapsibleSection

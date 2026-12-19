@@ -618,7 +618,7 @@ export function getHealthTrends(s: HealthSnapshot, args: { days?: number }, toda
 }
 
 export function getUpcoming(s: HealthSnapshot, _args: unknown, today = getTodayIstDate()) {
-  return { from: today, until: addDays(today, 30), items: getNext30Days(s, today) };
+  return { from: today, until: addDays(today, 30), items: getNext30Days(s, today).slice(0, 12) };
 }
 
 export function getDoctors(s: HealthSnapshot, args: { name?: string }) {

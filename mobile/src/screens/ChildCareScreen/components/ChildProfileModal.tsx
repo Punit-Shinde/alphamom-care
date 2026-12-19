@@ -1,3 +1,4 @@
+import { getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { AvatarPickerSection, BABY_AVATAR_PRESETS } from '../../../components/AvatarMedia';
@@ -92,6 +93,7 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
       />
       <DatePickerField
         label={`${t(lang, 'dob')} *`}
+        maxDate={getTodayIstDate()}
         value={cDob}
         error={childErrors.cDob}
         onChange={(val) => {

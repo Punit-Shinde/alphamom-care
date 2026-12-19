@@ -1,3 +1,4 @@
+import { getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -85,6 +86,7 @@ export function InitialSetupView({
             <View style={{ marginTop: 10 }}>
               <DatePickerField
                 label={t(lang, 'periodStartDateReq')}
+                maxDate={getTodayIstDate()}
                 value={cycle.startDate}
                 error={draftErrors[`c_${index}_start`]}
                 onChange={(val) => {

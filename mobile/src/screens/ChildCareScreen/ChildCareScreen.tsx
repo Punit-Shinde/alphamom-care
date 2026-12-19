@@ -10,6 +10,7 @@ import {
   AlphaMomLoader,
   ConfirmDialog,
   KeyboardAwareScrollView,
+  PrimaryButton,
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { useSessionState } from '../../preferences/tabSessionState';
@@ -187,7 +188,15 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           ) : null}
 
           {subTab === 'appointments' ? (
-            <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => setSubPage('appointments')} />
+            <>
+              <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => setSubPage('appointments')} />
+              {/* Opens the visit form with this child already set */}
+              <PrimaryButton
+                label={`+ ${t(lang, 'scheduleVisit')}`}
+                onPress={apptCtrl.openNew}
+                style={{ marginTop: 4 }}
+              />
+            </>
           ) : null}
         </>
       ) : null}

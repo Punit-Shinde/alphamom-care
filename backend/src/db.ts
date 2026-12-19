@@ -376,6 +376,7 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
   `);
 
   try { db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE users ADD COLUMN date_of_birth TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE children ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE medicines ADD COLUMN status_reason TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE medicines ADD COLUMN route_of_administration TEXT NOT NULL DEFAULT ''"); } catch {}

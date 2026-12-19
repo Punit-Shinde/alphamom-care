@@ -150,7 +150,7 @@ export function GlobalHealthScreen({
         }
       >
         {err ? <InfoNotice text={err} tone="error" /> : null}
-        <DatePickerField label={t(lang, 'date')} value={date} onChange={setDate} />
+        <DatePickerField label={t(lang, 'date')} value={date} onChange={setDate} maxDate={getTodayIstDate()} />
         <LabeledInput label={t(lang, 'weightKgLabel')} value={weightKg} onChangeText={setWeightKg} keyboardType="numeric" />
         <LabeledInput label={t(lang, 'bloodPressureLabel')} value={bloodPressure} onChangeText={setBloodPressure} />
         <LabeledInput label={t(lang, 'bloodSugarLabel')} value={bloodSugar} onChangeText={setBloodSugar} />
