@@ -51,6 +51,11 @@ export function LabeledInput({
           ]}
           style={[styles.paperInput, error ? styles.paperInputError : null, style]}
           {...(props as any)}
+          // Typing while the mic is on takes over from it
+          onChangeText={(v: string) => {
+            if (dictation.listening) dictation.cancel();
+            onChangeText?.(v);
+          }}
         />
         {rightAccessory ? <View style={styles.rightAccessoryWrap}>{rightAccessory}</View> : null}
         {/* Mic sits level with the first line of text, in single-line and multi-line fields alike.

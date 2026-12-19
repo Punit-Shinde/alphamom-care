@@ -96,6 +96,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const submit = () => {
     const q = input.trim();
     if (!q) return;
+    // Sending ends dictation; words still arriving must not refill the box
+    dictation.cancel();
     setInput('');
     // Close the keyboard so the reply is not hidden behind it
     Keyboard.dismiss();
@@ -111,7 +113,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
         setInput(text);
         dictatedRef.current = true;
       },
-      { replace: true, maxLength: 500 }
+      // Adds to what is already in the box, so a second tap doesn't wipe the first part
+      { maxLength: 500 }
     );
 
   const handlePickAndScan = async (fromCamera: boolean) => {
@@ -273,6 +276,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   <TextInput
                     value={input}
                     onChangeText={(v) => {
+                      // Typing takes over from the mic
+                      if (dictation.listening) dictation.cancel();
                       dictatedRef.current = false;
                       setInput(v);
                     }}

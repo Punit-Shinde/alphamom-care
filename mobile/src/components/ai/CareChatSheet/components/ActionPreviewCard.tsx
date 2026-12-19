@@ -849,7 +849,10 @@ function NotesBox({
     <View>
       <TextInput
         value={value}
-        onChangeText={onChangeText}
+        onChangeText={(v) => {
+          if (dictation.listening) dictation.cancel();
+          onChangeText(v);
+        }}
         placeholder={placeholder}
         maxLength={maxLength}
         multiline

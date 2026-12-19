@@ -116,12 +116,13 @@ export function startVoiceDictation(
     const rec = new SpeechRec();
     rec.lang = locale;
     rec.interimResults = true;
+    rec.continuous = true; // keeps listening through pauses until the user taps the mic again
     rec.maxAlternatives = 1;
     rec.onresult = (event: any) => {
-      const res = event.results?.[event.results.length - 1];
-      if (!res) return;
-      const transcript = res[0]?.transcript || '';
-      handlers.onTranscript(transcript, Boolean(res.isFinal));
+      // Whole text so far: every result of this session, finished and in progress
+      const parts: string[] = [];
+      for (let i = 0; i < (event.results?.length ?? 0); i++) parts.push(event.results[i]?.[0]?.transcript || '');
+      handlers.onTranscript(parts.join(' ').replace(/\s+/g, ' ').trim(), false);
     };
     rec.onerror = (e: any) => {
       if (e?.error === 'aborted') return; // the user pressed stop
@@ -147,13 +148,32 @@ export function startVoiceDictation(
   /** Set when the user pressed stop: the last words still arrive, but no error is shown. */
   let stoppedByUser = false;
   let stopTimer: ReturnType<typeof setTimeout> | null = null;
-  let busyRetried = false;
+  let restartTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Android's recognizer ends after every pause. To keep listening until the user taps the mic
+   * again, each ended round is restarted and its words are kept: `committed` holds the finished
+   * rounds, the current round's words are shown after them.
+   */
+  let committed = '';
+  let lastShown = '';
+  /** Rounds in a row that heard nothing: after about a minute of silence the mic turns itself off. */
+  let silentRounds = 0;
+  let busyRetries = 0;
+  const MAX_SILENT_ROUNDS = 10;
+  const join = (a: string, b: string) => [a, b].map((x) => x.trim()).filter(Boolean).join(' ');
+  const show = (text: string) => {
+    lastShown = text;
+    handlers.onTranscript(text, false);
+  };
   const finish = (error?: string) => {
     if (finished) return;
     finished = true;
     if (stopTimer) clearTimeout(stopTimer);
+    if (restartTimer) clearTimeout(restartTimer);
     subs.forEach((s) => s.remove());
-    if (error && !stoppedByUser) handlers.onError(error);
+    // Keep what was said before an error; the error is only shown when nothing was heard
+    if (lastShown) handlers.onTranscript(lastShown, true);
+    if (error && !stoppedByUser && !lastShown) handlers.onError(error);
     handlers.onEnd();
   };
   const start = async () => {
@@ -163,22 +183,51 @@ export function startVoiceDictation(
       finish(e?.message || t(lang, 'voiceMicBusy'));
     }
   };
+  /** Starts the next round after a short gap (the recognizer needs a moment to free up). */
+  const nextRound = () => {
+    if (finished || stoppedByUser) return finish();
+    if (silentRounds >= MAX_SILENT_ROUNDS) return finish();
+    if (restartTimer) clearTimeout(restartTimer);
+    restartTimer = setTimeout(() => {
+      restartTimer = null;
+      if (!finished && !stoppedByUser) void start();
+    }, 250);
+  };
   subs.push(
     native.addListener('onSpeechResult', (p: { text?: string; isFinal?: boolean }) => {
-      if (!finished && p?.text) handlers.onTranscript(p.text, Boolean(p.isFinal));
+      if (finished || !p?.text) return;
+      busyRetries = 0; // the recognizer is working again
+      if (p.isFinal) {
+        committed = join(committed, p.text);
+        silentRounds = 0;
+        show(committed);
+      } else {
+        show(join(committed, p.text));
+      }
     })
   );
-  subs.push(native.addListener('onSpeechEnd', () => finish()));
+  subs.push(native.addListener('onSpeechEnd', () => nextRound()));
   subs.push(
     native.addListener('onSpeechError', (p: { code?: number }) => {
-      // Recognizer still busy with the last session (quick re-tap): try once more
-      if (p?.code === 8 && !busyRetried && !stoppedByUser) {
-        busyRetried = true;
-        setTimeout(() => !finished && void start(), 400);
+      if (finished) return;
+      if (stoppedByUser) return finish();
+      // Recognizer still busy with the last round: try again shortly
+      if ((p?.code === 8 || p?.code === 5) && busyRetries < 3) {
+        busyRetries++;
+        if (restartTimer) clearTimeout(restartTimer);
+        restartTimer = setTimeout(() => {
+          restartTimer = null;
+          if (!finished && !stoppedByUser) void start();
+        }, 400);
         return;
       }
-      // After stop, a "client" or "no match" error only means the session closed
-      if (stoppedByUser && (p?.code === 5 || p?.code === 7 || p?.code === 6)) return finish();
+      // A pause with nothing new heard: keep listening (the user stops with the mic)
+      if (p?.code === 6 || p?.code === 7) {
+        silentRounds++;
+        // Words heard in the round before the error are kept
+        if (lastShown && lastShown !== committed) committed = lastShown;
+        return nextRound();
+      }
       finish(speechErrorMessage(lang, p?.code));
     })
   );
@@ -193,6 +242,12 @@ export function startVoiceDictation(
   return () => {
     if (finished || stoppedByUser) return;
     stoppedByUser = true;
+    if (restartTimer) {
+      // Between rounds: nothing is listening, end now
+      clearTimeout(restartTimer);
+      restartTimer = null;
+      return finish();
+    }
     void native.stopListening().catch(() => {});
     // Keep listening for the final words for a moment, then let go regardless
     stopTimer = setTimeout(() => finish(), 3000);

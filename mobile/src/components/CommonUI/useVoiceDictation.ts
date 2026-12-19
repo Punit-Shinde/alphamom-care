@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { } from 'react-native';
 import { isVoiceInputSupported, startVoiceDictation } from '../../ai/native/CareAssistNative';
 import { t, useLanguage } from '../../i18n/translations';
 import { showAppAlert } from './appAlertStore';
@@ -9,13 +8,16 @@ let activeSession: { stop: () => void } | null = null;
 
 /**
  * Speech-to-text for one text field: the mic end icon in LabeledInput, Alphi's chat box and its save cards.
- * Dictated words go after what was already typed (or replace it with `replace`). Each partial result
- * repeats the whole phrase so far, so it replaces the previous partial instead of being appended.
+ * The mic stays on through pauses until it is tapped again (or about a minute of silence).
+ * Dictated words go after what was already typed (or replace it with `replace`). Each result
+ * repeats the whole text dictated so far, so it replaces the previous one instead of being appended.
  */
 export function useVoiceDictation() {
   const lang = useLanguage();
   const [listening, setListening] = useState(false);
   const stopRef = useRef<(() => void) | null>(null);
+  /** Text from the current session is still wanted (false after cancel: sent or typed over). */
+  const liveRef = useRef(false);
   const session = useRef({ stop: () => {} });
   const [supported] = useState(() => isVoiceInputSupported());
 
@@ -33,6 +35,14 @@ export function useVoiceDictation() {
   const stop = useCallback(() => {
     stopRef.current?.();
     stopRef.current = null;
+  }, []);
+
+  /** Turns the mic off and drops any words still arriving: the text was sent or typed over. */
+  const cancel = useCallback(() => {
+    liveRef.current = false;
+    stopRef.current?.();
+    stopRef.current = null;
+    setListening(false);
   }, []);
 
   const toggle = useCallback(
@@ -55,18 +65,21 @@ export function useVoiceDictation() {
       };
       activeSession = session.current;
       setListening(true);
+      liveRef.current = true;
       stopRef.current = startVoiceDictation(lang, {
-        onTranscript: (txt, isFinal) => {
+        onTranscript: (txt) => {
+          if (!liveRef.current) return;
           const next = before ? `${before} ${txt}` : txt;
           onText(opts?.maxLength ? next.slice(0, opts.maxLength) : next);
-          if (isFinal) setListening(false);
         },
         onEnd: () => {
+          liveRef.current = false;
           setListening(false);
           stopRef.current = null;
           if (activeSession === session.current) activeSession = null;
         },
         onError: (msg) => {
+          liveRef.current = false;
           setListening(false);
           stopRef.current = null;
           if (activeSession === session.current) activeSession = null;
@@ -77,5 +90,5 @@ export function useVoiceDictation() {
     [lang, stop]
   );
 
-  return { supported, listening, toggle, stop };
+  return { supported, listening, toggle, stop, cancel };
 }
