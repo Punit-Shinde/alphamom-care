@@ -164,14 +164,14 @@ export function PregnancyTrackerSection({
           {/* Separate Pregnancy Care Log Cards & Sub-Pages */}
           <SummaryLinkCard
             title={t(lang, 'pregnancyMilestonesTitle')}
-            subtitle={t(lang, 'pregLogsSub')}
+            subtitle={t(lang, 'milestonesSub')}
             imageSource={ILLUSTRATIONS.pregnancy}
             count={(pregData.activePregnancy.milestones || []).length}
             onPress={() => setSubPage('milestones')}
           />
           <SummaryLinkCard
             title={t(lang, 'ultrasoundScansTitle')}
-            subtitle={t(lang, 'pregLogsSub')}
+            subtitle={t(lang, 'scansSub')}
             imageSource={ILLUSTRATIONS.pregLogs}
             count={(pregData.activePregnancy.ultrasoundRecords || []).length}
             onPress={() => setSubPage('scans')}

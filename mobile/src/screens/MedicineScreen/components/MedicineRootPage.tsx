@@ -124,7 +124,7 @@ export function MedicineRootPage({
           <AppointmentsSummaryCard ctrl={apptCtrl} onPress={() => onOpenSubPage('appointments')} />
           {onOpenDoctors ? (
             <SummaryLinkCard
-              title={t(lang, 'doctorContactsTitle')}
+              title={t(lang, 'doctorsClinicsTitle')}
               subtitle={t(lang, 'doctorContactsSub')}
               imageSource={ILLUSTRATIONS.doctorAvatar}
               onPress={onOpenDoctors}

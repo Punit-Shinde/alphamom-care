@@ -229,7 +229,7 @@ export function PregnancyIvfScreen({
         <>
           <SummaryLinkCard
             title={t(lang, 'transferTimeline')}
-            subtitle={latestTransferCycle?.clinicName ? `${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName}` : t(lang, 'transferSub')}
+            subtitle={latestTransferCycle?.clinicName ? latestTransferCycle.clinicName : t(lang, 'transferSub')}
             imageSource={ILLUSTRATIONS.ivfCare}
             count={latestTransferCycle ? (latestTransferCycle.timeline || []).length : 0}
             onPress={() => setSubPage('transferTimeline')}

@@ -29,7 +29,7 @@ export function pageLabel(lang: Language, page: AlphiPage): string {
     case 'family':
       return t(lang, 'familyPageTitle');
     case 'doctors':
-      return t(lang, 'doctorContactsTitle');
+      return t(lang, 'doctorsClinicsTitle');
     case 'careNotes':
       return t(lang, 'careNotesTitle');
     case 'health':

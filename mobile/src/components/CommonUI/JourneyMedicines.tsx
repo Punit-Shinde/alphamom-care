@@ -22,6 +22,7 @@ export function JourneyMedicinesCard({
 }) {
   const { formatTime } = useDateTimePrefs();
   const lang = useLanguage();
+  const viewKey = contexts.includes('pregnancy') ? 'managedInMedModulePreg' : 'managedInMedModule';
   const filtered = medicines.filter(
     (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
   );
@@ -31,7 +32,7 @@ export function JourneyMedicinesCard({
   const subtitle =
     shared > 0
       ? `${filtered.length - shared} ${t(lang, 'medsThisStage')} • ${shared} ${t(lang, 'medsAllStages')}`
-      : t(lang, 'managedInMedModule');
+      : t(lang, viewKey);
   if (onPress) {
     return (
       <SummaryLinkCard
@@ -86,6 +87,7 @@ export function JourneyMedicinesSubPage({
 }) {
   const { formatTime } = useDateTimePrefs();
   const lang = useLanguage();
+  const viewKey = contexts.includes('pregnancy') ? 'managedInMedModulePreg' : 'managedInMedModule';
   const filtered = medicines.filter(
     (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
   );
@@ -97,7 +99,7 @@ export function JourneyMedicinesSubPage({
           { label: parentBreadcrumb, onPress: onBack },
           { label: title },
         ]}
-        subtitle={t(lang, 'managedInMedModule')}
+        subtitle={t(lang, viewKey)}
         fullWidthAction={
           onManage ? { label: t(lang, 'manageMedicinesBtn'), tone: 'outline', onPress: onManage } : undefined
         }
@@ -112,7 +114,7 @@ export function JourneyMedicinesSubPage({
             <EmptyState
               imageSource={ILLUSTRATIONS.medicine}
               title={t(lang, 'noActiveMedPhase')}
-              subtitle={t(lang, 'managedInMedModule')}
+              subtitle={t(lang, viewKey)}
               compact
             />
           </Card>

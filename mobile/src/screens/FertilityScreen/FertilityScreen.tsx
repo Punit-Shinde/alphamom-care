@@ -345,7 +345,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
                 <Text style={styles.muted}>{t(lang, 'estimateBadge')}</Text>
               </View>
               <HeaderActionButton
-                label={`+ ${t(lang, 'add')}`}
+                label={`+ ${t(lang, 'logPastCycle')}`}
                 onPress={() => openAddPeriodModal()}
               />
             </View>

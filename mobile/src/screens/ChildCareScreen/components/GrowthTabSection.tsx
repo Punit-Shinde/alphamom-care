@@ -67,7 +67,7 @@ export function GrowthTabSection({
 
       <SummaryLinkCard
         title={t(lang, 'growthRecordsTitle')}
-        subtitle={t(lang, 'growthShortSub')}
+        subtitle={t(lang, 'growthRecordsSub')}
         imageSource={ILLUSTRATIONS.childGrowth}
         count={(growthData?.records || []).length}
         onPress={() => setSubPage('growthRecords')}

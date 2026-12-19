@@ -29,7 +29,7 @@ export function TransferTimelinePage({
           { label: t(lang, 'tab_pregnancy'), onPress: () => setSubPage('root') },
           { label: t(lang, 'sub_transfer') },
         ]}
-        subtitle={latestTransferCycle?.clinicName ? `${t(lang, 'clinicName')}: ${latestTransferCycle.clinicName}` : t(lang, 'transferSub')}
+        subtitle={latestTransferCycle?.clinicName ? latestTransferCycle.clinicName : t(lang, 'transferSub')}
         fullWidthAction={{
           label: latestTransferCycle ? t(lang, 'editTransferDetails') : `+ ${t(lang, 'addTransferDetails')}`,
           tone: latestTransferCycle ? 'outline' : 'teal',
@@ -48,7 +48,7 @@ export function TransferTimelinePage({
         ) : (
           <View style={styles.subPageItemCard}>
             <Text style={[styles.bold, { marginBottom: 6 }]}>
-              {formatDate(latestTransferCycle.startDate)} • {latestTransferCycle.clinicName || t(lang, 'clinicName')}
+              {formatDate(latestTransferCycle.startDate)} • {latestTransferCycle.clinicName || '—'}
             </Text>
             {(latestTransferCycle.timeline || []).map((step: any) => (
               <View key={step.key} style={styles.stepRow}>

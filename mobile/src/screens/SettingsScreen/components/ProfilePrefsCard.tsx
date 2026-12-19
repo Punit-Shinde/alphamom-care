@@ -90,7 +90,7 @@ export function ProfilePrefsCard({
 
       <ExpandableSectionHeader
         title={t(lang, 'prefsAndProfile')}
-        subtitle={`${formatDate('2026-12-05')} • ${formatTime('14:30')}`}
+        subtitle={t(lang, 'prefsCardSub')}
         expanded={open}
         onToggle={toggleOpen}
       />

@@ -78,7 +78,7 @@ export function UtilitiesFooter({
           >
             <Image source={ILLUSTRATIONS.doctorAvatar} style={styles.utilityThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
-              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'doctorContactsTitle')}</Text>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'doctorsClinicsTitle')}</Text>
               <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />

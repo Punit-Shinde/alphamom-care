@@ -171,10 +171,10 @@ export function DoctorContactsScreen({
         onBack={onBack}
         breadcrumbs={[
           { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
-          { label: t(lang, 'doctorContactsTitle') },
+          { label: t(lang, 'doctorsClinicsTitle') },
         ]}
         left={<Image source={ILLUSTRATIONS.doctorAvatar} style={styles.headerIllus} resizeMode="cover" />}
-        title={t(lang, 'doctorContactsTitle')}
+        title={t(lang, 'doctorsClinicsTitle')}
         subtitle={t(lang, 'doctorContactsSub')}
         fullWidthAction={{
           label: `+ ${t(lang, 'addDoctorBtn')}`,

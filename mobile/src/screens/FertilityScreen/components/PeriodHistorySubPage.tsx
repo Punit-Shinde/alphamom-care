@@ -29,7 +29,7 @@ export function PeriodHistorySubPage({
           { label: t(lang, 'periodHistoryTitle') },
         ]}
         fullWidthAction={{
-          label: `+ ${t(lang, 'logPeriod')}`,
+          label: `+ ${t(lang, 'logPastCycle')}`,
           onPress: onAddPeriod,
         }}
       />
