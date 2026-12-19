@@ -123,7 +123,10 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
           )}
           <View style={styles.kvList}>
             {cycle.lastPeriodStart ? <KV k={ai(lang, 'lastPeriod')} v={formatDate(cycle.lastPeriodStart)} /> : null}
-            {cycle.predictedNextStart ? <KV k={ai(lang, 'nextPeriodEst')} v={formatDate(cycle.predictedNextStart)} /> : null}
+            {/* No period is expected during a pregnancy */}
+            {cycle.predictedNextStart && !preg.hasActivePregnancy ? (
+              <KV k={ai(lang, 'nextPeriodEst')} v={formatDate(cycle.predictedNextStart)} />
+            ) : null}
             {cycle.avgPeriodDurationDays ? <KV k={ai(lang, 'avgPeriodLength')} v={`${cycle.avgPeriodDurationDays} ${days}`} /> : null}
           </View>
         </Card>

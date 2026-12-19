@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { setAiState } from '../ai/store';
 import { countUnreadAlerts } from '../ai/botFlags';
 import {
@@ -7,6 +8,7 @@ import {
   getAuthToken,
   getCachedUser,
   isAuthError,
+  onApiMutation,
   setCachedUser,
   getStoredLanguage,
   setStoredLanguage,
@@ -115,7 +117,25 @@ export function useAppBootstrap() {
     const timer = setInterval(() => {
       void refreshNotifications();
     }, 30_000);
-    return () => clearInterval(timer);
+    // Taken / Skip pressed on a phone notification (possibly while the app was in the background)
+    // must show in the bell straight away, not at the next poll
+    let soon: ReturnType<typeof setTimeout> | null = null;
+    const refreshSoon = () => {
+      if (soon) clearTimeout(soon);
+      soon = setTimeout(() => void refreshNotifications(), 400);
+    };
+    const appSub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') refreshSoon();
+    });
+    const offMutation = onApiMutation((path) => {
+      if (path.startsWith('/medicines/doses')) refreshSoon();
+    });
+    return () => {
+      clearInterval(timer);
+      if (soon) clearTimeout(soon);
+      appSub.remove();
+      offMutation();
+    };
   }, [user, refreshNotifications]);
 
   const handleChangeLang = async (next: Language) => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ChatMessage } from '../../../../ai/chat/useCareChat';
 import { t, type Language } from '../../../../i18n/translations';
@@ -26,6 +26,7 @@ export function ClarifyCard({
   const sendOwn = () => {
     const v = text.trim();
     if (!v || locked) return;
+    Keyboard.dismiss();
     setTyping(false);
     onChoose?.(message.id, v, `${c.original} (${v})`);
   };

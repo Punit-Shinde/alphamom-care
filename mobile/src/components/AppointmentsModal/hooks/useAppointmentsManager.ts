@@ -26,7 +26,9 @@ export function useAppointmentsManager({
   const load = async () => {
     try {
       const res = await apiRequest<{ appointments: AppointmentItem[] }>('/appointments');
-      setAppointments(res.appointments);
+      // On a child's page only that child's visits are shown, never a sibling's
+      const list = res.appointments || [];
+      setAppointments(childId ? list.filter((a) => a.childId === childId) : list);
     } catch {
       // handled gracefully
     }
@@ -34,7 +36,9 @@ export function useAppointmentsManager({
 
   useEffect(() => {
     load();
-  }, [refreshTrigger]);
+    // Switching child reloads the list for the new child
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshTrigger, childId]);
 
   const openNew = () => {
     setEditingItem(null);

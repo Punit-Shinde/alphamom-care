@@ -1,6 +1,9 @@
 import { getTodayIstDate } from '@shared/dateUtils';
 import { executeToolSafely, HEALTH_TOOL_SCHEMAS, type HealthSnapshot } from '../tools/healthTools';
+import { buildRoutedMessage, cutRepetition } from './replyGuards';
 import { routeQuestion } from './router';
+
+export { buildRoutedMessage, cutRepetition };
 
 /**
  * Runs one chat turn against the on-device model:
@@ -43,7 +46,8 @@ export interface TurnResult {
 export function buildSystemPrompt(today: string, replyLanguage: string, routed: boolean): string {
   return [
     'You are Alphi, a friendly care assistant inside the AlphaMom Care app. You run offline on the user\'s phone and help mothers understand their own health logs.',
-    `Today is ${today}.`,
+    `Today's date is ${today}. That is a calendar date, not anyone's age or name.`,
+    'WHO IS WHO: you are Alphi, the assistant. The user asking you is the mother. Records about her children belong to the children, not to her and not to you. Never speak as the user or as a child: never say "I am" followed by a date, an age or a pregnancy week. Say "you" for the mother and use each child\'s name.',
     'RULES:',
     routed
       ? '1. Each question comes with FACTS taken from the user\'s own records. Use only those facts for numbers and dates. Never calculate dates, averages or percentages yourself.'
@@ -53,7 +57,8 @@ export function buildSystemPrompt(today: string, replyLanguage: string, routed: 
     '4. Never mention functions, tools, tool names, JSON, field names, "FACTS" or "data provided". Speak as if you simply know the user\'s logs.',
     '5. MEDICAL SAFETY: you are not a doctor. Never diagnose, never judge whether a pregnancy is viable, never suggest changing a medicine or dose. When something looks unusual, suggest a question to ask their doctor.',
     '6. You cannot save, change or delete anything yourself. To add, log or change something, tell the user to say it starting with "add", "log" or "change" (for example "add iron tablet after dinner", "log 8 glasses of water", "change iron time to 9 pm", "Aarav got BCG today"); a card will ask them to confirm. For deleting, stopping or pausing a medicine, cancelling an appointment, or setting up a child, pregnancy or IVF cycle, tell them which page of the app does it (Meds & Care, Children, Pregnancy, Period, Account). Never say something was saved.',
-    `7. ${replyLanguage}`,
+    '7. Say each thing once. Never repeat a sentence.',
+    `8. ${replyLanguage}`,
   ].join('\n');
 }
 
@@ -148,6 +153,8 @@ export function cleanModelText(text: string): string {
     out = out.replace(new RegExp(`\`?\\b${name}\\b(\\([^)]*\\))?\`?`, 'g'), phrase);
   }
   out = out.replace(/\b(the )?(provided |given )?(DATA|FACTS)\b/g, 'your records');
+  const looped = cutRepetition(out);
+  if (looped !== null) out = looped;
   return out.replace(/^\s+/, '');
 }
 
@@ -241,6 +248,13 @@ export class CareChatSession {
           onToken: (_id, t) => {
             if (!text) cb.onActivity('streaming');
             text += t;
+            // Stop a reply that keeps repeating itself instead of letting it run to the timeout
+            if (cutRepetition(text) !== null) {
+              void this.engine.cancelGeneration(id).catch(() => undefined);
+              this.needsFreshSession = true;
+              done({ text: cleanModelText(text), cancelled: false, error: null });
+              return;
+            }
             cb.onText(cleanModelText(text));
           },
           onToolCalls: (_id, calls) => {
@@ -283,15 +297,13 @@ export class CareChatSession {
               const routedCalls = routeQuestion(question, snap);
               // The small model has a short context: more sections means fewer lines from each
               const linesEach = routedCalls.length > 3 ? 18 : 40;
-              const facts = routedCalls
-                .map((c) => {
-                  toolsUsed.push(c.name);
-                  const json = executeToolSafely(snap, c.name, JSON.stringify(c.args), this.today());
-                  return `${TOOL_HEADINGS[c.name] ?? 'Records'}:\n${factsFromJson(json, linesEach)}`;
-                })
-                .join('\n\n');
+              const sections = routedCalls.map((c) => {
+                toolsUsed.push(c.name);
+                const json = executeToolSafely(snap, c.name, JSON.stringify(c.args), this.today());
+                return { name: c.name, text: `${TOOL_HEADINGS[c.name] ?? 'Records'}:\n${factsFromJson(json, linesEach)}` };
+              });
               if (settled) return;
-              await this.engine.sendMessage(id, `FACTS FROM MY RECORDS:\n${facts}\n\nMY QUESTION: ${question}`);
+              await this.engine.sendMessage(id, buildRoutedMessage(this.today(), sections, question));
             } else {
               await this.engine.sendMessage(id, question);
             }

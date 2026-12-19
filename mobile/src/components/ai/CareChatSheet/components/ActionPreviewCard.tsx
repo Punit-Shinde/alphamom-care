@@ -101,6 +101,11 @@ export function ActionPreviewCard({
     let saved = false;
 
     try {
+      // A misread scan must be checked by the user first: never saved as it was read
+      if (draft.warnings?.includes('low_ocr')) {
+        setEditing(true);
+        return fail(t(lang, 'draftLowOcrBlock'));
+      }
       setSaving(true);
       if (draft.kind === 'medicine' && draft.medicine) {
         const m = draft.medicine;
@@ -309,7 +314,7 @@ export function ActionPreviewCard({
               <TextInput
                 value={draft.medicine.medicineName}
                 onChangeText={(v) =>
-                  onUpdate({ ...draft, medicine: { ...draft.medicine!, medicineName: v } })
+                  onUpdate({ ...draft, warnings: dropLowOcr(draft.warnings), medicine: { ...draft.medicine!, medicineName: v } })
                 }
                 placeholder={t(lang, 'medicineName')}
                 style={styles.input}
@@ -602,6 +607,23 @@ export function ActionPreviewCard({
       ) : null}
 
       {draft.warnings?.includes('dose_none') ? <Text style={styles.warnTxt}>{t(lang, 'draftDoseNone')}</Text> : null}
+      {!isDone && draft.warnings?.includes('low_ocr') ? (
+        <View style={styles.timesWrap}>
+          <Text style={styles.warnTxt}>
+            {t(lang, draft.kind === 'medicine' ? 'draftLowOcrName' : 'draftLowOcrText')}
+          </Text>
+          <TouchableOpacity
+            onPress={() => {
+              setErr('');
+              onUpdate({ ...draft, warnings: dropLowOcr(draft.warnings) });
+            }}
+            style={[styles.miniChip, styles.miniChipWarn]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.miniChipTxt}>✓ {t(lang, draft.kind === 'medicine' ? 'draftLowOcrNameOk' : 'draftLowOcrTextOk')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {!isDone && !['dose', 'doctor', 'family', 'edit'].includes(draft.kind) ? (
         <View style={styles.timesWrap}>
@@ -909,4 +931,10 @@ function resolveEndDate(v: string, start: string): string {
   if (!v.startsWith('+')) return v;
   const n = Math.max(1, Math.min(365, Number(v.slice(1)) || 1));
   return addDays(start || new Date().toISOString().slice(0, 10), n - 1);
+}
+
+/** Clears the "check the scanned name" flag once the user has edited or confirmed it. */
+function dropLowOcr(warnings?: string[]): string[] | undefined {
+  const rest = (warnings ?? []).filter((w) => w !== 'low_ocr');
+  return rest.length ? rest : undefined;
 }

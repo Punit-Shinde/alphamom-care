@@ -79,6 +79,25 @@ async function handleAlarmResponse(response: Notifications.NotificationResponse)
   }
 }
 
+/**
+ * Picks up an alarm button that opened the app from closed. The response listener can miss the
+ * press that launched the app (it may run before the listener exists, or in the background task),
+ * so Skip would open the app on Home without its skip sheet. Safe to call more than once: each
+ * press is handled once.
+ */
+export async function handleLaunchAlarmResponse(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const last = await Notifications.getLastNotificationResponseAsync();
+    if (last && ACTIONS[last.actionIdentifier]) {
+      await handleAlarmResponse(last);
+      await Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    }
+  } catch {
+    // Expo Go or no native module: nothing to pick up
+  }
+}
+
 // Runs at startup from index.ts. Expo Go lacks some of these native pieces, so each one is
 // guarded: a missing one must never stop the app from opening.
 if (Platform.OS !== 'web') {

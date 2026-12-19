@@ -6,6 +6,7 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { journeyStatusLabel } from '../../hooks/useJourneyStatus';
 import { useDoseChangeRefresh } from '../../services/doseRefresh';
 import { apiRequest } from '../../api/client';
 import { AlphaMomLoader, InfoNotice, useRememberedScroll, showAppAlert } from '../../components/CommonUI';
@@ -168,7 +169,12 @@ export function DashboardScreen({
     }
   };
 
-  const journeyLabel = t(lang, (`journey_${data?.activeJourney || user?.activeJourney || 'planning'}`) as any);
+  // An active pregnancy decides the status, whatever journey was picked earlier (planning, child care)
+  const journeyLabel = journeyStatusLabel(
+    lang,
+    data?.activeJourney || user?.activeJourney,
+    data?.pregnancySummary?.gestationalWeek
+  );
   const pendingDoses: any[] = data?.pendingMedicineDoses || [];
   const missedDoses: any[] = data?.missedMedicineDoses || [];
   const missedCount: number = missedDoses.length;

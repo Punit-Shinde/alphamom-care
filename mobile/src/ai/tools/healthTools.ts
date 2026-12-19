@@ -124,7 +124,9 @@ export function getCycleSummary(s: HealthSnapshot, args: { months?: number }, to
   const lastLogged = all[all.length - 1];
   const lastStart = lastLogged && (!profileLmp || lastLogged.startDate >= profileLmp) ? lastLogged.startDate : profileLmp;
   const avgForPrediction = cycle?.avg ?? (Number(s.fertilityProfile?.avgCycleLength) || 28);
-  const predictedNextStart = lastStart ? addDays(lastStart, Math.round(avgForPrediction || 28)) : null;
+  // No period is expected during a pregnancy: Alphi and Insights must not offer a date
+  const pregnant = s.pregnancies.some((p) => p?.isActive === true || p?.isActive === 1);
+  const predictedNextStart = lastStart && !pregnant ? addDays(lastStart, Math.round(avgForPrediction || 28)) : null;
 
   return {
     windowMonths: months,
@@ -138,6 +140,7 @@ export function getCycleSummary(s: HealthSnapshot, args: { months?: number }, to
     daysSinceLastPeriod: lastStart ? diffDays(lastStart, today) : null,
     predictedNextStart,
     predictionIsEstimate: true,
+    ...(pregnant ? { predictionsPausedForPregnancy: true } : {}),
     recentNotes: inWindow
       .filter((c) => str(c.notes).trim())
       .slice(-3)
@@ -317,6 +320,8 @@ export function getMedicines(
       brand: str(m.brandName) || null,
       strength: str(m.strength) || null,
       form: str(m.displayForm || m.form) || null,
+      // Whose medicine it is, so a child's medicine is never read as the mother's
+      for: memberLabel(s, m),
       status: str(m.status),
       times: arr(m.reminderTimes),
       frequency: str(m.frequencyType).replace(/_/g, ' '),
@@ -330,6 +335,17 @@ export function getMedicines(
   };
 }
 
+function childName(s: HealthSnapshot, id: unknown): string {
+  return str(s.children.find((c) => c && c.id === id)?.name) || 'unnamed';
+}
+
+function memberLabel(s: HealthSnapshot, m: any): string {
+  const type = str(m?.forMemberType) || 'self';
+  if (type === 'self') return 'mother (the user)';
+  if (type === 'child') return `child ${childName(s, m.forMemberId)}`;
+  return str(m?.forMemberName) || type;
+}
+
 // 4. Appointments -----------------------------------------------------------------------
 
 export function getAppointments(
@@ -339,9 +355,12 @@ export function getAppointments(
 ) {
   const status = args?.status === 'past' || args?.status === 'all' ? args.status : 'upcoming';
   const limit = clampInt(args?.limit, 1, 10, 5);
-  const valid = s.appointments.filter((a) => isIso(a?.appointmentDate));
+  const valid = s.appointments.filter((a) => a && isIso(a.appointmentDate));
   const key = (a: any) => `${a.appointmentDate}${str(a.appointmentTime)}`;
-  const upcoming = valid.filter((a) => a.appointmentDate >= today).sort((a, b) => key(a).localeCompare(key(b)));
+  // Cancelled or already completed visits are not "upcoming"
+  const upcoming = valid
+    .filter((a) => a.appointmentDate >= today && !['cancelled', 'completed'].includes(str(a.status)))
+    .sort((a, b) => key(a).localeCompare(key(b)));
   const past = valid.filter((a) => a.appointmentDate < today).sort((a, b) => key(b).localeCompare(key(a)));
   const list = status === 'upcoming' ? upcoming : status === 'past' ? past : [...upcoming, ...past];
 
@@ -354,6 +373,9 @@ export function getAppointments(
       time: str(a.appointmentTime) || null,
       daysFromToday: diffDays(today, a.appointmentDate),
       type: str(a.appointmentType),
+      // Whose visit it is, so a child's visit is never read as the mother's
+      for: a.childId ? `child ${childName(s, a.childId)}` : 'mother (the user)',
+      status: str(a.status) || 'scheduled',
       doctor: str(a.doctorName),
       clinic: str(a.clinicOrHospital) || null,
       purpose: clip(str(a.purpose), 70) || null,

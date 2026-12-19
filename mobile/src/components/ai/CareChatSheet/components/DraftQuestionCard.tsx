@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { answerAsk, buildQuestion } from '../../../../ai/actions/draftQuestions';
 import type { PendingDraft } from '../../../../ai/actions/draftTypes';
@@ -48,6 +48,7 @@ export function DraftQuestionCard({
   const submitTyped = () => {
     const v = text.trim();
     if (!v) return;
+    Keyboard.dismiss();
     if (q.other !== 'search') return answer(v);
     const lowV = v.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
     const hits = q.options.filter((o) => lowV.every((w) => o.label.toLowerCase().includes(w)));

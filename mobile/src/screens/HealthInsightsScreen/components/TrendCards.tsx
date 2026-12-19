@@ -187,7 +187,8 @@ export function DoseTimingCard({ lang, data }: { lang: Language; data: Insights 
         {d.worstSlot ? (
           <Text style={styles.tipTxt}>{ai(lang, 'worstSlotTip', { slot: ai(lang, `slot_${d.worstSlot}`) })}</Text>
         ) : null}
-        {d.medianDelayMin != null ? (
+        {/* "Usually on time" would contradict the missed-dose tip above, so it shows only when none are missed */}
+        {d.medianDelayMin != null && (d.medianDelayMin > 10 || !d.worstSlot) ? (
           <Text style={styles.small}>
             {d.medianDelayMin <= 10 ? ai(lang, 'onTimeUsually') : ai(lang, 'medianDelay', { n: d.medianDelayMin })}
           </Text>

@@ -319,6 +319,45 @@ function extractDurationDays(line: string): number | null {
   return null;
 }
 
+const SHORT_CAPS_OK = new Set(['DHA', 'EPA', 'HCL', 'SR', 'XR', 'CR', 'ER', 'DSR', 'MR', 'IV', 'BD', 'TDS', 'OD', 'HS', 'SOS', 'ODT', 'DT', 'SYP', 'TAB', 'CAP', 'INJ', 'MCG', 'MG', 'ML', 'IU', 'PCM', 'ORS', 'GM', 'KG', 'CM']);
+const UNIT_AFTER_DIGIT = /^\d+(?:\.\d+)?(?:mg|mcg|ml|iu|g|gm|kg|cm|mm|k|l|x|s|st|nd|rd|th|%)?$/i;
+
+/**
+ * True when a scanned word looks like a misread rather than a real word, for example "9yp",
+ * "25ol5", "cALPOL", "QGH" or empty brackets "()".
+ */
+function wordLooksGarbled(word: string): boolean {
+  const w = word.replace(/^[^A-Za-z0-9\u0900-\u097F(]+|[^A-Za-z0-9\u0900-\u097F)]+$/g, '');
+  if (!w) return false;
+  if (/\(\s*\)/.test(w)) return true;
+  if (/\d/.test(w) && /[a-z]/i.test(w)) {
+    // "500mg", "10ml", "2nd" are fine; letters between digits ("25ol5") or after a leading digit ("9yp") are not
+    if (UNIT_AFTER_DIGIT.test(w)) return false;
+    if (/^[a-z]{1,3}\d{1,2}$/i.test(w)) return false; // B12, D3, K2, CoQ10-like codes
+    if (/\d[a-z]+\d/i.test(w) || /^\d+[a-z]+$/i.test(w)) return true;
+  }
+  // A capital in the middle of a lowercase run: "cALPOL", "paRacetamol"
+  if (/[a-z][A-Z]/.test(w) && !/^[A-Z][a-z]+[A-Z][a-z]+$/.test(w)) return true;
+  // Three or more capitals with no vowel that are not a known short form: "QGH"
+  if (/^[A-Z]{3,}$/.test(w) && !/[AEIOU]/.test(w) && !SHORT_CAPS_OK.has(w)) return true;
+  return false;
+}
+
+/**
+ * True when scanned text is likely misread: a name with any garbled word, or a longer text
+ * where many words are garbled. Such drafts are flagged and must be checked before saving.
+ */
+export function looksGarbled(text: string, mode: 'name' | 'text' = 'name'): boolean {
+  if (/\(\s*\)/.test(text)) return true;
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  const bad = words.filter(wordLooksGarbled).length;
+  if (mode === 'name') return bad > 0;
+  // Long text: also count lines of mostly symbols
+  const symbols = (text.match(/[^A-Za-z0-9\u0900-\u097F\s.,:;()\-+/%&'"#₹]/g) || []).length;
+  return bad / words.length > 0.2 || symbols / Math.max(1, text.length) > 0.15;
+}
+
 function parseMedicineLine(
   line: string,
   source: 'voice' | 'scan' | 'chat',
@@ -349,13 +388,17 @@ function parseMedicineLine(
   if (statedDays === null) asks.push({ key: 'medDays' });
   const startDate = source === 'scan' ? today : extractDate(line, today, 'future') ?? today;
   const endDate = addDays(startDate, Math.max(1, Math.min(180, durationDays)) - 1);
+  const warnings: string[] = [];
+  if (reminderTimes.length === 0) warnings.push('missing_time');
+  // A misread scan name must be checked before it can be saved
+  if (source === 'scan' && looksGarbled(cleaned)) warnings.push('low_ocr');
 
   return {
     id: nextDraftId(),
     kind: 'medicine',
     status: 'pending',
     source,
-    warnings: reminderTimes.length === 0 ? ['missing_time'] : undefined,
+    warnings: warnings.length ? warnings : undefined,
     asks,
     medicine: {
       medicineName: cleaned.slice(0, 80),
@@ -465,6 +508,7 @@ export function parseTextToDrafts(
         kind: 'note',
         status: 'pending',
         source: 'scan',
+        warnings: looksGarbled(text, 'text') ? ['low_ocr'] : undefined,
         note: {
           category: 'doctor_visit',
           date: today,

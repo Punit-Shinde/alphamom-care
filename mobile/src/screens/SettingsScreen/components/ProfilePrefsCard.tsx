@@ -4,6 +4,7 @@ import { ProfileAvatar } from '../../../components/AvatarMedia';
 import { Card, HeaderActionButton, ILLUSTRATIONS, PillBadge, SelectDropdown } from '../../../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs, type DateFormatPref, type TimeFormatPref } from '../../../preferences/dateTimePrefs';
+import { useJourneyStatus } from '../../../hooks/useJourneyStatus';
 import { styles } from '../styles';
 import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
@@ -43,6 +44,7 @@ export function ProfilePrefsCard({
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
 }) {
   const [open, toggleOpen] = useSettingsCardOpen('prefs');
+  const journeyStatus = useJourneyStatus(lang, activeJourney);
   return (
     <>
     {/* Profile hero */}
@@ -67,7 +69,7 @@ export function ProfilePrefsCard({
         <Text style={styles.profileNameText}>{fullName || user?.fullName || 'Mom'}</Text>
         {user?.mobileMasked ? <Text style={styles.profileMetaText}>{user.mobileMasked}</Text> : null}
         <View style={{ marginTop: 8 }}>
-          <PillBadge label={t(lang, (`journey_${activeJourney}`) as any)} tone="peach" />
+          <PillBadge label={journeyStatus} tone="peach" />
         </View>
         {/* Edit sits in the hero's top-right corner */}
         <View style={styles.profileEditCorner}>

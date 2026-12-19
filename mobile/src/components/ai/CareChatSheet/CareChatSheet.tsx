@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -96,6 +97,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     const q = input.trim();
     if (!q) return;
     setInput('');
+    // Close the keyboard so the reply is not hidden behind it
+    Keyboard.dismiss();
     const source = dictatedRef.current ? 'voice' : 'chat';
     dictatedRef.current = false;
     void chat.send(q, source);
@@ -277,7 +280,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   multiline
                   maxLength={500}
                   onSubmitEditing={submit}
-                  blurOnSubmit
+                  submitBehavior="blurAndSubmit"
                   returnKeyType="send"
                 />
                 {/* End icons: scan a bill or prescription, then voice */}

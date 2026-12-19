@@ -223,6 +223,45 @@ function completeEndedMedicines(ud: OfflineUserData): boolean {
   return changed;
 }
 
+/**
+ * Keeps the in-app notification list in step with the records it points to, whatever changed
+ * them: a dose taken or skipped (in the app or on the phone notification), a medicine paused or
+ * deleted, a vaccine given or removed, an appointment cancelled, completed, moved or deleted.
+ * Settled cards are marked read; cards whose record is gone are removed.
+ */
+function tidyNotificationsLocal(ud: OfflineUserData) {
+  const doses = new Map(ud.medicineDoses.map((d) => [d.id, d]));
+  const meds = new Map(ud.medicines.map((m) => [m.id, m]));
+  const vax = new Map(ud.vaccineRecords.map((v) => [v.id, v]));
+  const appts = new Map(ud.appointments.map((a) => [a.id, a]));
+  const keep: typeof ud.notifications = [];
+  for (const n of ud.notifications) {
+    let gone = false;
+    let settled = false;
+    if (n.category === 'medicine') {
+      const med = meds.get(n.ref_id);
+      const dose = n.meta?.doseId ? doses.get(n.meta.doseId) : undefined;
+      if (!med || (n.meta?.doseId && !dose)) gone = true;
+      else if (med.status !== 'active') settled = true;
+      else if (dose && (dose.status === 'taken' || dose.status === 'skipped')) settled = true;
+    } else if (n.category === 'vaccination') {
+      const v = vax.get(n.ref_id);
+      if (!v) gone = true;
+      else if (v.actualDate) settled = true;
+    } else if (n.category === 'appointment') {
+      const a = appts.get(n.ref_id);
+      if (!a) gone = true;
+      else if (a.status !== 'scheduled') settled = true;
+      // Moved to another day: the old "in N days" card is wrong, a new one is made for the new date
+      else if (n.meta?.appointmentDate && n.meta.appointmentDate !== a.appointmentDate) gone = true;
+    }
+    if (gone) continue;
+    if (settled && n.status !== 'read') n.status = 'read';
+    keep.push(n);
+  }
+  ud.notifications = keep;
+}
+
 function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate(), nowTime = getNowIstTime()) {
   completeEndedMedicines(ud);
   const nowIso = new Date().toISOString();
@@ -237,6 +276,7 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   };
 
   topUpMedicineDosesLocal(ud, nowDate);
+  tidyNotificationsLocal(ud);
 
   const activeMeds = new Map(ud.medicines.filter((m) => m.status === 'active').map((m) => [m.id, m]));
   // A snoozed dose reminds once its snooze ends (within a 60 minute grace) and is marked missed after it
@@ -259,6 +299,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
       const dedupe = dose.status === 'snoozed' && dose.snoozeUntil ? `med:${dose.id}:snooze:${dose.snoozeUntil}` : `med:${dose.id}:due`;
       if (!existingKeys.has(dedupe)) {
         existingKeys.add(dedupe);
+        // A new snooze reminder replaces the dose's earlier card instead of stacking a second one
+        ud.notifications = ud.notifications.filter((n) => !(n.category === 'medicine' && n.meta?.doseId === dose.id));
         const meta = {
           kind: 'medicine_due',
           doseId: dose.id,
@@ -300,11 +342,15 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
             foodInstructionLabel: med.foodInstructionLabel,
           };
           const loc = formatLocalizedNotification({ meta }, userLang, idFmt, idFmt);
+          // One card per dose: the reminder card becomes the "unconfirmed" card instead of a second
+          // card. Its dedupe key is kept so the reminder is not created again.
+          const existing = ud.notifications.find((n) => n.category === 'medicine' && n.meta?.doseId === dose.id);
+          ud.notifications = ud.notifications.filter((n) => n !== existing);
           ud.notifications.unshift({
-            id: makeId(),
+            id: existing?.id || makeId(),
             category: 'medicine',
             ref_id: med.id,
-            dedupeKey: fKey,
+            dedupeKey: existing?.dedupeKey || fKey,
             title: loc.title,
             body: loc.body,
             meta,
@@ -354,6 +400,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
           appointmentTime: appt.appointmentTime,
         };
         const loc = formatLocalizedNotification({ meta }, userLang, idFmt, idFmt);
+        // One card per appointment: today's reminder replaces the one from an earlier day
+        ud.notifications = ud.notifications.filter((n) => !(n.category === 'appointment' && n.ref_id === appt.id));
         ud.notifications.unshift({
           id: makeId(),
           category: 'appointment',
@@ -394,6 +442,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
           recommendedDate: v.recommendedDate,
         };
         const loc = formatLocalizedNotification({ meta }, userLang, idFmt, idFmt);
+        // One card per vaccine: the newest reminder replaces the earlier ones
+        ud.notifications = ud.notifications.filter((n) => !(n.category === 'vaccination' && n.ref_id === v.id));
         ud.notifications.unshift({
           id: makeId(),
           category: 'vaccination',
@@ -1111,6 +1161,18 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       }
     }
 
+    // The in-app reminder cards for these doses are settled too, wherever the action came from
+    // (the app, or Taken / Skip on the phone notification)
+    if (dose.status !== 'snoozed') {
+      const settled = new Set([dose.id, ...skippedIds]);
+      for (const n of ud.notifications) {
+        if (n.category === 'medicine' && n.meta?.doseId && settled.has(n.meta.doseId)) {
+          n.status = 'read';
+          n.meta = { ...n.meta, resolvedAction: dose.status };
+        }
+      }
+    }
+
     await saveDb(db);
     return {
       dose: formatDose(dose, med),
@@ -1442,6 +1504,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
 
   // Notifications & Dashboard
   if (pathname === '/notifications' && method === 'GET') {
+    tidyNotificationsLocal(ud);
     return { notifications: ud.notifications } as T;
   }
   if (pathname.startsWith('/notifications/') && pathname.endsWith('/read') && method === 'POST') {

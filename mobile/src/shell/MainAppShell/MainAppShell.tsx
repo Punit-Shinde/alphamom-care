@@ -26,7 +26,11 @@ import {
 } from '../../components/Tour';
 import { NotificationDetailDialog, type NotificationTarget } from '../../components/NotificationDetailDialog';
 import { DoseActionModals } from '../../components/DoseActionModals';
-import { clearPendingSkipPrompt, subscribePendingSkipPrompt } from '../../services/medicineAlarmActions';
+import {
+  clearPendingSkipPrompt,
+  handleLaunchAlarmResponse,
+  subscribePendingSkipPrompt,
+} from '../../services/medicineAlarmActions';
 import { applyDoseActionToLocalNotification, triggerWebOrFallbackToast } from '../../services/localNotifications';
 import { t, type Language } from '../../i18n/translations';
 import { clearTabSessionState, resetTabPages } from '../../preferences/tabSessionState';
@@ -122,6 +126,8 @@ export function MainAppShell({
 
   // When Skip is tapped on a medicine notification, open the app and show the Skip Reason + Up-To modal
   useEffect(() => {
+    // Skip pressed while the app was closed: the press is read here once the app is up
+    void handleLaunchAlarmResponse();
     return subscribePendingSkipPrompt((prompt) => {
       if (!prompt) return;
       clearPendingSkipPrompt();
@@ -284,7 +290,8 @@ export function MainAppShell({
         }}
       />
 
-      {liveAlert ? (
+      {/* Dose alerts belong to Home and Meds & Care; elsewhere they stay in the bell */}
+      {liveAlert && (liveAlert.category !== 'medicine' || (!overlayOpen && (activeTab === 'home' || activeTab === 'medicines'))) ? (
         <LiveAlertBanner
           lang={lang}
           liveAlert={liveAlert}
