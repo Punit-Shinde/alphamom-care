@@ -2,12 +2,15 @@ import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { diffDays, addDays } from '@shared/dateUtils';
+import { ALLOWED_ROUTES_OF_ADMINISTRATION } from '@shared/medicineSchedule';
 import { DRAFT_LIMITS, defaultTimesForFrequency } from '../../../../ai/actions/draftParser';
-import type { EditField, MedicineDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
+import type { EditField, MedicineDraftData, NoteDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
 import { medicineBodyFromDraft } from '../../../../ai/actions/saveMedicines';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
-import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
+import { t, translateAppointmentType, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
+import { PERIOD_FLOW_OPTIONS, PERIOD_SYMPTOM_KEYS, formatPeriodMarkingsLine } from '../../../PeriodMarkingsFields';
+import { APPOINTMENT_TYPES } from '../../../AppointmentsModal/utils';
 import { useDateTimePrefs } from '../../../../preferences/dateTimePrefs';
 import {
   cancelDoseLocalNotification,
@@ -22,6 +25,14 @@ import { useVoiceDictation, VoiceMicButton } from '../../../CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+
+const NOTE_CAT_KEY: Record<NoteDraftData['category'], 'noteCatPeriod' | 'noteCatMood' | 'noteCatDoctor' | 'noteCatGeneral'> = {
+  period: 'noteCatPeriod',
+  mood: 'noteCatMood',
+  doctor_visit: 'noteCatDoctor',
+  general: 'noteCatGeneral',
+};
+const MOOD_KEYS = ['calm', 'happy', 'tired', 'anxious', 'irritable', 'emotional'] as const;
 
 const MED_FREQS: MedicineDraftData['frequencyType'][] = ['once_daily', 'twice_daily', 'three_times_daily'];
 const MED_FOODS: MedicineDraftData['foodInstruction'][] = ['before_food', 'after_food', 'no_instruction'];
@@ -51,7 +62,19 @@ export function ActionPreviewCard({
   const savingRef = useRef(false);
   const [err, setErr] = useState('');
   /** Which picker is open: a medicine reminder time, the appointment time, or the entry's date. */
-  const [picker, setPicker] = useState<null | 'medTime' | 'apptTime' | 'date'>(null);
+  const [picker, setPicker] = useState<null | 'medTime' | 'apptTime' | 'date' | 'periodEnd'>(null);
+  /** A small on/off choice chip, the same look as the medicine details chips */
+  const choice = (active: boolean, label: string, onPress: () => void, key: string) => (
+    <TouchableOpacity
+      key={key}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={[styles.miniChip, active && styles.miniChipActive]}
+    >
+      <Text style={active ? styles.miniChipTxtActive : styles.miniChipTxt}>{label}</Text>
+    </TouchableOpacity>
+  );
 
   const isDone = draft.status !== 'pending';
   /** A change on an edit card, in the user's words and formats. */
@@ -358,6 +381,7 @@ export function ActionPreviewCard({
               lang={lang}
               med={draft.medicine}
               onChange={(next) => onUpdate({ ...draft, medicine: next })}
+              showExtras={editing}
             />
           ) : null}
 
@@ -394,7 +418,38 @@ export function ActionPreviewCard({
 
       {draft.kind === 'note' && draft.note ? (
         <View style={styles.body}>
-          <Text style={styles.meta}>{formatDate(draft.note.date)} • {draft.note.category}</Text>
+          <Text style={styles.meta}>
+            {formatDate(draft.note.date)} • {t(lang, NOTE_CAT_KEY[draft.note.category] ?? 'noteCatGeneral')}
+            {draft.note.moodTag ? ` • ${t(lang, (`mood_${draft.note.moodTag}`) as any)}` : ''}
+          </Text>
+          {editing ? (
+            <>
+              <TextInput
+                value={draft.note.title}
+                onChangeText={(v) => onUpdate({ ...draft, note: { ...draft.note!, title: v.slice(0, 120) } })}
+                placeholder={t(lang, 'noteTitleLabel')}
+                style={styles.input}
+              />
+              <Text style={styles.detailLabel}>{t(lang, 'noteCategoryLabel')}</Text>
+              <View style={styles.timesWrap}>
+                {(Object.keys(NOTE_CAT_KEY) as NoteDraftData['category'][]).map((c) =>
+                  choice(draft.note!.category === c, t(lang, NOTE_CAT_KEY[c]), () =>
+                    onUpdate({ ...draft, note: { ...draft.note!, category: c, moodTag: c === 'mood' || c === 'period' ? draft.note!.moodTag : '' } }), c)
+                )}
+              </View>
+              {draft.note.category === 'mood' || draft.note.category === 'period' ? (
+                <>
+                  <Text style={styles.detailLabel}>{t(lang, 'moodTagLabel')}</Text>
+                  <View style={styles.timesWrap}>
+                    {MOOD_KEYS.map((mk) =>
+                      choice(draft.note!.moodTag === mk, t(lang, (`mood_${mk}`) as any), () =>
+                        onUpdate({ ...draft, note: { ...draft.note!, moodTag: draft.note!.moodTag === mk ? '' : mk } }), mk)
+                    )}
+                  </View>
+                </>
+              ) : null}
+            </>
+          ) : null}
           {editing ? (
             <NotesBox
               value={draft.note.content}
@@ -410,8 +465,38 @@ export function ActionPreviewCard({
       {draft.kind === 'period' && draft.period ? (
         <View style={styles.body}>
           <Text style={styles.mainVal}>{t(lang, 'periodStartDateReq').replace(' *', '')}: {formatDate(draft.period.startDate)}</Text>
-          {draft.period.flowIntensity ? <Text style={styles.meta}>{t(lang, 'periodFlowLabel')}: {draft.period.flowIntensity}</Text> : null}
-          {draft.period.symptoms.length > 0 ? <Text style={styles.meta}>{draft.period.symptoms.join(', ')}</Text> : null}
+          {draft.period.endDate ? (
+            <Text style={styles.meta}>{t(lang, 'periodEndDateOpt').replace(/\s*\(.*\)/, '')}: {formatDate(draft.period.endDate)}</Text>
+          ) : null}
+          {editing ? (
+            <>
+              <TouchableOpacity onPress={() => setPicker('periodEnd')} style={[styles.miniChip, { alignSelf: 'flex-start' }]} accessibilityRole="button">
+                <Text style={styles.miniChipTxt}>
+                  {t(lang, 'periodEndDateOpt')}: {draft.period.endDate ? formatDate(draft.period.endDate) : '—'} ✎
+                </Text>
+              </TouchableOpacity>
+              <Text style={styles.detailLabel}>{t(lang, 'periodFlowLabel')}</Text>
+              <View style={styles.timesWrap}>
+                {PERIOD_FLOW_OPTIONS.map((f) =>
+                  choice(draft.period!.flowIntensity === f.value, t(lang, f.labelKey), () =>
+                    onUpdate({ ...draft, period: { ...draft.period!, flowIntensity: draft.period!.flowIntensity === f.value ? '' : f.value } }), f.value)
+                )}
+              </View>
+              <Text style={styles.detailLabel}>{t(lang, 'periodSymptomsLabel')}</Text>
+              <View style={styles.timesWrap}>
+                {PERIOD_SYMPTOM_KEYS.map((k) => {
+                  const on = draft.period!.symptoms.includes(k);
+                  return choice(on, t(lang, (`symp_${k}`) as any), () =>
+                    onUpdate({
+                      ...draft,
+                      period: { ...draft.period!, symptoms: on ? draft.period!.symptoms.filter((x) => x !== k) : [...draft.period!.symptoms, k] },
+                    }), k);
+                })}
+              </View>
+            </>
+          ) : formatPeriodMarkingsLine(lang, draft.period) ? (
+            <Text style={styles.meta}>{formatPeriodMarkingsLine(lang, draft.period)}</Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -461,6 +546,39 @@ export function ActionPreviewCard({
             {formatDate(draft.appointment.appointmentDate)}
             {draft.appointment.appointmentTime ? ` • ${formatTimeWithSlot(draft.appointment.appointmentTime, lang)}` : ''}
           </Text>
+          {editing ? (
+            <>
+              <Text style={styles.detailLabel}>{t(lang, 'appointmentTypeLabel')}</Text>
+              <View style={styles.timesWrap}>
+                {APPOINTMENT_TYPES.map((ty) =>
+                  choice(draft.appointment!.appointmentType === ty, translateAppointmentType(lang, ty), () =>
+                    onUpdate({ ...draft, appointment: { ...draft.appointment!, appointmentType: ty } }), ty)
+                )}
+              </View>
+              <TextInput
+                value={draft.appointment.clinicOrHospital}
+                onChangeText={(v) => onUpdate({ ...draft, appointment: { ...draft.appointment!, clinicOrHospital: v.slice(0, 120) } })}
+                placeholder={t(lang, 'clinicName')}
+                style={styles.input}
+              />
+              <TextInput
+                value={draft.appointment.purpose}
+                onChangeText={(v) => onUpdate({ ...draft, appointment: { ...draft.appointment!, purpose: v.slice(0, 200) } })}
+                placeholder={t(lang, 'purposeLabel')}
+                style={styles.input}
+              />
+            </>
+          ) : (
+            <Text style={styles.meta}>
+              {[
+                draft.appointment.appointmentType ? translateAppointmentType(lang, draft.appointment.appointmentType) : '',
+                draft.appointment.clinicOrHospital,
+                draft.appointment.purpose,
+              ]
+                .filter(Boolean)
+                .join(' • ')}
+            </Text>
+          )}
           {!isDone && !draft.appointment.doctorName.trim() ? <Text style={styles.warnTxt}>{t(lang, 'draftNeedDoctor')}</Text> : null}
         </View>
       ) : null}
@@ -664,6 +782,17 @@ export function ActionPreviewCard({
         </View>
       ) : null}
 
+      {draft.period ? (
+        <CalendarPickerModal
+          visible={picker === 'periodEnd'}
+          value={draft.period.endDate || undefined}
+          minDate={draft.period.startDate}
+          title={t(lang, 'periodEndDateOpt')}
+          optional
+          onSelect={(iso) => onUpdate({ ...draft, period: { ...draft.period!, endDate: iso } })}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
       <CalendarPickerModal
         visible={picker === 'date'}
         value={entryDate || undefined}
@@ -737,14 +866,20 @@ function NotesBox({
 }
 
 /** How often, when (food), form and quantity, and course length, editable on the save card. */
-function MedicineDetailsEditor({
+export function MedicineDetailsEditor({
   lang,
   med,
   onChange,
+  timesChosenElsewhere = false,
+  showExtras = false,
 }: {
   lang: Language;
   med: MedicineDraftData;
   onChange: (next: MedicineDraftData) => void;
+  /** The scan stepper sets frequency with its own time-of-day chips: hide frequency here */
+  timesChosenElsewhere?: boolean;
+  /** Edit mode: also doctor and notes */
+  showExtras?: boolean;
 }) {
   const courseDays = Math.max(1, diffDays(med.startDate, med.endDate) + 1);
   const chip = (active: boolean, label: string, onPress: () => void, key: string) => (
@@ -761,8 +896,8 @@ function MedicineDetailsEditor({
 
   return (
     <View style={styles.detailsWrap}>
-      <Text style={styles.detailLabel}>{t(lang, 'reminderFrequency')}</Text>
-      <View style={styles.timesWrap}>
+      {timesChosenElsewhere ? null : <Text style={styles.detailLabel}>{t(lang, 'reminderFrequency')}</Text>}
+      {timesChosenElsewhere ? null : <View style={styles.timesWrap}>
         {MED_FREQS.map((f) =>
           chip(med.frequencyType === f, t(lang, (`freq_${f}`) as any), () => {
             // Fill in usual times when the new frequency needs more than are set
@@ -771,7 +906,7 @@ function MedicineDetailsEditor({
             onChange({ ...med, frequencyType: f, reminderTimes: f === 'once_daily' ? med.reminderTimes.slice(0, 1) : times });
           }, f)
         )}
-      </View>
+      </View>}
 
       <Text style={styles.detailLabel}>{t(lang, 'draftWhenToTake')}</Text>
       <View style={styles.timesWrap}>
@@ -790,6 +925,14 @@ function MedicineDetailsEditor({
               quantityUnit: UNIT_FOR_FORM[fm] || fm,
               routeOfAdministration: ROUTE_FOR_FORM[fm] || 'by_mouth',
             }), fm)
+        )}
+      </View>
+
+      {/* Picking a form sets the usual route; change it here when it's different */}
+      <Text style={styles.detailLabel}>{t(lang, 'routeOfAdminLabel')}</Text>
+      <View style={styles.timesWrap}>
+        {ALLOWED_ROUTES_OF_ADMINISTRATION.map((r) =>
+          chip(med.routeOfAdministration === r, translateRouteOfAdmin(lang, r), () => onChange({ ...med, routeOfAdministration: r }), r)
         )}
       </View>
 
@@ -819,7 +962,24 @@ function MedicineDetailsEditor({
           />
         </View>
       </View>
-      <Text style={styles.detailLabel}>{t(lang, 'reminderTimes')}</Text>
+      {showExtras ? (
+        <>
+          <Text style={styles.detailLabel}>{t(lang, 'doctorNameOpt')}</Text>
+          <TextInput
+            value={med.doctorName}
+            onChangeText={(v) => onChange({ ...med, doctorName: v.slice(0, 80) })}
+            style={styles.input}
+          />
+          <Text style={styles.detailLabel}>{t(lang, 'notes')}</Text>
+          <TextInput
+            value={med.notes}
+            onChangeText={(v) => onChange({ ...med, notes: v.slice(0, 500) })}
+            multiline
+            style={[styles.input, { minHeight: 56, textAlignVertical: 'top' }]}
+          />
+        </>
+      ) : null}
+      {timesChosenElsewhere ? null : <Text style={styles.detailLabel}>{t(lang, 'reminderTimes')}</Text>}
     </View>
   );
 }

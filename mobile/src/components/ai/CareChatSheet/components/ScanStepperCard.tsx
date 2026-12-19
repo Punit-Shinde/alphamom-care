@@ -5,10 +5,11 @@ import type { MedicineDraftData, PendingDraft } from '../../../../ai/actions/dra
 import { medicineBodyFromDraft, medicineDraftProblem } from '../../../../ai/actions/saveMedicines';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
-import { t, type Language } from '../../../../i18n/translations';
+import { diffDays } from '@shared/dateUtils';
+import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
 import { scheduleUpcomingMedicineDoses } from '../../../../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
-import { draftCardStyles } from './ActionPreviewCard';
+import { draftCardStyles, MedicineDetailsEditor } from './ActionPreviewCard';
 
 /** Time-of-day chips and the reminder time each one sets (same times the parser uses). */
 const SLOTS = [
@@ -41,6 +42,8 @@ export function ScanStepperCard({
   const [decided, setDecided] = useState<Record<string, 'ok' | 'skip'>>({});
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  /** Full details open for the current medicine */
+  const [editingDetails, setEditingDetails] = useState(false);
   const busy = useRef(false);
 
   const total = drafts.length;
@@ -131,7 +134,10 @@ export function ScanStepperCard({
     const next = { ...decided, [draft.id]: decision };
     setDecided(next);
     if (isLast) void finish(next);
-    else setIdx(idx + 1);
+    else {
+      setEditingDetails(false);
+      setIdx(idx + 1);
+    }
   };
 
   return (
@@ -167,11 +173,24 @@ export function ScanStepperCard({
           </TouchableOpacity>
         </View>
       ) : null}
-      {m.strength || m.form ? (
-        <Text style={styles.meta}>
-          {[m.strength, t(lang, (`medForm_${m.form}`) as any)].filter(Boolean).join(' • ')}
-        </Text>
-      ) : null}
+      {/* Strength, then the rest of the details read from the slip, all editable */}
+      <View style={styles.inlineRow}>
+        <TextInput
+          value={m.strengthUnknown ? '' : m.strength}
+          editable={!m.strengthUnknown}
+          onChangeText={(v) => setMed({ strength: v, strengthUnknown: false })}
+          placeholder="5 mg"
+          style={[styles.input, { flex: 1 }, m.strengthUnknown && { opacity: 0.45 }]}
+          accessibilityLabel={t(lang, 'draftStrength')}
+        />
+        <TouchableOpacity
+          onPress={() => setMed({ strengthUnknown: !m.strengthUnknown, strength: !m.strengthUnknown ? "Don't know" : '' })}
+          style={[styles.miniChip, m.strengthUnknown && styles.miniChipActive]}
+          accessibilityRole="button"
+        >
+          <Text style={m.strengthUnknown ? styles.miniChipTxtActive : styles.miniChipTxt}>{t(lang, 'strengthDontKnow')}</Text>
+        </TouchableOpacity>
+      </View>
 
       <Text style={styles.detailLabel}>{t(lang, 'scanStepWhen')}</Text>
       <View style={styles.timesWrap}>
@@ -191,11 +210,39 @@ export function ScanStepperCard({
         })}
       </View>
 
+      {editingDetails ? (
+        <MedicineDetailsEditor lang={lang} med={m} onChange={(next) => setMed(next)} timesChosenElsewhere showExtras />
+      ) : (
+        // Everything read from the slip (or defaulted) in one line; Edit details changes it
+        <Text style={styles.meta}>
+          {[
+            translateFoodInstruction(lang, m.foodInstruction),
+            t(lang, (`medForm_${m.form}`) as any),
+            m.routeOfAdministration ? translateRouteOfAdmin(lang, m.routeOfAdministration) : '',
+            m.quantityValue ? `${m.quantityValue} ${m.quantityUnit}` : '',
+            `${Math.max(1, diffDays(m.startDate, m.endDate) + 1)} ${t(lang, 'daysWord')}`,
+          ]
+            .filter(Boolean)
+            .join(' • ')}
+        </Text>
+      )}
+      <TouchableOpacity
+        onPress={() => setEditingDetails((e) => !e)}
+        style={[styles.btn, styles.btnOutline, { alignSelf: 'flex-start', marginTop: 4 }]}
+        accessibilityRole="button"
+      >
+        <Ionicons name={editingDetails ? 'checkmark' : 'create-outline'} size={14} color={COLORS.deepTeal} />
+        <Text style={styles.btnOutlineTxt}>{editingDetails ? t(lang, 'done') : t(lang, 'editDetailsBtn')}</Text>
+      </TouchableOpacity>
+
       {err ? <Text style={styles.errTxt}>{err}</Text> : null}
 
       <View style={styles.actions}>
         {idx > 0 ? (
-          <TouchableOpacity onPress={() => setIdx(idx - 1)} disabled={saving} style={[styles.btn, styles.btnCancel]} accessibilityRole="button">
+          <TouchableOpacity onPress={() => {
+            setEditingDetails(false);
+            setIdx(idx - 1);
+          }} disabled={saving} style={[styles.btn, styles.btnCancel]} accessibilityRole="button">
             <Text style={styles.btnCancelTxt}>← {t(lang, 'back')}</Text>
           </TouchableOpacity>
         ) : null}
