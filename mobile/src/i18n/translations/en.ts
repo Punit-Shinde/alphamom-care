@@ -1135,6 +1135,7 @@ export const en = {
   daysWord: 'days',
   editDetailsBtn: 'Edit details',
   noteCategoryLabel: 'Category',
+  errLoadDay: "Could not load this day's log. Close and try again.",
   doctorContactsSub: 'OB/GYN, Pediatrician & contacts',
   addDoctorBtn: 'Add Doctor',
   editDoctorBtn: 'Edit Doctor',

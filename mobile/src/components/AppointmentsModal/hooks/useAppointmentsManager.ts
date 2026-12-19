@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../../api/client';
 import type { Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
@@ -23,9 +23,13 @@ export function useAppointmentsManager({
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const { formatDate, formatTime } = useDateTimePrefs();
 
+  /** Only the newest load may fill the list: switching child fast must not show the previous child's visits */
+  const loadSeq = useRef(0);
   const load = async () => {
+    const seq = ++loadSeq.current;
     try {
       const res = await apiRequest<{ appointments: AppointmentItem[] }>('/appointments');
+      if (seq !== loadSeq.current) return;
       // On a child's page only that child's visits are shown, never a sibling's
       const list = res.appointments || [];
       setAppointments(childId ? list.filter((a) => a.childId === childId) : list);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../ai/i18n';
@@ -70,15 +70,27 @@ export function DailyLogModal({
   const [vals, setVals] = useState<Vals>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  /** The day's saved values are in. Save waits for this, so a failed load never saves zeros over them. */
+  const [loadedDate, setLoadedDate] = useState('');
+  const loaded = loadedDate === date;
+  /** The user already changed a value: a late load must not undo it */
+  const touched = useRef(false);
+  const change = (patch: Partial<Vals>) => {
+    touched.current = true;
+    setVals((p) => ({ ...p, ...patch }));
+  };
 
   // Load what was already logged for this day
   useEffect(() => {
     if (!visible) return;
     let live = true;
+    touched.current = false;
     apiRequest<{ log: any | null }>(`/daily-logs/${date}`)
       .then((res) => {
         if (!live) return;
         setError('');
+        setLoadedDate(date);
+        if (touched.current) return;
         setVals(
           res.log
             ? {
@@ -89,8 +101,11 @@ export function DailyLogModal({
             : EMPTY
         );
       })
-      .catch(() => {
-        if (live) setVals(EMPTY);
+      .catch((e) => {
+        if (!live) return;
+        // Keep Save off: saving now could replace the day's real values with zeros
+        setLoadedDate('');
+        setError(t(lang, 'errLoadDay'));
       });
     return () => {
       live = false;
@@ -122,7 +137,7 @@ export function DailyLogModal({
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={onClose} style={{ flex: 1 }} />
-          <PrimaryButton label={t(lang, 'save')} onPress={save} style={{ flex: 1 }} />
+          <PrimaryButton label={t(lang, 'save')} onPress={save} disabled={!loaded || saving} style={{ flex: 1 }} />
         </View>
       }
     >
@@ -132,14 +147,14 @@ export function DailyLogModal({
         value={vals.sleepHours}
         step={0.5}
         max={24}
-        onChange={(v) => setVals((p) => ({ ...p, sleepHours: v }))}
+        onChange={(v) => change({ sleepHours: v })}
       />
       <Stepper
         label={ai(lang, 'waterWord')}
         value={vals.waterGlasses}
         step={1}
         max={40}
-        onChange={(v) => setVals((p) => ({ ...p, waterGlasses: v }))}
+        onChange={(v) => change({ waterGlasses: v })}
       />
       {showKicks ? (
         <>
@@ -148,7 +163,7 @@ export function DailyLogModal({
             value={vals.kickCount}
             step={1}
             max={200}
-            onChange={(v) => setVals((p) => ({ ...p, kickCount: v }))}
+            onChange={(v) => change({ kickCount: v })}
           />
           <Text style={styles.hint}>{ai(lang, 'kicksHint')}</Text>
         </>

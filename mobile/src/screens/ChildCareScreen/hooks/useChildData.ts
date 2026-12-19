@@ -19,14 +19,19 @@ export function useChildData() {
   const [vaxData, setVaxData] = useState<any>(cachedInitId ? (sessionChildCache?.vaxByChild?.[cachedInitId] ?? null) : null);
   const [growthData, setGrowthData] = useState<any>(cachedInitId ? (sessionChildCache?.growthByChild?.[cachedInitId] ?? null) : null);
 
+  /** Only the newest request may fill the page: switching child fast must not show the previous child */
+  const detailsSeq = useRef(0);
   const loadChildDetails = useCallback(async (cid: string) => {
+    const seq = ++detailsSeq.current;
     try {
       const [vRes, gRes] = await Promise.all([
         apiRequest(`/children/${cid}/vaccines`),
         apiRequest(`/children/${cid}/growth`),
       ]);
-      setVaxData(vRes);
-      setGrowthData(gRes);
+      if (seq === detailsSeq.current) {
+        setVaxData(vRes);
+        setGrowthData(gRes);
+      }
       if (sessionChildCache) {
         sessionChildCache.vaxByChild[cid] = vRes;
         sessionChildCache.growthByChild[cid] = gRes;

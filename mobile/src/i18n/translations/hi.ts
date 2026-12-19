@@ -1119,6 +1119,7 @@ export const hi: Translations = {
   daysWord: 'दिन',
   editDetailsBtn: 'डिटेल्स बदलें',
   noteCategoryLabel: 'श्रेणी',
+  errLoadDay: 'इस दिन का लॉग लोड नहीं हुआ। बंद करके फिर कोशिश करें।',
   doctorContactsSub: 'स्त्री रोग, बच्चों के डॉक्टर और संपर्क',
   addDoctorBtn: 'डॉक्टर जोड़ें',
   editDoctorBtn: 'डॉक्टर एडिट करें',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildInsights, type Insights, type InsightsRange } from './insights';
 import { loadHealthSnapshot } from './tools/snapshot';
 
@@ -12,19 +12,23 @@ export function useInsights(refreshKey: unknown = 0, fresh = false, range: Insig
   const [loading, setLoading] = useState(!lastInsights);
   const [error, setError] = useState(false);
 
+  /** Only the newest load may show: tapping 7 then 30 days fast must not end on the 7-day numbers */
+  const seqRef = useRef(0);
   const reload = useCallback(
     async (force = true) => {
+      const seq = ++seqRef.current;
       setLoading(true);
       setError(false);
       try {
         // A range change re-runs this; the records are still cached, so it is quick
         const next = buildInsights(await loadHealthSnapshot(force), range);
+        if (seq !== seqRef.current) return;
         lastInsights = next;
         setData(next);
       } catch {
-        setError(true);
+        if (seq === seqRef.current) setError(true);
       } finally {
-        setLoading(false);
+        if (seq === seqRef.current) setLoading(false);
       }
     },
     [range]
