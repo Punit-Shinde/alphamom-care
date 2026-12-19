@@ -364,8 +364,18 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
             saveCycleSettings={saveCycleSettings}
           />
 
-          {fertility?.hasActivePregnancy ? (
-            <InfoNotice text={t(lang, 'pregCyclePausedNotice')} tone="info" />
+          {fertility?.predictionsPausedFor || fertility?.hasActivePregnancy ? (
+            <InfoNotice
+              text={t(
+                lang,
+                fertility?.predictionsPausedFor === 'iui'
+                  ? 'iuiCyclePausedNotice'
+                  : fertility?.predictionsPausedFor === 'ivf' || fertility?.predictionsPausedFor === 'transfer'
+                    ? 'ivfCyclePausedNotice'
+                    : 'pregCyclePausedNotice'
+              )}
+              tone="info"
+            />
           ) : fertility?.estimates ? (
             <FertilityWindowCard lang={lang} estimates={fertility.estimates} formatDate={formatDate} />
           ) : null}

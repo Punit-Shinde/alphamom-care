@@ -26,6 +26,7 @@ import {
 } from '@shared/medicineSchedule';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '@shared/disclaimer';
 import { loadDb, saveDb, type OfflineUserData } from './storage';
+import { deriveActiveMode, journeyAfterClose, modeToJourney, predictionsPausedFor } from '../state/activeMode';
 
 function normalizeMobile(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -221,6 +222,45 @@ function completeEndedMedicines(ud: OfflineUserData): boolean {
     }
   }
   return changed;
+}
+
+/** A new medicine row from a form or Alphi card. Throws on an entry that cannot be saved. */
+function buildMedicineLocal(b: any, now: string) {
+  if (b.form === 'Other' && !String(b.customForm || '').trim()) {
+    throw new Error('Please specify the custom medicine form when selecting Other.');
+  }
+  if (!String(b.medicineName || '').trim()) throw new Error('Medicine name is required');
+  const med = {
+    id: makeId(),
+    medicineName: String(b.medicineName).trim(),
+    brandName: String(b.brandName || '').trim(),
+    category: String(b.category || '').trim(),
+    strength: String(b.strength ?? '').trim(),
+    form: b.form,
+    customForm: String(b.customForm || '').trim(),
+    displayForm: b.form === 'Other' && b.customForm ? b.customForm : b.form,
+    routeOfAdministration: String(b.routeOfAdministration || ''),
+    quantityValue: String(b.quantityValue || '1'),
+    quantityUnit: String(b.quantityUnit || b.form),
+    startDate: b.startDate,
+    endDate: b.endDate,
+    foodInstruction: b.foodInstruction as FoodInstruction,
+    foodInstructionLabel: formatFoodInstructionLabel(b.foodInstruction as FoodInstruction),
+    frequencyType: b.frequencyType,
+    frequencyConfig: b.frequencyConfig || {},
+    reminderTimes: [...new Set((b.reminderTimes || []) as string[])].sort(),
+    doctorName: String(b.doctorName || ''),
+    notes: String(b.notes || ''),
+    status: 'active',
+    statusReason: '',
+    journeyContext: b.journeyContext || 'general',
+    forMemberType: b.forMemberType || 'self',
+    forMemberId: String(b.forMemberId || ''),
+    forMemberName: String(b.forMemberName || ''),
+    createdAt: now,
+    updatedAt: now,
+  };
+  return med;
 }
 
 /**
@@ -781,6 +821,8 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
   // Fertility
   if (pathname === '/fertility' && method === 'GET') {
     const hasActivePregnancy = ud.pregnancies.some((p) => p.isActive);
+    // Natural period predictions pause during a pregnancy and during IVF, Transfer and IUI
+    const pausedFor = predictionsPausedFor(deriveActiveMode(ud, ud.user.activeJourney));
     const sortedCycles = [...ud.periodCycles]
       .filter((c) => typeof c?.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
       .sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
@@ -793,8 +835,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const irreg = Boolean(ud.fertilityProfile?.irregularCycles);
     return {
       hasActivePregnancy,
+      predictionsPausedFor: pausedFor,
       profile: ud.fertilityProfile ? { ...ud.fertilityProfile, avgCycleLength: avgLen } : null,
-      estimates: lmp && !hasActivePregnancy ? calculateFertilityEstimates(lmp, avgLen, irreg) : null,
+      estimates: lmp && !pausedFor ? calculateFertilityEstimates(lmp, avgLen, irreg) : null,
       periodHistory: sortedCycles,
     } as T;
   }
@@ -918,7 +961,15 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const id = pathname.split('/')[2];
     const idx = ud.ivfCycles.findIndex((c) => c.id === id);
     if (idx === -1) throw new Error('IVF cycle not found');
+    const wasActive = ud.ivfCycles[idx].status === 'active';
     ud.ivfCycles[idx] = { ...ud.ivfCycles[idx], ...body, updatedAt: now };
+    // Closing the cycle moves the picked journey on, so the app does not stay in IVF mode
+    if (wasActive && ud.ivfCycles[idx].status !== 'active') {
+      ud.ivfCycles[idx].closedAt = ud.ivfCycles[idx].closedAt || getTodayIstDate();
+      if (ud.user.activeJourney === 'ivf' || ud.user.activeJourney === 'embryo_transfer') {
+        ud.user.activeJourney = journeyAfterClose(ud);
+      }
+    }
     await saveDb(db);
     return { cycle: { ...ud.ivfCycles[idx], timeline: buildIvfTimeline(ud.ivfCycles[idx]) } } as T;
   }
@@ -949,7 +1000,12 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const id = pathname.split('/')[2];
     const idx = ud.iuiCycles.findIndex((c) => c.id === id);
     if (idx === -1) throw new Error('IUI cycle not found');
+    const wasActive = ud.iuiCycles[idx].status === 'active';
     ud.iuiCycles[idx] = { ...ud.iuiCycles[idx], ...body, updatedAt: now };
+    if (wasActive && ud.iuiCycles[idx].status !== 'active') {
+      ud.iuiCycles[idx].closedAt = ud.iuiCycles[idx].closedAt || getTodayIstDate();
+      if (ud.user.activeJourney === 'iui') ud.user.activeJourney = journeyAfterClose(ud);
+    }
     await saveDb(db);
     return { cycle: { ...ud.iuiCycles[idx], timeline: buildIuiTimeline(ud.iuiCycles[idx]) } } as T;
   }
@@ -995,7 +1051,17 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const id = pathname.split('/')[2];
     const idx = ud.pregnancies.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error('Pregnancy record not found');
+    const wasActive = Boolean(ud.pregnancies[idx].isActive);
     ud.pregnancies[idx] = { ...ud.pregnancies[idx], ...body, updatedAt: now };
+    // Ending it (baby born or pregnancy ended) moves the picked journey on as well
+    if (wasActive && !ud.pregnancies[idx].isActive) {
+      const ended = ud.pregnancies[idx];
+      ended.status = ended.status && ended.status !== 'active' ? ended.status : 'ended';
+      ended.endedAt = ended.endedAt || getTodayIstDate();
+      if (ud.user.activeJourney === 'pregnancy') {
+        ud.user.activeJourney = journeyAfterClose(ud, ended.status === 'delivered');
+      }
+    }
     await saveDb(db);
     const p = ud.pregnancies[idx];
     return { pregnancy: { ...p, progress: calculatePregnancyProgress(p.lmpDate, p.pregnancyStartDate, p.eddDate) } } as T;
@@ -1013,43 +1079,25 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
   }
 
   if (pathname === '/medicines' && method === 'POST') {
-    if (body.form === 'Other' && !String(body.customForm || '').trim()) {
-      throw new Error('Please specify the custom medicine form when selecting Other.');
-    }
-    const med = {
-      id: makeId(),
-      medicineName: String(body.medicineName).trim(),
-      brandName: String(body.brandName || '').trim(),
-      category: String(body.category || '').trim(),
-      strength: String(body.strength).trim(),
-      form: body.form,
-      customForm: String(body.customForm || '').trim(),
-      displayForm: body.form === 'Other' && body.customForm ? body.customForm : body.form,
-      routeOfAdministration: String(body.routeOfAdministration || ''),
-      quantityValue: String(body.quantityValue || '1'),
-      quantityUnit: String(body.quantityUnit || body.form),
-      startDate: body.startDate,
-      endDate: body.endDate,
-      foodInstruction: body.foodInstruction as FoodInstruction,
-      foodInstructionLabel: formatFoodInstructionLabel(body.foodInstruction as FoodInstruction),
-      frequencyType: body.frequencyType,
-      frequencyConfig: body.frequencyConfig || {},
-      reminderTimes: [...new Set((body.reminderTimes || []) as string[])].sort(),
-      doctorName: String(body.doctorName || ''),
-      notes: String(body.notes || ''),
-      status: 'active',
-      statusReason: '',
-      journeyContext: body.journeyContext || 'general',
-      forMemberType: body.forMemberType || 'self',
-      forMemberId: String(body.forMemberId || ''),
-      forMemberName: String(body.forMemberName || ''),
-      createdAt: now,
-      updatedAt: now,
-    };
+    const med = buildMedicineLocal(body, now);
     ud.medicines.unshift(med);
     syncMedicineDosesLocal(ud, med.id);
     await saveDb(db);
     return { medicine: med, upcomingDoses: upcomingDosesLocal(ud, med.id) } as T;
+  }
+
+  // Several medicines saved together (a scanned prescription): all are checked first and
+  // written in one save, so a bad entry never leaves half of the list added
+  if (pathname === '/medicines/batch' && method === 'POST') {
+    const list: any[] = Array.isArray(body.medicines) ? body.medicines : [];
+    if (list.length === 0) throw new Error('No medicines to save');
+    const meds = list.map((b) => buildMedicineLocal(b, now));
+    for (const med of meds) {
+      ud.medicines.unshift(med);
+      syncMedicineDosesLocal(ud, med.id);
+    }
+    await saveDb(db);
+    return { medicines: meds.map((med) => ({ medicine: med, upcomingDoses: upcomingDosesLocal(ud, med.id) })) } as T;
   }
 
   // Next pending doses of every active medicine, so the phone can re-arm all their reminders
@@ -1520,6 +1568,17 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     return { summary } as T;
   }
 
+  if (pathname === '/active-mode' && method === 'GET') {
+    const activeMode = deriveActiveMode(ud, ud.user.activeJourney);
+    const preg = ud.pregnancies.find((p) => p.isActive);
+    return {
+      activeMode,
+      activeJourney: modeToJourney(activeMode, ud.user.activeJourney),
+      storedJourney: ud.user.activeJourney || 'planning',
+      pregnancyWeek: preg ? calculatePregnancyProgress(preg.lmpDate, preg.pregnancyStartDate, preg.eddDate).gestationalWeek : null,
+    } as T;
+  }
+
   if (pathname === '/dashboard' && method === 'GET') {
     const today = getTodayIstDate();
     const next14 = addDays(today, 14);
@@ -1558,14 +1617,16 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       ? calculatePregnancyProgress(activePreg.lmpDate, activePreg.pregnancyStartDate, activePreg.eddDate, today)
       : null;
 
-    const activeJourney = ud.user.activeJourney || 'planning';
+    // One active mode from the records decides what Home shows (see state/activeMode.ts)
+    const activeMode = deriveActiveMode(ud, ud.user.activeJourney);
+    const activeJourney = modeToJourney(activeMode, ud.user.activeJourney);
     const ivfSummary =
-      activeJourney === 'ivf' || activeJourney === 'embryo_transfer'
+      activeMode === 'ivf' || activeMode === 'transfer'
         ? ud.ivfCycles.find((c) => c.status === 'active') || null
         : null;
-    const iuiSummary = activeJourney === 'iui' ? ud.iuiCycles.find((c) => c.status === 'active') || null : null;
+    const iuiSummary = activeMode === 'iui' ? ud.iuiCycles.find((c) => c.status === 'active') || null : null;
     const fertilitySummary =
-      activeJourney === 'planning' && !pregnancySummary && ud.fertilityProfile?.lmpDate
+      activeMode === 'period' && !pregnancySummary && ud.fertilityProfile?.lmpDate
         ? calculateFertilityEstimates(
             ud.fertilityProfile.lmpDate,
             ud.fertilityProfile.avgCycleLength,
@@ -1589,7 +1650,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
 
     return {
       date: today,
+      activeMode,
       activeJourney,
+      storedJourney: ud.user.activeJourney || 'planning',
       todaysMedicines,
       pendingMedicineDoses,
       missedMedicineDoses,

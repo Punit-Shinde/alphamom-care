@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { diffDays, addDays } from '@shared/dateUtils';
 import { DRAFT_LIMITS, defaultTimesForFrequency } from '../../../../ai/actions/draftParser';
 import type { EditField, MedicineDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
+import { medicineBodyFromDraft } from '../../../../ai/actions/saveMedicines';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
 import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
@@ -114,23 +115,7 @@ export function ActionPreviewCard({
         if (m.reminderTimes.length < minTimes) return setErr(t(lang, 'draftMissingTimeHint'));
         const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>('/medicines', {
           method: 'POST',
-          body: {
-            medicineName: m.medicineName.trim(),
-            strength: m.strengthUnknown ? "Don't know" : m.strength.trim() || "Don't know",
-            form: m.form,
-            quantityValue: m.quantityValue || '1',
-            quantityUnit: m.quantityUnit || m.form,
-            startDate: m.startDate,
-            endDate: m.endDate,
-            foodInstruction: m.foodInstruction,
-            frequencyType: m.frequencyType,
-            frequencyConfig: {},
-            reminderTimes: m.reminderTimes,
-            routeOfAdministration: m.routeOfAdministration || '',
-            doctorName: m.doctorName || '',
-            notes: m.notes || '',
-            forMemberType: m.forMemberType || 'self',
-          },
+          body: medicineBodyFromDraft(m),
         });
         await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(() => {});
       } else if (draft.kind === 'note' && draft.note) {

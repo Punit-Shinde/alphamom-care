@@ -17,6 +17,7 @@ import { COLORS, PALETTE, RADII } from '../../../theme';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
 import { styles } from '../styles';
 import type { SubPage } from '../utils';
+import { isPastDueDate } from '../closeRecords';
 import { StartPregnancyFields } from './ActivatePregnancyModal';
 
 /** E. PREGNANCY TRACKER tab of the root page. */
@@ -28,6 +29,7 @@ export function PregnancyTrackerSection({
   logs,
   setSelectedWeekInfo,
   setSubPage,
+  onEndPregnancy,
 }: {
   lang: Language;
   pregData: any;
@@ -36,6 +38,7 @@ export function PregnancyTrackerSection({
   logs: PregnancyLogs;
   setSelectedWeekInfo: (info: any | null) => void;
   setSubPage: (page: SubPage) => void;
+  onEndPregnancy: (id: string) => void;
 }) {
   const { formatDate } = useDateTimePrefs();
   const { activatePregnancyMode } = logs;
@@ -91,6 +94,19 @@ export function PregnancyTrackerSection({
               </View>
             </TouchableOpacity>
           </Card>
+
+          {/* Past the due date: ask whether to close it, so the app does not stay in Pregnancy Mode */}
+          {isPastDueDate(pregData.activePregnancy.eddDate) ? (
+            <Card>
+              <Text style={styles.bold}>{t(lang, 'pastDueTitle')}</Text>
+              <Text style={[styles.muted, { marginTop: 4 }]}>{t(lang, 'pastDueBody')}</Text>
+              <PrimaryButton
+                label={t(lang, 'endPregnancyBtn')}
+                onPress={() => onEndPregnancy(pregData.activePregnancy.id)}
+                style={{ marginTop: 10 }}
+              />
+            </Card>
+          ) : null}
 
           {/* Visual 40-Week Pregnancy Timeline */}
           <Card>

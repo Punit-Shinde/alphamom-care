@@ -46,6 +46,10 @@ export function translateStatusLabel(lang: Language, status?: string | null): st
   if (s === 'skipped') return t(lang, 'status_skipped');
   if (s === 'snoozed') return t(lang, 'status_snoozed');
   if (s === 'pending') return t(lang, 'status_pending');
+  if (s === 'active') return t(lang, 'status_active');
+  if (s === 'cancelled') return t(lang, 'status_cancelled');
+  if (s === 'delivered') return t(lang, 'status_delivered');
+  if (s === 'ended' || s === 'archived') return t(lang, 'status_ended');
   return String(status || '').toUpperCase();
 }
 

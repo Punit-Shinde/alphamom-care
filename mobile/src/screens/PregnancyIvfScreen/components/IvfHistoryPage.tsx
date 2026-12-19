@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { Card, EmptyState, ILLUSTRATIONS, SubPageHeader } from '../../../components/CommonUI';
-import { t, type Language } from '../../../i18n/translations';
+import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../../../components/CommonUI';
+import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS } from '../../../theme';
 import type { IvfForm } from '../hooks/useIvfForm';
@@ -13,8 +13,11 @@ export function IvfHistoryPage({
   ivfCycles,
   ivf,
   setSubPage,
+  onCloseCycle,
 }: {
   lang: Language;
+  /** Completed or cancelled: closes an active cycle. */
+  onCloseCycle: (id: string) => void;
   ivfCycles: any[];
   ivf: IvfForm;
   setSubPage: (page: SubPage) => void;
@@ -60,6 +63,21 @@ export function IvfHistoryPage({
                 >
                   <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
                 </TouchableOpacity>
+              </View>
+              <View style={[styles.rowBetween, { marginTop: 6 }]}>
+                <PillBadge
+                  label={translateStatusLabel(lang, c.status || 'active')}
+                  tone={(c.status || 'active') === 'active' ? 'success' : 'teal'}
+                />
+                {(c.status || 'active') === 'active' ? (
+                  <TouchableOpacity
+                    onPress={() => onCloseCycle(c.id)}
+                    accessibilityRole="button"
+                    style={styles.smallBtn}
+                  >
+                    <Text style={styles.smallBtnTxt}>{t(lang, 'closeCycleBtn')}</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
               <Text style={styles.muted}>
                 Dr. {c.doctorName || '—'} • {t(lang, 'embryosFrozenCount')}: {c.embryosFrozen ?? '—'}

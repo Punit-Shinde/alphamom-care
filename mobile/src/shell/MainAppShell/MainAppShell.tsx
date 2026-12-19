@@ -53,6 +53,7 @@ import { NotificationDrawer } from './components/NotificationDrawer';
 import { useDrawerAnimation } from './hooks/useDrawerAnimation';
 import { styles } from './styles';
 import { COLORS } from '../../theme';
+import { clearActiveMode, useActiveMode } from '../../state/useActiveMode';
 import { clearCareReminders } from '../../services/careReminders';
 
 export function MainAppShell({
@@ -95,6 +96,8 @@ export function MainAppShell({
   const [notesOpen, setNotesOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
   const [notifSkipTarget, setNotifSkipTarget] = useState<any | null>(null);
+  // One active mode for the whole app (pregnancy, transfer, IVF, IUI, period), from the records
+  const activeModeState = useActiveMode(user?.activeJourney);
   const insightsOpen = useAiState((s) => s.insightsOpen);
   const playgroundOpen = useAiState((s) => s.playgroundOpen);
   useEffect(() => {
@@ -385,7 +388,7 @@ export function MainAppShell({
         ) : activeTab === 'pregnancy' ? (
           <PregnancyIvfScreen
             lang={lang}
-            activeJourney={user?.activeJourney}
+            activeJourney={activeModeState.journey}
             onManageMedicines={openAllMedicines}
           />
         ) : activeTab === 'medicines' ? (
@@ -393,7 +396,7 @@ export function MainAppShell({
             lang={lang}
             initialSubTab={medSubTab}
             medShortcutSeq={medShortcutSeq}
-            activeJourney={user?.activeJourney}
+            activeJourney={activeModeState.journey}
             onOpenPharmacy={() => {
               closeOverlays();
               setPharmacyOpen(true);
@@ -415,6 +418,7 @@ export function MainAppShell({
               closeOverlays();
               clearTabSessionState();
               void clearCareReminders();
+              clearActiveMode();
               // Analytics caches hold the previous user's records.
               invalidateHealthSnapshot();
               clearInsightsCache();

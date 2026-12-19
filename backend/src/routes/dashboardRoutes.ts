@@ -11,10 +11,28 @@ import { runNotificationTick } from '../services/notificationEngine.js';
 import { calculateFertilityEstimates, calculatePregnancyProgress } from '../../../shared/src/pregnancyEngine.js';
 import { classifyVaccineStatus } from '../../../shared/src/vaccinationData.js';
 import { formatAppointmentRow } from './appointmentRoutes.js';
+import { activeModeFor } from '../services/activeMode.js';
 
 export function createDashboardRouter(db: DatabaseSync) {
   const router = Router();
   router.use(requireAuth(db));
+
+  // The app-wide active mode (same rule as the phone): pregnancy, transfer, ivf, iui or period
+  router.get('/active-mode', (req: AuthenticatedRequest, res) => {
+    const uid = req.userId!;
+    const { mode, journey, stored } = activeModeFor(db, uid);
+    const preg = db
+      .prepare('SELECT lmp_date, pregnancy_start_date, edd_date FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1')
+      .get(uid) as Record<string, unknown> | undefined;
+    return res.json({
+      activeMode: mode,
+      activeJourney: journey,
+      storedJourney: stored,
+      pregnancyWeek: preg
+        ? calculatePregnancyProgress(String(preg.lmp_date), String(preg.pregnancy_start_date), String(preg.edd_date)).gestationalWeek
+        : null,
+    });
+  });
 
   router.get('/dashboard', (req: AuthenticatedRequest, res) => {
     const uid = req.userId!;
@@ -24,8 +42,8 @@ export function createDashboardRouter(db: DatabaseSync) {
     // Run lightweight notification evaluation for current date/time
     runNotificationTick(db);
 
-    const user = db.prepare('SELECT id, full_name, language, active_journey FROM users WHERE id = ?').get(uid) as Record<string, unknown>;
-    const activeJourney = String(user.active_journey || 'planning');
+    // Records decide the mode first, then the journey she picked (services/activeMode.ts)
+    const { mode: activeMode, journey: activeJourney, stored: storedJourneyValue } = activeModeFor(db, uid);
 
     const todaysDoses = db
       .prepare(
@@ -117,7 +135,7 @@ export function createDashboardRouter(db: DatabaseSync) {
     }
 
     let fertilitySummary = null;
-    if (activeJourney === 'planning' && !activePreg) {
+    if (activeMode === 'period' && activeJourney === 'planning' && !activePreg) {
       const fp = db.prepare('SELECT * FROM fertility_profiles WHERE user_id = ?').get(uid) as Record<string, unknown> | undefined;
       if (fp?.lmp_date) {
         fertilitySummary = calculateFertilityEstimates(
@@ -171,7 +189,9 @@ export function createDashboardRouter(db: DatabaseSync) {
 
     return res.json({
       date: today,
+      activeMode,
       activeJourney,
+      storedJourney: storedJourneyValue,
       todaysMedicines: todaysDoses.map(mapDose),
       pendingMedicineDoses: pendingDoses.map(mapDose),
       missedMedicineDoses: missedDoses.map(mapDose),

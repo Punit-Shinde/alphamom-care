@@ -100,8 +100,11 @@ export function DashboardScreen({
       sessionDashCache = dash;
       setData(dash);
 
-      if (dash?.activeJourney && dash.activeJourney !== userJourneyRef.current) {
-        onJourneySyncedRef.current?.(dash.activeJourney);
+      // Keep the app's copy of the journey she picked in step with the stored one. The mode
+      // (pregnancy, IVF...) is shown from dash.activeJourney and never saved as her pick.
+      const stored = dash?.storedJourney ?? dash?.activeJourney;
+      if (stored && stored !== userJourneyRef.current) {
+        onJourneySyncedRef.current?.(stored);
       }
 
       for (const dose of dash.pendingMedicineDoses || []) {

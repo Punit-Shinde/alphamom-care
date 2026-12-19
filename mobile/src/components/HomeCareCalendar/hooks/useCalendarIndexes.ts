@@ -32,7 +32,8 @@ export function useCalendarIndexes({
   const periodHistory: any[] = useMemo(() => fertility?.periodHistory || [], [fertility]);
 
   const cycleOverlay = useMemo(() => {
-    const hasActivePregnancy = Boolean(fertility?.hasActivePregnancy);
+    // Paused during a pregnancy and during IVF, Transfer and IUI (server sends only the first)
+    const hasActivePregnancy = Boolean(fertility?.predictionsPausedFor || fertility?.hasActivePregnancy);
     const est = fertility?.estimates;
     const avgLen = Math.min(
       45,

@@ -6,6 +6,7 @@ import {
   getDailyDoseGrid,
   getMedicationAdherence,
   getPregnancyProgress,
+  snapshotMode,
   type HealthSnapshot,
 } from './tools/healthTools';
 import { getTodayIstDate } from '@shared/dateUtils';
@@ -47,6 +48,8 @@ export function buildInsights(s: HealthSnapshot, range: InsightsRange = '30', to
     rangeFrom: from,
     rangeDays,
     pregnancyActive: hasActivePregnancy(s),
+    /** Same active mode as Home and Account (pregnancy, transfer, ivf, iui or period). */
+    activeMode: snapshotMode(s),
     vitals: getVitalsTrends(s, from, today),
     growth: getChildGrowth(s),
     doseTiming: getDoseTiming(s, from, today),

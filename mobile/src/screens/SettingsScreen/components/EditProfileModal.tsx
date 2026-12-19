@@ -5,11 +5,13 @@ import {
   CollapsibleSection,
   DialogHeader,
   FormModal,
+  InfoNotice,
   LabeledInput,
   PrimaryButton,
   SelectDropdown,
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
+import { useActiveMode } from '../../../state/useActiveMode';
 import { JOURNEYS } from '../utils';
 
 export function EditProfileModal({
@@ -41,6 +43,7 @@ export function EditProfileModal({
   setActiveJourney: React.Dispatch<React.SetStateAction<string>>;
   handleDeleteAccount: () => void;
 }) {
+  const mode = useActiveMode();
   return (
     <FormModal
       visible={profileModalOpen}
@@ -70,6 +73,13 @@ export function EditProfileModal({
         options={JOURNEYS.map((j) => ({ value: j, label: t(lang, (`journey_${j}`) as any) }))}
         onChange={setActiveJourney}
       />
+      {/* An active pregnancy, IVF or IUI record sets the mode, whatever is picked here */}
+      {mode.mode !== 'period' && mode.journey !== activeJourney ? (
+        <InfoNotice
+          text={t(lang, 'journeyOverrideHint').replace('{mode}', t(lang, (`journey_${mode.journey}`) as any))}
+          tone="info"
+        />
+      ) : null}
       <CollapsibleSection
         title={t(lang, 'advancedAccountTitle')}
         subtitle={t(lang, 'advancedAccountSub')}

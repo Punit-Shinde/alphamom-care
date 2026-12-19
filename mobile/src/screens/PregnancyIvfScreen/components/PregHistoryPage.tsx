@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../../../components/CommonUI';
 import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
@@ -11,11 +11,14 @@ export function PregHistoryPage({
   pregData,
   setActivateModalOpen,
   setSubPage,
+  onEndPregnancy,
 }: {
   lang: Language;
   pregData: any;
   setActivateModalOpen: (open: boolean) => void;
   setSubPage: (page: SubPage) => void;
+  /** Baby born or pregnancy ended: closes the active pregnancy. */
+  onEndPregnancy: (id: string) => void;
 }) {
   const { formatDate } = useDateTimePrefs();
   const historyList: any[] = pregData?.history || [];
@@ -53,7 +56,17 @@ export function PregHistoryPage({
               </View>
               <Text style={styles.muted}>
                 {t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}
+                {hp.endedAt ? ` • ${t(lang, 'endedOnLabel')} ${formatDate(hp.endedAt)}` : ''}
               </Text>
+              {hp.isActive ? (
+                <TouchableOpacity
+                  onPress={() => onEndPregnancy(hp.id)}
+                  accessibilityRole="button"
+                  style={[styles.smallBtn, { alignSelf: 'flex-start', marginTop: 8 }]}
+                >
+                  <Text style={styles.smallBtnTxt}>{t(lang, 'endPregnancyBtn')}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ))
         )}

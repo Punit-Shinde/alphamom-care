@@ -123,8 +123,8 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
           )}
           <View style={styles.kvList}>
             {cycle.lastPeriodStart ? <KV k={ai(lang, 'lastPeriod')} v={formatDate(cycle.lastPeriodStart)} /> : null}
-            {/* No period is expected during a pregnancy */}
-            {cycle.predictedNextStart && !preg.hasActivePregnancy ? (
+            {/* Paused during a pregnancy, IVF, Transfer and IUI (the cycle summary has no date then) */}
+            {cycle.predictedNextStart && data.activeMode === 'period' ? (
               <KV k={ai(lang, 'nextPeriodEst')} v={formatDate(cycle.predictedNextStart)} />
             ) : null}
             {cycle.avgPeriodDurationDays ? <KV k={ai(lang, 'avgPeriodLength')} v={`${cycle.avgPeriodDurationDays} ${days}`} /> : null}

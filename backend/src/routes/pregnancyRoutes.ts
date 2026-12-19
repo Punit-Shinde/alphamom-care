@@ -6,6 +6,7 @@ import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
 import { addDays, getTodayIstDate } from '../../../shared/src/dateUtils.js';
+import { predictionsPausedForUser, settleJourneyAfterClose } from '../services/activeMode.js';
 import {
   buildIuiTimeline,
   buildIvfTimeline,
@@ -32,15 +33,18 @@ export function createPregnancyRouter(db: DatabaseSync) {
       .prepare(`SELECT id, lmp_date, pregnancy_start_date FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`)
       .get(uid) as Record<string, unknown> | undefined;
     const hasActivePregnancy = Boolean(activePreg);
+    // Natural period predictions pause during a pregnancy and during IVF, Transfer and IUI
+    const pausedFor = predictionsPausedForUser(db, uid);
 
     const lmpDate = profile?.lmp_date ? String(profile.lmp_date) : cycles[0]?.start_date ? String(cycles[0].start_date) : null;
     const avgCycleLength = profile ? Number(profile.avg_cycle_length) : 28;
     const irregularCycles = profile ? Boolean(profile.irregular_cycles) : false;
 
-    const estimates = lmpDate && !hasActivePregnancy ? calculateFertilityEstimates(lmpDate, avgCycleLength, irregularCycles) : null;
+    const estimates = lmpDate && !pausedFor ? calculateFertilityEstimates(lmpDate, avgCycleLength, irregularCycles) : null;
 
     return res.json({
       hasActivePregnancy,
+      predictionsPausedFor: pausedFor,
       profile: profile
         ? {
             lmpDate: profile.lmp_date,
@@ -397,6 +401,9 @@ export function createPregnancyRouter(db: DatabaseSync) {
       );
 
       const updated = db.prepare('SELECT * FROM ivf_cycles WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+      if (String(existing.status) === 'active' && String(updated.status) !== 'active') {
+        settleJourneyAfterClose(db, req.userId!, ['ivf', 'embryo_transfer']);
+      }
       return res.json({ cycle: formatIvfRow(updated) });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update IVF cycle' });
@@ -515,6 +522,9 @@ export function createPregnancyRouter(db: DatabaseSync) {
       );
 
       const updated = db.prepare('SELECT * FROM iui_cycles WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+      if (String(existing.status) === 'active' && String(updated.status) !== 'active') {
+        settleJourneyAfterClose(db, req.userId!, ['iui']);
+      }
       return res.json({ cycle: formatIuiRow(updated) });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update IUI cycle' });
@@ -600,7 +610,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
       lmpDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       pregnancyStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       eddDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      status: z.enum(['active', 'delivered', 'archived']).optional(),
+      status: z.enum(['active', 'delivered', 'ended', 'archived']).optional(),
       isActive: z.boolean().optional(),
       motherHealthRecords: z
         .array(
@@ -650,6 +660,9 @@ export function createPregnancyRouter(db: DatabaseSync) {
         req.userId!
       );
       const updated = db.prepare('SELECT * FROM pregnancies WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+      if (Number(existing.is_active) === 1 && Number(updated.is_active) !== 1) {
+        settleJourneyAfterClose(db, req.userId!, ['pregnancy'], String(updated.status) === 'delivered');
+      }
       return res.json({ pregnancy: formatPregnancyRow(updated) });
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update pregnancy record' });

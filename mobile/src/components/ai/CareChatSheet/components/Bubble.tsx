@@ -9,6 +9,7 @@ import { ActionPreviewCard } from './ActionPreviewCard';
 import { ClarifyCard } from './ClarifyCard';
 import { DraftQuestionCard } from './DraftQuestionCard';
 import { RedirectCard } from './RedirectCard';
+import { SaveAllMedicinesBar } from './SaveAllMedicinesBar';
 import { SimpleMarkdown } from './SimpleMarkdown';
 
 export function Bubble({
@@ -55,6 +56,8 @@ export function Bubble({
           />
         )
       )}
+      {/* Several scanned medicines: save them together, only once every card is ready */}
+      <SaveAllMedicinesBar drafts={message.drafts} lang={lang} onUpdate={(next) => onUpdateDraft?.(message.id, next)} />
     </View>
   );
 }

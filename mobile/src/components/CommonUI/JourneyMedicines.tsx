@@ -25,11 +25,18 @@ export function JourneyMedicinesCard({
   const filtered = medicines.filter(
     (m) => contexts.includes(m.journeyContext) || m.journeyContext === 'general'
   );
+  // General medicines show on every stage's card: say so, so the same count on IVF, Transfer
+  // and IUI does not look like each stage has that many of its own
+  const shared = filtered.filter((m) => !contexts.includes(m.journeyContext)).length;
+  const subtitle =
+    shared > 0
+      ? `${filtered.length - shared} ${t(lang, 'medsThisStage')} • ${shared} ${t(lang, 'medsAllStages')}`
+      : t(lang, 'managedInMedModule');
   if (onPress) {
     return (
       <SummaryLinkCard
         title={title}
-        subtitle={t(lang, 'managedInMedModule')}
+        subtitle={subtitle}
         imageSource={ILLUSTRATIONS.medicine}
         count={filtered.length}
         onPress={onPress}
@@ -40,7 +47,7 @@ export function JourneyMedicinesCard({
     <Card>
       <SectionTitle
         title={title}
-        subtitle={t(lang, 'managedInMedModule')}
+        subtitle={subtitle}
         left={<Image source={ILLUSTRATIONS.medicine} style={styles.miniIllus} resizeMode="cover" />}
       />
       {filtered.length === 0 ? (

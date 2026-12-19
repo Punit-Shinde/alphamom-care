@@ -32,6 +32,7 @@ import { useIvfForm } from './hooks/useIvfForm';
 import { usePregnancyData } from './hooks/usePregnancyData';
 import { usePregnancyLogs } from './hooks/usePregnancyLogs';
 import { styles } from './styles';
+import { askCloseCycle, askEndPregnancy } from './closeRecords';
 import { journeyToSub, type SubPage, type SubSection } from './utils';
 
 export function PregnancyIvfScreen({
@@ -70,6 +71,13 @@ export function PregnancyIvfScreen({
   const iui = useIuiForm({ iuiCycles, loadAll, setMsg });
   const logs = usePregnancyLogs({ pregData, loadAll, setMsg });
   const { editingIvfId, loadIvfForEdit } = ivf;
+  // After ending a pregnancy or closing a cycle: back to the tab's page with the result shown
+  const afterClose = (m: string) => {
+    setMsg(m);
+    setSubPage('root');
+    void loadAll();
+  };
+  const endPregnancy = (id: string) => askEndPregnancy(lang, id, afterClose);
 
   const latestTransferCycle = ivfCycles.find((c) => c.embryoTransferDate || c.transferType !== 'none') || ivfCycles[0];
 
@@ -96,7 +104,15 @@ export function PregnancyIvfScreen({
     }
 
     if (subPage === 'ivfHistory') {
-      return <IvfHistoryPage lang={lang} ivfCycles={ivfCycles} ivf={ivf} setSubPage={setSubPage} />;
+      return (
+        <IvfHistoryPage
+          lang={lang}
+          ivfCycles={ivfCycles}
+          ivf={ivf}
+          setSubPage={setSubPage}
+          onCloseCycle={(id) => askCloseCycle(lang, 'ivf', id, afterClose)}
+        />
+      );
     }
 
     if (subPage === 'transferTimeline') {
@@ -104,7 +120,15 @@ export function PregnancyIvfScreen({
     }
 
     if (subPage === 'iuiHistory') {
-      return <IuiHistoryPage lang={lang} iuiCycles={iuiCycles} iui={iui} setSubPage={setSubPage} />;
+      return (
+        <IuiHistoryPage
+          lang={lang}
+          iuiCycles={iuiCycles}
+          iui={iui}
+          setSubPage={setSubPage}
+          onCloseCycle={(id) => askCloseCycle(lang, 'iui', id, afterClose)}
+        />
+      );
     }
 
     if (subPage === 'pregHistory') {
@@ -114,6 +138,7 @@ export function PregnancyIvfScreen({
           pregData={pregData}
           setActivateModalOpen={logs.setActivateModalOpen}
           setSubPage={setSubPage}
+          onEndPregnancy={endPregnancy}
         />
       );
     }
@@ -249,6 +274,7 @@ export function PregnancyIvfScreen({
           logs={logs}
           setSelectedWeekInfo={setSelectedWeekInfo}
           setSubPage={setSubPage}
+          onEndPregnancy={endPregnancy}
         />
       ) : null}
     </KeyboardAwareScrollView>

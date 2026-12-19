@@ -62,3 +62,59 @@ test('no next period is predicted during a pregnancy', async () => {
   assert.equal(preg.predictedNextStart, null);
   assert.equal(preg.predictionsPausedForPregnancy, true);
 });
+
+test('one active mode from the records, pregnancy first', async () => {
+  const { deriveActiveMode, modeToJourney } = await import('../src/state/activeMode.ts');
+  assert.equal(deriveActiveMode({}, 'planning'), 'period');
+  assert.equal(deriveActiveMode({}, 'ivf'), 'ivf');
+  assert.equal(deriveActiveMode({ iuiCycles: [{ status: 'active' }] }, 'planning'), 'iui');
+  assert.equal(deriveActiveMode({ ivfCycles: [{ status: 'active', embryoTransferDate: '2026-12-01' }] }, 'iui'), 'transfer');
+  assert.equal(
+    deriveActiveMode({ pregnancies: [{ isActive: true }], ivfCycles: [{ status: 'active', embryoTransferDate: '2026-12-01' }] }, 'child_care'),
+    'pregnancy'
+  );
+  assert.equal(deriveActiveMode({ ivfCycles: [{ status: 'completed' }] }, 'planning'), 'period');
+  assert.equal(modeToJourney('period', 'child_care'), 'child_care');
+  assert.equal(modeToJourney('transfer'), 'embryo_transfer');
+});
+
+test('a scanned list is saved only when every medicine card is ready', async () => {
+  const { medicineDraftProblem, pendingMedicineDrafts } = await import('../src/ai/actions/saveMedicines.ts');
+  const drafts = parseTextToDrafts('Tab 9yp cALPOL 25ol5 1-0-1\nTab Folvite 5 mg 1-0-0', 'scan', TODAY);
+  assert.equal(pendingMedicineDrafts(drafts).length, 2);
+  const bad = drafts.find((d) => /cALPOL/.test(d.medicine.medicineName));
+  assert.equal(medicineDraftProblem(bad), 'low_ocr');
+  assert.equal(medicineDraftProblem({ ...bad, warnings: undefined, asks: [] }), null);
+});
+
+test('period predictions pause during IVF, Transfer and IUI too', async () => {
+  const { getCycleSummary } = await import('../src/ai/tools/healthTools.ts');
+  const base = { periodCycles: [{ id: 'p1', startDate: '2026-10-01', endDate: '2026-10-05' }] };
+  const ivf = getCycleSummary(toHealthSnapshot({ ...base, ivfCycles: [{ status: 'active' }] }), {}, TODAY);
+  assert.equal(ivf.predictedNextStart, null);
+  assert.equal(ivf.predictionsPausedFor, 'ivf');
+  const iui = getCycleSummary(toHealthSnapshot({ ...base, iuiCycles: [{ status: 'active' }] }), {}, TODAY);
+  assert.equal(iui.predictionsPausedFor, 'iui');
+  // A closed cycle no longer pauses them
+  assert.ok(getCycleSummary(toHealthSnapshot({ ...base, iuiCycles: [{ status: 'completed' }] }), {}, TODAY).predictedNextStart);
+});
+
+test('closing a pregnancy or cycle moves the picked journey on', async () => {
+  const { journeyAfterClose } = await import('../src/state/activeMode.ts');
+  assert.equal(journeyAfterClose({}, true), 'child_care');
+  assert.equal(journeyAfterClose({}, false), 'planning');
+  // Another active record still decides it
+  assert.equal(journeyAfterClose({ iuiCycles: [{ status: 'active' }] }), 'iui');
+});
+
+test('Alphi looks at the current IVF / IUI cycle first mid-treatment', async () => {
+  const { routeQuestion } = await import('../src/ai/chat/router.ts');
+  const s = toHealthSnapshot({
+    ivfCycles: [{ id: 'i1', status: 'active', startDate: '2026-12-01' }],
+    periodCycles: [{ id: 'p1', startDate: '2026-10-01' }],
+    medicines: [{ id: 'm1', status: 'active', medicineName: 'Estradiol' }],
+  });
+  const calls = routeQuestion('how am i doing', s).map((c) => c.name);
+  assert.equal(calls[0], 'getTreatmentCycles');
+  assert.ok(!calls.includes('getCycleSummary'));
+});

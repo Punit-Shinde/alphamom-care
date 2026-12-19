@@ -97,7 +97,13 @@ export function SettingsScreen({
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpenRaw] = useState(false);
+  // Opening the editor starts from the journey she picked (as stored), never from the mode
+  const setProfileModalOpen: React.Dispatch<React.SetStateAction<boolean>> = (next) => {
+    const open = typeof next === 'function' ? next(profileModalOpen) : next;
+    if (open) setActiveJourney(user?.activeJourney || 'planning');
+    setProfileModalOpenRaw(open);
+  };
   const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
 
   const executeLoadDemoData = async () => {

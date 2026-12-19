@@ -9,6 +9,7 @@
 import { addDays, diffDays, getTodayIstDate } from '@shared/dateUtils';
 import { getDailyLogTrends, getDoseTiming, getNext30Days, getVitalsTrends } from '../insightsTrends';
 import { FAMILY_SHARING_ENABLED } from '../../config/features';
+import { deriveActiveMode, predictionsPausedFor, type ActiveMode } from '../../state/activeMode';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isIso = (v: unknown): v is string => typeof v === 'string' && ISO.test(v);
@@ -46,6 +47,13 @@ export interface HealthSnapshot {
   /** Saved doctors (Doctor page) and family members being cared for. */
   doctorContacts: any[];
   familyCareProfiles: any[];
+  /** The journey she picked (stored); the active mode comes from her records first. */
+  journey?: string | null;
+}
+
+/** The app-wide active mode for a snapshot: the same rule Home, Account and the Pregnancy page use. */
+export function snapshotMode(s: HealthSnapshot): ActiveMode {
+  return deriveActiveMode(s, s.journey ?? null);
 }
 
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
@@ -70,6 +78,7 @@ export function toHealthSnapshot(raw: any): HealthSnapshot {
     dailyLogs: arr(raw?.dailyLogs),
     doctorContacts: arr(raw?.doctorContacts),
     familyCareProfiles: arr(raw?.familyCareProfiles),
+    journey: typeof raw?.user?.activeJourney === 'string' ? raw.user.activeJourney : null,
   };
 }
 
@@ -124,9 +133,10 @@ export function getCycleSummary(s: HealthSnapshot, args: { months?: number }, to
   const lastLogged = all[all.length - 1];
   const lastStart = lastLogged && (!profileLmp || lastLogged.startDate >= profileLmp) ? lastLogged.startDate : profileLmp;
   const avgForPrediction = cycle?.avg ?? (Number(s.fertilityProfile?.avgCycleLength) || 28);
-  // No period is expected during a pregnancy: Alphi and Insights must not offer a date
-  const pregnant = s.pregnancies.some((p) => p?.isActive === true || p?.isActive === 1);
-  const predictedNextStart = lastStart && !pregnant ? addDays(lastStart, Math.round(avgForPrediction || 28)) : null;
+  // No natural period is predicted during a pregnancy, IVF, Transfer or IUI: Alphi and Insights
+  // must not offer a date (same rule as the Period page and the calendar)
+  const pausedFor = predictionsPausedFor(snapshotMode(s));
+  const predictedNextStart = lastStart && !pausedFor ? addDays(lastStart, Math.round(avgForPrediction || 28)) : null;
 
   return {
     windowMonths: months,
@@ -140,7 +150,8 @@ export function getCycleSummary(s: HealthSnapshot, args: { months?: number }, to
     daysSinceLastPeriod: lastStart ? diffDays(lastStart, today) : null,
     predictedNextStart,
     predictionIsEstimate: true,
-    ...(pregnant ? { predictionsPausedForPregnancy: true } : {}),
+    ...(pausedFor ? { predictionsPausedFor: pausedFor } : {}),
+    ...(pausedFor === 'pregnancy' ? { predictionsPausedForPregnancy: true } : {}),
     recentNotes: inWindow
       .filter((c) => str(c.notes).trim())
       .slice(-3)
@@ -452,6 +463,7 @@ export function getTreatmentCycles(s: HealthSnapshot, args: { limit?: number }) 
   const byStart = (a: any, b: any) => str(b.startDate).localeCompare(str(a.startDate));
   const date = (v: unknown) => (isIso(v) ? v : null);
   return {
+    currentMode: snapshotMode(s),
     ivfCycleCount: s.ivfCycles.length,
     iuiCycleCount: s.iuiCycles.length,
     ivf: [...s.ivfCycles].sort(byStart).slice(0, limit).map((c) => ({

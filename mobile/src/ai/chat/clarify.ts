@@ -1,6 +1,7 @@
 import { getTodayIstDate } from '@shared/dateUtils';
 import { t, type Language } from '../../i18n/translations';
 import type { HealthSnapshot } from '../tools/healthTools';
+import { deriveActiveMode } from '../../state/activeMode';
 import { questionTopics } from './router';
 
 /**
@@ -89,10 +90,12 @@ export function clarifyQuestion(question: string, s: HealthSnapshot, lang: Langu
   const named = Object.values(topics).some(Boolean);
   const words = low.split(/\s+/).filter(Boolean).length;
   if (!named && (STATUS.test(low) || words <= 2)) {
-    const pregnant = s.pregnancies.some((p) => p?.isActive === true || p?.isActive === 1);
+    // Same active mode as the rest of the app: pregnancy, an IVF / IUI cycle, or the period cycle
+    const mode = deriveActiveMode(s, s.journey ?? null);
     const opts: { label: string; question: string }[] = [];
     if (active.length) opts.push({ label: t(lang, 'topicMeds'), question: t(lang, 'topicMedsQ') });
-    if (pregnant) opts.push({ label: t(lang, 'topicPregnancy'), question: t(lang, 'topicPregnancyQ') });
+    if (mode === 'pregnancy') opts.push({ label: t(lang, 'topicPregnancy'), question: t(lang, 'topicPregnancyQ') });
+    else if (mode !== 'period') opts.push({ label: t(lang, 'topicTreatment'), question: t(lang, 'topicTreatmentQ') });
     else if (s.periodCycles.length || s.fertilityProfile) opts.push({ label: t(lang, 'topicCycle'), question: t(lang, 'topicCycleQ') });
     if (s.children.length) opts.push({ label: t(lang, 'topicChild'), question: t(lang, 'topicChildQ') });
     if (s.appointments.some((a) => String(a?.appointmentDate) >= today)) opts.push({ label: t(lang, 'topicAppts'), question: t(lang, 'topicApptsQ') });

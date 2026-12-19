@@ -1,4 +1,12 @@
+import { deriveActiveMode } from '../../state/activeMode';
 import type { HealthSnapshot, ToolName } from '../tools/healthTools';
+
+/** The app-wide active mode (pregnancy, transfer, ivf, iui or period) for a snapshot. */
+const modeOf = (s: HealthSnapshot) => deriveActiveMode(s, s.journey ?? null);
+const inTreatment = (s: HealthSnapshot | undefined) => {
+  const m = s ? modeOf(s) : null;
+  return m === 'ivf' || m === 'transfer' || m === 'iui';
+};
 
 /**
  * Picks tools from the question for small models that cannot call tools reliably
@@ -109,10 +117,13 @@ function isoDaysAgo(n: number): string {
 function routePrepare(snapshot: HealthSnapshot | undefined): RoutedCall[] {
   const s = snapshot;
   const calls: RoutedCall[] = [{ name: 'getAppointments', args: { status: 'all', limit: 4 } }];
-  const activePregnancy = s?.pregnancies.some((p) => p?.isActive === true || p?.isActive === 1);
+  const activePregnancy = s ? modeOf(s) === 'pregnancy' : false;
   if (activePregnancy) calls.push({ name: 'getPregnancyProgress', args: {} });
   if (s && (s.ivfCycles.length || s.iuiCycles.length)) calls.push({ name: 'getTreatmentCycles', args: { limit: 2 } });
-  if (!activePregnancy && (!s || s.periodCycles.length || s.fertilityProfile)) calls.push({ name: 'getCycleSummary', args: { months: 6 } });
+  // During a pregnancy or treatment the natural cycle is paused: it matters less for the visit
+  if (!activePregnancy && !inTreatment(s) && (!s || s.periodCycles.length || s.fertilityProfile)) {
+    calls.push({ name: 'getCycleSummary', args: { months: 6 } });
+  }
   if (s?.children.length) calls.push({ name: 'getChildSummary', args: {} });
   if (!s || s.medicines.length) {
     calls.push({ name: 'getMedicines', args: { status: 'active' } });
@@ -175,7 +186,7 @@ export function routeQuestion(question: string, snapshot?: HealthSnapshot): Rout
     }
     add('getMedicationAdherence', { days, ...(medName ? { medicationName: medName } : {}) });
   }
-  const activePregnancy = snapshot ? snapshot.pregnancies.some((p) => p?.isActive === true || p?.isActive === 1) : undefined;
+  const activePregnancy = snapshot ? modeOf(snapshot) === 'pregnancy' : undefined;
   // Weight or BP without a pregnancy is a Health Vitals question, not a pregnancy one
   if (has(q, VITALS) && activePregnancy !== true) add('getHealthRecords', {});
   if (has(q, PREG) && !has(q, CHILD) && (activePregnancy !== false || !has(q, VITALS))) add('getPregnancyProgress', {});
@@ -199,11 +210,14 @@ export function routeQuestion(question: string, snapshot?: HealthSnapshot): Rout
   if (calls.length === 0) {
     // Nothing named: look at what the user actually keeps, not a fixed set of pages
     const s = snapshot;
+    const mode = s ? modeOf(s) : 'period';
+    // Mid-treatment, the current IVF / IUI cycle comes first
+    if (inTreatment(s)) add('getTreatmentCycles', { limit: 1 });
     if (!s || s.medicines.length) add('getMedicines', { status: 'active' });
-    if (s?.pregnancies.some((p) => p?.isActive === true || p?.isActive === 1)) add('getPregnancyProgress', {});
+    if (mode === 'pregnancy') add('getPregnancyProgress', {});
     if (s?.children.length) add('getChildSummary', {});
     if (s && (s.ivfCycles.length || s.iuiCycles.length)) add('getTreatmentCycles', { limit: 1 });
-    if (!s || s.periodCycles.length || s.fertilityProfile) add('getCycleSummary', { months: 6 });
+    if (mode === 'period' && (!s || s.periodCycles.length || s.fertilityProfile)) add('getCycleSummary', { months: 6 });
     if (!s || s.appointments.length) add('getAppointments', { status: 'upcoming', limit: 3 });
     if (calls.length === 0) add('getMedicines', { status: 'active' });
   }
