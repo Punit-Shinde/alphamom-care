@@ -224,26 +224,34 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 6,
   },
-  input: {
+  // Rounded chat box: the text on the left, the scan and mic icons on the right
+  inputBox: {
     flex: 1,
     minHeight: 44,
-    maxHeight: 110,
+    flexDirection: "row",
+    alignItems: "flex-end",
     backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
     borderColor: COLORS.aquaBorder,
     borderRadius: 22,
-    paddingHorizontal: 14,
+    paddingRight: 4,
+  },
+  input: {
+    flex: 1,
+    maxHeight: 110,
+    paddingLeft: 14,
+    paddingRight: 4,
     paddingTop: 11,
     paddingBottom: 11,
     fontFamily: FONT_FAMILY.regular,
     fontSize: 14,
     color: COLORS.ink,
   },
-  // Mic sits inside the right end of the rounded chat box
-  inputMic: {
-    position: "absolute",
-    right: 69,
-    bottom: 5,
+  inputIcons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingBottom: 3.5,
   },
   inputIconBtn: {
     width: 34,
@@ -251,12 +259,6 @@ export const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
-  },
-  // Left of the mic, inside the field
-  inputScan: {
-    position: "absolute",
-    right: 103,
-    bottom: 5,
   },
   sendBtn: {
     width: 44,

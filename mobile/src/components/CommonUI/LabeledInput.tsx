@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 import { HelperText, TextInput as PaperTextInput } from 'react-native-paper';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
-import { t, useLanguage } from '../../i18n/translations';
 import { useVoiceDictation } from './useVoiceDictation';
+import { VoiceMicButton } from './VoiceMicButton';
 
 export function LabeledInput({
   label,
@@ -23,7 +23,6 @@ export function LabeledInput({
   /** Mic end icon for speech-to-text. On by default for multi-line (notes) fields; pass false to hide it. */
   voice?: boolean;
 }) {
-  const lang = useLanguage();
   const dictation = useVoiceDictation();
   const onChangeText = props.onChangeText;
   const showMic =
@@ -47,28 +46,27 @@ export function LabeledInput({
             error ? styles.inputErrorOutline : null,
           ]}
           contentStyle={[
-            rightAccessory ? { paddingRight: rightAccessoryPadding } : null,
+            rightAccessory ? { paddingRight: rightAccessoryPadding } : showMic ? { paddingRight: 44 } : null,
             contentStyle,
           ]}
           style={[styles.paperInput, error ? styles.paperInputError : null, style]}
-          right={
-            showMic ? (
-              <PaperTextInput.Icon
-                icon={dictation.listening ? 'microphone' : 'microphone-outline'}
-                color={dictation.listening ? PALETTE.error.main : COLORS.deepTeal}
-                forceTextInputFocus={false}
-                accessibilityLabel={dictation.listening ? t(lang, 'voiceListening') : t(lang, 'voiceInputBtn')}
-                onPress={() =>
-                  dictation.toggle(String(props.value ?? ''), (text) => onChangeText?.(text), {
-                    maxLength: props.maxLength,
-                  })
-                }
-              />
-            ) : undefined
-          }
           {...(props as any)}
         />
         {rightAccessory ? <View style={styles.rightAccessoryWrap}>{rightAccessory}</View> : null}
+        {/* Mic sits level with the first line of text, in single-line and multi-line fields alike.
+            Drawn with the app's own icon set, so it never shows as a "?" box. */}
+        {showMic ? (
+          <View style={styles.micWrap}>
+            <VoiceMicButton
+              listening={dictation.listening}
+              onPress={() =>
+                dictation.toggle(String(props.value ?? ''), (text) => onChangeText?.(text), {
+                  maxLength: props.maxLength,
+                })
+              }
+            />
+          </View>
+        ) : null}
       </View>
       {error ? (
         <HelperText type="error" visible padding="none" style={styles.inputErrorText}>
@@ -100,6 +98,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: PALETTE.error.dark,
     marginTop: 4,
+  },
+  micWrap: {
+    position: 'absolute',
+    right: 6,
+    top: 6,
+    height: 50,
+    justifyContent: 'center',
   },
   rightAccessoryWrap: {
     position: 'absolute',

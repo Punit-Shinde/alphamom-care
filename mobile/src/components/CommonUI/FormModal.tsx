@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useRef } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { PALETTE, RADII, SHADOWS } from '../../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHeight } from './KeyboardAware';
 
 const FormScrollContext = createContext<{ scrollIntoView: (delta?: number) => void } | null>(null);
@@ -27,6 +28,8 @@ export function FormModal({
   children?: React.ReactNode;
 }) {
   const kbHeight = useKeyboardHeight();
+  // The dialog draws under the status and system bars, so it keeps clear of both itself
+  const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const currentY = useRef(0);
 
@@ -48,7 +51,8 @@ export function FormModal({
         style={[
           styles.formModalOverlay,
           {
-            paddingBottom: Math.max(16, kbHeight + 10),
+            paddingTop: Math.max(32, insets.top + 12),
+            paddingBottom: Math.max(16, insets.bottom + 12, kbHeight + 10),
             justifyContent: kbHeight > 0 ? 'flex-end' : 'center',
           },
         ]}

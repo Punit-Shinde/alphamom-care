@@ -1,6 +1,6 @@
 # Plan 1: UI/UX, data, notification and AI/OCR fixes
 
-Status: Phase 1 done and staged (not committed), plus the same fixes applied app-wide. Not fixed: bug 14 (duplicate Doctor not found in code); bug 10 only blocks new misread scans. Phases 2 to 6 not started.
+Status: Phase 1 committed (34f7d53). Phase 2 committed. Not fixed: bug 14 (duplicate Doctor not found in code); bug 10 only blocks new misread scans. Phases 3 to 6 not started.
 
 ## Notes before starting
 

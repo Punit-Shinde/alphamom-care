@@ -184,7 +184,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
                   </View>
                   <PercentBar percent={m.adherencePercent} />
                   {m.currentTakenStreak > 1 ? (
-                    <Text style={styles.small}>{ai(lang, 'streak', { n: m.currentTakenStreak })}</Text>
+                    <Text style={[styles.small, styles.streakTxt]}>{ai(lang, 'streak', { n: m.currentTakenStreak })}</Text>
                   ) : null}
                 </View>
               ))}
@@ -277,18 +277,21 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
       ) : (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           {body()}
+          {/* At the end of the page, not floating, so it never covers a card */}
+          {data ? (
+            <View style={styles.stickyWrap}>
+              <TouchableOpacity
+                onPress={() => openCareChat(insightsSeedPrompt(lang, 'all'))}
+                accessibilityRole="button"
+                style={styles.stickyPill}
+              >
+                <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+                <Text style={styles.stickyTxt}>{ai(lang, 'askAboutCharts')}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </ScrollView>
       )}
-      <View style={styles.stickyWrap} pointerEvents="box-none">
-        <TouchableOpacity
-          onPress={() => openCareChat(insightsSeedPrompt(lang, 'all'))}
-          accessibilityRole="button"
-          style={styles.stickyPill}
-        >
-          <Ionicons name="sparkles" size={16} color="#FFFFFF" />
-          <Text style={styles.stickyTxt}>{ai(lang, 'askAboutCharts')}</Text>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 }

@@ -52,6 +52,7 @@ import { MarkAllReadDialog } from './components/MarkAllReadDialog';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { useDrawerAnimation } from './hooks/useDrawerAnimation';
 import { styles } from './styles';
+import { COLORS } from '../../theme';
 import { clearCareReminders } from '../../services/careReminders';
 
 export function MainAppShell({
@@ -300,7 +301,10 @@ export function MainAppShell({
         />
       ) : null}
 
-      <View style={{ flex: 1 }}>
+      {/* Pages pad their end by NAV_CLEARANCE, which allows for a 16px bottom inset. Phones with a
+          taller system bar (gesture or button bar) lift the floating nav higher, so the page area
+          is raised by the extra amount and the last card (e.g. Get help) never sits under the nav. */}
+      <View style={{ flex: 1, paddingBottom: Math.max(0, bottomInset - 16), backgroundColor: COLORS.appBg }}>
         {insightsOpen ? (
           <HealthInsightsScreen lang={lang} onBack={() => setAiState({ insightsOpen: false })} />
         ) : doctorsOpen ? (

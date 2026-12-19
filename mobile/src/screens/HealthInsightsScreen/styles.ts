@@ -4,7 +4,7 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../
 export const styles = StyleSheet.create({
   loaderCenter: { paddingBottom: NAV_CLEARANCE, flex: 1, alignItems: 'center', justifyContent: 'center' },
   shell: { flex: 1, backgroundColor: COLORS.appBg },
-  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE + 70 },
+  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE + 24 },
   statRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   stat: { flex: 1, backgroundColor: COLORS.softAqua, borderRadius: RADII.sm, paddingVertical: 10, alignItems: 'center' },
   statVal: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17, color: COLORS.deepTeal },
@@ -28,8 +28,10 @@ export const styles = StyleSheet.create({
   askLinkTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
   block: { marginTop: 14 },
   tipTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
-  // Sits just above the floating bottom navigation
-  stickyWrap: { position: 'absolute', left: 0, right: 0, bottom: NAV_CLEARANCE - 8, alignItems: 'center' },
+  // Ask Alphi button at the end of the page
+  stickyWrap: { alignItems: 'center', marginTop: 8 },
+  // Streak line: left-aligned under the bar, same as the bar's start
+  streakTxt: { alignSelf: 'flex-start', textAlign: 'left' },
   stickyPill: {
     flexDirection: 'row',
     alignItems: 'center',

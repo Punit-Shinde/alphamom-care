@@ -268,37 +268,42 @@ export function CareChatSheet({ lang }: { lang: Language }) {
               </ScrollView>
               <Text style={styles.disclaimer}>{ai(lang, 'chatDisclaimer')}</Text>
               <View style={styles.inputRow}>
-                <TextInput
-                  value={input}
-                  onChangeText={(v) => {
-                    dictatedRef.current = false;
-                    setInput(v);
-                  }}
-                  placeholder={ai(lang, 'placeholder')}
-                  placeholderTextColor={PALETTE.grey[500]}
-                  style={[styles.input, { paddingRight: 80 }]}
-                  multiline
-                  maxLength={500}
-                  onSubmitEditing={submit}
-                  submitBehavior="blurAndSubmit"
-                  returnKeyType="send"
-                />
-                {/* End icons: scan a bill or prescription, then voice */}
-                <TouchableOpacity
-                  onPress={promptScanSource}
-                  disabled={scanning}
-                  accessibilityRole="button"
-                  accessibilityLabel={scanning ? t(lang, 'scanProcessing') : t(lang, 'scanBillBtn')}
-                  hitSlop={6}
-                  style={[styles.inputIconBtn, styles.inputScan]}
-                >
-                  {scanning ? (
-                    <ActivityIndicator size="small" color={COLORS.deepTeal} />
-                  ) : (
-                    <Ionicons name="scan-outline" size={20} color={COLORS.deepTeal} />
-                  )}
-                </TouchableOpacity>
-                <VoiceMicButton listening={dictation.listening} onPress={toggleVoice} style={styles.inputMic} />
+                {/* The box holds the text and its end icons side by side, so they never overlap */}
+                <View style={styles.inputBox}>
+                  <TextInput
+                    value={input}
+                    onChangeText={(v) => {
+                      dictatedRef.current = false;
+                      setInput(v);
+                    }}
+                    placeholder={ai(lang, 'placeholder')}
+                    placeholderTextColor={PALETTE.grey[500]}
+                    style={styles.input}
+                    multiline
+                    maxLength={500}
+                    onSubmitEditing={submit}
+                    submitBehavior="blurAndSubmit"
+                    returnKeyType="send"
+                  />
+                  {/* End icons: scan a bill or prescription, then voice */}
+                  <View style={styles.inputIcons}>
+                    <TouchableOpacity
+                      onPress={promptScanSource}
+                      disabled={scanning}
+                      accessibilityRole="button"
+                      accessibilityLabel={scanning ? t(lang, 'scanProcessing') : t(lang, 'scanBillBtn')}
+                      hitSlop={4}
+                      style={styles.inputIconBtn}
+                    >
+                      {scanning ? (
+                        <ActivityIndicator size="small" color={COLORS.deepTeal} />
+                      ) : (
+                        <Ionicons name="scan-outline" size={20} color={COLORS.deepTeal} />
+                      )}
+                    </TouchableOpacity>
+                    <VoiceMicButton listening={dictation.listening} onPress={toggleVoice} />
+                  </View>
+                </View>
                 {chat.busy ? (
                   <TouchableOpacity onPress={chat.stop} accessibilityRole="button" accessibilityLabel={ai(lang, 'stop')} style={[styles.sendBtn, { backgroundColor: PALETTE.error.main }]}>
                     <Ionicons name="stop" size={18} color="#FFFFFF" />

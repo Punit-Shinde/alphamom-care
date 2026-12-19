@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { t, useLanguage } from '../../i18n/translations';
 import { COLORS, PALETTE } from '../../theme';
 
-/** Mic end icon for plain text boxes (LabeledInput draws its own inside the outline). */
+/** Mic end icon for text boxes (also placed inside LabeledInput's outline). */
 export function VoiceMicButton({
   listening,
   onPress,
