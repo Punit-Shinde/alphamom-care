@@ -55,7 +55,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#2B8E97",
           "sounds": [
             "./assets/sounds/dose_alarm.wav"
