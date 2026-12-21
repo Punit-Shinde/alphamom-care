@@ -919,4 +919,27 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     const iui = await api(baseUrl, '/iui', { token: other.token });
     assert.equal(iui.data.cycles[0].startDate, null);
   });
+
+  it('Vaccines: undo a mark made by mistake; switching JE district adds or drops JE doses', async () => {
+    const { token } = await registerUser(baseUrl, '9876500080', 'Vax Undo');
+    const made = await api(baseUrl, '/children', { method: 'POST', token, body: { name: 'Riyansh', dob: '2018-12-04', gender: 'male', isJeEndemicDistrict: false } });
+    const childId = made.data.child?.id ?? made.data.id;
+    const list = async () => (await api(baseUrl, `/children/${childId}/vaccines`, { token })).data.governmentSchedule as any[];
+    const before = await list();
+    const v = before[0];
+    await api(baseUrl, `/children/${childId}/vaccines/${v.id}/complete`, { method: 'POST', token, body: { actualDate: '2019-01-01' } });
+    const undo = await api(baseUrl, `/children/${childId}/vaccines/${v.id}/uncomplete`, { method: 'POST', token });
+    assert.equal(undo.status, 200);
+    assert.equal(undo.data.vaccine.actualDate, null);
+    assert.notEqual(undo.data.vaccine.status, 'completed');
+
+    await api(baseUrl, `/children/${childId}`, { method: 'PUT', token, body: { isJeEndemicDistrict: true } });
+    const withJe = await list();
+    assert.equal(withJe.length, before.length + 2);
+    const je1 = withJe.find((x) => x.govVaccineId === 'nis_je_1');
+    await api(baseUrl, `/children/${childId}/vaccines/${je1.id}/complete`, { method: 'POST', token, body: { actualDate: '2019-09-10' } });
+    await api(baseUrl, `/children/${childId}`, { method: 'PUT', token, body: { isJeEndemicDistrict: false } });
+    const after = await list();
+    assert.equal(after.length, before.length + 1);
+  });
 });

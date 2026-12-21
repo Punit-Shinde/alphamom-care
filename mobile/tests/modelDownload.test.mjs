@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createModelManager } from '../src/ai/model/modelManager.ts';
-import { MODELS } from '../src/ai/model/catalog.ts';
+import { MODELS, modelUrl } from '../src/ai/model/catalog.ts';
 
 /** A phone whose download is cut off once, like Android dropping the socket in the background. */
 function fakePhone({ cutAt, ignoreRange = false }) {
@@ -78,4 +78,30 @@ test('a part file left by a closed app is offered as paused, not damaged', async
   assert.equal(mgr.getState().status, 'paused');
   await mgr.resumeDownload();
   assert.equal(mgr.getState().status, 'installed');
+});
+
+test('a model file replaced upstream (smaller) stops with an error instead of looping at 96%', async () => {
+  const gemma = MODELS.find((m) => m.id === 'gemma-4-e2b');
+  // Downloads are pinned to the upload whose size and checksum the app knows
+  assert.match(modelUrl(gemma), /resolve\/0cf3bf1bda4b23e529296ca85ea8ba97807e027c\//);
+
+  const served = 2481831936; // what "main" served after the 2026-12-14 upload
+  const phone = fakePhone({ cutAt: 0 });
+  let downloads = 0;
+  phone.fs.createDownloadResumable = (url, uri, _o, onProgress) => {
+    const run = async () => {
+      downloads++;
+      phone.files.set(uri, served);
+      onProgress({ totalBytesWritten: served, totalBytesExpectedToWrite: served });
+      return { status: 200, uri };
+    };
+    return { downloadAsync: run, resumeAsync: run, pauseAsync: async () => ({}), cancelAsync: async () => {} };
+  };
+  const mgr = createModelManager({ fs: phone.fs, kv: phone.kv, engine: phone.engine, totalMemory: 64 * 1024 ** 3, onChange: () => {}, resumeFromBytes: true });
+  await mgr.init();
+  await mgr.startDownload(gemma.id);
+  await mgr.onAppActive();
+  assert.equal(mgr.getState().status, 'not_installed');
+  assert.equal(mgr.getState().error, 'checksumFailed');
+  assert.equal(downloads, 1);
 });

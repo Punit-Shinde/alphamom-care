@@ -157,6 +157,12 @@ export function createChildRouter(db: DatabaseSync) {
         }
       }
 
+      // JE district switched: add the JE doses, or drop the ones not given yet. Without this a
+      // child edited later kept the other list (34 vs 36 vaccines for the same birth date).
+      if (nextJe !== Boolean(existing.is_je_endemic_district)) {
+        syncJeVaccinesForChild(db, String(req.params.childId), req.userId!, nextDob, nextJe);
+      }
+
       const updated = db.prepare('SELECT * FROM children WHERE id = ?').get(String(req.params.childId)) as Record<string, unknown>;
       return res.json({ child: formatChildRow(updated) });
     } catch (err) {
@@ -324,6 +330,21 @@ export function createChildRouter(db: DatabaseSync) {
     }
   });
 
+  // Marked done by mistake: back to not done (due / upcoming / missed from its date)
+  router.post('/children/:childId/vaccines/:vaccineId/uncomplete', (req: AuthenticatedRequest, res) => {
+    const existing = db
+      .prepare('SELECT * FROM vaccine_records WHERE id = ? AND child_id = ? AND user_id = ?')
+      .get(String(req.params.vaccineId), String(req.params.childId), req.userId!) as Record<string, unknown> | undefined;
+    if (!existing) return res.status(404).json({ error: 'Vaccine record not found' });
+    db.prepare(`UPDATE vaccine_records SET actual_date = NULL, status = ?, updated_at = ? WHERE id = ?`).run(
+      classifyVaccineStatus(String(existing.recommended_date), null),
+      new Date().toISOString(),
+      String(req.params.vaccineId)
+    );
+    const updated = db.prepare('SELECT * FROM vaccine_records WHERE id = ?').get(String(req.params.vaccineId)) as Record<string, unknown>;
+    return res.json({ vaccine: formatVaccineRow(updated) });
+  });
+
   router.delete('/children/:childId/vaccines/:vaccineId', (req: AuthenticatedRequest, res) => {
     const existing = db
       .prepare('SELECT source_type FROM vaccine_records WHERE id = ? AND child_id = ? AND user_id = ?')
@@ -439,6 +460,36 @@ export function seedGovernmentVaccinesForChild(
       encryptText(tpl.notes),
       now,
       now
+    );
+  }
+}
+
+/** Adds the JE-district doses a child lacks, or removes the ones not given yet. */
+function syncJeVaccinesForChild(db: DatabaseSync, childId: string, userId: string, dob: string, isJe: boolean): void {
+  const jeTemplates = MOHFW_MAHARASHTRA_NIS_SCHEDULE.filter((t) => t.maharashtraEndemicOnly);
+  if (!isJe) {
+    for (const tpl of jeTemplates) {
+      db.prepare(
+        `DELETE FROM vaccine_records WHERE child_id = ? AND user_id = ? AND source_type = 'government' AND gov_vaccine_id = ? AND actual_date IS NULL`
+      ).run(childId, userId, tpl.govVaccineId);
+    }
+    return;
+  }
+  const now = new Date().toISOString();
+  for (const tpl of jeTemplates) {
+    const has = db
+      .prepare(`SELECT id FROM vaccine_records WHERE child_id = ? AND source_type = 'government' AND gov_vaccine_id = ?`)
+      .get(childId, tpl.govVaccineId);
+    if (has) continue;
+    const dueDate = computeDueDateFromDob(dob, tpl);
+    db.prepare(
+      `INSERT INTO vaccine_records (
+        id, child_id, user_id, source_type, gov_vaccine_id, vaccine_name, dose_number,
+        recommended_age_label, recommended_date, reminder_date, status, notes_encrypted, created_at, updated_at
+      ) VALUES (?, ?, ?, 'government', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      crypto.randomUUID(), childId, userId, tpl.govVaccineId, tpl.vaccineName, tpl.doseNumber, tpl.recommendedAgeLabel,
+      dueDate, dueDate, classifyVaccineStatus(dueDate, null), encryptText(tpl.notes), now, now
     );
   }
 }

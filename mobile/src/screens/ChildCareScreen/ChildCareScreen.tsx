@@ -74,7 +74,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
   const childForm = useChildProfileForm({ setSelectedChildId, loadChildren, loadChildDetails });
   const vaxForm = useCustomVaccineForm({ selectedChildId, selectedChild, loadChildDetails });
-  const completeForm = useCompleteVaccineForm({ selectedChildId, loadChildDetails });
+  const completeForm = useCompleteVaccineForm({ lang, selectedChildId, loadChildDetails });
   const growthForm = useGrowthForm({ selectedChildId, loadChildDetails });
 
   const renderView = () => {

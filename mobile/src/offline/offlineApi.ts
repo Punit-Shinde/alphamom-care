@@ -1535,7 +1535,39 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const idx = ud.children.findIndex((c) => c.id === childId);
     if (idx === -1) throw new Error('Child not found');
     const prevDob = ud.children[idx].dob;
+    const prevJe = Boolean(ud.children[idx].isJeEndemicDistrict);
     ud.children[idx] = { ...ud.children[idx], ...body, updatedAt: now };
+    // JE district switched: add the JE doses, or drop the ones not given yet (same as the server)
+    const nextJe = Boolean(ud.children[idx].isJeEndemicDistrict);
+    if (nextJe !== prevJe) {
+      const jeTemplates = MOHFW_MAHARASHTRA_NIS_SCHEDULE.filter((tpl) => tpl.maharashtraEndemicOnly);
+      if (!nextJe) {
+        ud.vaccineRecords = ud.vaccineRecords.filter(
+          (v) => !(v.childId === childId && v.sourceType === 'government' && !v.actualDate && jeTemplates.some((tpl) => tpl.govVaccineId === v.govVaccineId))
+        );
+      } else {
+        for (const tpl of jeTemplates) {
+          if (ud.vaccineRecords.some((v) => v.childId === childId && v.govVaccineId === tpl.govVaccineId)) continue;
+          const dueDate = computeDueDateFromDob(ud.children[idx].dob, tpl);
+          ud.vaccineRecords.push({
+            id: makeId(),
+            childId,
+            sourceType: 'government',
+            govVaccineId: tpl.govVaccineId,
+            vaccineName: tpl.vaccineName,
+            brandName: '',
+            doseNumber: tpl.doseNumber,
+            recommendedAgeLabel: tpl.recommendedAgeLabel,
+            recommendedDate: dueDate,
+            reminderDate: dueDate,
+            actualDate: null,
+            hospitalOrClinic: '',
+            doctorName: '',
+            notes: tpl.notes,
+          });
+        }
+      }
+    }
     if (body.dob && body.dob !== prevDob) {
       for (const v of ud.vaccineRecords) {
         if (v.childId === childId && v.sourceType === 'government' && !v.actualDate) {
@@ -1584,6 +1616,16 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       notes: body.notes || '',
     };
     ud.vaccineRecords.push(vax);
+    await saveDb(db);
+    return { vaccine: formatVaccine(vax) } as T;
+  }
+
+  // Marked done by mistake: back to not done
+  if (pathname.includes('/vaccines/') && pathname.endsWith('/uncomplete') && method === 'POST') {
+    const vaxId = pathname.split('/')[4];
+    const vax = ud.vaccineRecords.find((v) => v.id === vaxId && v.childId === pathname.split('/')[2]);
+    if (!vax) throw new Error('Vaccine not found');
+    vax.actualDate = null;
     await saveDb(db);
     return { vaccine: formatVaccine(vax) } as T;
   }

@@ -121,6 +121,8 @@ export function createModelManager(deps: {
   let restarts = 0;
   /** Automatic resumes in a row with no new bytes, so a dead connection does not loop forever. */
   let stalls = 0;
+  /** Size of the whole file as the server reports it on a fresh download (0 = not known) */
+  let serverTotal = 0;
   const resumeFromBytes = deps.resumeFromBytes ?? false;
   const partSize = async () => {
     const info = await fs.getInfoAsync(partUri).catch(() => ({ exists: false, size: 0 }));
@@ -148,6 +150,7 @@ export function createModelManager(deps: {
 
   const onProgress = (p: { totalBytesWritten: number; totalBytesExpectedToWrite: number }) => {
     if (!model) return;
+    if (p.totalBytesExpectedToWrite > 0) serverTotal = p.totalBytesExpectedToWrite;
     const total = p.totalBytesExpectedToWrite > 0 ? p.totalBytesExpectedToWrite : model.sizeBytes;
     const progress = Math.min(1, p.totalBytesWritten / total);
     if (progress - state.progress >= PROGRESS_STEP || progress === 1) {
@@ -223,6 +226,14 @@ export function createModelManager(deps: {
     const size = await partSize();
     // 416: asked to resume past the end, the file is already whole
     const ok = (result.status >= 200 && result.status < 300) || result.status === 416;
+    // The whole file the server has arrived, but it is not the file the app expects (it was
+    // replaced upstream): resuming would loop forever at the same percent, so stop and say so
+    if (ok && before === 0 && serverTotal > 0 && size === serverTotal && size !== model.sizeBytes) {
+      task = null;
+      await fs.deleteAsync(partUri, { idempotent: true });
+      await save({ modelId: model.id, installed: false });
+      return set({ status: 'not_installed', progress: 0, bytesWritten: 0, error: 'checksumFailed' });
+    }
     if (!ok || size < model.sizeBytes) return interrupted(before);
     task = null;
     if (size > model.sizeBytes) {
@@ -279,6 +290,7 @@ export function createModelManager(deps: {
     await fs.deleteAsync(partUri, { idempotent: true });
     task = fs.createDownloadResumable(modelUrl(chosen), partUri, {}, onProgress);
     stalls = 0;
+    serverTotal = 0;
     autoResume = false;
     set({ status: 'downloading' });
     await save({ modelId: chosen.id, installed: false });

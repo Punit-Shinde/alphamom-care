@@ -60,3 +60,31 @@ test('offline: only one pregnancy is ever Active; ended ones can be restarted', 
   list = list.history;
   assert.equal(list.find((p) => p.id === old.id).eddDate, '2027-04-16');
 });
+
+test('offline: a vaccine marked done by mistake can be undone; JE district switch adds or drops JE doses', async () => {
+  const token = await newUser('9876500103');
+  const made = await api('/children', { method: 'POST', token, body: { name: 'Riyansh', dob: '2018-12-04', gender: 'male', isJeEndemicDistrict: false } });
+  const child = made.child ?? made;
+  const list = async () => (await api(`/children/${child.id}/vaccines`, { token })).governmentSchedule;
+  const before = await list();
+  assert.ok(!before.some((v) => /^nis_je_/.test(v.govVaccineId)));
+
+  const v = before[0];
+  await api(`/children/${child.id}/vaccines/${v.id}/complete`, { method: 'POST', token, body: { actualDate: '2019-01-01' } });
+  assert.equal((await list()).find((x) => x.id === v.id).status, 'completed');
+  await api(`/children/${child.id}/vaccines/${v.id}/uncomplete`, { method: 'POST', token });
+  const undone = (await list()).find((x) => x.id === v.id);
+  assert.notEqual(undone.status, 'completed');
+  assert.equal(undone.actualDate, null);
+
+  await api(`/children/${child.id}`, { method: 'PUT', token, body: { isJeEndemicDistrict: true } });
+  const withJe = await list();
+  assert.equal(withJe.length, before.length + 2);
+  // Given JE-1 is kept when the district is switched off again; JE-2 (not given) goes
+  const je1 = withJe.find((x) => x.govVaccineId === 'nis_je_1');
+  await api(`/children/${child.id}/vaccines/${je1.id}/complete`, { method: 'POST', token, body: { actualDate: '2019-09-10' } });
+  await api(`/children/${child.id}`, { method: 'PUT', token, body: { isJeEndemicDistrict: false } });
+  const after = await list();
+  assert.equal(after.length, before.length + 1);
+  assert.ok(after.some((x) => x.govVaccineId === 'nis_je_1'));
+});

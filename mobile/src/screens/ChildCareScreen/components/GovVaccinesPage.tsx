@@ -13,6 +13,7 @@ import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { pendingVaccinesFirst } from '../../../utils/listOrder';
 import { getTodayIstDate } from '@shared/dateUtils';
 import type { CompleteVaccineForm } from '../hooks/useCompleteVaccineForm';
+import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
 import { StatusFilterChips } from './StatusFilterChips';
@@ -35,7 +36,7 @@ export function GovVaccinesPage({
   completeForm: CompleteVaccineForm;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const { setCompleteModalVax, setActualDate, setCompClinic, setCompDoc } = completeForm;
+  const { setCompleteModalVax, setActualDate, setCompClinic, setCompDoc, openEditCompletion, markNotDone } = completeForm;
   const govItems = pendingVaccinesFirst(filterList(vaxData?.governmentSchedule || [], statusFilter));
   return (
     <View style={styles.container}>
@@ -85,7 +86,21 @@ export function GovVaccinesPage({
                 >
                   <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
                 </TouchableOpacity>
-              ) : null}
+              ) : (
+                // Given: change the date or clinic, or undo a mark made by mistake
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity onPress={() => openEditCompletion(v)} style={styles.editBtn} accessibilityRole="button">
+                    <Text style={styles.editBtnText}>{t(lang, 'editCompletion')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => markNotDone(v)}
+                    style={[styles.editBtn, { backgroundColor: COLORS.dangerBg }]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.editBtnText, { color: COLORS.danger }]}>{t(lang, 'markNotDone')}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           ))
         )}

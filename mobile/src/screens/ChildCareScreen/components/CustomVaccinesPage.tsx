@@ -37,7 +37,7 @@ export function CustomVaccinesPage({
   vaxForm: CustomVaccineForm;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const { setCompleteModalVax, setActualDate, setCompClinic, setCompDoc } = completeForm;
+  const { setCompleteModalVax, setActualDate, setCompClinic, setCompDoc, markNotDone } = completeForm;
   const {
     setEditingVaxId,
     setVName,
@@ -101,7 +101,11 @@ export function CustomVaccinesPage({
                   >
                     <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
                   </TouchableOpacity>
-                ) : null}
+                ) : (
+                  <TouchableOpacity onPress={() => markNotDone(v)} style={styles.editBtn} accessibilityRole="button">
+                    <Text style={styles.editBtnText}>{t(lang, 'markNotDone')}</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
                   onPress={() => {
                     setEditingVaxId(v.id);

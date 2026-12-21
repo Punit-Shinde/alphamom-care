@@ -32,7 +32,7 @@ export function CompleteVaccineModal({ lang, form }: { lang: Language; form: Com
       onRequestClose={() => setCompleteModalVax(null)}
       header={
         <DialogHeader
-          title={`${t(lang, 'markCompleted')}: ${completeModalVax?.vaccineName || ''}`}
+          title={`${t(lang, completeModalVax?.actualDate ? 'editCompletionTitle' : 'markCompleted')}: ${completeModalVax?.vaccineName || ''}`}
           subtitle={t(lang, 'fillDetailsSub')}
         />
       }
