@@ -99,6 +99,7 @@ export function InitialSetupView({
                 value={cycle.endDate}
                 initialFocusDate={cycle.startDate}
                 minDate={cycle.startDate || undefined}
+                maxDate={getTodayIstDate()}
                 error={draftErrors[`c_${index}_end`]}
                 onChange={(val) => {
                   updateDraftCycle(index, 'endDate', val);

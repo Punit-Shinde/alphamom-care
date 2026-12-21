@@ -1,0 +1,194 @@
+[
+  {
+    "id": "PER-D01",
+    "title": "Edit Pattern cycle length is ignored when one period is logged",
+    "severity": "High",
+    "checks": [
+      "PER-46"
+    ],
+    "steps": [
+      "New account > Period tab: Cycle 1 start = 20 days ago, 28 Days, Save Cycles",
+      "Edit Pattern > 32 Days > Save"
+    ],
+    "expected": "Avg Cycle 32 Days; ovulation, fertile window and next period move to LMP + 32 (Period tab, Home strip and Care Calendar)",
+    "actual": "\"Cycle settings updated.\" is shown but Avg Cycle stays 28 Days and every prediction stays on LMP + 28. The profile is saved as 32, but GET /fertility recomputes the length from the single cycle's stored cycleLength (28, written when the cycle was saved), which wins over the profile value. The Care Calendar and Home strip follow the same 28, so they agree with the tab but not with her setting.",
+    "likelyFile": "shared/src/pregnancyEngine.ts:32 (computeEffectiveCycleLength takes the latest cycle's cycleLength before the fallback); called from mobile/src/offline/offlineApi.ts:918",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-46.png",
+    "priority": 3,
+    "fix": "fixed",
+    "fixNote": "computeEffectiveCycleLength: with no real gap the Edit Pattern length (profile) wins over the length stored with the period; PUT /fertility/profile uses the same rule."
+  },
+  {
+    "id": "PER-D02",
+    "title": "Custom cycle length cannot be typed: every key press is clamped to 20-45, and clearing the field jumps back to 28",
+    "severity": "Medium",
+    "checks": [
+      "PER-09",
+      "PER-10"
+    ],
+    "steps": [
+      "Period tab (setup form or Edit Pattern) > Custom Days (field shows 30)",
+      "Select the field text and type 35",
+      "Or delete the digits to type a new number"
+    ],
+    "expected": "Field reads 35; the 20-45 limit is applied when saving (or shown as an error)",
+    "actual": "Typing 3 becomes 20 at once, then 5 makes 205 which becomes 45. Deleting the digits sets 28, which selects the 28 Days chip and hides the field. Only 20, 45 and the chips can be reached.",
+    "likelyFile": "mobile/src/components/PeriodMarkingsFields.tsx:73",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-09.png",
+    "fix": "fixed",
+    "fixNote": "Custom Days keeps what she types (digits only); the 20-45 range is applied when the field is left, with a message; clearing no longer jumps to 28."
+  },
+  {
+    "id": "PER-D03",
+    "title": "A period that overlaps a logged period is accepted and moves the prediction",
+    "severity": "Medium",
+    "checks": [
+      "PER-37",
+      "PER-38"
+    ],
+    "steps": [
+      "Period tab with a logged period 11-12 to 15-12",
+      "Logged Period History > + Log Past Cycle > start 13-12 > Save",
+      "Back to the Period tab"
+    ],
+    "expected": "Rejected (the date is inside a logged period), or merged; predictions unchanged",
+    "actual": "Saved as a 4th entry; the newest start (13-12) becomes the LMP, so Expected Next Period moves from 09-01-2027 to 11-01-2027 and the fertile window shifts by 2 days",
+    "likelyFile": "mobile/src/screens/FertilityScreen/FertilityScreen.tsx:213 (savePeriodModal checks only start/end order); mobile/src/offline/offlineApi.ts:948",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-38.png",
+    "fix": "fixed",
+    "fixNote": "A period overlapping a logged one is refused (checkPeriodEntry, phone and server); the period forms now show it under the date before saving."
+  },
+  {
+    "id": "PER-D04",
+    "title": "The same period can be logged twice",
+    "severity": "Medium",
+    "checks": [
+      "PER-39"
+    ],
+    "steps": [
+      "Logged Period History > + Log Past Cycle",
+      "Start and end equal to an existing entry > Save"
+    ],
+    "expected": "Rejected: a period with that start date already exists",
+    "actual": "A duplicate row is added and counted in \"Cycle Entries\"",
+    "likelyFile": "mobile/src/screens/FertilityScreen/FertilityScreen.tsx:213; mobile/src/offline/offlineApi.ts:948",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-39.png",
+    "fix": "fixed",
+    "fixNote": "A period with the same start date as a logged one is refused, shown under the start date in the period forms."
+  },
+  {
+    "id": "PER-D05",
+    "title": "A past period can be given an end date in the future; the calendar paints future days as period days",
+    "severity": "Medium",
+    "checks": [
+      "PER-33",
+      "PER-34"
+    ],
+    "steps": [
+      "Logged Period History > Edit on a period that started 10 days ago",
+      "Period End Date: 20 days from today > Save",
+      "Home > Care Calendar"
+    ],
+    "expected": "End date limited to today (as the start date is), or a warning",
+    "actual": "Saved as a 31-day period ending in the future; the Care Calendar shows the coming days (e.g. 31-12-2026) as logged period days",
+    "likelyFile": "mobile/src/screens/FertilityScreen/components/PeriodEntryModal.tsx:107 (end DatePickerField has no maxDate); same in InitialSetupView.tsx:98",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-34.png",
+    "fix": "fixed",
+    "fixNote": "A future start or end is refused; the end-date picker in Log Period and the setup form now stops at today."
+  },
+  {
+    "id": "PER-D06",
+    "title": "Very long periods (30 days) are saved without any warning",
+    "severity": "Low",
+    "checks": [
+      "PER-36"
+    ],
+    "steps": [
+      "Logged Period History > Edit > end date 30 days after the start > Save"
+    ],
+    "expected": "A warning that the period is unusually long",
+    "actual": "Saved silently; avg period length and the calendar use it",
+    "likelyFile": "mobile/src/screens/FertilityScreen/FertilityScreen.tsx:213",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-36.png",
+    "fix": "fixed",
+    "fixNote": "A period over 7 days (the usual medical limit) shows a \"check the end date\" warning; a second Save with the same dates keeps it (Log Period and setup form)."
+  },
+  {
+    "id": "PER-D07",
+    "title": "Expected Next Period shows a date that has already passed, with no 'late' note",
+    "severity": "Low",
+    "checks": [
+      "PER-44"
+    ],
+    "steps": [
+      "Period tab where LMP + cycle length is before today (e.g. last period 40 days ago, 28-day cycle)"
+    ],
+    "expected": "The card says the period is late (or rolls the estimate forward)",
+    "actual": "\"Expected Next Period (Est.)\" reads 09-12-2026, 12 days ago, with no note",
+    "likelyFile": "mobile/src/screens/FertilityScreen/components/FertilityWindowCard.tsx:41",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-44.png",
+    "fix": "fixed",
+    "fixNote": "Expected Next Period shows \"Late by N days\" under the date once it has passed."
+  },
+  {
+    "id": "PER-D08",
+    "title": "Long period notes have no length limit and are shown in full in the history list",
+    "severity": "Low",
+    "checks": [
+      "PER-31"
+    ],
+    "steps": [
+      "Logged Period History > Edit > Notes: 3000 characters > Save"
+    ],
+    "expected": "A length limit on the field, or the note shortened in the list",
+    "actual": "All 3000 characters are shown in the row; one entry fills several screens",
+    "likelyFile": "mobile/src/screens/FertilityScreen/components/PeriodHistorySubPage.tsx:56 (no numberOfLines); notes input in mobile/src/components/PeriodMarkingsFields.tsx has no maxLength",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-31.png",
+    "fix": "fixed",
+    "fixNote": "Notes limited to 500 characters (the server limit); the history list shows 3 lines."
+  },
+  {
+    "id": "PER-D09",
+    "title": "Logged Period History shows the Care Calendar hint (\"Tap any date to view & manage...\")",
+    "severity": "Low",
+    "checks": [
+      "PER-59"
+    ],
+    "steps": [
+      "Period tab > Logged Period History"
+    ],
+    "expected": "A hint for this page (tap Edit, or + Log Past Cycle)",
+    "actual": "\"Tap any date to view & manage periods, appointments, vaccines, medicines & milestones\": this page has no dates to tap",
+    "likelyFile": "mobile/src/screens/FertilityScreen/components/PeriodHistorySubPage.tsx:41",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/period/PER-59.png",
+    "fix": "fixed",
+    "fixNote": "Logged Period History has its own hint (tap Edit, or + Log Past Cycle)."
+  },
+  {
+    "id": "PER-D10",
+    "title": "Letters typed in Custom Days turn the value into 20",
+    "severity": "Low",
+    "checks": [
+      "PER-14"
+    ],
+    "steps": [
+      "Custom Days field: type abc"
+    ],
+    "expected": "Letters ignored, value unchanged",
+    "actual": "Value becomes 20. On a phone the numeric keyboard limits this to symbols like . or -, which do the same.",
+    "likelyFile": "mobile/src/components/PeriodMarkingsFields.tsx:74",
+    "browserOnly": true,
+    "screenshot": "mobile/e2e/screenshots/period/PER-14.png",
+    "fix": "fixed",
+    "fixNote": "Letters and symbols are dropped as typed (number-pad keyboard on phones); an empty field goes back to the last number."
+  }
+]

@@ -7,7 +7,18 @@ export const styles = StyleSheet.create({
   // Centred profile hero at the top of Account
   profileHero: { alignItems: 'center', gap: 4, paddingVertical: 12 },
   profileEditCorner: { position: 'absolute', top: 0, right: 0 },
-  profileNameText: { fontFamily: FONT_FAMILY.extraBold, fontSize: 21, color: COLORS.ink, marginTop: 10, textAlign: 'center' },
+  // Long names wrap inside the card (a word longer than the card breaks; web needs wordBreak).
+  // Side padding keeps the first line clear of the Edit button in the corner.
+  profileNameText: {
+    fontFamily: FONT_FAMILY.extraBold,
+    fontSize: 21,
+    color: COLORS.ink,
+    marginTop: 10,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    paddingHorizontal: 8,
+    ...({ wordBreak: 'break-word' } as object),
+  },
   profileMetaText: { fontFamily: FONT_FAMILY.regular, fontSize: 14, color: PALETTE.grey[700], textAlign: 'center' },
   editPillBtn: {
     backgroundColor: COLORS.softAqua,

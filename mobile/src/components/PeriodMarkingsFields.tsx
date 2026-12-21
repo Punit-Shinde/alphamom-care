@@ -1,8 +1,12 @@
-import React from 'react';
+import { CYCLE_LENGTH_RANGE } from '@shared/pregnancyEngine';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LabeledInput } from './CommonUI';
 import { t, type Language } from '../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
+
+/** Same limit as the server (pregnancyRoutes /fertility/cycles notes) */
+export const PERIOD_NOTES_MAX = 500;
 
 export const PERIOD_FLOW_OPTIONS = [
   { value: 'low', labelKey: 'flowLow' as const },
@@ -29,7 +33,38 @@ export function CycleLengthSelector({
   value: number;
   onChange: (days: number) => void;
 }) {
-  const isPreset = value === 28 || value === 32;
+  // "Custom" stays chosen while she types, even when the number passes through 28 or 32
+  const [custom, setCustom] = useState(value !== 28 && value !== 32);
+  // What she typed: kept as text so a number can be typed digit by digit; checked on blur
+  const [text, setText] = useState(String(value));
+  const [rangeError, setRangeError] = useState('');
+  const { min, max } = CYCLE_LENGTH_RANGE;
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+
+  // A new value from outside (e.g. Edit Pattern reopened) replaces the typed text
+  const [seenValue, setSeenValue] = useState(value);
+  if (seenValue !== value) {
+    setSeenValue(value);
+    if (!(text.trim() && clamp(Number(text)) === value)) setText(String(value));
+    if (value !== 28 && value !== 32) setCustom(true);
+  }
+
+  const commit = () => {
+    const n = Number(text);
+    if (!text.trim() || !Number.isFinite(n)) {
+      setText(String(value));
+      return;
+    }
+    const kept = clamp(n);
+    setText(String(kept));
+    if (kept !== n) {
+      setRangeError(
+        t(lang, 'cycleLengthRangeErr').replace('{min}', String(min)).replace('{max}', String(max)).replace('{n}', String(kept))
+      );
+    }
+    if (kept !== value) onChange(kept);
+  };
+
   return (
     <View style={styles.section}>
       <Text style={styles.label}>{t(lang, 'cycleLengthLabel')}</Text>
@@ -38,12 +73,16 @@ export function CycleLengthSelector({
           { days: 28, label: t(lang, 'cycle28Days') },
           { days: 32, label: t(lang, 'cycle32Days') },
         ].map((opt) => {
-          const active = value === opt.days;
+          const active = !custom && value === opt.days;
           return (
             <TouchableOpacity
               key={opt.days}
               activeOpacity={0.78}
-              onPress={() => onChange(opt.days)}
+              onPress={() => {
+                setCustom(false);
+                setRangeError('');
+                onChange(opt.days);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               style={[styles.chip, active && styles.chipActive]}
@@ -55,27 +94,37 @@ export function CycleLengthSelector({
         <TouchableOpacity
           activeOpacity={0.78}
           onPress={() => {
-            if (isPreset) onChange(30);
+            if (custom) return;
+            setCustom(true);
+            if (value === 28 || value === 32) onChange(30);
           }}
           accessibilityRole="button"
-          accessibilityState={{ selected: !isPreset }}
-          style={[styles.chip, !isPreset && styles.chipActive]}
+          accessibilityState={{ selected: custom }}
+          style={[styles.chip, custom && styles.chipActive]}
         >
-          <Text style={[styles.chipTxt, !isPreset && styles.chipTxtActive]}>
+          <Text style={[styles.chipTxt, custom && styles.chipTxtActive]}>
             {t(lang, 'cycleCustomDays')}
           </Text>
         </TouchableOpacity>
       </View>
-      {!isPreset ? (
+      {custom ? (
         <LabeledInput
           label={t(lang, 'cycleCustomDays')}
-          value={String(value)}
+          value={text}
           onChangeText={(txt) => {
-            const num = Number(txt.replace(/\D/g, ''));
-            if (!txt.trim()) onChange(28);
-            else if (Number.isFinite(num)) onChange(Math.min(45, Math.max(20, num)));
+            // Digits only: letters and symbols are dropped, the rest of the number stays
+            const digits = txt.replace(/\D/g, '').slice(0, 3);
+            setText(digits);
+            setRangeError('');
+            // A number already in range counts at once, so Save right after typing uses it
+            const n = Number(digits);
+            if (digits && n >= min && n <= max && n !== value) onChange(n);
           }}
-          keyboardType="numeric"
+          onBlur={commit}
+          onSubmitEditing={commit}
+          error={rangeError}
+          keyboardType="number-pad"
+          maxLength={3}
           placeholder="28"
         />
       ) : null}
@@ -150,6 +199,7 @@ export function PeriodMarkingsFields({
         label={t(lang, 'notes')}
         value={notes}
         onChangeText={setNotes}
+        maxLength={PERIOD_NOTES_MAX}
         multiline
         placeholder={t(lang, 'advCycleDetailsSub')}
       />

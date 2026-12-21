@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import { dayTicks, fmtNum, integerTicks, interpolate, nearestIndex, niceTicks } from './chartScale';
@@ -158,7 +158,8 @@ export function LineChart({
     : xTitle;
 
   return (
-    <View accessible accessibilityLabel={summary}>
+    // No text selection while dragging across the chart (web selects the SVG labels otherwise)
+    <View accessible accessibilityLabel={summary} style={NO_SELECT}>
       {/* Readout: the touched reading, or the latest one */}
       <View style={styles.readout}>
         <Text style={styles.readoutX}>{formatX(activeX)}</Text>
@@ -255,6 +256,9 @@ export function LineChart({
     </View>
   );
 }
+
+/** Web only (react-native-web): RN's View style type has no userSelect, native text is not selectable anyway */
+const NO_SELECT = { userSelect: 'none' } as unknown as ViewStyle;
 
 const styles = StyleSheet.create({
   readout: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2, marginBottom: 4, minHeight: 18 },

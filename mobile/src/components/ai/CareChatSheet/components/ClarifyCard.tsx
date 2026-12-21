@@ -70,12 +70,12 @@ export function ClarifyCard({
             placeholder={t(lang, 'askTypeAnswer')}
             onSubmitEditing={sendOwn}
             returnKeyType="send"
-            style={[card.input, { flex: 1 }]}
+            style={[card.input, card.rowInput]}
           />
           <TouchableOpacity
             disabled={!text.trim()}
             onPress={sendOwn}
-            style={[card.btn, card.btnPrimary, { flex: 0 }, !text.trim() && { opacity: 0.5 }]}
+            style={[card.btn, card.btnPrimary, styles.doneBtn, !text.trim() && { opacity: 0.5 }]}
             accessibilityRole="button"
           >
             <Text style={card.btnPrimaryTxt}>{t(lang, 'done')}</Text>
@@ -107,6 +107,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.aquaBorder,
     backgroundColor: COLORS.softAqua,
   },
+  // Sized to its label: "flex: 0" would be a zero-width basis on web and cut "Done"
+  doneBtn: { flexGrow: 0, flexShrink: 0 },
   optionPlain: { backgroundColor: '#FFFFFF' },
   optionPicked: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
   optionDim: { opacity: 0.45 },

@@ -5,6 +5,7 @@ import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } fro
 import { COLORS, PALETTE } from '../../../theme';
 import { FREQUENCY_OPTIONS, MEDICINE_FORMS } from '../utils';
 import { styles } from '../styles';
+import { formatDoseAmount } from '../doseUnits';
 
 export function MedicineCard({
   m,
@@ -33,7 +34,7 @@ export function MedicineCard({
         <PillBadge label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} tone="peach" />
       </View>
       <Text style={styles.meta}>
-        {m.quantityValue} {m.quantityUnit} •{' '}
+        {formatDoseAmount(lang, m.quantityValue, m.quantityUnit)} •{' '}
         {(MEDICINE_FORMS as readonly string[]).includes(m.displayForm)
           ? t(lang, `medForm_${m.displayForm}` as any)
           : m.displayForm}{' '}

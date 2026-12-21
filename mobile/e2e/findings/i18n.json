@@ -1,0 +1,128 @@
+[
+  {
+    "id": "I18N-D01",
+    "title": "Terms and Conditions text stays in English in Hindi and Marathi",
+    "severity": "Medium",
+    "checks": [
+      "I18N-28",
+      "I18N-60"
+    ],
+    "steps": [
+      "Account > Account & Preferences > language Hindi (or Marathi)",
+      "Privacy & Backup > View Terms and Conditions (same text in the Register terms dialog)"
+    ],
+    "expected": "Terms body in the chosen language (title, boxes and buttons already are)",
+    "actual": "The whole terms body is English",
+    "likelyFile": "shared/src/disclaimer.ts:3 (one English MEDICAL_DISCLAIMER_TEXT); served by mobile/src/offline/offlineApi.ts:591",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-60.png",
+    "fix": "fixed",
+    "fixNote": "Register terms dialog and View Terms use getDisclaimerText(lang) from shared/src/content/disclaimerI18n.ts."
+  },
+  {
+    "id": "I18N-D02",
+    "title": "Pregnancy week guide (baby size, summary, milestones) is English in Hindi / Marathi",
+    "severity": "Medium",
+    "checks": [
+      "I18N-41",
+      "I18N-46"
+    ],
+    "steps": [
+      "Load sample data (active pregnancy)",
+      "Switch to Marathi",
+      "Home journey card and Pregnancy tab"
+    ],
+    "expected": "Baby size, week summary and milestones translated",
+    "actual": "'Strawberry — Embryonic stage transitions to fetal stage with distinct limbs.', 'Routine prenatal checkup', 'Poppy seed', 'Lentil', ... in English (30+ lines on Pregnancy)",
+    "likelyFile": "shared/src/pregnancyEngine.ts:101 (WEEKLY_DEVELOPMENT holds English text only)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-46.png",
+    "fix": "fixed",
+    "fixNote": "Pregnancy tracker, weekly timeline, week dialog and Home strip read the week guide from weeklyDevelopmentI18n in the app language."
+  },
+  {
+    "id": "I18N-D03",
+    "title": "Medicine dose unit shown in English ('1 Tablet', '1 Capsule', '1 Pessary')",
+    "severity": "Low",
+    "checks": [
+      "I18N-41",
+      "I18N-50",
+      "I18N-51",
+      "I18N-52"
+    ],
+    "steps": [
+      "Marathi, sample data",
+      "Home Pending Doses card; Meds & Care > Today's Medicines / All Medicines / Medicine History"
+    ],
+    "expected": "Unit translated like the form next to it ('1 गोळी (टॅब्लेट)')",
+    "actual": "'1 Tablet (गोळी (टॅब्लेट))', '1 Capsule • कॅप्सूल'. The form saves the English unit even when picked in Marathi, and cards print it raw",
+    "likelyFile": "mobile/src/screens/MedicineScreen/components/MedicineFormModal.tsx:317 (setQuantityUnit('Tablet')); mobile/src/screens/MedicineScreen/components/MedicineCard.tsx:36; mobile/src/components/CommonUI/JourneyMedicines.tsx:63",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-50.png",
+    "fix": "fixed",
+    "fixNote": "Units stay stored as their English word (the key, so old rows work); cards, Today, History, Home and calendar show them translated and singular/plural by amount (screens/MedicineScreen/doseUnits.ts)."
+  },
+  {
+    "id": "I18N-D04",
+    "title": "Avatar illustration names are English",
+    "severity": "Low",
+    "checks": [
+      "I18N-16",
+      "I18N-29",
+      "I18N-48",
+      "I18N-61"
+    ],
+    "steps": [
+      "Hindi or Marathi",
+      "Account > Edit (or Children > + Add)",
+      "Choose an Illustration"
+    ],
+    "expected": "Names translated",
+    "actual": "Mother, Expecting, Family, Bloom / Classic, Girl, Boy, Newborn, Teddy, Bunny, Star, Lullaby ('Bunny' also cut off)",
+    "likelyFile": "mobile/src/components/AvatarMedia/utils.ts:21 (hard-coded label)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-61.png",
+    "fix": "fixed",
+    "fixNote": "Avatar presets carry a labelKey translated in fixes/account.ts; wider tiles with two-line labels."
+  },
+  {
+    "id": "I18N-D05",
+    "title": "Snooze durations read '5 min' in Hindi / Marathi",
+    "severity": "Low",
+    "checks": [
+      "I18N-25",
+      "I18N-57"
+    ],
+    "steps": [
+      "Hindi or Marathi",
+      "Account > Notification Settings > Default Snooze Duration"
+    ],
+    "expected": "Minutes translated",
+    "actual": "'5 min', '10 min', '15 min', '30 min' (and the 'Default Snooze Duration: N min' message); the dose Snooze dialog also builds '(N min)'",
+    "likelyFile": "mobile/src/screens/SettingsScreen/components/NotificationSettingsCard.tsx:102; mobile/src/components/DoseActionModals.tsx:242",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-57.png",
+    "fix": "fixed",
+    "fixNote": "Snooze durations use the snoozeMinutesN key in Settings (choices and message) and the dose Snooze dialog."
+  },
+  {
+    "id": "I18N-D06",
+    "title": "Home 'Needs Attention Today' titles and hints cut off in Hindi / Marathi",
+    "severity": "Low",
+    "checks": [
+      "I18N-11",
+      "I18N-41"
+    ],
+    "steps": [
+      "Switch to Hindi (or Marathi)",
+      "Home"
+    ],
+    "expected": "Card titles readable",
+    "actual": "'पेंडिंग वै...' (Vaccines Due), 'चुकलेले ...' (Missed Doses), 'पूरी लिस्ट देखने के लि...'; Health Vitals subtitle also truncated",
+    "likelyFile": "mobile/src/screens/DashboardScreen/components/AttentionSummaryCard.tsx:159 (numberOfLines={1} on titles), :171",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-11.png",
+    "fix": "fixed",
+    "fixNote": "Needs Attention titles get a full-width line (2 lines), the Missed card sub shows only the date, utility card subtitles wrap to 2 lines. The remaining I18N-41 \"पेंडिंग लस\" flag is the hidden second carousel page (offRight inside the clipped ScrollView), not cut text."
+  }
+]

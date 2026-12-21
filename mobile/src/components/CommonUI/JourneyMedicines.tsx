@@ -1,5 +1,6 @@
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { t, translateFoodInstruction, useLanguage } from '../../i18n/translations';
+import { formatDoseAmount } from '../../screens/MedicineScreen/doseUnits';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
 import { ILLUSTRATIONS } from './illustrations';
@@ -60,7 +61,7 @@ export function JourneyMedicinesCard({
               {m.medicineName} {m.strength ? `(${m.strength})` : ''}
             </Text>
             <Text style={styles.sectionSubtitle}>
-              {m.quantityValue} {m.quantityUnit} • {translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} •{' '}
+              {formatDoseAmount(lang, m.quantityValue, m.quantityUnit)} • {translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} •{' '}
               {(m.reminderTimes || []).map((tm: string) => formatTime(tm)).join(', ')}
             </Text>
           </View>
@@ -125,7 +126,7 @@ export function JourneyMedicinesSubPage({
                 {m.medicineName} {m.strength ? `(${m.strength})` : ''}
               </Text>
               <Text style={styles.sectionSubtitle}>
-                {m.quantityValue} {m.quantityUnit} •{' '}
+                {formatDoseAmount(lang, m.quantityValue, m.quantityUnit)} •{' '}
                 {translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} •{' '}
                 {(m.reminderTimes || []).map((tm: string) => formatTime(tm)).join(', ')}
               </Text>

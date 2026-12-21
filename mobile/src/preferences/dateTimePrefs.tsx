@@ -60,7 +60,13 @@ export function formatDateTimeByPref(
   timeFmt: TimeFormatPref = DEFAULT_TIME_FORMAT
 ): string {
   if (!value) return '';
-  const str = String(value).trim();
+  let str = String(value).trim();
+  // A moment with a time zone (e.g. created_at from toISOString(), in UTC) is shown in India time,
+  // like every other date and time in the app
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(str)) {
+    const ms = Date.parse(str);
+    if (Number.isFinite(ms)) str = new Date(ms + 5.5 * 3600 * 1000).toISOString().replace('Z', '');
+  }
   const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(str);
   if (!match) return formatDateByPref(str, dateFmt);
   return `${formatDateByPref(match[1], dateFmt)} ${formatTimeByPref(match[2], timeFmt)}`;

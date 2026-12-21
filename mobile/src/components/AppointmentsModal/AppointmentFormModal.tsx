@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import { t, translateAppointmentType, type Language } from '../../i18n/translations';
-import { COLORS, FONT_FAMILY } from '../../theme';
+import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import {
   CollapsibleSection,
   DialogHeader,
@@ -13,8 +13,12 @@ import {
   SelectDropdown,
 } from '../CommonUI';
 import { DatePickerField, TimePickerField } from '../DateTimePickers';
-import { getTodayIstDate } from '@shared/dateUtils';
+import { getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
 import { APPOINTMENT_TYPES, REMINDER_OPTIONS, type AppointmentItem } from './utils';
+
+/** A type outside the list (an old "Other") falls back to "Other Doctor Appointments". */
+const knownType = (tp: string) =>
+  (APPOINTMENT_TYPES as readonly string[]).includes(tp) ? tp : 'Other Doctor Appointments';
 
 export function AppointmentFormModal({
   visible,
@@ -35,7 +39,7 @@ export function AppointmentFormModal({
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
-  const [appointmentType, setAppointmentType] = useState<string>(defaultType);
+  const [appointmentType, setAppointmentType] = useState<string>(knownType(defaultType));
   const [doctorName, setDoctorName] = useState('');
   const [clinicOrHospital, setClinicOrHospital] = useState('');
   const [appointmentDate, setAppointmentDate] = useState(initialDate || getTodayIstDate());
@@ -67,7 +71,7 @@ export function AppointmentFormModal({
       })
       .catch(() => setSelectedDoctorId((cur) => cur || 'other'));
     if (editingItem) {
-      setAppointmentType(editingItem.appointmentType);
+      setAppointmentType(knownType(editingItem.appointmentType));
       setDoctorName(editingItem.doctorName);
       setClinicOrHospital(editingItem.clinicOrHospital);
       setAppointmentDate(editingItem.appointmentDate);
@@ -76,7 +80,7 @@ export function AppointmentFormModal({
       setNotes(editingItem.notes);
       setReminderOffsets(editingItem.reminderOffsets);
     } else {
-      setAppointmentType(defaultType);
+      setAppointmentType(knownType(defaultType));
       setDoctorName('');
       setClinicOrHospital('');
       setAppointmentDate(initialDate || getTodayIstDate());
@@ -88,6 +92,16 @@ export function AppointmentFormModal({
     setError('');
     setFieldErrors({});
   }, [visible, editingItem, initialDate, defaultType]);
+
+  // A date and time already gone: warn (saving a past visit to keep a record is allowed).
+  // Only when the user picked it: an edited appointment that has simply passed is left alone.
+  const dateTimeChanged =
+    !editingItem || editingItem.appointmentDate !== appointmentDate || editingItem.appointmentTime !== appointmentTime;
+  const today = getTodayIstDate();
+  const isPast =
+    dateTimeChanged &&
+    Boolean(appointmentDate) &&
+    (appointmentDate < today || (appointmentDate === today && Boolean(appointmentTime) && appointmentTime < getNowIstTime()));
 
   const saveAppointment = async () => {
     setError('');
@@ -214,6 +228,7 @@ export function AppointmentFormModal({
           if (val) setFieldErrors((p) => ({ ...p, appointmentTime: '' }));
         }}
       />
+      {isPast ? <Text style={styles.warnText}>{t(lang, 'apptPastWarning')}</Text> : null}
 
       <CollapsibleSection
         title={t(lang, 'advApptDetails')}
@@ -239,5 +254,6 @@ export function AppointmentFormModal({
 
 const styles = StyleSheet.create({
   modalTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.deepTeal, marginBottom: 12 },
+  warnText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: PALETTE.warning.darker, marginTop: -4, marginBottom: 10 },
   errText: { fontFamily: FONT_FAMILY.semiBold, color: COLORS.danger, marginBottom: 10 },
 });

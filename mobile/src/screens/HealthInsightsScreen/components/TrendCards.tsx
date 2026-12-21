@@ -118,7 +118,11 @@ export function VitalsCard({ lang, data }: { lang: Language; data: Insights }) {
             ]}
           />
           <Text style={styles.small}>
-            {v.highBpReadings > 0 ? ai(lang, 'bpHighN', { n: v.highBpReadings }) : ai(lang, 'bpLineNote')}
+            {v.highBpReadings === 1
+              ? t(lang, 'insBpHighOne')
+              : v.highBpReadings > 0
+                ? ai(lang, 'bpHighN', { n: v.highBpReadings })
+                : ai(lang, 'bpLineNote')}
           </Text>
         </View>
       ) : null}
@@ -160,7 +164,8 @@ export function GrowthCard({ lang, data }: { lang: Language; data: Insights }) {
         xTitle={ai(lang, 'axisAgeMonths')}
         formatX={(x) => {
           const p = pts.find((q) => q.age === x);
-          return `${ai(lang, 'ageMonthsLong', { n: Math.round(x * 10) / 10 })}${p ? ` • ${formatDate(p.date)}` : ''}`;
+          const months = Math.round(x * 10) / 10;
+          return `${months === 1 ? t(lang, 'insOneMonth') : ai(lang, 'ageMonthsLong', { n: months })}${p ? ` • ${formatDate(p.date)}` : ''}`;
         }}
         formatXTick={(x) => ai(lang, 'ageMonthsShort', { n: x })}
         hint={ai(lang, 'chartHint')}
@@ -252,7 +257,7 @@ export function MoodCard({ lang, data }: { lang: Language; data: Insights }) {
       )}
       {m.symptoms.length > 0 ? (
         <View style={styles.block}>
-          <Text style={[styles.caption, { marginBottom: 8 }]}>{ai(lang, 'periodSymptomsTitle', { n: m.cyclesCounted })}</Text>
+          <Text style={[styles.caption, { marginBottom: 8 }]}>{m.cyclesCounted === 1 ? t(lang, 'insSymptomsOneCycle') : ai(lang, 'periodSymptomsTitle', { n: m.cyclesCounted })}</Text>
           <CountBars
             color={COLORS.pinkDeep}
             items={m.symptoms.map((x) => ({ label: t(lang, (`symp_${x.key}`) as any) || x.key, count: x.count }))}

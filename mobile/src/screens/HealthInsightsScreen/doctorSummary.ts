@@ -33,7 +33,7 @@ export function buildDoctorSummary(
     if (v.weight.length) add(`${ai(lang, 'weightKg')}: ${v.weight.map((p) => p.value).join(', ')}`);
     if (v.systolic.length) {
       add(`${ai(lang, 'bpLabel')}: ${v.systolic.map((p, i) => `${p.value}/${v.diastolic[i]?.value ?? '?'}`).join(', ')}`);
-      if (v.highBpReadings) add(ai(lang, 'bpHighN', { n: v.highBpReadings }));
+      if (v.highBpReadings) add(v.highBpReadings === 1 ? t(lang, 'insBpHighOne') : ai(lang, 'bpHighN', { n: v.highBpReadings }));
     }
     if (v.sugar.length) add(`${ai(lang, 'sugarLabel')}: ${v.sugar.map((p) => p.value).join(', ')}`);
   }
@@ -57,7 +57,7 @@ export function buildDoctorSummary(
     add(data.mood.moods.map((m) => `${t(lang, (`mood_${m.key}`) as any) || m.key} ${m.count}`).join(', '));
   }
   if (data.mood.symptoms.length > 0) {
-    add(`${ai(lang, 'periodSymptomsTitle', { n: data.mood.cyclesCounted })}: ${data.mood.symptoms.map((s) => t(lang, (`symp_${s.key}`) as any) || s.key).join(', ')}`);
+    add(`${data.mood.cyclesCounted === 1 ? t(lang, 'insSymptomsOneCycle') : ai(lang, 'periodSymptomsTitle', { n: data.mood.cyclesCounted })}: ${data.mood.symptoms.map((s) => t(lang, (`symp_${s.key}`) as any) || s.key).join(', ')}`);
   }
 
   const d = data.dailyLog;

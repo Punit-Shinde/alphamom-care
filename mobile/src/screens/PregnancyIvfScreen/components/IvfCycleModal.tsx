@@ -1,9 +1,10 @@
 import React from 'react';
-import { View } from 'react-native';
-import { CollapsibleSection, DialogHeader, FormModal, LabeledInput, PrimaryButton } from '../../../components/CommonUI';
+import { Text, View } from 'react-native';
+import { CollapsibleSection, DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import type { IvfForm } from '../hooks/useIvfForm';
+import { styles } from '../styles';
 import { TransferFields } from './TransferFields';
 
 export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
@@ -12,6 +13,7 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
     setIvfModalOpen,
     editingIvfId,
     saveIvfCycle,
+    ivfFormError,
     ivfStart,
     setIvfStart,
     ivfClinic,
@@ -38,7 +40,9 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
     setEmbryosFrozen,
     freezingDetails,
     setFreezingDetails,
+    editingIvf,
   } = ivf;
+  const loggedEmbryoDev: any[] = editingIvf?.embryoDevelopment || [];
   return (
     <FormModal
       visible={ivfModalOpen}
@@ -56,6 +60,7 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
         </View>
       }
     >
+      {ivfFormError ? <InfoNotice text={ivfFormError} tone="error" /> : null}
       <DatePickerField label={t(lang, 'ivfStartDate')} value={ivfStart} onChange={setIvfStart} optional />
       <LabeledInput label={t(lang, 'fertilityClinicDetails')} value={ivfClinic} onChangeText={setIvfClinic} placeholder={t(lang, 'clinicName')} />
       <LabeledInput label={t(lang, 'doctorName')} value={ivfDoctor} onChangeText={setIvfDoctor} />
@@ -74,6 +79,16 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
         <LabeledInput label={t(lang, 'eggsRetrievedCount')} value={eggsRetrieved} onChangeText={setEggsRetrieved} keyboardType="numeric" />
         <LabeledInput label={t(lang, 'fertilizationUpdates')} value={fertUpdates} onChangeText={setFertUpdates} voice />
         <LabeledInput label={t(lang, 'embryoDevRecord')} value={embryoDevNote} onChangeText={setEmbryoDevNote} voice />
+        {loggedEmbryoDev.length > 0 ? (
+          <View style={{ marginTop: -4, marginBottom: 12 }}>
+            <Text style={styles.muted}>{t(lang, 'histEmbryoDevLogged')}:</Text>
+            {loggedEmbryoDev.map((ed: any, i: number) => (
+              <Text key={`ed-${i}`} style={styles.muted}>
+                • {ed.day ? `${ed.day}: ` : ''}{ed.count}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <LabeledInput label={t(lang, 'embryosFrozenCount')} value={embryosFrozen} onChangeText={setEmbryosFrozen} keyboardType="numeric" />
         <LabeledInput label={t(lang, 'embryoFreezingDetails')} value={freezingDetails} onChangeText={setFreezingDetails} voice />
       </CollapsibleSection>

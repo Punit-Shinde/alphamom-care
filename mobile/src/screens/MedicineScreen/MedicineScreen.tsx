@@ -90,7 +90,7 @@ export function MedicineScreen({
     }
   }, [medShortcutSeq, initialSubTab, setSubPage]);
 
-  const { loading, todayDoses, medicines, history, historyTotal, familyData, childrenList, loadAll } = useMedicineData();
+  const { loading, todayDoses, medicines, history, historyTotal, loadMoreHistory, familyData, childrenList, loadAll } = useMedicineData();
 
   const {
     safetyMsg,
@@ -117,7 +117,7 @@ export function MedicineScreen({
   const family = useFamilyInvite(loadAll);
   const { setInviteModalOpen, setInviteError, inviteResult, revokeTarget, setRevokeTarget } = family;
 
-  const apptCtrl = useAppointmentsManager({ lang, defaultType: 'Other', onChanged: loadAll });
+  const apptCtrl = useAppointmentsManager({ lang, defaultType: 'Other Doctor Appointments', onChanged: loadAll });
 
   const openStatusReasonTarget = (target: { medicine: any; mode: 'pause' | 'resume' } | null) => {
     setStatusPreset('');
@@ -223,6 +223,8 @@ export function MedicineScreen({
         <MedicineHistorySubPage
           lang={lang}
           history={history}
+          total={historyTotal}
+          onLoadMore={() => void loadMoreHistory()}
           formatDate={formatDate}
           formatTime={formatTimeWithTag}
           onBack={goRoot}

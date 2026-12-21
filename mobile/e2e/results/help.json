@@ -1,0 +1,352 @@
+[
+  {
+    "id": "HELP-01",
+    "area": "help",
+    "title": "Home tour starts after registering",
+    "expected": "Step 1 \"Welcome to AlphaMom Care\", in the middle, Skip and Next, no Back, 5 dots",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-01.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-02",
+    "area": "help",
+    "title": "Next then Back",
+    "expected": "Next goes to step 2 (Home nav ringed); Back returns to step 1",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-02.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-03",
+    "area": "help",
+    "title": "Tour blocks taps on the page",
+    "expected": "Tapping a nav tab under the dim does nothing",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-03.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-04",
+    "area": "help",
+    "title": "Walk the Home tour to Done",
+    "expected": "Each step titled and ringed right; last step has Done and no Skip",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-04.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-05",
+    "area": "help",
+    "title": "Alphi tour follows the Home tour",
+    "expected": "Meet Alphi starts by itself; every step points at the Alphi button",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-05.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-06",
+    "area": "help",
+    "title": "No tour after the Alphi tour",
+    "expected": "Home with no tour card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-06.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-07",
+    "area": "help",
+    "title": "Seen tours do not come back after a reload",
+    "expected": "No tour on Home after reload",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-07.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-08",
+    "area": "help",
+    "title": "Period tour on first visit",
+    "expected": "Fertility tour plays; step 1 rings the Period tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-08.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-09",
+    "area": "help",
+    "title": "Skip the Period tour",
+    "expected": "Tour closes; page usable",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-09.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-10",
+    "area": "help",
+    "title": "Skipped tour does not come back",
+    "expected": "Leaving and reopening Period, and after a reload: no tour",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-10.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-11",
+    "area": "help",
+    "title": "Pregnancy tour on first visit",
+    "expected": "Plays by itself; every step correct; Done closes it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-11.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-12",
+    "area": "help",
+    "title": "Children tour on first visit",
+    "expected": "Plays by itself; every step correct; Done closes it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-12.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-13",
+    "area": "help",
+    "title": "Meds & Care tour on first visit",
+    "expected": "Plays by itself; every step correct; Done closes it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-13.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-14",
+    "area": "help",
+    "title": "Account has no tour by itself",
+    "expected": "Opening Account shows no tour",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-14.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-20",
+    "area": "help",
+    "title": "Open Get help from Account",
+    "expected": "Breadcrumb Account > Get help; seven tours, Replay all tours, Ask Alphi card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-20.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-21",
+    "area": "help",
+    "title": "Breadcrumb \"Account\" goes back",
+    "expected": "Account main page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-21.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-22",
+    "area": "help",
+    "title": "Back arrow on Get help",
+    "expected": "Account main page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-22.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-23",
+    "area": "help",
+    "title": "Header Account button on Get help",
+    "expected": "Takes Account back to its main page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-23.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-24",
+    "area": "help",
+    "title": "Replay tour \"Home and getting around\"",
+    "expected": "Opens Home and plays the tour from step 1; every step correct",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-24.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-25",
+    "area": "help",
+    "title": "Replay tour \"Meet Alphi\"",
+    "expected": "Opens the current page and plays the tour from step 1; every step correct",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-25.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-26",
+    "area": "help",
+    "title": "Replay tour \"Period\"",
+    "expected": "Opens Period and plays the tour from step 1; every step correct",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-26.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-27",
+    "area": "help",
+    "title": "Replay tour \"Pregnancy\"",
+    "expected": "Opens Pregnancy and plays the tour from step 1; every step correct",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-27.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-28",
+    "area": "help",
+    "title": "Replay tour \"Children\"",
+    "expected": "Opens Children and plays the tour from step 1; every step correct",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-28.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-29",
+    "area": "help",
+    "title": "Replay tour \"Meds & Care\"",
+    "expected": "Opens Meds & Care and plays the tour from step 1; every step correct",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-29.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-30",
+    "area": "help",
+    "title": "Replay tour \"Account\"",
+    "expected": "Opens Account and plays the tour from step 1; every step correct",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-30.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-31",
+    "area": "help",
+    "title": "Replay all tours",
+    "expected": "Plays all seven tours in order, opening each page",
+    "status": "Pass",
+    "actual": "Played: home, alphi, fertility, pregnancy, children, medicines, settings",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-31.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-32",
+    "area": "help",
+    "title": "Skip during Replay all",
+    "expected": "Skip stops every remaining tour",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-32.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-33",
+    "area": "help",
+    "title": "Ask Alphi from Get help",
+    "expected": "Alphi chat opens",
+    "status": "Pass",
+    "actual": "Meet Alphi / Alphi can answer questions about your records and how to use the app. / Ask Alphi",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-33.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-40",
+    "area": "help",
+    "title": "Open About from Account",
+    "expected": "Breadcrumb Account > About AlphaMom Care; logo, name, tagline, v1.0.0, description",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-40.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-41",
+    "area": "help",
+    "title": "About: app details",
+    "expected": "Version 1.0.0, Data stored On this phone, Alphi AI model Not downloaded, Languages English, हिन्दी (Hindi), मराठी (Marathi)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-41.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-42",
+    "area": "help",
+    "title": "About: privacy and medical note",
+    "expected": "Your privacy and Medical note sections with text",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-42.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-43",
+    "area": "help",
+    "title": "About: links",
+    "expected": "Links (if any) open; none expected in the code",
+    "status": "Pass",
+    "actual": "0 links on the About page (the page has no links: no privacy policy, terms or contact link)",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-43.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-44",
+    "area": "help",
+    "title": "About: breadcrumb back",
+    "expected": "Account main page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-44.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-45",
+    "area": "help",
+    "title": "About stays closed after changing tab",
+    "expected": "Leaving to Home and back to Account shows the Account main page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-45.png",
+    "errors": []
+  },
+  {
+    "id": "HELP-46",
+    "area": "help",
+    "title": "About / Get help layout",
+    "expected": "No text cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/help/HELP-46.png",
+    "errors": []
+  }
+]

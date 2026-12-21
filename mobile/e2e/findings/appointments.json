@@ -1,0 +1,82 @@
+[
+  {
+    "id": "APPT-D01",
+    "title": "Add Appointment from Meds & Care starts with a blank type and saves it as \"Other\"",
+    "severity": "Medium",
+    "checks": [
+      "APPT-20"
+    ],
+    "steps": [
+      "Meds & Care > Care > Doctor Appointments > + Add Appointment",
+      "Leave Appointment Type as shown (blank)",
+      "Type a doctor name, Save"
+    ],
+    "expected": "Type preset to one of the 10 types (as Home and Children do) or required",
+    "actual": "Appointment Type field is empty; the appointment is stored as \"Other\", which is not in the type list, and shows an \"Other\" badge",
+    "likelyFile": "mobile/src/screens/MedicineScreen/MedicineScreen.tsx:120 (defaultType: 'Other')",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-20.png",
+    "fix": "fixed",
+    "fixNote": "Meds & Care presets \"Other Doctor Appointments\" (MedicineScreen.tsx one line); the form maps any unknown type such as an old \"Other\" to it."
+  },
+  {
+    "id": "APPT-D02",
+    "title": "Child visits are not marked with the child's name on the calendar or in Meds & Care",
+    "severity": "Medium",
+    "checks": [
+      "APPT-43",
+      "APPT-44"
+    ],
+    "steps": [
+      "Load sample data",
+      "Children > Vihaan > Visits > + Schedule Visit, save",
+      "Home calendar: open that day > Appointment; and Meds & Care > Care > Doctor Appointments"
+    ],
+    "expected": "The visit says it is for Vihaan (the client asked that appointments say whose they are; Alphi already does)",
+    "actual": "Both lists show only type, Dr. name, time and clinic; a child's visit looks like the mother's own",
+    "likelyFile": "mobile/src/components/HomeCareCalendar/daySubPageContent.tsx:229; mobile/src/components/AppointmentsModal/AppointmentsSubPage.tsx:46",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-44.png",
+    "fix": "fixed",
+    "fixNote": "Calendar day page and the Meds & Care list add \"For <child>\" under the doctor for a child's visit (names joined from /children)."
+  },
+  {
+    "id": "APPT-D03",
+    "title": "An appointment earlier today is saved silently and still alerts as \"Doctor Appointment (Today)\"",
+    "severity": "Low",
+    "checks": [
+      "APPT-29"
+    ],
+    "steps": [
+      "Meds & Care > Care > + Add Appointment",
+      "Date today, Time 12:05 AM (already past)",
+      "Save, reopen the app"
+    ],
+    "expected": "A warning that the time has passed, or no upcoming reminder for it",
+    "actual": "Saved without a word; the bell and the alert strip show \"Doctor Appointment (Today): Dr. Early Doc ... 12:05 AM\" in the afternoon. Past dates (3 days ago) are also accepted silently but get no reminder",
+    "likelyFile": "mobile/src/components/AppointmentsModal/AppointmentFormModal.tsx:91; mobile/src/offline/offlineApi.ts:449",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-29.png",
+    "fix": "fixed",
+    "fixNote": "Form warns when the picked date and time have passed (saving a past visit stays allowed); no \"Today\" reminder is made for a time already gone today (phone and server)."
+  },
+  {
+    "id": "APPT-D04",
+    "title": "Unticking every reminder saves an appointment with an empty \"Reminder Timing:\"",
+    "severity": "Low",
+    "checks": [
+      "APPT-32"
+    ],
+    "steps": [
+      "+ Add Appointment > Advanced Clinic & Reminder Options > Reminder Timing",
+      "Untick all four, Done, Save"
+    ],
+    "expected": "Refused, or shown as \"No reminders\"",
+    "actual": "Saved with reminderOffsets []; the list row reads \"Reminder Timing:\" with nothing after it",
+    "likelyFile": "mobile/src/components/AppointmentsModal/AppointmentsSubPage.tsx:48",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-32.png",
+    "fix": "fixed",
+    "fixNote": "A row with no reminder ticked reads \"Reminder Timing: No reminder\"."
+  }
+]

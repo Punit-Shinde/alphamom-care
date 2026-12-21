@@ -328,3 +328,12 @@ test('typed "Other" answers', async () => {
   assert.equal(answerAsk(p, 'quite heavy').period.flowIntensity, 'heavy');
   assert.match(answerAsk(p, 'with clots').period.notes, /with clots/);
 });
+
+test('Hindi and Marathi note commands are not kept in the note text', () => {
+  const content = (q) => parseTextToDrafts(q, 'chat', '2026-12-21')[0]?.note?.content;
+  assert.equal(content('नोंद करा डोकेदुखी आहे'), 'डोकेदुखी आहे');
+  assert.equal(content('डोकेदुखी आहे, नोंद करा'), 'डोकेदुखी आहे');
+  assert.equal(content('सिरदर्द है नोट करो'), 'सिरदर्द है');
+  assert.equal(content('एक नोट जोड़ो: सिरदर्द है'), 'सिरदर्द है');
+  assert.equal(content('add a note: ask doctor about cramps'), 'ask doctor about cramps');
+});

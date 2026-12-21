@@ -24,7 +24,7 @@ export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
   const handleDoseAction = (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
   ) =>
     runSafely(async () => {
       setSafetyMsg(null);
@@ -40,6 +40,7 @@ export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
           ...(typeof opts?.notes === 'string' && opts.notes.trim() ? { notes: opts.notes.trim() } : {}),
           ...(opts?.skipScope ? { skipScope: opts.skipScope } : {}),
           ...(opts?.skipUntilDate ? { skipUntilDate: opts.skipUntilDate } : {}),
+          ...(opts?.skipUntilTime ? { skipUntilTime: opts.skipUntilTime } : {}),
         },
       });
       if (res.safetyGuidance) setSafetyMsg(res.safetyGuidance);

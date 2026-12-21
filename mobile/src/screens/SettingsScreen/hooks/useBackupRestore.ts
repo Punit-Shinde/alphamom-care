@@ -4,6 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { getTodayIstDate } from '@shared/dateUtils';
 import { apiRequest } from '../../../api/client';
 import { showAppAlert } from '../../../components/CommonUI';
 import { t, useLanguage, type Language } from '../../../i18n/translations';
@@ -80,7 +81,8 @@ export function useBackupRestore({
         }
       }
       const json = JSON.stringify(backup, null, 2);
-      const fileName = `alphamom-care-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      // India date, as on Home (the UTC date is the day before until 05:30)
+      const fileName = `alphamom-care-backup-${getTodayIstDate()}.json`;
       setBackupFileName(fileName);
 
       if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -292,8 +294,13 @@ export function useBackupRestore({
             settingsRestored = true;
           }
           if (st.notificationPrefs && typeof st.notificationPrefs === 'object') {
-            await updateNotificationPrefs(st.notificationPrefs);
-            settingsRestored = true;
+            // Counts as restored only when a setting really changes (the same backup again is "nothing new")
+            const current = (await getNotificationPrefs()) as unknown as Record<string, unknown>;
+            const changed = Object.entries(st.notificationPrefs).some(([k, v]) => k in current && current[k] !== v);
+            if (changed) {
+              await updateNotificationPrefs(st.notificationPrefs);
+              settingsRestored = true;
+            }
           }
           if (LANGS.includes(st.language) && st.language !== lang) {
             msgLang = st.language;

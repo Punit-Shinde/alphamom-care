@@ -6,6 +6,7 @@ import type { Language } from '../../i18n/translations';
 import { t } from '../../i18n/translations';
 import { ai } from '../i18n';
 import { modelManager } from '../model/modelRuntime';
+import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { setAiState } from '../store';
 import { loadHealthSnapshot } from '../tools/snapshot';
 import { createDevMockEngine, createNativeEngine, isMockAiEnabled } from './engines';
@@ -30,6 +31,8 @@ const nextId = () => `m${Date.now().toString(36)}-${++seq}`;
 
 /** Chat state for the sheet. One session object lives as long as the sheet's owner. */
 export function useCareChat(lang: Language) {
+  // Choice labels built from her records use her date and time formats
+  const { formatDate, formatTime } = useDateTimePrefs();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [chatId, setChatId] = useState(newChatId);
@@ -106,7 +109,7 @@ export function useCareChat(lang: Language) {
       let parsedDrafts = parseTextToDrafts(q, source);
       if (parsedDrafts.length > 0) {
         // Choices from the user's records (saved doctors, today's doses); questions are asked, not guessed
-        parsedDrafts = await enrichDrafts(parsedDrafts, q).catch(() => parsedDrafts);
+        parsedDrafts = await enrichDrafts(parsedDrafts, q, { formatDate, formatTime }).catch(() => parsedDrafts);
         dirtyRef.current = true;
         setMessages((m) => [
           ...m,
@@ -163,7 +166,7 @@ export function useCareChat(lang: Language) {
       dirtyRef.current = true;
       setBusy(false);
     },
-    [busy, getSession, lang, mock]
+    [busy, getSession, lang, mock, formatDate, formatTime]
   );
 
   const proposeScanDrafts = useCallback(

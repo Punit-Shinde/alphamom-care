@@ -5,6 +5,7 @@ import {
   CollapsibleSection,
   DialogHeader,
   FormModal,
+  InfoNotice,
   LabeledInput,
   PrimaryButton,
 } from '../../../components/CommonUI';
@@ -25,22 +26,47 @@ export function GrowthMeasurementModal({ lang, form }: { lang: Language; form: G
     gNotes,
     setGNotes,
     saveGrowth,
+    gError,
+    setGError,
+    editingGrowthId,
+    childDob,
   } = form;
 
   return (
     <FormModal
       visible={growthOpen}
       animationType="none"
-      onRequestClose={() => setGrowthOpen(false)}
-      header={<DialogHeader title={t(lang, 'addMeasurement')} subtitle={t(lang, 'growthShortSub')} />}
+      onRequestClose={() => {
+        setGError('');
+        setGrowthOpen(false);
+      }}
+      header={<DialogHeader title={t(lang, editingGrowthId ? 'editMeasurement' : 'addMeasurement')} subtitle={t(lang, 'growthShortSub')} />}
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setGrowthOpen(false)} style={{ flex: 1 }} />
+          <PrimaryButton
+            label={t(lang, 'cancel')}
+            tone="cancel"
+            onPress={() => {
+              setGError('');
+              setGrowthOpen(false);
+            }}
+            style={{ flex: 1 }}
+          />
           <PrimaryButton label={t(lang, 'save')} onPress={saveGrowth} style={{ flex: 1 }} />
         </View>
       }
     >
-      <DatePickerField label={t(lang, 'date')} value={gDate} onChange={setGDate} maxDate={getTodayIstDate()} />
+      {gError ? <InfoNotice text={gError} tone="error" /> : null}
+      <DatePickerField
+        label={t(lang, 'date')}
+        value={gDate}
+        onChange={(v) => {
+          setGDate(v);
+          setGError('');
+        }}
+        minDate={childDob || undefined}
+        maxDate={getTodayIstDate()}
+      />
       <LabeledInput label={t(lang, 'weightKgLabel')} value={gWeight} onChangeText={setGWeight} keyboardType="numeric" />
       <LabeledInput label={t(lang, 'heightCmLabel')} value={gHeight} onChangeText={setGHeight} keyboardType="numeric" />
       <CollapsibleSection

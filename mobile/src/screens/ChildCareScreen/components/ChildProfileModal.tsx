@@ -1,4 +1,4 @@
-import { getTodayIstDate } from '@shared/dateUtils';
+import { ageFromDob, getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { AvatarPickerSection, BABY_AVATAR_PRESETS } from '../../../components/AvatarMedia';
@@ -14,7 +14,7 @@ import {
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
-import type { ChildProfileForm } from '../hooks/useChildProfileForm';
+import { CHILD_NAME_MAX, type ChildProfileForm } from '../hooks/useChildProfileForm';
 import { styles } from '../styles';
 
 export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildProfileForm }) {
@@ -49,7 +49,11 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
     childSaveError,
     savingChild,
     saveChild,
+    deleteChild,
   } = form;
+  // The national schedule ends at 16 years: an older DOB is allowed (a typo is likelier) but flagged
+  const dobAge = /^\d{4}-\d{2}-\d{2}$/.test(cDob) ? ageFromDob(cDob, getTodayIstDate()) : null;
+  const dobVeryOld = Boolean(dobAge && dobAge.months >= 16 * 12);
 
   return (
     <FormModal
@@ -85,6 +89,7 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
       <LabeledInput
         label={`${t(lang, 'childName')} *`}
         value={cName}
+        maxLength={CHILD_NAME_MAX}
         error={childErrors.cName}
         onChangeText={(val) => {
           setCName(val);
@@ -101,6 +106,7 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
           if (val) setChildErrors((p) => ({ ...p, cDob: '' }));
         }}
       />
+      {dobVeryOld ? <InfoNotice text={t(lang, 'childDobOldWarning')} tone="warning" /> : null}
       <SelectDropdown
         label={t(lang, 'gender')}
         value={cGender}
@@ -151,6 +157,15 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
           </Text>
         </TouchableOpacity>
       </CollapsibleSection>
+      {editingChildId ? (
+        <PrimaryButton
+          label={t(lang, 'deleteChildProfile')}
+          tone="danger"
+          onPress={deleteChild}
+          disabled={savingChild}
+          style={{ marginTop: 12 }}
+        />
+      ) : null}
     </FormModal>
   );
 }

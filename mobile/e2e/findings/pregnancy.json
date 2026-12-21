@@ -1,0 +1,282 @@
+[
+  {
+    "id": "PREG-D01",
+    "title": "Impossible due dates start a pregnancy: EDD in the past, or more than 280 days ahead (LMP saved in the future)",
+    "severity": "Medium",
+    "checks": [
+      "PREG-12",
+      "PREG-13"
+    ],
+    "steps": [
+      "Pregnancy > From Due Date (EDD)",
+      "Pick an EDD 10 days ago (or 300 days ahead)",
+      "Tap Activate Pregnancy Mode"
+    ],
+    "expected": "The EDD calendar allows only today .. today + 280 days, or the form refuses with a message",
+    "actual": "EDD 10 days ago: activated at Week 42, Day 3 with the 'Your due date has passed' card straight away. EDD 300 days ahead: LMP stored as 2027-01-10 (in the future), tracker Week 1, Day 0. No message either way",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/ActivatePregnancyModal.tsx:66 (EDD DatePickerField has no minDate/maxDate); mobile/src/screens/PregnancyIvfScreen/hooks/usePregnancyLogs.ts:91",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-13.png",
+    "priority": 8,
+    "fix": "fixed",
+    "fixNote": "A running pregnancy's due date must be today to 280 days ahead (POST and date edits, phone and server); the EDD calendar now allows only that range and the dialog shows the error."
+  },
+  {
+    "id": "PREG-D02",
+    "title": "LMP more than 42 weeks ago is accepted and the tracker shows Week 43",
+    "severity": "Medium",
+    "checks": [
+      "PREG-19"
+    ],
+    "steps": [
+      "Pregnancy > From Last Period (LMP)",
+      "Pick an LMP 300 days ago",
+      "Tap Activate Pregnancy Mode"
+    ],
+    "expected": "Refused (or warned): a running pregnancy cannot be past 42 weeks; the app's own week field is limited to 1-42",
+    "actual": "Activated without a message; tracker 'Week 43, Day 0', EDD 01-12-2026 already past",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/ActivatePregnancyModal.tsx:43 (LMP has maxDate only); shared/src/pregnancyEngine.ts:146 (clamps to 294 days = week 43)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-19.png",
+    "fix": "fixed",
+    "fixNote": "A running pregnancy's LMP must be within the last 42 weeks (293 days) and not ahead; the LMP calendar now starts 293 days back."
+  },
+  {
+    "id": "PREG-D03",
+    "title": "From Current Week: empty or out-of-range week / days are silently changed instead of refused",
+    "severity": "Medium",
+    "checks": [
+      "PREG-06",
+      "PREG-07",
+      "PREG-08",
+      "PREG-09"
+    ],
+    "steps": [
+      "Pregnancy > From Current Week",
+      "Clear the week (or enter 50, or 0; or Extra Days 9)",
+      "Tap Activate Pregnancy Mode"
+    ],
+    "expected": "Error 'week must be 1-42' / 'days 0-6', nothing saved",
+    "actual": "Activated with no message: empty -> Week 1 Day 0, 50 -> Week 42, 0 -> Week 1, days 9 -> Day 6",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/hooks/usePregnancyLogs.ts:85-86",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-07.png",
+    "fix": "fixed",
+    "fixNote": "From Current Week refuses an empty / non-whole / out-of-range week (1-42) or extra days (0-6) with an inline message instead of changing it; missing-date messages also show in the form."
+  },
+  {
+    "id": "PREG-D04",
+    "title": "Pregnancy confirmation / start date can be in the future",
+    "severity": "Low",
+    "checks": [
+      "PREG-05"
+    ],
+    "steps": [
+      "Pregnancy > start form",
+      "Pregnancy Confirmation / Start Date: pick a date 10 days ahead"
+    ],
+    "expected": "Future days disabled, like the LMP and transfer date fields",
+    "actual": "31-12-2026 (10 days ahead) accepted",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/ActivatePregnancyModal.tsx:86-92 (no maxDate)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-05.png",
+    "fix": "fixed",
+    "fixNote": "Pregnancy Confirmation / Start Date calendar has maxDate today."
+  },
+  {
+    "id": "PREG-D05",
+    "title": "Week dialog from the baby-size row reads 'Week 13 • Tundefined' and explains Trimester 3",
+    "severity": "Medium",
+    "checks": [
+      "PREG-24"
+    ],
+    "steps": [
+      "Activate with LMP 84 days ago",
+      "Tap the baby size row (Lime) on the tracker"
+    ],
+    "expected": "Title 'Week 13 • T2'; 'What This Means' describes Trimester 2",
+    "actual": "Title 'Week 13 • Tundefined'; text says 'Trimester 3 prepares baby for birth through rapid weight gain...'. The tracker passes progress.weeklyInfo, which has no trimester field (timeline cards work)",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/WeekInfoModal.tsx:50-55,82; shared/src/pregnancyEngine.ts:119 (getWeeklyInfo has no trimester)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-24.png",
+    "fix": "fixed",
+    "fixNote": "The tracker passes the trimester with its week info; the dialog also works it out from the week (trimesterForWeek), so the title and text name the right trimester."
+  },
+  {
+    "id": "PREG-D06",
+    "title": "At week 13 the pill says Trimester 2 while the milestone says 'End of 1st Trimester'",
+    "severity": "Low",
+    "checks": [
+      "PREG-23"
+    ],
+    "steps": [
+      "Activate with LMP 84 days ago",
+      "Look at the tracker card"
+    ],
+    "expected": "Trimester pill and the week's milestone text agree",
+    "actual": "'Trimester 2' pill above 'Milestone: End of 1st Trimester & NT Scan window (11-13 weeks)'; the timeline marks '2nd Trimester begins' only at week 14",
+    "likelyFile": "shared/src/pregnancyEngine.ts:149 (week <= 12 is T1) vs WEEKLY_DEVELOPMENT:101-116",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-23.png",
+    "fix": "fixed",
+    "fixNote": "Trimester rule is now weeks 1-13 / 14-27 / 28+ (shared trimesterForWeek, also used by Alphi), matching the guide's \"2nd Trimester begins\" at week 14; week 13 shows Trimester 1 with the End of 1st Trimester milestone. Spec expectations updated."
+  },
+  {
+    "id": "PREG-D07",
+    "title": "Weekly timeline opens at Week 4, not at the current week",
+    "severity": "Low",
+    "checks": [
+      "PREG-25"
+    ],
+    "steps": [
+      "Activate with LMP 84 days ago",
+      "Pregnancy tab > Weekly Pregnancy Timeline"
+    ],
+    "expected": "Scrolled to the current stage card by itself (plan-1 Phase 4.4)",
+    "actual": "Starts at Week 4 (x=59); the Week 12 card is off screen at x=989. Confirm on a phone: the scroll happens in onLayout, which may behave differently on web",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/PregnancyTrackerSection.tsx:131-138",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-25.png",
+    "fix": "fixed",
+    "fixNote": "The current card is the latest guide week at or before the current week (week 13 matched no card before); scroll runs once card and scroll view are laid out."
+  },
+  {
+    "id": "PREG-D08",
+    "title": "Mother's Health Record saves empty records and non-numbers",
+    "severity": "Medium",
+    "checks": [
+      "PREG-39",
+      "PREG-40"
+    ],
+    "steps": [
+      "Pregnancy > Mother's Health Record > + Add Health Record",
+      "Tap Save with all fields empty (or Weight 'abc', Sugar 9999)"
+    ],
+    "expected": "Error 'enter at least one value' (as the Global Health page does) and number checks; nothing saved",
+    "actual": "Empty record saved and listed as 'Weight (kg): — • Blood Pressure: — • Blood Sugar: —'; 'Weight (kg): abc' and sugar 9999 saved",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/hooks/usePregnancyLogs.ts:158 (addMotherHealthLog has no checks; compare GlobalHealthScreen.tsx:72)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-39.png",
+    "fix": "fixed",
+    "fixNote": "Mother's Health Record uses the same checkVitals (refuses empty and non-numbers); the dialog shows the error."
+  },
+  {
+    "id": "PREG-D09",
+    "title": "Milestones, scans and health records on the Pregnancy page cannot be edited or deleted",
+    "severity": "Medium",
+    "checks": [
+      "PREG-36"
+    ],
+    "steps": [
+      "Pregnancy > Pregnancy Milestones",
+      "Add a milestone",
+      "Look for Edit / Delete, tap the item"
+    ],
+    "expected": "A mistyped entry can be corrected or removed",
+    "actual": "Items are plain text: no Edit, no Delete, tapping does nothing (same on Scans and Mother's Health Record)",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/MilestonesPage.tsx:50-58, ScansPage.tsx, MotherHealthPage.tsx",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-36.png",
+    "fix": "fixed",
+    "fixNote": "Milestones, scans and (Health Vitals) health records have Edit (dialog pre-filled, PUT to the item route) and Delete (confirm, DELETE); old in-pregnancy health records stay read-only (no route). PREG-36 now edits and deletes."
+  },
+  {
+    "id": "PREG-D10",
+    "title": "Save with an empty milestone title or scan type does nothing, with no message",
+    "severity": "Low",
+    "checks": [
+      "PREG-33",
+      "PREG-37"
+    ],
+    "steps": [
+      "Pregnancy > Pregnancy Milestones > + Add Milestone (or Scans > + Add Scan Record)",
+      "Tap Save with the title / scan type empty"
+    ],
+    "expected": "A message saying the title / scan type is required",
+    "actual": "Nothing happens; the dialog stays open with no hint",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/hooks/usePregnancyLogs.ts:181,198",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-33.png",
+    "fix": "fixed",
+    "fixNote": "Empty milestone title / scan type shows \"Please enter the milestone title.\" / \"Please enter the scan type.\" in the dialog."
+  },
+  {
+    "id": "PREG-D11",
+    "title": "Period tab in Pregnancy Mode shows the 'log your past periods' setup when no period was logged",
+    "severity": "Low",
+    "checks": [
+      "PREG-55"
+    ],
+    "steps": [
+      "New account, activate Pregnancy Mode",
+      "Open Period"
+    ],
+    "expected": "'Pregnancy Mode active: future predictions paused.'",
+    "actual": "The setup form 'Log Last Period Cycles (Up to 5)'; the paused notice only appears once a period is logged (PREG-27 passes then)",
+    "likelyFile": "mobile/src/screens/FertilityScreen/FertilityScreen.tsx:367 (notice only in the history view branch)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-55.png",
+    "fix": "fixed",
+    "fixNote": "FertilityScreen shows the paused notice above the setup form when no period is logged (one block added in the Period agent's file)."
+  },
+  {
+    "id": "PREG-D12",
+    "title": "Restart on Pregnancy History gives no confirmation",
+    "severity": "Low",
+    "checks": [
+      "PREG-49"
+    ],
+    "steps": [
+      "Close a pregnancy",
+      "Pregnancy History > Restart > Restart"
+    ],
+    "expected": "'Pregnancy restarted.' shown",
+    "actual": "Only the badge changes to ACTIVE; the message is set but drawn on the Pregnancy root page, which is not showing (same for IVF/IUI saves from their history pages)",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/PregnancyIvfScreen.tsx:213 (InfoNotice only on root)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-49.png",
+    "fix": "fixed",
+    "fixNote": "Sub-pages (Pregnancy / IVF / IUI History, Milestones, Scans, Health Record) show the last save / restart / close / delete message; opening a sub-page clears an old one."
+  },
+  {
+    "id": "PREG-D13",
+    "title": "Week-by-week content is English only in Hindi (and Marathi)",
+    "severity": "Low",
+    "checks": [
+      "PREG-56",
+      "PREG-57"
+    ],
+    "steps": [
+      "Activate Pregnancy Mode",
+      "Account > Account & Preferences > Select Language > Hindi",
+      "Open Pregnancy, tap the baby size row"
+    ],
+    "expected": "Baby size, weekly summary, milestones and the week dialog in Hindi",
+    "actual": "'Lime', 'Reflexes begin...', 'End of 1st Trimester...', 'Poppy seed', 'Obstetric guides compare...', 'Trimester 3 prepares...' stay English",
+    "likelyFile": "shared/src/pregnancyEngine.ts:101 (WEEKLY_DEVELOPMENT); mobile/src/screens/PregnancyIvfScreen/components/WeekInfoModal.tsx:48-66,177",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-57.png",
+    "fix": "fixed",
+    "fixNote": "Tracker, timeline, week dialog (captions, trimester text, \"Why compared\", Play/Pause/Next) and Home strip use getWeeklyDevelopment / getWeeklyTimeline in the app language; the English size name still picks the picture."
+  },
+  {
+    "id": "PREG-D14",
+    "title": "Week pills on timeline cards are disabled nested buttons on web (tap on the pill does nothing; console 'button cannot be a descendant of button')",
+    "severity": "Low",
+    "checks": [
+      "PREG-06",
+      "PREG-26"
+    ],
+    "steps": [
+      "Pregnancy tracker > Weekly Pregnancy Timeline",
+      "Tap the 'Week 20 • T2' pill on a card"
+    ],
+    "expected": "Opens the week dialog like the rest of the card",
+    "actual": "Nothing happens; react-native-paper Chip renders a disabled <button> inside the card's <button>. Tapping the picture or text works",
+    "likelyFile": "mobile/src/components/CommonUI/PillBadge.tsx (Chip without onPress)",
+    "browserOnly": true,
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-26.png",
+    "fix": "fixed",
+    "fixNote": "Week pill wrapper on the timeline card has pointerEvents none, so a tap on the pill opens the card's week dialog."
+  }
+]

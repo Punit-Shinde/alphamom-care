@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
+import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
+import { t, useLanguage } from '../../../i18n/translations';
+
+/** A count field: blank is no value, a whole number is sent as a number, anything else as typed. */
+function countAsTyped(text: string): number | string | null {
+  const s = String(text ?? '').trim();
+  if (!s) return null;
+  return /^\d+$/.test(s) ? Number(s) : s;
+}
 
 /** IVF & Transfer form state, its modals, and the save action. */
 export function useIvfForm({
@@ -15,8 +24,15 @@ export function useIvfForm({
   /** A positive Beta-hCG result has started Pregnancy Mode */
   onPregnancyActivated: () => void;
 }) {
+  const lang = useLanguage();
   // Modals
-  const [ivfModalOpen, setIvfModalOpen] = useState(false);
+  const [ivfModalOpen, setIvfModalOpenRaw] = useState(false);
+  /** Why the last save was refused (shown in the dialog) */
+  const [ivfFormError, setIvfFormError] = useState('');
+  const setIvfModalOpen = (open: boolean) => {
+    setIvfFormError('');
+    setIvfModalOpenRaw(open);
+  };
 
   // IVF & Transfer state
   const [editingIvfId, setEditingIvfId] = useState<string | null>(null);
@@ -66,6 +82,10 @@ export function useIvfForm({
 
   const loadIvfForEdit = (c: any) => {
     setEditingIvfId(c.id);
+    // New notes only: what was logged before is listed under the fields
+    setFollicleNote('');
+    setScanBloodNote('');
+    setEmbryoDevNote('');
     setIvfStart(c.startDate || '');
     setIvfClinic(c.clinicName || '');
     setIvfDoctor(c.doctorName || '');
@@ -86,6 +106,7 @@ export function useIvfForm({
 
   const saveIvfCycle = async (targetId: string | null = editingIvfId) => {
     setMsg('');
+    setIvfFormError('');
     const existing = targetId ? ivfCycles.find((c) => c.id === targetId) : null;
     const todayStr = getTodayIstDate();
 
@@ -113,10 +134,11 @@ export function useIvfForm({
       follicleRecords,
       ultrasoundBloodRecords,
       eggRetrievalDate: eggRetrievalDate || null,
-      eggsRetrieved: eggsRetrieved ? Number(eggsRetrieved) : null,
+      // Sent as typed (text stays text) so 'abc' or -3 is refused, not dropped or saved
+      eggsRetrieved: countAsTyped(eggsRetrieved),
       fertilizationUpdates: fertUpdates,
       embryoDevelopment,
-      embryosFrozen: embryosFrozen ? Number(embryosFrozen) : null,
+      embryosFrozen: countAsTyped(embryosFrozen),
       freezingDetails,
       transferType,
       embryoAge,
@@ -127,12 +149,17 @@ export function useIvfForm({
     };
 
     let res: { pregnancyActivated?: boolean } | undefined;
-    if (targetId) {
-      res = await apiRequest(`/ivf/${targetId}`, { method: 'PUT', body: payload });
-      setMsg('IVF / Embryo Transfer record updated.');
-    } else {
-      res = await apiRequest('/ivf', { method: 'POST', body: payload });
-      setMsg('IVF cycle saved.');
+    try {
+      if (targetId) {
+        res = await apiRequest(`/ivf/${targetId}`, { method: 'PUT', body: payload });
+        setMsg(t(lang, 'msgIvfUpdated'));
+      } else {
+        res = await apiRequest('/ivf', { method: 'POST', body: payload });
+        setMsg(t(lang, 'msgIvfSaved'));
+      }
+    } catch (e) {
+      setIvfFormError(e instanceof Error ? e.message : String(e));
+      return;
     }
     setFollicleNote('');
     setScanBloodNote('');
@@ -143,8 +170,36 @@ export function useIvfForm({
     if (res?.pregnancyActivated) onPregnancyActivated();
   };
 
+  /** Deletes a cycle logged by mistake, after asking. */
+  const deleteIvfCycle = (id: string) => {
+    const remove = async () => {
+      setMsg('');
+      try {
+        await apiRequest(`/ivf/${id}`, { method: 'DELETE' });
+        setMsg(t(lang, 'msgCycleDeleted'));
+      } catch (e) {
+        setMsg(e instanceof Error ? e.message : t(lang, 'errSaveEntry'));
+      }
+      await loadAll();
+    };
+    showAppAlert({
+      title: t(lang, 'confirmDelete'),
+      message: t(lang, 'deleteCycleConfirm'),
+      buttons: [
+        { label: t(lang, 'delete'), tone: 'danger', onPress: () => void remove() },
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+      ],
+    });
+  };
+
+  /** Notes logged on the cycle being edited (each save adds one), shown in the form. */
+  const editingIvf = editingIvfId ? ivfCycles.find((c) => c.id === editingIvfId) : null;
+
   return {
+    editingIvf,
+    deleteIvfCycle,
     ivfModalOpen, setIvfModalOpen,
+    ivfFormError,
     editingIvfId,
     ivfStart, setIvfStart,
     ivfClinic, setIvfClinic,

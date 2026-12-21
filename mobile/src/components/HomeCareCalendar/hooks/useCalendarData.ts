@@ -5,6 +5,9 @@ import { t, type Language } from '../../../i18n/translations';
 import type { MainTab } from '../../../screens/DashboardScreen';
 import { ISO_DATE_RE, type CareMilestone } from '../utils';
 
+/** Saves under these paths change what the calendar shows. */
+const CALENDAR_PATHS = ['/daily-logs/', '/appointments', '/fertility', '/children', '/medicines', '/pregnancy', '/ivf', '/iui'];
+
 /** Loads every dataset the home calendar draws from, plus the doses of the selected day. */
 export function useCalendarData({
   lang,
@@ -51,7 +54,17 @@ export function useCalendarData({
     if (!mountedRef.current) return;
 
     if (fRes.status === 'fulfilled') setFertility(fRes.value);
-    if (aRes.status === 'fulfilled') setAppointments(aRes.value.appointments || []);
+    if (aRes.status === 'fulfilled') {
+      // A child's visit says whose it is on the day page
+      const names = new Map<string, string>(
+        (cRes.status === 'fulfilled' ? cRes.value.children || [] : []).map((c: any) => [c.id, c.name])
+      );
+      setAppointments(
+        (aRes.value.appointments || []).map((a) =>
+          a.childId && names.has(a.childId) ? { ...a, childName: names.get(a.childId) } : a
+        )
+      );
+    }
     if (mRes.status === 'fulfilled') setActiveMedicines(mRes.value.active || []);
     if (dlRes.status === 'fulfilled') {
       setDailyLogs(
@@ -154,14 +167,24 @@ export function useCalendarData({
     void loadCalendarData();
   }, [loadCalendarData, refreshTrigger]);
 
-  // A daily log saved anywhere (calendar dialog, day page) shows on the grid at once
-  useEffect(
-    () =>
-      onApiMutation((path) => {
-        if (path.startsWith('/daily-logs/')) void loadCalendarData();
-      }),
-    [loadCalendarData]
-  );
+  // Anything the calendar draws, saved anywhere (calendar dialog, day page, the Alphi chat),
+  // shows on the grid at once. A burst of saves reloads once.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = onApiMutation((path) => {
+      if (!CALENDAR_PATHS.some((p) => path.startsWith(p))) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        void loadCalendarData();
+        void loadSelectedDateDoses(selectedDate);
+      }, 150);
+    });
+    return () => {
+      off();
+      if (timer) clearTimeout(timer);
+    };
+  }, [loadCalendarData, loadSelectedDateDoses, selectedDate]);
 
   useEffect(() => {
     void loadSelectedDateDoses(selectedDate);

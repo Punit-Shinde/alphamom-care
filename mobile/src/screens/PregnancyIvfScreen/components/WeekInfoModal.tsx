@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { trimesterForWeek } from '@shared/pregnancyEngine';
 import { BabySizeIllustration } from '../../../components/BabySizeIllustration';
 import { DialogHeader, FormModal, PrimaryButton } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
@@ -46,19 +47,23 @@ export function WeekInfoModal({
     };
   }, [videoOpen, playing, pulseAnim]);
 
-  const trimesterText = !selectedWeekInfo
-    ? ''
-    : selectedWeekInfo.trimester === 1
-      ? 'Trimester 1 focuses on early cell division, implantation, and forming the foundational organs and heartbeat.'
-      : selectedWeekInfo.trimester === 2
-        ? 'Trimester 2 is a period of steady growth, strengthening bones, active movements, and major organ maturation.'
-        : 'Trimester 3 prepares baby for birth through rapid weight gain, brain connections, and lung maturity.';
+  // The tracker's own week info has no trimester: worked out from the week, as the engine does
+  const trimester: 1 | 2 | 3 | null = selectedWeekInfo
+    ? selectedWeekInfo.trimester || trimesterForWeek(Number(selectedWeekInfo.week) || 1)
+    : null;
+  const trimesterText = trimester ? t(lang, trimester === 1 ? 'trimesterText1' : trimester === 2 ? 'trimesterText2' : 'trimesterText3') : '';
+  /** English size name picks the picture; the text shows the translated one */
+  const sizeKey: string = selectedWeekInfo?.sizeKey || selectedWeekInfo?.babySizeComparison || '';
+  const fill = (key: 'weekSizeCaption' | 'whyComparedBody') =>
+    t(lang, key)
+      .replace('{w}', String(selectedWeekInfo?.week ?? ''))
+      .replace('{size}', String(selectedWeekInfo?.babySizeComparison ?? ''));
 
   const scenes = selectedWeekInfo
     ? [
         {
           heading: `1. ${t(lang, 'babySizeGuide')}: ${selectedWeekInfo.babySizeComparison}`,
-          caption: `At Week ${selectedWeekInfo.week}, baby's approximate length and scale matches a ${selectedWeekInfo.babySizeComparison}.`,
+          caption: fill('weekSizeCaption'),
         },
         {
           heading: `2. ${t(lang, 'whatThisMeansTitle')}`,
@@ -79,7 +84,7 @@ export function WeekInfoModal({
         <DialogHeader
           title={
             selectedWeekInfo
-              ? `${t(lang, 'weekLabel')} ${selectedWeekInfo.week} • T${selectedWeekInfo.trimester}`
+              ? `${t(lang, 'weekLabel')} ${selectedWeekInfo.week} • T${trimester}`
               : ''
           }
           subtitle={selectedWeekInfo?.babySizeComparison || ''}
@@ -97,7 +102,7 @@ export function WeekInfoModal({
         <View style={styles.weekExplainWrap}>
           <View style={[styles.weekExplainHero, { flexDirection: 'column', alignItems: 'center', paddingVertical: 16 }]}>
             <BabySizeIllustration
-              comparison={selectedWeekInfo.babySizeComparison}
+              comparison={sizeKey}
               size={136}
               bgColor="#FFF8F5"
             />
@@ -123,7 +128,7 @@ export function WeekInfoModal({
             <View style={videoStyles.playerCard}>
               <Animated.View style={{ transform: [{ scale: pulseAnim }], alignSelf: 'center', marginBottom: 10 }}>
                 <BabySizeIllustration
-                  comparison={selectedWeekInfo.babySizeComparison}
+                  comparison={sizeKey}
                   size={104}
                   bgColor="#FFF8F5"
                 />
@@ -152,7 +157,7 @@ export function WeekInfoModal({
                   style={videoStyles.ctrlBtn}
                 >
                   <Ionicons name={playing ? 'pause' : 'play'} size={16} color="#FFFFFF" />
-                  <Text style={videoStyles.ctrlBtnTxt}>{playing ? 'Pause' : 'Play'}</Text>
+                  <Text style={videoStyles.ctrlBtnTxt}>{t(lang, playing ? 'videoPause' : 'videoPlay')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => {
@@ -162,7 +167,7 @@ export function WeekInfoModal({
                   style={videoStyles.ctrlSecondary}
                 >
                   <Ionicons name="play-skip-forward" size={15} color={COLORS.deepTeal} />
-                  <Text style={videoStyles.ctrlSecTxt}>Next</Text>
+                  <Text style={videoStyles.ctrlSecTxt}>{t(lang, 'videoNext')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -173,10 +178,7 @@ export function WeekInfoModal({
             {selectedWeekInfo.summary || selectedWeekInfo.milestone} {trimesterText}
           </Text>
           <Text style={styles.explainHeading}>{t(lang, 'whyComparedTitle')}</Text>
-          <Text style={styles.explainBody}>
-            Obstetric guides compare fetal size at Week {selectedWeekInfo.week} to a{' '}
-            {selectedWeekInfo.babySizeComparison} so parents can picture approximate length and scale using familiar everyday seeds and fruits—moving from tiny millimeters in early weeks to fuller newborn proportions later. Every baby grows at a slightly unique pace; ultrasound scans provide exact measurements.
-          </Text>
+          <Text style={styles.explainBody}>{fill('whyComparedBody')}</Text>
         </View>
       ) : null}
     </FormModal>

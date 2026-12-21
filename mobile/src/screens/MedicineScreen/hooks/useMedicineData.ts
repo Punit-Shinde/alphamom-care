@@ -64,6 +64,19 @@ export function useMedicineData() {
     }
   }, []);
 
+  /** The history list shows the newest 100; this adds the next 100 (the card counts them all). */
+  const loadMoreHistory = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ history: any[]; total?: number }>(`/medicines/history?offset=${history.length}`);
+      const next = [...history, ...(res.history || []).filter((h) => !history.some((x) => x.id === h.id))];
+      setHistory(next);
+      if (typeof res.total === 'number') setHistoryTotal(res.total);
+      if (sessionMedCache) sessionMedCache = { ...sessionMedCache, history: next };
+    } catch {
+      // keep what is shown
+    }
+  }, [history]);
+
   useEffect(() => {
     loadAll();
   }, [loadAll]);
@@ -73,5 +86,5 @@ export function useMedicineData() {
     void loadAll();
   });
 
-  return { loading, todayDoses, medicines, history, historyTotal, familyData, childrenList, loadAll };
+  return { loading, todayDoses, medicines, history, historyTotal, loadMoreHistory, familyData, childrenList, loadAll };
 }

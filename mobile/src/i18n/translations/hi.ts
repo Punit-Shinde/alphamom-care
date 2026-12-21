@@ -1,4 +1,5 @@
 import { en, type Translations } from './en';
+import { FIX_STRINGS } from './fixes';
 
 /** Hindi strings. Missing keys fall back to English. */
 export const hi: Translations = {
@@ -1298,4 +1299,5 @@ export const hi: Translations = {
   voiceNoPermission: 'वॉइस इनपुट के लिए माइक्रोफ़ोन की अनुमति दें।',
   voiceLangUnavailable: 'इस फ़ोन पर यह भाषा वॉइस के लिए उपलब्ध नहीं है। Google वॉइस सेटिंग में डाउनलोड करें या अंग्रेज़ी चुनें।',
   voiceGenericError: 'वॉइस इनपुट रुक गया। कृपया फिर कोशिश करें।',
+  ...FIX_STRINGS.hi,
 };

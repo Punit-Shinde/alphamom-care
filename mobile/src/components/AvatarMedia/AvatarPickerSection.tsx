@@ -85,7 +85,7 @@ export function AvatarPickerSection({
               onPress={() => onChange(preset.id)}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={preset.label}
+              accessibilityLabel={t(lang, preset.labelKey)}
               style={[styles.illusTile, active && styles.illusTileActive]}
             >
               <ProfileAvatar
@@ -94,8 +94,9 @@ export function AvatarPickerSection({
                 borderRadius={12}
                 fallback={fallbackImg}
               />
-              <Text style={[styles.illusLabel, active && styles.illusLabelActive]} numberOfLines={1}>
-                {preset.label}
+              {/* Two lines and a wider tile, so longer names ("Expecting", Hindi / Marathi) are not cut */}
+              <Text style={[styles.illusLabel, active && styles.illusLabelActive]} numberOfLines={2}>
+                {t(lang, preset.labelKey)}
               </Text>
               {active ? (
                 <View style={styles.checkDot}>
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   illusTile: {
-    width: 62,
+    width: 72,
     padding: 5,
     borderRadius: RADII.md,
     borderWidth: 1.5,
@@ -196,6 +197,7 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: PALETTE.grey[700],
     marginTop: 4,
+    textAlign: 'center',
   },
   illusLabelActive: {
     fontFamily: FONT_FAMILY.bold,

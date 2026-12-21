@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { diffDays, addDays } from '@shared/dateUtils';
+import { diffDays, addDays, getTodayIstDate } from '@shared/dateUtils';
+import { InputError, checkVitals, isValidPhone } from '@shared/inputRules';
 import { ALLOWED_ROUTES_OF_ADMINISTRATION } from '@shared/medicineSchedule';
 import { DRAFT_LIMITS, defaultTimesForFrequency } from '../../../../ai/actions/draftParser';
 import type { EditField, MedicineDraftData, NoteDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
@@ -44,6 +45,8 @@ const UNIT_FOR_FORM: Record<string, string> = {
   Injection: 'Injections',
   Drops: 'Drops',
 };
+/** Entries that record something that already happened: their date picker stops at today. */
+const PAST_ONLY_KINDS: PendingDraft['kind'][] = ['period', 'health', 'dailyLog', 'vaccine'];
 const ROUTE_FOR_FORM: Record<string, string> = { Injection: 'injection', Drops: 'eye_ear_nose_drops' };
 
 export function ActionPreviewCard({
@@ -169,6 +172,13 @@ export function ActionPreviewCard({
       } else if (draft.kind === 'health' && draft.health) {
         const h = draft.health;
         if (!h.weightKg.trim() && !h.bloodPressure.trim() && !h.bloodSugar.trim()) return fail(t(lang, 'draftNeedVitals'));
+        // Same ranges as the Health Vitals form and the API: shown here before anything is sent
+        try {
+          checkVitals(h);
+        } catch (ve) {
+          if (ve instanceof InputError) return fail(t(lang, ve.code));
+          throw ve;
+        }
         await apiRequest('/health-records', {
           method: 'POST',
           body: {
@@ -206,6 +216,7 @@ export function ActionPreviewCard({
       } else if (draft.kind === 'doctor' && draft.doctor) {
         const d = draft.doctor;
         if (!d.doctorName.trim()) return fail(t(lang, 'draftNeedDoctor'));
+        if (d.phone.trim() && !isValidPhone(d.phone.trim())) return fail(t(lang, 'inputPhoneInvalid'));
         await apiRequest('/doctors', {
           method: 'POST',
           body: {
@@ -457,7 +468,10 @@ export function ActionPreviewCard({
               maxLength={DRAFT_LIMITS.noteContent}
             />
           ) : (
-            <Text style={styles.mainVal}>{draft.note.content}</Text>
+            <>
+              {draft.note.title.trim() ? <Text style={styles.mainVal}>{draft.note.title}</Text> : null}
+              <Text style={draft.note.title.trim() ? styles.meta : styles.mainVal}>{draft.note.content}</Text>
+            </>
           )}
         </View>
       ) : null}
@@ -504,24 +518,29 @@ export function ActionPreviewCard({
         <View style={styles.body}>
           <Text style={styles.mainVal}>{formatDate(draft.health.date)}</Text>
           {editing ? (
-            <View style={styles.inlineRow}>
-              {(
-                [
-                  ['weightKg', 'weightKgLabel', '62'],
-                  ['bloodPressure', 'bloodPressureLabel', '120/80'],
-                  ['bloodSugar', 'bloodSugarLabel', '95'],
-                ] as const
-              ).map(([field, label, hint]) => (
+            // One labelled box per line: three side by side cannot fit their labels on a phone
+            (
+              [
+                ['weightKg', 'weightKgLabel', '62'],
+                ['bloodPressure', 'bloodPressureLabel', '120/80'],
+                ['bloodSugar', 'bloodSugarLabel', '95'],
+              ] as const
+            ).map(([field, label, hint]) => (
+              <View key={field}>
+                <Text style={styles.detailLabel}>{t(lang, label)}</Text>
                 <TextInput
-                  key={field}
                   value={draft.health![field]}
-                  onChangeText={(v) => onUpdate({ ...draft, health: { ...draft.health!, [field]: v } })}
-                  placeholder={`${t(lang, label)} (${hint})`}
+                  onChangeText={(v) => {
+                    setErr('');
+                    onUpdate({ ...draft, health: { ...draft.health!, [field]: v.slice(0, 12) } });
+                  }}
+                  placeholder={hint}
+                  accessibilityLabel={t(lang, label)}
                   keyboardType={field === 'bloodPressure' ? 'numbers-and-punctuation' : 'decimal-pad'}
-                  style={[styles.input, { flex: 1 }]}
+                  style={styles.input}
                 />
-              ))}
-            </View>
+              </View>
+            ))
           ) : (
             <Text style={styles.meta}>
               {t(lang, 'weightKgLabel')}: {draft.health.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}: {draft.health.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {draft.health.bloodSugar || '—'}
@@ -602,7 +621,7 @@ export function ActionPreviewCard({
                   }
                   placeholder={ai(lang, label)}
                   keyboardType="decimal-pad"
-                  style={[styles.input, { flex: 1 }]}
+                  style={[styles.input, styles.rowInput]}
                 />
               ))}
             </View>
@@ -787,6 +806,7 @@ export function ActionPreviewCard({
           visible={picker === 'periodEnd'}
           value={draft.period.endDate || undefined}
           minDate={draft.period.startDate}
+          maxDate={getTodayIstDate()}
           title={t(lang, 'periodEndDateOpt')}
           optional
           onSelect={(iso) => onUpdate({ ...draft, period: { ...draft.period!, endDate: iso } })}
@@ -796,6 +816,8 @@ export function ActionPreviewCard({
       <CalendarPickerModal
         visible={picker === 'date'}
         value={entryDate || undefined}
+        // Things that already happened cannot be in the future, as in their own forms
+        maxDate={PAST_ONLY_KINDS.includes(draft.kind) ? getTodayIstDate() : undefined}
         title={t(lang, 'date')}
         onSelect={setEntryDate}
         onClose={() => setPicker(null)}
@@ -1036,6 +1058,8 @@ export const draftCardStyles = StyleSheet.create({
   mainVal: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink },
   meta: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: PALETTE.grey[700] },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // A box sharing a row: may shrink below its text width (web inputs keep a fixed width otherwise)
+  rowInput: { flex: 1, minWidth: 0 },
   input: {
     borderWidth: 1,
     borderColor: PALETTE.grey[300],

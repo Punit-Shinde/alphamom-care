@@ -44,3 +44,46 @@ export function ivfCycleHeadingDate(lang: Language, cycle: any, formatDate: (d: 
   if (cycle?.embryoTransferDate) return `${t(lang, 'embryoTransferDate')}: ${formatDate(cycle.embryoTransferDate)}`;
   return '—';
 }
+
+/** Positive / Negative in the app language; older free text stays as typed. */
+export function testResultText(lang: Language, result?: string | null): string {
+  const r = String(result || '').trim();
+  if (r.toLowerCase() === 'positive') return t(lang, 'testResultPositive');
+  if (r.toLowerCase() === 'negative') return t(lang, 'testResultNegative');
+  return r;
+}
+
+/** Status badge of an IVF / IUI cycle, in one casing (Active / Completed / Cancelled). */
+export function cycleStatusText(lang: Language, status?: string | null): string {
+  const s = String(status || 'active').toLowerCase();
+  if (s === 'completed') return t(lang, 'cycleStatusCompleted');
+  if (s === 'cancelled') return t(lang, 'status_cancelled');
+  return t(lang, 'status_active');
+}
+
+/** Label of an IVF / IUI timeline step (built in English by the engine) in the app language, by its key. */
+export function timelineStepLabel(lang: Language, kind: 'ivf' | 'iui', step: { key: string; label: string }, cycle: any): string {
+  switch (step.key) {
+    case 'start':
+      return t(lang, kind === 'iui' ? 'tlIuiStart' : 'tlIvfStart');
+    case 'stim':
+      return t(lang, 'tlStimulation');
+    case 'retrieval':
+      return t(lang, 'tlRetrieval');
+    case 'transfer': {
+      const type = cycle?.transferType === 'frozen' ? 'tlFrozen' : cycle?.transferType === 'fresh' ? 'tlFresh' : 'tlPlanned';
+      const day = cycle?.embryoAge === 'day3' ? ` - ${t(lang, 'tlDay3')}` : cycle?.embryoAge === 'day5' ? ` - ${t(lang, 'tlDay5')}` : '';
+      return `${t(lang, 'tlTransfer')} (${t(lang, type)}${day})`;
+    }
+    case 'beta_hcg':
+      return t(lang, 'tlBetaHcg');
+    case 'trigger':
+      return t(lang, 'tlTrigger');
+    case 'procedure':
+      return t(lang, 'tlIuiProcedure');
+    case 'test':
+      return t(lang, 'tlPregTest');
+    default:
+      return step.label;
+  }
+}

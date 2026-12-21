@@ -65,9 +65,8 @@ export function createDashboardRouter(db: DatabaseSync) {
                 m.for_member_type, m.for_member_id, m.for_member_name
          FROM medicine_doses d
          JOIN medicines m ON m.id = d.medicine_id
-         WHERE d.user_id = ? AND d.status = 'missed'
-         ORDER BY d.scheduled_date DESC, d.scheduled_time DESC
-         LIMIT 10`
+         WHERE d.user_id = ? AND d.status = 'missed' AND m.status = 'active'
+         ORDER BY d.scheduled_date DESC, d.scheduled_time DESC`
       )
       .all(uid) as Array<Record<string, unknown>>;
 
@@ -103,8 +102,9 @@ export function createDashboardRouter(db: DatabaseSync) {
         recommendedDate: String(v.recommended_date),
         status: classifyVaccineStatus(String(v.recommended_date), null, today),
       }))
-      .filter((v) => v.recommendedDate <= next14 || v.status === 'missed' || v.status === 'due')
-      .slice(0, 6);
+      // Every child's, most urgent first (already in date order): no cap, so none is hidden
+      .filter((v) => v.recommendedDate <= next14 || v.status === 'missed' || v.status === 'due');
+    const vaccinesDueCount = upcomingVaccinations.filter((v) => v.status === 'due' || v.status === 'missed').length;
 
     // Journey-relevant highlights
     let pregnancySummary = null;
@@ -195,8 +195,10 @@ export function createDashboardRouter(db: DatabaseSync) {
       todaysMedicines: todaysDoses.map(mapDose),
       pendingMedicineDoses: pendingDoses.map(mapDose),
       missedMedicineDoses: missedDoses.map(mapDose),
+      missedDosesCount: missedDoses.length,
       upcomingAppointments,
       upcomingVaccinations,
+      vaccinesDueCount,
       pregnancySummary,
       ivfSummary,
       iuiSummary,

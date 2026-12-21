@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import { Keyboard } from 'react-native';
 import { apiRequest } from '../../../api/client';
-import { getTodayIstDate } from '@shared/dateUtils';
 import { parseOptionalNumber } from '../utils';
 import { t, useLanguage } from '../../../i18n/translations';
+import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
+import { INPUT_LIMITS } from '@shared/inputRules';
+
+/** At birth (same limits as the server's child profile check) */
+const BIRTH_WEIGHT_KG = { min: 0.3, max: 10 };
+const BIRTH_HEIGHT_CM = { min: 20, max: 80 };
+export const CHILD_NAME_MAX = INPUT_LIMITS.nameMaxLength;
 
 export function useChildProfileForm({
   setSelectedChildId,
@@ -79,12 +85,12 @@ export function useChildProfileForm({
       errs.cDob = t(lang, 'errChildDob');
     }
     const parsedWeight = parseOptionalNumber(cWeight);
-    if (parsedWeight === 'invalid' || (typeof parsedWeight === 'number' && (parsedWeight < 0.3 || parsedWeight > 25))) {
-      errs.cWeight = t(lang, 'errWeightKg');
+    if (parsedWeight === 'invalid' || (typeof parsedWeight === 'number' && (parsedWeight < BIRTH_WEIGHT_KG.min || parsedWeight > BIRTH_WEIGHT_KG.max))) {
+      errs.cWeight = t(lang, 'childBirthWeightRange');
     }
     const parsedHeight = parseOptionalNumber(cHeight);
-    if (parsedHeight === 'invalid' || (typeof parsedHeight === 'number' && (parsedHeight < 20 || parsedHeight > 150))) {
-      errs.cHeight = t(lang, 'errHeightCm');
+    if (parsedHeight === 'invalid' || (typeof parsedHeight === 'number' && (parsedHeight < BIRTH_HEIGHT_CM.min || parsedHeight > BIRTH_HEIGHT_CM.max))) {
+      errs.cHeight = t(lang, 'childBirthHeightRange');
     }
 
     if (Object.keys(errs).length > 0) {
@@ -95,7 +101,7 @@ export function useChildProfileForm({
     setSavingChild(true);
     try {
       const payload = {
-        name: cName.trim(),
+        name: cName.trim().slice(0, CHILD_NAME_MAX),
         dob: cDob.trim(),
         gender: cGender,
         birthWeightKg: parsedWeight === 'invalid' ? null : parsedWeight,
@@ -125,7 +131,40 @@ export function useChildProfileForm({
     }
   };
 
+  /** Deletes the child being edited, after a confirm that names the child and says what is kept. */
+  const deleteChild = () => {
+    const childId = editingChildId;
+    if (!childId) return;
+    showAppAlert({
+      title: t(lang, 'deleteChildTitle'),
+      message: `${cName.trim()}\n\n${t(lang, 'deleteChildMsg')}`,
+      buttons: [
+        {
+          label: t(lang, 'delete'),
+          tone: 'danger',
+          onPress: () => {
+            void (async () => {
+              setSavingChild(true);
+              try {
+                await apiRequest(`/children/${childId}`, { method: 'DELETE' });
+                setChildModalOpen(false);
+                setSelectedChildId(null);
+                await loadChildren();
+              } catch (e) {
+                setChildSaveError(e instanceof Error ? e.message : t(lang, 'errSaveChild'));
+              } finally {
+                setSavingChild(false);
+              }
+            })();
+          },
+        },
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+      ],
+    });
+  };
+
   return {
+    deleteChild,
     childModalOpen,
     setChildModalOpen,
     editingChildId,

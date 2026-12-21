@@ -1,10 +1,9 @@
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { Card, EmptyState, ILLUSTRATIONS, SubPageHeader } from '../../../components/CommonUI';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Card, EmptyState, ILLUSTRATIONS, InfoNotice, SubPageHeader } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { newestFirst } from '../../../utils/listOrder';
-import { getTodayIstDate } from '@shared/dateUtils';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
 import { styles } from '../styles';
 import type { SubPage } from '../utils';
@@ -14,14 +13,17 @@ export function MilestonesPage({
   pregData,
   logs,
   setSubPage,
+  notice,
 }: {
   lang: Language;
+  /** Result of the last save or delete */
+  notice?: string;
   pregData: any;
   logs: PregnancyLogs;
   setSubPage: (page: SubPage) => void;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const { setPregLogTab, setLogDate, setLogModalOpen } = logs;
+  const { openAddLog, openEditLog, deleteLog } = logs;
   const milestonesList = newestFirst(pregData?.activePregnancy?.milestones || []);
   return (
     <View style={styles.container}>
@@ -33,14 +35,11 @@ export function MilestonesPage({
         ]}
         fullWidthAction={{
           label: `+ ${t(lang, 'addMilestoneBtn')}`,
-          onPress: () => {
-            setPregLogTab('milestones');
-            setLogDate(getTodayIstDate());
-            setLogModalOpen(true);
-          },
+          onPress: () => openAddLog('milestones'),
         }}
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+        {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {milestonesList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
@@ -52,6 +51,16 @@ export function MilestonesPage({
                 {formatDate(m.date)} — {m.title}
               </Text>
               {m.notes ? <Text style={styles.muted}>{m.notes}</Text> : null}
+              {m.id ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity onPress={() => openEditLog('milestones', m)} accessibilityRole="button" style={styles.smallBtn}>
+                    <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => deleteLog('milestones', m)} accessibilityRole="button" style={styles.smallBtn}>
+                    <Text style={styles.smallBtnTxt}>{t(lang, 'delete')}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
             </View>
           ))
         )}

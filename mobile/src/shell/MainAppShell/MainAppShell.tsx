@@ -531,6 +531,7 @@ export function MainAppShell({
                   ...(reason?.trim() ? { notes: reason.trim() } : {}),
                   ...(opts?.skipScope ? { skipScope: opts.skipScope } : {}),
                   ...(opts?.skipUntilDate ? { skipUntilDate: opts.skipUntilDate } : {}),
+                  ...(opts?.skipUntilTime ? { skipUntilTime: opts.skipUntilTime } : {}),
                 },
               }
             );

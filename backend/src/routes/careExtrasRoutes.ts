@@ -3,6 +3,7 @@ import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { patchOf } from '../validation.js';
+import { checkDoctorContact, checkPastDate, checkVitals } from '../../../shared/src/inputRules.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptText, encryptText } from '../security.js';
 import { getTodayIstDate } from '../../../shared/src/dateUtils.js';
@@ -32,9 +33,10 @@ export function createCareExtrasRouter(db: DatabaseSync) {
   router.post('/health-records', (req: AuthenticatedRequest, res) => {
     try {
       const p = healthSchema.parse(req.body);
+      Object.assign(p, checkVitals(p));
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
-      const recordDate = p.date || getTodayIstDate();
+      const recordDate = p.date ? checkPastDate(p.date) : getTodayIstDate();
       db.prepare(
         `INSERT INTO mother_health_records (
           id, user_id, pregnancy_id, record_date, weight_kg, blood_pressure, blood_sugar, notes_encrypted, created_at, updated_at
@@ -65,6 +67,13 @@ export function createCareExtrasRouter(db: DatabaseSync) {
         .get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
       if (!existing) return res.status(404).json({ error: 'Health record not found' });
       const p = patchOf(healthSchema).parse(req.body);
+      checkVitals({
+        weightKg: p.weightKg ?? existing.weight_kg,
+        bloodPressure: p.bloodPressure ?? existing.blood_pressure,
+        bloodSugar: p.bloodSugar ?? existing.blood_sugar,
+        notes: p.notes ?? decryptText(existing.notes_encrypted as string | null),
+      });
+      if (p.date) checkPastDate(p.date);
       const now = new Date().toISOString();
       db.prepare(
         `UPDATE mother_health_records
@@ -201,6 +210,7 @@ export function createCareExtrasRouter(db: DatabaseSync) {
   router.post('/doctors', (req: AuthenticatedRequest, res) => {
     try {
       const p = doctorSchema.parse(req.body);
+      checkDoctorContact(p);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       db.prepare(
@@ -235,6 +245,7 @@ export function createCareExtrasRouter(db: DatabaseSync) {
         .get(String(req.params.id), req.userId!) as Record<string, unknown> | undefined;
       if (!existing) return res.status(404).json({ error: 'Doctor contact not found' });
       const p = patchOf(doctorSchema).parse(req.body);
+      checkDoctorContact({ phone: p.phone ?? existing.phone, whatsapp: p.whatsapp ?? existing.whatsapp, email: p.email ?? existing.email });
       const now = new Date().toISOString();
       db.prepare(
         `UPDATE doctor_contacts

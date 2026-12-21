@@ -43,6 +43,9 @@ export function PillBadge({
   return (
     <Chip
       compact
+      // A badge is a label, not a control: the default "button" role renders a <button> on web,
+      // which is invalid inside a touchable card (also a <button>).
+      accessibilityRole="text"
       style={[styles.badge, { backgroundColor: map.bg }]}
       textStyle={[styles.badgeText, { color: map.fg }]}
     >

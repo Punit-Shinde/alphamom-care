@@ -1,18 +1,12 @@
 import crypto from 'node:crypto';
+import { normalizeIndianMobileOrNull } from '../../shared/src/inputRules.js';
 import type { Request, Response, NextFunction } from 'express';
 import { config } from './config.js';
 
+/** Only an Indian mobile: 6-9 then 9 digits, optionally written with +91, 91 or 0 in front (same rule as the app). */
 export function normalizeIndianMobile(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 10 && /^[6-9]/.test(digits)) {
-    return `+91${digits}`;
-  }
-  if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) {
-    return `+${digits}`;
-  }
-  if (digits.length >= 10 && digits.length <= 15) {
-    return `+${digits}`;
-  }
+  const mobile = normalizeIndianMobileOrNull(raw);
+  if (mobile) return mobile;
   throw new Error('Invalid mobile number format. Please enter a valid 10-digit Indian mobile number.');
 }
 

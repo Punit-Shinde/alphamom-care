@@ -1,0 +1,47 @@
+import { defineStrings } from './define';
+
+export const accountStrings = defineStrings({
+  en: {
+    // Illustration names in the photo picker (Edit Profile, Add / Edit Child)
+    avatarMother: 'Mother',
+    avatarExpecting: 'Expecting',
+    avatarFamily: 'Family',
+    avatarBloom: 'Bloom',
+    avatarClassic: 'Classic',
+    avatarGirl: 'Girl',
+    avatarBoy: 'Boy',
+    avatarNewborn: 'Newborn',
+    avatarTeddy: 'Teddy',
+    avatarBunny: 'Bunny',
+    avatarStar: 'Star',
+    avatarLullaby: 'Lullaby',
+  },
+  hi: {
+    avatarMother: 'माँ',
+    avatarExpecting: 'गर्भवती',
+    avatarFamily: 'परिवार',
+    avatarBloom: 'बहार',
+    avatarClassic: 'क्लासिक',
+    avatarGirl: 'बेटी',
+    avatarBoy: 'बेटा',
+    avatarNewborn: 'नवजात',
+    avatarTeddy: 'टेडी',
+    avatarBunny: 'खरगोश',
+    avatarStar: 'तारा',
+    avatarLullaby: 'लोरी',
+  },
+  mr: {
+    avatarMother: 'आई',
+    avatarExpecting: 'गरोदर',
+    avatarFamily: 'कुटुंब',
+    avatarBloom: 'बहर',
+    avatarClassic: 'क्लासिक',
+    avatarGirl: 'मुलगी',
+    avatarBoy: 'मुलगा',
+    avatarNewborn: 'नवजात',
+    avatarTeddy: 'टेडी',
+    avatarBunny: 'ससा',
+    avatarStar: 'तारा',
+    avatarLullaby: 'अंगाई',
+  },
+});

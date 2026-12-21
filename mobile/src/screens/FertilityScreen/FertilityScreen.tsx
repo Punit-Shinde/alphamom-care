@@ -24,7 +24,13 @@ import { getTodayIstDate } from '@shared/dateUtils';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { useSessionState } from '../../preferences/tabSessionState';
 import { styles } from './styles';
-import { type DraftCycle } from './utils';
+import {
+  LONG_PERIOD_DAYS,
+  longPeriodWarning,
+  periodEntryFieldError,
+  periodLengthDays,
+  type DraftCycle,
+} from './utils';
 import { useFertilityData } from './hooks/useFertilityData';
 import { CycleOverviewCard } from './components/CycleOverviewCard';
 import { FertilityWindowCard } from './components/FertilityWindowCard';
@@ -71,6 +77,8 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
   const [modalError, setModalError] = useState('');
   const [modalFieldErrors, setModalFieldErrors] = useState<Record<string, string>>({});
   const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
+  // Dates of a long period she was warned about ("start|end"); a second Save with them goes ahead
+  const [longPeriodOkFor, setLongPeriodOkFor] = useState('');
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [msg, setMsg] = useState('');
@@ -112,8 +120,22 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     draftCycles.forEach((c, i) => {
       if (c.startDate && c.endDate && c.endDate < c.startDate) {
         errs[`c_${i}_end`] = t(lang, 'errEndBeforeStart');
+        return;
       }
+      if (!c.startDate) return;
+      // Future dates, and two rows with the same or overlapping dates (checked against the rows above it)
+      const clash = periodEntryFieldError(lang, { startDate: c.startDate, endDate: c.endDate || null }, draftCycles.slice(0, i));
+      if (clash) errs[`c_${i}_${clash.field}`] = clash.message;
     });
+    // Unusually long periods are saved only when she taps Save again with the same dates
+    const longKey = draftCycles.map((c) => `${c.startDate}|${c.endDate}`).join(',');
+    if (Object.keys(errs).length === 0 && longPeriodOkFor !== longKey) {
+      draftCycles.forEach((c, i) => {
+        const days = periodLengthDays(c.startDate, c.endDate);
+        if (days > LONG_PERIOD_DAYS) errs[`c_${i}_end`] = longPeriodWarning(lang, days);
+      });
+      if (Object.keys(errs).length > 0) setLongPeriodOkFor(longKey);
+    }
     if (Object.keys(errs).length > 0) {
       setDraftErrors(errs);
       return;
@@ -187,6 +209,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
   };
 
   const openAddPeriodModal = (initialStart?: string) => {
+    setLongPeriodOkFor('');
     setEditingCycleId(null);
     setPeriodStart(initialStart || getTodayIstDate());
     setPeriodEnd('');
@@ -199,6 +222,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
   };
 
   const openEditPeriodModal = (cycle: any) => {
+    setLongPeriodOkFor('');
     setEditingCycleId(cycle.id);
     setPeriodStart(cycle.startDate || getTodayIstDate());
     setPeriodEnd(cycle.endDate || '');
@@ -218,6 +242,21 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     }
     if (periodStart && periodEnd && periodEnd < periodStart) {
       errs.periodEnd = t(lang, 'errEndBeforeStart');
+    }
+    if (periodStart && !errs.periodEnd) {
+      const clash = periodEntryFieldError(
+        lang,
+        { id: editingCycleId ?? undefined, startDate: periodStart, endDate: periodEnd || null },
+        periodHistory
+      );
+      if (clash) errs[clash.field === 'end' ? 'periodEnd' : 'periodStart'] = clash.message;
+    }
+    // An unusually long period is saved only when she taps Save again with the same dates
+    const longDays = periodLengthDays(periodStart, periodEnd);
+    const longKey = `${periodStart}|${periodEnd}`;
+    if (Object.keys(errs).length === 0 && longDays > LONG_PERIOD_DAYS && longPeriodOkFor !== longKey) {
+      errs.periodEnd = longPeriodWarning(lang, longDays);
+      setLongPeriodOkFor(longKey);
     }
     if (Object.keys(errs).length > 0) {
       setModalFieldErrors(errs);
@@ -316,6 +355,20 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
       ) : null}
       {msg ? <InfoNotice text={msg} tone="success" /> : null}
       {errorMsg ? <InfoNotice text={errorMsg} tone="error" /> : null}
+      {/* In Pregnancy / IVF / IUI mode the paused notice shows before any period is logged too */}
+      {!hasPeriods && (fertility?.predictionsPausedFor || fertility?.hasActivePregnancy) ? (
+        <InfoNotice
+          text={t(
+            lang,
+            fertility?.predictionsPausedFor === 'iui'
+              ? 'iuiCyclePausedNotice'
+              : fertility?.predictionsPausedFor === 'ivf' || fertility?.predictionsPausedFor === 'transfer'
+                ? 'ivfCyclePausedNotice'
+                : 'pregCyclePausedNotice'
+          )}
+          tone="info"
+        />
+      ) : null}
 
       {!hasPeriods ? (
         /* INITIAL SETUP VIEW: Shown when zero period entries exist yet */

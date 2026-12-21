@@ -1,0 +1,592 @@
+[
+  {
+    "id": "PER-01",
+    "area": "period",
+    "title": "New account: Period tab shows the setup form with defaults",
+    "expected": "Setup form; Cycle 1 start = today; end empty; 28 Days chip selected; Regular Cycles; + Add Previous Cycle (1/5)",
+    "status": "Pass",
+    "actual": "Start 21-12-2026, end empty, 28 Days selected, Regular",
+    "screenshot": "mobile/e2e/screenshots/period/PER-01.png",
+    "errors": []
+  },
+  {
+    "id": "PER-02",
+    "area": "period",
+    "title": "Future start date is blocked in the setup form",
+    "expected": "Tomorrow is disabled in the start-date calendar",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-02.png",
+    "errors": []
+  },
+  {
+    "id": "PER-03",
+    "area": "period",
+    "title": "+ Add Previous Cycle up to 5/5",
+    "expected": "Counter goes 2/5, 3/5, 4/5; at 5 rows the button is gone (no 6th row)",
+    "status": "Pass",
+    "actual": "5 rows, button hidden",
+    "screenshot": "mobile/e2e/screenshots/period/PER-03.png",
+    "errors": []
+  },
+  {
+    "id": "PER-04",
+    "area": "period",
+    "title": "Remove a cycle row",
+    "expected": "Row count drops to 4; button back as (4/5)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-04.png",
+    "errors": []
+  },
+  {
+    "id": "PER-05",
+    "area": "period",
+    "title": "Save with every start date empty",
+    "expected": "Error \"Please select the period start date.\" and nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-05.png",
+    "errors": []
+  },
+  {
+    "id": "PER-06",
+    "area": "period",
+    "title": "End date before start is blocked",
+    "expected": "Days before the start date are disabled in the end-date calendar",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-06.png",
+    "errors": []
+  },
+  {
+    "id": "PER-07",
+    "area": "period",
+    "title": "Moving the start after the end clears the end date",
+    "expected": "End field empties when start moves past it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-07.png",
+    "errors": []
+  },
+  {
+    "id": "PER-08",
+    "area": "period",
+    "title": "Cycle length chips 28 / 32 / Custom",
+    "expected": "Each chip becomes selected; Custom shows a number field (30)",
+    "status": "Pass",
+    "actual": "Custom field shows 30",
+    "screenshot": "mobile/e2e/screenshots/period/PER-08.png",
+    "errors": []
+  },
+  {
+    "id": "PER-09",
+    "area": "period",
+    "title": "Custom cycle length: type 35 on the keyboard",
+    "expected": "Field reads 35 (a value inside 20-45 is kept)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-09.png",
+    "errors": []
+  },
+  {
+    "id": "PER-10",
+    "area": "period",
+    "title": "Custom cycle length: clear the field to type a new value",
+    "expected": "Field stays open and empty (or keeps the value) so a new number can be typed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-10.png",
+    "errors": []
+  },
+  {
+    "id": "PER-11",
+    "area": "period",
+    "title": "Custom cycle length 0",
+    "expected": "Out-of-range value limited to 20 when the field is left (allowed 20-45), with a message",
+    "status": "Pass",
+    "actual": "Field shows 20",
+    "screenshot": "mobile/e2e/screenshots/period/PER-11.png",
+    "errors": []
+  },
+  {
+    "id": "PER-12",
+    "area": "period",
+    "title": "Custom cycle length 1",
+    "expected": "Out-of-range value limited to 20 when the field is left (allowed 20-45), with a message",
+    "status": "Pass",
+    "actual": "Field shows 20",
+    "screenshot": "mobile/e2e/screenshots/period/PER-12.png",
+    "errors": []
+  },
+  {
+    "id": "PER-13",
+    "area": "period",
+    "title": "Custom cycle length 200",
+    "expected": "Out-of-range value limited to 45 when the field is left (allowed 20-45), with a message",
+    "status": "Pass",
+    "actual": "Field shows 45",
+    "screenshot": "mobile/e2e/screenshots/period/PER-13.png",
+    "errors": []
+  },
+  {
+    "id": "PER-14",
+    "area": "period",
+    "title": "Custom cycle length: letters",
+    "expected": "Letters are ignored (value unchanged)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-14.png",
+    "errors": []
+  },
+  {
+    "id": "PER-15",
+    "area": "period",
+    "title": "Irregular Period Tracking dropdown",
+    "expected": "Choosing \"Irregular Cycles\" shows it in the field",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-15.png",
+    "errors": []
+  },
+  {
+    "id": "PER-16",
+    "area": "period",
+    "title": "Save 3 cycles (30 and 28 days apart) with Irregular",
+    "expected": "Saved message; overview 29 Days, 3 Logged, Irregular (auto-calculated length overrides the chip)",
+    "status": "Pass",
+    "actual": "Overview 29 Days, 3 Logged, Irregular",
+    "screenshot": "mobile/e2e/screenshots/period/PER-16.png",
+    "errors": []
+  },
+  {
+    "id": "PER-17",
+    "area": "period",
+    "title": "Fertility Window dates (by hand: LMP + 29, ovulation = next - 14, window -6/+2 irregular)",
+    "expected": "Ovulation 26-12-2026, window 20-12-2026 → 28-12-2026, next period 09-01-2027",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-17.png",
+    "errors": []
+  },
+  {
+    "id": "PER-18",
+    "area": "period",
+    "title": "Overview boxes open their explanation",
+    "expected": "Avg Cycle, Cycle Entries and Cycle Pattern each open a dialog with the same value; Close closes it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-18.png",
+    "errors": []
+  },
+  {
+    "id": "PER-19",
+    "area": "period",
+    "title": "Home journey strip shows the same window as the Period tab",
+    "expected": "Strip: fertile 20-12-2026 → 28-12-2026, ovulation 26-12-2026, next 09-01-2027",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-19.png",
+    "errors": []
+  },
+  {
+    "id": "PER-20",
+    "area": "period",
+    "title": "Home Care Calendar colours match the Period tab",
+    "expected": "Logged days pink, fertile window light blue, ovulation dark blue, next period pink",
+    "status": "Pass",
+    "actual": "17 days checked",
+    "screenshot": "mobile/e2e/screenshots/period/PER-20.png",
+    "errors": []
+  },
+  {
+    "id": "PER-21",
+    "area": "period",
+    "title": "Legend filter: Fertile Window only",
+    "expected": "Only fertile days coloured; period days and ovulation day lose their own colour",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-21.png",
+    "errors": []
+  },
+  {
+    "id": "PER-22",
+    "area": "period",
+    "title": "Legend filter: Period only",
+    "expected": "Period days pink; fertile and ovulation days uncoloured",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-22.png",
+    "errors": []
+  },
+  {
+    "id": "PER-23",
+    "area": "period",
+    "title": "Legend filter: Ovulation only",
+    "expected": "Only the ovulation day coloured",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-23.png",
+    "errors": []
+  },
+  {
+    "id": "PER-24",
+    "area": "period",
+    "title": "Legend: All clears the filters",
+    "expected": "All selected again; every colour back",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-24.png",
+    "errors": []
+  },
+  {
+    "id": "PER-25",
+    "area": "period",
+    "title": "Legend: picking all eight filters is the same as All",
+    "expected": "After the 8th filter, the calendar shows everything and All is selected",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-25.png",
+    "errors": []
+  },
+  {
+    "id": "PER-26",
+    "area": "period",
+    "title": "Logged Period History lists the 3 cycles, newest first",
+    "expected": "11-12-2026 → 15-12-2026, then 11-11-2026, then 14-10-2026; breadcrumb Period > Logged Period History",
+    "status": "Pass",
+    "actual": "11-12-2026 → 15-12-2026 | 11-11-2026 → 16-11-2026 | 14-10-2026 → 18-10-2026",
+    "screenshot": "mobile/e2e/screenshots/period/PER-26.png",
+    "errors": []
+  },
+  {
+    "id": "PER-59",
+    "area": "period",
+    "title": "Logged Period History hint text",
+    "expected": "The hint above the list explains this page (tap Edit / Log Past Cycle)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-59.png",
+    "errors": []
+  },
+  {
+    "id": "PER-27",
+    "area": "period",
+    "title": "Breadcrumb \"Period\" returns to the Period tab",
+    "expected": "Period tab root (Your Cycle Overview) shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-27.png",
+    "errors": []
+  },
+  {
+    "id": "PER-28",
+    "area": "period",
+    "title": "Edit a cycle: flow, symptoms and notes",
+    "expected": "Saved; row shows \"Flow Level: Heavy • Cramps, Bloating\" and the note",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-28.png",
+    "errors": []
+  },
+  {
+    "id": "PER-29",
+    "area": "period",
+    "title": "Flow chip toggles off; symptom chip toggles off",
+    "expected": "Tapping Heavy and Cramps again clears them; row shows only Bloating",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-29.png",
+    "errors": []
+  },
+  {
+    "id": "PER-30",
+    "area": "period",
+    "title": "Edit: all flow levels and every symptom",
+    "expected": "Low and Medium each save; all 7 symptoms listed",
+    "status": "Pass",
+    "actual": "Flow Level: Medium • Bloating, Cramps, Backache, Headache, Fatigue, Mood Swings, Nausea",
+    "screenshot": "mobile/e2e/screenshots/period/PER-30.png",
+    "errors": []
+  },
+  {
+    "id": "PER-31",
+    "area": "period",
+    "title": "Very long note (3000 chars)",
+    "expected": "Saved; the list shows it shortened (or the field has a length limit) so one row does not fill the screen",
+    "status": "Pass",
+    "actual": "Saved; shown shortened",
+    "screenshot": "mobile/e2e/screenshots/period/PER-31.png",
+    "errors": []
+  },
+  {
+    "id": "PER-32",
+    "area": "period",
+    "title": "Edit: future start date is blocked",
+    "expected": "Tomorrow disabled in the edit start calendar",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-32.png",
+    "errors": []
+  },
+  {
+    "id": "PER-33",
+    "area": "period",
+    "title": "Edit: end date in the future for a past period",
+    "expected": "A past period cannot end in the future (end limited to today) or a warning is shown",
+    "status": "Pass",
+    "actual": "Future end blocked",
+    "screenshot": "mobile/e2e/screenshots/period/PER-33.png",
+    "errors": []
+  },
+  {
+    "id": "PER-34",
+    "area": "period",
+    "title": "Calendar after a future end date",
+    "expected": "Days after today are not shown as logged period days",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-34.png",
+    "errors": []
+  },
+  {
+    "id": "PER-35",
+    "area": "period",
+    "title": "Restore the end date with Clear, then Add End Date",
+    "expected": "Clear empties the end; row shows \"End date not set\" and an \"Add End Date\" button",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-35.png",
+    "errors": []
+  },
+  {
+    "id": "PER-36",
+    "area": "period",
+    "title": "Very long period (30 days)",
+    "expected": "A warning or block for a 30-day period",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-36.png",
+    "errors": []
+  },
+  {
+    "id": "PER-37",
+    "area": "period",
+    "title": "+ Log Past Cycle that overlaps an existing period",
+    "expected": "Rejected: the dates fall inside the logged period",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-37.png",
+    "errors": []
+  },
+  {
+    "id": "PER-38",
+    "area": "period",
+    "title": "Prediction after the overlapping entry",
+    "expected": "Next period stays 09-01-2027 (the overlapping entry is not a new cycle)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-38.png",
+    "errors": []
+  },
+  {
+    "id": "PER-39",
+    "area": "period",
+    "title": "Log the same cycle twice",
+    "expected": "Rejected: a period with that start date already exists",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-39.png",
+    "errors": []
+  },
+  {
+    "id": "PER-40",
+    "area": "period",
+    "title": "Log Past Cycle dialog: Cancel",
+    "expected": "Dialog closes, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-40.png",
+    "errors": []
+  },
+  {
+    "id": "PER-41",
+    "area": "period",
+    "title": "Delete: Remove mistaken entry, then Cancel",
+    "expected": "Confirm dialog \"Delete this logged period entry?\"; Cancel keeps the row",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-41.png",
+    "errors": []
+  },
+  {
+    "id": "PER-42",
+    "area": "period",
+    "title": "Delete every extra entry, back to 3 cycles",
+    "expected": "Each Delete removes one row and shows \"Period entry deleted.\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-42.png",
+    "errors": []
+  },
+  {
+    "id": "PER-43",
+    "area": "period",
+    "title": "Delete the newest cycle: predictions move to the previous one",
+    "expected": "Next period = 09-12-2026 (c2 + 28, the only gap left)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-43.png",
+    "errors": []
+  },
+  {
+    "id": "PER-44",
+    "area": "period",
+    "title": "Overdue: next period date already passed",
+    "expected": "When the predicted date is in the past the tab says the period is late or rolls the estimate forward",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-44.png",
+    "errors": []
+  },
+  {
+    "id": "PER-45",
+    "area": "period",
+    "title": "Save one cycle with no end date (28 days)",
+    "expected": "Overview 28 Days, 1 Logged, Regular; window from LMP + 28",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-45.png",
+    "errors": []
+  },
+  {
+    "id": "PER-46",
+    "area": "period",
+    "title": "Edit Pattern: 32 Days (one cycle logged)",
+    "expected": "\"Cycle settings updated.\"; 32 Days; window moves to LMP + 32",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-46.png",
+    "errors": []
+  },
+  {
+    "id": "PER-47",
+    "area": "period",
+    "title": "Edit Pattern: Irregular",
+    "expected": "Pattern Irregular; fertile window = ovulation -6 to +2",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-47.png",
+    "errors": []
+  },
+  {
+    "id": "PER-48",
+    "area": "period",
+    "title": "Edit Pattern: Hide Settings closes without saving",
+    "expected": "Settings panel closes; Avg Cycle unchanged",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-48.png",
+    "errors": []
+  },
+  {
+    "id": "PER-49",
+    "area": "period",
+    "title": "History row without end date",
+    "expected": "Row reads \"<start> → End date not set\" with an \"Add End Date\" button",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-49.png",
+    "errors": []
+  },
+  {
+    "id": "PER-50",
+    "area": "period",
+    "title": "Calendar: next 3 predicted periods and ovulation agree with the Period tab",
+    "expected": "Pink on LMP + L, + 2L, + 3L; dark blue on the Period tab ovulation date (L = Avg Cycle shown)",
+    "status": "Pass",
+    "actual": "L = 32",
+    "screenshot": "mobile/e2e/screenshots/period/PER-50.png",
+    "errors": []
+  },
+  {
+    "id": "PER-51",
+    "area": "period",
+    "title": "Calendar day page for the ovulation day",
+    "expected": "Day page names the ovulation estimate",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-51.png",
+    "errors": []
+  },
+  {
+    "id": "PER-52",
+    "area": "period",
+    "title": "Pregnancy Mode: Period tab pauses predictions",
+    "expected": "Notice \"Pregnancy Mode active: future predictions paused.\" and no Fertility Window card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-52.png",
+    "errors": []
+  },
+  {
+    "id": "PER-53",
+    "area": "period",
+    "title": "Pregnancy Mode: Home calendar has no predictions",
+    "expected": "No fertile, ovulation or predicted period colours; logged start still pink",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-53.png",
+    "errors": []
+  },
+  {
+    "id": "PER-54",
+    "area": "period",
+    "title": "Pregnancy Mode: Home journey strip has no period window",
+    "expected": "No \"Expected Next Period\" on Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-54.png",
+    "errors": []
+  },
+  {
+    "id": "PER-55",
+    "area": "period",
+    "title": "IVF cycle started: Period tab pauses predictions",
+    "expected": "Notice \"IVF cycle active: future predictions paused.\" and no Fertility Window",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-55.png",
+    "errors": []
+  },
+  {
+    "id": "PER-56",
+    "area": "period",
+    "title": "IVF: Home calendar and strip have no predictions",
+    "expected": "No fertile / ovulation / predicted period colours, no next period on Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-56.png",
+    "errors": []
+  },
+  {
+    "id": "PER-57",
+    "area": "period",
+    "title": "IUI cycle started: Period tab pauses predictions",
+    "expected": "Notice \"IUI cycle active: future predictions paused.\" and no Fertility Window",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-57.png",
+    "errors": []
+  },
+  {
+    "id": "PER-58",
+    "area": "period",
+    "title": "IUI: Home calendar and strip have no predictions",
+    "expected": "No fertile / ovulation / predicted period colours, no next period on Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/period/PER-58.png",
+    "errors": []
+  }
+]

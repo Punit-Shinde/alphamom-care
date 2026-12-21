@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, DialogHeader, EmptyState, PrimaryButton, SubPageHeader } from '../CommonUI';
 import { t } from '../../i18n/translations';
@@ -41,6 +41,9 @@ export function CalendarDaySubPage({
     activeFilters.length === 1 ? activeFilters[0] : null
   );
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  // All nine filter rows (about 50 px each) fit on a phone; a short screen scrolls the rest
+  const { height: windowHeight } = useWindowDimensions();
+  const filterListMaxHeight = Math.max(240, Math.min(520, windowHeight - 220));
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
@@ -263,7 +266,7 @@ export function CalendarDaySubPage({
             <View style={styles.filterModalHeader}>
               <DialogHeader title={t(lang, 'calFilterLabel')} subtitle={formatDate(selectedDate)} />
             </View>
-            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ maxHeight: filterListMaxHeight }}>
               <TouchableOpacity
                 activeOpacity={0.78}
                 onPress={() => {

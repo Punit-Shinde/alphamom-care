@@ -1,4 +1,5 @@
 import { en, type Translations } from './en';
+import { FIX_STRINGS } from './fixes';
 
 /** Marathi strings. Missing keys fall back to English. */
 export const mr: Translations = {
@@ -1298,4 +1299,5 @@ export const mr: Translations = {
   voiceNoPermission: 'व्हॉइस इनपुटसाठी मायक्रोफोनची परवानगी द्या.',
   voiceLangUnavailable: 'या फोनवर ही भाषा व्हॉइससाठी उपलब्ध नाही. Google व्हॉइस सेटिंगमध्ये डाउनलोड करा किंवा इंग्रजी निवडा.',
   voiceGenericError: 'व्हॉइस इनपुट थांबले. कृपया पुन्हा प्रयत्न करा.',
+  ...FIX_STRINGS.mr,
 };

@@ -1,7 +1,8 @@
-import { getTodayIstDate } from '@shared/dateUtils';
+import { addDays, getTodayIstDate } from '@shared/dateUtils';
+import { INPUT_LIMITS } from '@shared/inputRules';
 import React from 'react';
 import { View } from 'react-native';
-import { DialogHeader, FormModal, LabeledInput, PrimaryButton, SegmentedTabs, SelectDropdown } from '../../../components/CommonUI';
+import { DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton, SegmentedTabs, SelectDropdown } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
@@ -24,10 +25,16 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
     setPregTransferDate,
     pregEmbryoAge,
     setPregEmbryoAge,
+    pregFormError,
   } = logs;
+  const today = getTodayIstDate();
+  // Same limits the save checks: LMP within the last 42 weeks, due date today to 280 days ahead
+  const minLmp = addDays(today, -INPUT_LIMITS.pregnancy.maxLmpDaysAgo);
+  const maxEdd = addDays(today, INPUT_LIMITS.pregnancy.maxEddDaysAhead);
 
   return (
     <View>
+      {pregFormError ? <InfoNotice text={pregFormError} tone="error" /> : null}
       <SegmentedTabs
         value={pregStartMode}
         onChange={(v) => setPregStartMode(v as 'lmp' | 'week' | 'edd' | 'transfer')}
@@ -40,7 +47,7 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
         ]}
       />
       {pregStartMode === 'lmp' ? (
-        <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} maxDate={getTodayIstDate()} />
+        <DatePickerField label={t(lang, 'lmpDate')} value={pregLmp} onChange={setPregLmp} minDate={minLmp} maxDate={today} />
       ) : pregStartMode === 'week' ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
@@ -63,14 +70,14 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
           </View>
         </View>
       ) : pregStartMode === 'edd' ? (
-        <DatePickerField label={t(lang, 'eddLabel')} value={pregEdd} onChange={setPregEdd} />
+        <DatePickerField label={t(lang, 'eddLabel')} value={pregEdd} onChange={setPregEdd} minDate={today} maxDate={maxEdd} />
       ) : (
         <>
           <DatePickerField
             label={t(lang, 'embryoTransferDate')}
             value={pregTransferDate}
             onChange={setPregTransferDate}
-            maxDate={getTodayIstDate()}
+            maxDate={today}
           />
           <SelectDropdown
             label={t(lang, 'embryoAgeLabel')}
@@ -88,6 +95,7 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
         value={pregStart}
         initialFocusDate={pregStartMode === 'lmp' ? pregLmp : pregStartMode === 'transfer' ? pregTransferDate || undefined : undefined}
         minDate={pregStartMode === 'lmp' ? pregLmp || undefined : pregStartMode === 'transfer' ? pregTransferDate || undefined : undefined}
+        maxDate={today}
         onChange={setPregStart}
       />
     </View>

@@ -82,6 +82,8 @@ export function CustomVaccineModal({ lang, form }: { lang: Language; form: Custo
         error={vaxErrors.vDate}
         onChange={(val) => {
           setVDate(val);
+          // The reminder may not come after the vaccine: pull it back with the date
+          if (val && vRemDate && vRemDate > val) setVRemDate(val);
           if (val) setVaxErrors((p) => ({ ...p, vDate: '' }));
         }}
       />
@@ -92,7 +94,18 @@ export function CustomVaccineModal({ lang, form }: { lang: Language; form: Custo
         badgeText={`${[vBrand, vClinic, vDoc, vNotes].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
       >
         <LabeledInput label={t(lang, 'brandName')} value={vBrand} onChangeText={setVBrand} />
-        <DatePickerField label={t(lang, 'reminderDateLabel')} value={vRemDate} initialFocusDate={vDate} onChange={setVRemDate} optional />
+        <DatePickerField
+          label={t(lang, 'reminderDateLabel')}
+          value={vRemDate}
+          initialFocusDate={vDate}
+          maxDate={vDate || undefined}
+          error={vaxErrors.vRemDate}
+          onChange={(val) => {
+            setVRemDate(val);
+            setVaxErrors((p) => ({ ...p, vRemDate: '' }));
+          }}
+          optional
+        />
         <LabeledInput label={t(lang, 'hospitalClinicOpt')} value={vClinic} onChangeText={setVClinic} />
         <LabeledInput label={t(lang, 'doctorNameOpt')} value={vDoc} onChangeText={setVDoc} />
         <LabeledInput label={t(lang, 'notes')} value={vNotes} onChangeText={setVNotes} multiline />

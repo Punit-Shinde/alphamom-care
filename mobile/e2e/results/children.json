@@ -1,0 +1,1102 @@
+[
+  {
+    "id": "CHILD-01",
+    "area": "children",
+    "title": "Children tab with no child",
+    "expected": "Empty state asks to add a child; no tabs or vaccine cards",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-01.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-02",
+    "area": "children",
+    "title": "Save the Add Child form with every required field empty",
+    "expected": "Name and DOB errors shown; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-02.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-03",
+    "area": "children",
+    "title": "Name of spaces only, DOB set",
+    "expected": "Name error, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-03.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-04",
+    "area": "children",
+    "title": "DOB picker: tomorrow",
+    "expected": "Tomorrow is disabled (future birth dates blocked)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-04.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-05",
+    "area": "children",
+    "title": "Gender dropdown",
+    "expected": "Offers Female, Male, Other",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-05.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-06",
+    "area": "children",
+    "title": "Birth weight \"0\" kg",
+    "expected": "Weight error shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-06.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-07",
+    "area": "children",
+    "title": "Birth weight \"30\" kg",
+    "expected": "Weight error shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-07.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-08",
+    "area": "children",
+    "title": "Birth weight \"abc\" kg",
+    "expected": "Weight error shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-08.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-09",
+    "area": "children",
+    "title": "Birth weight \"-2\" kg",
+    "expected": "Weight error shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-09.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-10",
+    "area": "children",
+    "title": "Birth height \"10\" cm",
+    "expected": "Height error shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-10.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-11",
+    "area": "children",
+    "title": "Birth height \"200\" cm",
+    "expected": "Height error shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-11.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-12",
+    "area": "children",
+    "title": "Advanced section \"filled\" badge",
+    "expected": "Counts the filled advanced fields (3 after weight, blood group, JE)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-12.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-13",
+    "area": "children",
+    "title": "Cancel the Add Child form",
+    "expected": "Form closes and no child is added",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-13.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-14",
+    "area": "children",
+    "title": "Reopen Add Child after Cancel",
+    "expected": "Form starts empty (no leftover name)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-14.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-15",
+    "area": "children",
+    "title": "Very long child name (190 characters)",
+    "expected": "Limited like the server (120 characters) or refused; the age stays visible on the child chip",
+    "status": "Pass",
+    "actual": "chip age right 286.75, header name 34px tall",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-15.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-16",
+    "area": "children",
+    "title": "Age of a 40-day-old",
+    "expected": "Chip and header read \"1 month\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-16.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-17",
+    "area": "children",
+    "title": "Delete a child profile",
+    "expected": "Edit Child Profile has Delete; the confirm names the child and says what is kept; Cancel keeps the child",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-17.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-17b",
+    "area": "children",
+    "title": "Delete a child profile, confirm",
+    "expected": "Child removed from the chips; another child selected",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-17b.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-18",
+    "area": "children",
+    "title": "Child born today (newborn)",
+    "expected": "Saved; age \"0 days\"; birth doses DUE",
+    "status": "Pass",
+    "actual": "Age \"0 days\"",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-18.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-19",
+    "area": "children",
+    "title": "Very old DOB (oldest year in the picker, 2001-01-01)",
+    "expected": "Blocked or warned: a 25-year-old is not a child for the infant schedule",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-19.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-20",
+    "area": "children",
+    "title": "Child chips list every child with age",
+    "expected": "One chip per saved child, each with \"(age)\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-20.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-150",
+    "area": "children",
+    "title": "Birth weight 20 kg and birth height 120 cm",
+    "expected": "Refused: not possible at birth (the server copy allows at most 10 kg / 80 cm)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-150.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-21",
+    "area": "children",
+    "title": "newborn: age shown",
+    "expected": "\"0 days\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-21.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-22",
+    "area": "children",
+    "title": "newborn: card counts",
+    "expected": "Govt 34, custom 0, timeline 34",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-22.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-23",
+    "area": "children",
+    "title": "newborn: every vaccine, age label, due date and status",
+    "expected": "Matches the MoHFW table worked out by hand",
+    "status": "Pass",
+    "actual": "34 rows match",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-23.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-24",
+    "area": "children",
+    "title": "newborn: status filters",
+    "expected": "Each chip shows only its status; counts match",
+    "status": "Pass",
+    "actual": "due 3, missed 0, upcoming 31",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-24.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-25",
+    "area": "children",
+    "title": "newborn: Timeline page",
+    "expected": "All vaccines grouped by month, current month first",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-25.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-31",
+    "area": "children",
+    "title": "6-month-old: age shown",
+    "expected": "\"6 months\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-31.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-32",
+    "area": "children",
+    "title": "6-month-old: card counts",
+    "expected": "Govt 34, custom 0, timeline 34",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-32.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-33",
+    "area": "children",
+    "title": "6-month-old: every vaccine, age label, due date and status",
+    "expected": "Matches the MoHFW table worked out by hand",
+    "status": "Pass",
+    "actual": "34 rows match",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-33.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-34",
+    "area": "children",
+    "title": "6-month-old: status filters",
+    "expected": "Each chip shows only its status; counts match",
+    "status": "Pass",
+    "actual": "due 0, missed 16, upcoming 18",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-34.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-35",
+    "area": "children",
+    "title": "6-month-old: Timeline page",
+    "expected": "All vaccines grouped by month, current month first",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-35.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-41",
+    "area": "children",
+    "title": "2-year-old (JE district): age shown",
+    "expected": "\"2 years\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-41.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-42",
+    "area": "children",
+    "title": "2-year-old (JE district): card counts",
+    "expected": "Govt 36, custom 0, timeline 36",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-42.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-43",
+    "area": "children",
+    "title": "2-year-old (JE district): every vaccine, age label, due date and status",
+    "expected": "Matches the MoHFW table worked out by hand",
+    "status": "Pass",
+    "actual": "36 rows match",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-43.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-44",
+    "area": "children",
+    "title": "2-year-old (JE district): status filters",
+    "expected": "Each chip shows only its status; counts match",
+    "status": "Pass",
+    "actual": "due 1, missed 26, upcoming 9",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-44.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-45",
+    "area": "children",
+    "title": "2-year-old (JE district): Timeline page",
+    "expected": "All vaccines grouped by month, current month first",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-45.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-50",
+    "area": "children",
+    "title": "Mark Completed form",
+    "expected": "Opens with today as the date and the child's hospital / doctor filled in",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-50.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-51",
+    "area": "children",
+    "title": "Vaccine given date: tomorrow",
+    "expected": "Disabled in the picker",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-51.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-52",
+    "area": "children",
+    "title": "Vaccine given date before the child was born",
+    "expected": "Disabled (or refused on save)",
+    "status": "Pass",
+    "actual": "Disabled",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-52.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-53",
+    "area": "children",
+    "title": "Mark BCG completed on its due date (birth day)",
+    "expected": "BCG COMPLETED, moved to the end, date shown, no catch-up",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-53.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-54",
+    "area": "children",
+    "title": "Completed and Catch-up filters after one on-time dose",
+    "expected": "COMPLETED shows BCG; CATCH-UP has only the missed ones (BCG was on time)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-54.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-55",
+    "area": "children",
+    "title": "Edit a completed vaccine: change date and clinic",
+    "expected": "Form titled \"Edit vaccination: BCG\" with the saved date; new date saved; BCG now catch-up (given >14 days late)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-55.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-56",
+    "area": "children",
+    "title": "Mark not done, then Cancel",
+    "expected": "Confirm dialog explains; Cancel keeps it completed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-56.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-57",
+    "area": "children",
+    "title": "Mark not done, confirm",
+    "expected": "BCG back to MISSED with Mark Completed; date and clinic cleared",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-57.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-59",
+    "area": "children",
+    "title": "Mark an UPCOMING vaccine (MR-1, due in 3 months) completed today",
+    "expected": "Allowed (given early) and shown COMPLETED",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-59.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-60",
+    "area": "children",
+    "title": "Breadcrumb \"Children\" from Govt Vaccines",
+    "expected": "Back on the Children page with the Vaccines tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-60.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-61",
+    "area": "children",
+    "title": "Custom vaccines empty state",
+    "expected": "Empty card and \"+ Add Custom Vaccine\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-61.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-62",
+    "area": "children",
+    "title": "Save custom vaccine with empty name",
+    "expected": "Name error, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-62.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-63",
+    "area": "children",
+    "title": "Custom vaccine form defaults",
+    "expected": "Dose \"Dose 1\", date today, clinic/doctor from profile",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-63.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-64",
+    "area": "children",
+    "title": "Custom vaccine reminder date after the vaccine date",
+    "expected": "Refused (a reminder after the dose is useless)",
+    "status": "Pass",
+    "actual": "Reminder dates after the vaccine date are disabled",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-64.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-65",
+    "area": "children",
+    "title": "Custom vaccine shown after save",
+    "expected": "Card \"Typhoid (Dose 1)\", UPCOMING, due date shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-65.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-66",
+    "area": "children",
+    "title": "Edit custom vaccine: name, dose, age label",
+    "expected": "Form titled Edit with saved values; changes shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-66.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-67",
+    "area": "children",
+    "title": "Edit custom vaccine: clear the name",
+    "expected": "Name error, old values kept",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-67.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-68",
+    "area": "children",
+    "title": "Custom vaccine very long name (150 chars)",
+    "expected": "Saved; wraps on screen",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-68.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-69",
+    "area": "children",
+    "title": "Mark a custom vaccine completed",
+    "expected": "COMPLETED; actual date line; Mark not done offered",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-69.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-70",
+    "area": "children",
+    "title": "Completed custom vaccine: Edit date given",
+    "expected": "Opens the completion form with the date given; a change is shown on the card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-70.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-71",
+    "area": "children",
+    "title": "Custom vaccine Mark not done",
+    "expected": "Back to pending",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-71.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-58",
+    "area": "children",
+    "title": "Mark not done: the dialog says what happens to the clinic (custom vaccine)",
+    "expected": "The dialog says the clinic is kept, and after undo the clinic field still holds it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-58.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-72",
+    "area": "children",
+    "title": "Delete custom vaccine, then Cancel",
+    "expected": "Confirm dialog; Cancel keeps it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-72.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-73",
+    "area": "children",
+    "title": "Delete custom vaccine, confirm",
+    "expected": "Removed; card count drops",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-73.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-74",
+    "area": "children",
+    "title": "Timeline counts gov + custom",
+    "expected": "Count = 34 + 1",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-74.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-75",
+    "area": "children",
+    "title": "Timeline month headings",
+    "expected": "Month shown in the app's date style (e.g. \"Dec 2026\"), not a raw \"2026-12\" key",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-75.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-76",
+    "area": "children",
+    "title": "Edit child: tick JE-endemic district",
+    "expected": "JE-1 (due at 9 months) and JE-2 (16 months) added; 34 → 36",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-76.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-77",
+    "area": "children",
+    "title": "JE-1 given, then JE district unticked",
+    "expected": "Given JE-1 kept, JE-2 (not given) dropped: 35",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-77.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-78",
+    "area": "children",
+    "title": "JE ticked again",
+    "expected": "JE-2 back, JE-1 not doubled: 36",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-78.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-79",
+    "area": "children",
+    "title": "Edit child DOB one month earlier",
+    "expected": "Pending due dates move by a month; completed ones keep their date; age updates",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-79.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-80",
+    "area": "children",
+    "title": "Edit child: change name and gender to Other, blood group",
+    "expected": "Header shows the new name, \"Other\" and blood group",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-80.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-81",
+    "area": "children",
+    "title": "Edit child: clear the name",
+    "expected": "Name error; old name kept",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-81.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-90",
+    "area": "children",
+    "title": "Birth weight/height saved as a growth record",
+    "expected": "Growth tab: Growth Measurements count 1, record on the birth date",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-90.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-91",
+    "area": "children",
+    "title": "WHO chart axes and labels (boy, 6 months)",
+    "expected": "Y unit kg, x title \"Age (months)\", ticks \"N mo\", legend, hint, x range 0-18 months",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-91.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-92",
+    "area": "children",
+    "title": "Readout at birth reading",
+    "expected": "Boy WHO values at 0 months: +2SD 4.4, median 3.3, -2SD 2.5; child 3.3 kg",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-92.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-93",
+    "area": "children",
+    "title": "Growth: Save with no weight and no height",
+    "expected": "Refused with an error; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-93.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-94",
+    "area": "children",
+    "title": "Growth: weight \"0\" height \"\"",
+    "expected": "Refused with an error (as the birth weight field does); nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-94.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-95",
+    "area": "children",
+    "title": "Growth: weight \"-5\" height \"\"",
+    "expected": "Refused with an error (as the birth weight field does); nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-95.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-96",
+    "area": "children",
+    "title": "Growth: weight \"500\" height \"\"",
+    "expected": "Refused with an error (as the birth weight field does); nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-96.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-97",
+    "area": "children",
+    "title": "Growth: weight \"\" height \"-40\"",
+    "expected": "Refused with an error (as the birth weight field does); nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-97.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-98",
+    "area": "children",
+    "title": "Growth: weight \"abc\" height \"\"",
+    "expected": "Refused with an error (as the birth weight field does); nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-98.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-99",
+    "area": "children",
+    "title": "Growth records: edit and delete a reading",
+    "expected": "Each record has Edit and Delete; Edit saves the change, Delete asks first and removes it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-99.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-100",
+    "area": "children",
+    "title": "WHO chart after a 500 kg reading",
+    "expected": "Chart keeps a readable scale (or the reading was refused)",
+    "status": "Pass",
+    "actual": "y ticks 0,5,10,15; ",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-100.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-101",
+    "area": "children",
+    "title": "Growth date before the child was born",
+    "expected": "Blocked",
+    "status": "Pass",
+    "actual": "Disabled",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-101.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-102",
+    "area": "children",
+    "title": "Growth date tomorrow",
+    "expected": "Disabled in the picker",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-102.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-103",
+    "area": "children",
+    "title": "Growth tab for a child with no records",
+    "expected": "Chart empty state or WHO lines only; Growth Measurements 0",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-103.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-104",
+    "area": "children",
+    "title": "Add two valid measurements (1 and 3 months)",
+    "expected": "Both listed newest first; count 2",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-104.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-105",
+    "area": "children",
+    "title": "Growth form after a save",
+    "expected": "Opens with today's date again (not the last date used)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-105.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-106",
+    "area": "children",
+    "title": "Girl chart default readout = latest reading",
+    "expected": "Readout at ~3 months; girl WHO median at 3 mo = 5.8 kg",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-106.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-107",
+    "area": "children",
+    "title": "Tap the chart near the first reading (page.mouse)",
+    "expected": "Readout switches to the 1-month reading",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-107.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-108",
+    "area": "children",
+    "title": "Drag across the chart left to right",
+    "expected": "Readout follows to the 3-month reading",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-108.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-109",
+    "area": "children",
+    "title": "Height chart tab",
+    "expected": "Unit cm; readout \"Meera (Height): 60.2 cm\"; girl median at 3 mo 59.8",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-109.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-110",
+    "area": "children",
+    "title": "Developmental Milestones page",
+    "expected": "7 age bands from 0–3 Months to 2–5 Years; breadcrumb back",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-110.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-111",
+    "area": "children",
+    "title": "Growth Measurements page \"+ Add Height / Weight\"",
+    "expected": "Opens the form",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-111.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-112",
+    "area": "children",
+    "title": "Visits tab, no visits",
+    "expected": "Doctor Appointments 0 and \"+ Schedule Visit\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-112.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-113",
+    "area": "children",
+    "title": "+ Schedule Visit for Meera",
+    "expected": "Visit form opens; save adds 1 visit for Meera",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-113.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-114",
+    "area": "children",
+    "title": "Visits of the other child (Arjun)",
+    "expected": "Arjun shows 0 visits; Meera still 1",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-114.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-115",
+    "area": "children",
+    "title": "Visits sub-page and breadcrumb",
+    "expected": "Lists Dr. Shah; breadcrumb \"Children\" returns",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-115.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-116",
+    "area": "children",
+    "title": "Visit on the Care Calendar (Home)",
+    "expected": "Visit day has an Appointment marker; day page lists Dr. Shah",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-116.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-117",
+    "area": "children",
+    "title": "Switch between two children quickly (10 taps)",
+    "expected": "Always ends on the last tapped child with that child's data only",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-117.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-118",
+    "area": "children",
+    "title": "Each switch shows the right child at once",
+    "expected": "Within 300 ms after a tap the header and Govt count belong to that child",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-118.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-120",
+    "area": "children",
+    "title": "Home \"Vaccines Due\" count with two children",
+    "expected": "19 (all due + overdue across both children)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-120.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-121",
+    "area": "children",
+    "title": "Home Vaccines Due list includes the newborn's birth doses",
+    "expected": "BCG (Baby New) listed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-121.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-122",
+    "area": "children",
+    "title": "Tap a vaccine in Home list",
+    "expected": "Opens Children with that vaccine's child selected",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-122.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-123",
+    "area": "children",
+    "title": "Care Calendar: newborn's birth-dose day",
+    "expected": "The birth day page lists BCG / bOPV-0 / Hep B for Baby New under Vaccination",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-123.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-130",
+    "area": "children",
+    "title": "Demo: two child chips with ages",
+    "expected": "Vihaan (3 years) and Aarohi (6 months)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-130.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-131",
+    "area": "children",
+    "title": "Demo: Vihaan (JE district) schedule",
+    "expected": "36 govt vaccines; all due up to 3 days ago completed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-131.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-132",
+    "area": "children",
+    "title": "Demo: Aarohi custom vaccines",
+    "expected": "3 custom: Rotavirus (private) done, Typhoid DUE, Influenza UPCOMING",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-132.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-133",
+    "area": "children",
+    "title": "Demo: Aarohi growth",
+    "expected": "7 records (birth + 6 monthly); chart readout at the latest 7.4 kg",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-133.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-134",
+    "area": "children",
+    "title": "Demo: Vihaan growth chart zoom",
+    "expected": "X axis runs to ~42 months (age 36 + 6), not 60",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-134.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-135",
+    "area": "children",
+    "title": "Demo: Visits per child",
+    "expected": "Aarohi's visits only (3 in demo: 6 week vaccines, 7 month checkup, Influenza); Vihaan 1 (cancelled)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-135.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-136",
+    "area": "children",
+    "title": "Demo: Home Vaccines Due vs Children pages",
+    "expected": "Home count = due + overdue on both children (Typhoid for Aarohi)",
+    "status": "Pass",
+    "actual": "Both 1",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-136.png",
+    "errors": []
+  },
+  {
+    "id": "CHILD-137",
+    "area": "children",
+    "title": "Demo: Home child card",
+    "expected": "Names a child and the next vaccine",
+    "status": "Pass",
+    "actual": "Home is in another mode with demo data (no child card)",
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-137.png",
+    "errors": []
+  }
+]

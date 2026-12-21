@@ -1,0 +1,492 @@
+[
+  {
+    "id": "I18N-01",
+    "area": "i18n",
+    "title": "hi.ts has every key of en.ts",
+    "expected": "Same key set; values translated",
+    "status": "Pass",
+    "actual": "1272 keys in en; missing in hi: none; extra: none; same as English: appName, whatsappBtn, remApptBody (brand / placeholders). en.ts has ~20 more lines only because of section comments.",
+    "screenshot": null,
+    "errors": []
+  },
+  {
+    "id": "I18N-02",
+    "area": "i18n",
+    "title": "mr.ts has every key of en.ts",
+    "expected": "Same key set; values translated",
+    "status": "Pass",
+    "actual": "1272 keys in en; missing in mr: none; extra: none; same as English: appName, whatsappBtn, remApptBody (brand / placeholders). en.ts has ~20 more lines only because of section comments.",
+    "screenshot": null,
+    "errors": []
+  },
+  {
+    "id": "I18N-03",
+    "area": "i18n",
+    "title": "Alphi strings (src/ai/i18n.ts) cover hi and mr",
+    "expected": "hi and mr typed as Record<AiKey, string> (compiler enforces every key)",
+    "status": "Pass",
+    "actual": "Typed Record<AiKey, string>: every key present",
+    "screenshot": null,
+    "errors": []
+  },
+  {
+    "id": "I18N-10",
+    "area": "i18n",
+    "title": "Switch to Hindi from Account",
+    "expected": "App in Hindi",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-10.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-11",
+    "area": "i18n",
+    "title": "HI: Home",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-11.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-12",
+    "area": "i18n",
+    "title": "HI: Notifications drawer",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-12.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-13",
+    "area": "i18n",
+    "title": "HI: Period",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-13.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-14",
+    "area": "i18n",
+    "title": "HI: Pregnancy",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-14.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-15",
+    "area": "i18n",
+    "title": "HI: Children",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-15.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-16",
+    "area": "i18n",
+    "title": "HI: Children > Add child dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-16.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-17",
+    "area": "i18n",
+    "title": "HI: Meds & Care",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-17.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-18",
+    "area": "i18n",
+    "title": "HI: Meds & Care > Today's Medicines",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-18.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-19",
+    "area": "i18n",
+    "title": "HI: Meds & Care > All Medicines",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-19.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-20",
+    "area": "i18n",
+    "title": "HI: Meds & Care > Medicine History",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-20.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-21",
+    "area": "i18n",
+    "title": "HI: Meds & Care > Add medicine dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-21.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-22",
+    "area": "i18n",
+    "title": "HI: Account",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-22.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-23",
+    "area": "i18n",
+    "title": "HI: Account > Account & Preferences",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-23.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-24",
+    "area": "i18n",
+    "title": "HI: Account > Notification Settings",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-24.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-25",
+    "area": "i18n",
+    "title": "HI: Account > Snooze dropdown",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-25.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-26",
+    "area": "i18n",
+    "title": "HI: Account > Privacy & Backup",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-26.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-27",
+    "area": "i18n",
+    "title": "HI: Account > Restore dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-27.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-28",
+    "area": "i18n",
+    "title": "HI: Account > Terms dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-28.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-29",
+    "area": "i18n",
+    "title": "HI: Account > Edit Profile",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-29.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-30",
+    "area": "i18n",
+    "title": "HI: Account > About",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-30.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-31",
+    "area": "i18n",
+    "title": "HI: Account > Get help",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-31.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-40",
+    "area": "i18n",
+    "title": "Switch to Marathi from Account",
+    "expected": "App in Marathi",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-40.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-41",
+    "area": "i18n",
+    "title": "MR: Home",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-41.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-42",
+    "area": "i18n",
+    "title": "MR: Notifications drawer",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-42.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-43",
+    "area": "i18n",
+    "title": "MR: Period",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-43.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-44",
+    "area": "i18n",
+    "title": "MR: Period > Logged Period History",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-44.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-45",
+    "area": "i18n",
+    "title": "MR: Period > Log Past Cycle dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-45.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-46",
+    "area": "i18n",
+    "title": "MR: Pregnancy",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-46.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-47",
+    "area": "i18n",
+    "title": "MR: Children",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-47.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-48",
+    "area": "i18n",
+    "title": "MR: Children > Add child dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-48.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-49",
+    "area": "i18n",
+    "title": "MR: Meds & Care",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-49.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-50",
+    "area": "i18n",
+    "title": "MR: Meds & Care > Today's Medicines",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-50.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-51",
+    "area": "i18n",
+    "title": "MR: Meds & Care > All Medicines",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-51.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-52",
+    "area": "i18n",
+    "title": "MR: Meds & Care > Medicine History",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-52.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-53",
+    "area": "i18n",
+    "title": "MR: Meds & Care > Add medicine dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-53.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-54",
+    "area": "i18n",
+    "title": "MR: Account",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-54.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-55",
+    "area": "i18n",
+    "title": "MR: Account > Account & Preferences",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-55.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-56",
+    "area": "i18n",
+    "title": "MR: Account > Notification Settings",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-56.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-57",
+    "area": "i18n",
+    "title": "MR: Account > Snooze dropdown",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-57.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-58",
+    "area": "i18n",
+    "title": "MR: Account > Privacy & Backup",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-58.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-59",
+    "area": "i18n",
+    "title": "MR: Account > Restore dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-59.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-60",
+    "area": "i18n",
+    "title": "MR: Account > Terms dialog",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-60.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-61",
+    "area": "i18n",
+    "title": "MR: Account > Edit Profile",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-61.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-62",
+    "area": "i18n",
+    "title": "MR: Account > About",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-62.png",
+    "errors": []
+  },
+  {
+    "id": "I18N-63",
+    "area": "i18n",
+    "title": "MR: Account > Get help",
+    "expected": "No English UI text, no raw keys, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/i18n/I18N-63.png",
+    "errors": []
+  }
+]

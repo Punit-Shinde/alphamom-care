@@ -10,7 +10,19 @@ export const MEDICINE_FORMS = [
 ] as const;
 
 export const TABLET_QUANTITIES = ['1 Tablet', '2 Tablets', '3 Tablets', '4 Tablets', 'Custom Quantity'] as const;
-export const OTHER_UNITS = ['ml', 'Drops', 'Capsules', 'Injections', 'Sachets', 'Custom Units'] as const;
+export const OTHER_UNITS = ['ml', 'Drops', 'Capsules', 'Injections', 'Sachets', 'Scoops', 'Custom Units'] as const;
+
+/** The unit each Medicine Form starts with ('' = the user types one: Other has no unit of its own). */
+export const UNIT_FOR_FORM: Record<string, string> = {
+  Tablet: 'Tablet',
+  Capsule: 'Capsules',
+  Syrup: 'ml',
+  Injection: 'Injections',
+  Drops: 'Drops',
+  Powder: 'Scoops',
+  Sachet: 'Sachets',
+  Other: '',
+};
 
 // Strictly 15 predefined frequencies — NO "Every 15 Days" option!
 export const FREQUENCY_OPTIONS = [

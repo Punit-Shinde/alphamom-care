@@ -1,0 +1,452 @@
+[
+  {
+    "id": "APPT-01",
+    "area": "appointments",
+    "title": "Add Appointment from Home + Log",
+    "expected": "Form \"Add Appointment\", type Gynecologist (planning), date = selected day, time 10:30 AM, doctor name field",
+    "status": "Pass",
+    "actual": "Gynecologist | 21-12-2026 | 10:30 AM",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-01.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-02",
+    "area": "appointments",
+    "title": "Save with an empty doctor name",
+    "expected": "\"Doctor name is required.\" shown; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-02.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-03",
+    "area": "appointments",
+    "title": "Doctor name of only spaces",
+    "expected": "Treated as empty: error, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-03.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-04",
+    "area": "appointments",
+    "title": "Appointment Type dropdown lists every type",
+    "expected": "All 10 types offered",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-04.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-05",
+    "area": "appointments",
+    "title": "Reminder Timing options",
+    "expected": "Four choices, all ticked by default: 5, 4, 3 days before, Appointment day",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-05.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-06",
+    "area": "appointments",
+    "title": "Cancel the form",
+    "expected": "Nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-06.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-07",
+    "area": "appointments",
+    "title": "Save with every field",
+    "expected": "Saved with type, doctor, date, time, clinic, purpose, notes; shown on the day page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-07.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-08",
+    "area": "appointments",
+    "title": "Calendar dot for the appointment",
+    "expected": "Appointment dot on its date, none the day before",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-08.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-10",
+    "area": "appointments",
+    "title": "Add a \"Gynecologist\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-10.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-11",
+    "area": "appointments",
+    "title": "Add a \"IVF Specialist\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-11.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-12",
+    "area": "appointments",
+    "title": "Add a \"IUI Treatment\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-12.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-13",
+    "area": "appointments",
+    "title": "Add a \"Embryo Transfer\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-13.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-14",
+    "area": "appointments",
+    "title": "Add a \"Pregnancy Checkups\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-14.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-15",
+    "area": "appointments",
+    "title": "Add a \"Ultrasound and Scans\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-15.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-16",
+    "area": "appointments",
+    "title": "Add a \"Blood Tests\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-16.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-17",
+    "area": "appointments",
+    "title": "Add a \"Pediatrician\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-17.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-18",
+    "area": "appointments",
+    "title": "Add a \"Vaccination Appointments\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-18.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-19",
+    "area": "appointments",
+    "title": "Add a \"Other Doctor Appointments\" appointment from Meds & Care",
+    "expected": "Saved with that type; list shows the type badge, date and time",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-19.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-20",
+    "area": "appointments",
+    "title": "Default type when adding from Meds & Care",
+    "expected": "Type field shows a real type (one of the 10); saving keeps a known type",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-20.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-21",
+    "area": "appointments",
+    "title": "Meds & Care appointments count and breadcrumb",
+    "expected": "Card count = rows; sub page breadcrumb \"Meds & Care > Doctor Appointments\"; Back returns",
+    "status": "Pass",
+    "actual": "Rows 12, card text count 12",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-21.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-22",
+    "area": "appointments",
+    "title": "List order",
+    "expected": "Upcoming appointments listed soonest first",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-22.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-23",
+    "area": "appointments",
+    "title": "Reschedule (Edit) from the list",
+    "expected": "Form opens titled Edit with saved values; new date/time saved; calendar moves",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-23.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-24",
+    "area": "appointments",
+    "title": "Edit from the calendar day page",
+    "expected": "Form titled \"Edit\" prefilled; change purpose; saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-24.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-25",
+    "area": "appointments",
+    "title": "Delete from the day page: Cancel",
+    "expected": "Confirm \"Delete this doctor appointment?\"; Cancel keeps it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-25.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-26",
+    "area": "appointments",
+    "title": "Delete from the day page",
+    "expected": "Removed from storage, day page and calendar",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-26.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-27",
+    "area": "appointments",
+    "title": "Delete from the Meds & Care list",
+    "expected": "Row and stored record gone; count drops by 1",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-27.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-28",
+    "area": "appointments",
+    "title": "Past date",
+    "expected": "A past date either is refused with a message or is saved as a past visit without an upcoming reminder",
+    "status": "Pass",
+    "actual": "Saved silently for 18-12-2026 (no warning that the date is past)",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-28.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-29",
+    "area": "appointments",
+    "title": "Past time today",
+    "expected": "An appointment earlier today is refused, warned, or at least not reminded as upcoming",
+    "status": "Pass",
+    "actual": "Warned and saved; bell: \"no reminder\"",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-29.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-30",
+    "area": "appointments",
+    "title": "Very long doctor name and purpose",
+    "expected": "Saved; list row wraps without spilling past the card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-30.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-31",
+    "area": "appointments",
+    "title": "Reminder Timing: untick all but \"Appointment day\"",
+    "expected": "Saved with [0]; list shows \"Reminder Timing: Appointment day\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-31.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-32",
+    "area": "appointments",
+    "title": "Reminder Timing: untick everything",
+    "expected": "Either refused, or saved with no reminders and shown as such (not a blank \"Reminder Timing:\")",
+    "status": "Pass",
+    "actual": "Saved with []",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-32.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-33",
+    "area": "appointments",
+    "title": "Upcoming appointment in the bell",
+    "expected": "Appointment within 5 days creates a \"Doctor Appointment (In N days)\" notification after refresh",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-33.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-34",
+    "area": "appointments",
+    "title": "Deleting removes its bell notification",
+    "expected": "After delete, Bell Doc no longer in the bell",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-34.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-35",
+    "area": "appointments",
+    "title": "Next 30 Days on Insights",
+    "expected": "Appointments within 30 days listed; one 40 days out is not",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-35.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-36",
+    "area": "appointments",
+    "title": "Saved doctor picker",
+    "expected": "With a saved doctor, the form offers \"Dr. <name> (<clinic>)\" and \"Other doctor (type name)\"; picking fills the clinic",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-36.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-37",
+    "area": "appointments",
+    "title": "Saved doctor picker: Other doctor",
+    "expected": "Choosing \"Other doctor (type name)\" shows the Doctor Name field and saves the typed name",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-37.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-38",
+    "area": "appointments",
+    "title": "Edit an appointment of a saved doctor",
+    "expected": "Edit form preselects the saved doctor in the picker",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-38.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-40",
+    "area": "appointments",
+    "title": "Child Visits count",
+    "expected": "Each child's Doctor Appointments count = that child's stored appointments",
+    "status": "Pass",
+    "actual": "Vihaan: shown 1, stored 1; Aarohi: shown 3, stored 3",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-40.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-41",
+    "area": "appointments",
+    "title": "Schedule Visit for a child",
+    "expected": "Form defaults to Pediatrician; saved with the child's id; listed in that child's Visits only",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-41.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-42",
+    "area": "appointments",
+    "title": "Child sub page breadcrumb",
+    "expected": "\"Children > Doctor Appointments\"; Back returns to the child",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-42.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-43",
+    "area": "appointments",
+    "title": "Child visit on the Home calendar names the child",
+    "expected": "Day page shows the visit and says which child it is for",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-43.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-44",
+    "area": "appointments",
+    "title": "Child visit in Meds & Care list names the child",
+    "expected": "Row says which child the visit is for",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-44.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-45",
+    "area": "appointments",
+    "title": "Edit a child visit from Home keeps the child",
+    "expected": "After rescheduling from the calendar, childId unchanged and still in the child's Visits",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-45.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-46",
+    "area": "appointments",
+    "title": "Edit a child visit from Meds & Care keeps the child",
+    "expected": "childId unchanged",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-46.png",
+    "errors": []
+  },
+  {
+    "id": "APPT-47",
+    "area": "appointments",
+    "title": "Demo appointments all on the calendar",
+    "expected": "Every stored appointment this month has a dot on its day",
+    "status": "Pass",
+    "actual": "5 appointments this month",
+    "screenshot": "mobile/e2e/screenshots/appointments/APPT-47.png",
+    "errors": []
+  }
+]

@@ -20,7 +20,7 @@ export function GrowthTabSection({
   setGrowthChartMode,
   chartWidth,
   setChartWidth,
-  setGrowthOpen,
+  onAddGrowth,
   setSubPage,
 }: {
   lang: Language;
@@ -30,7 +30,7 @@ export function GrowthTabSection({
   setGrowthChartMode: (next: 'weight' | 'height') => void;
   chartWidth: number;
   setChartWidth: (w: number) => void;
-  setGrowthOpen: (open: boolean) => void;
+  onAddGrowth: () => void;
   setSubPage: (next: ChildSubPage) => void;
 }) {
   return (
@@ -42,7 +42,7 @@ export function GrowthTabSection({
           right={
             <HeaderActionButton
               label={`+ ${t(lang, 'add')}`}
-              onPress={() => setGrowthOpen(true)}
+              onPress={onAddGrowth}
             />
           }
         />

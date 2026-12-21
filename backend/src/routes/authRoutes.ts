@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../../../shared/src/disclaimer.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import { checkPersonName } from '../../../shared/src/inputRules.js';
 import { buildPortableBackup, restorePortableBackup } from '../services/backupPortable.js';
 import {
   createRateLimiter,
@@ -216,6 +217,8 @@ export function createAuthRouter(db: DatabaseSync) {
   router.put('/account/profile', authMiddleware, (req: AuthenticatedRequest, res) => {
     try {
       const parsed = updateProfileSchema.parse(req.body);
+      // A name can be changed, never emptied
+      if (parsed.fullName !== undefined) parsed.fullName = checkPersonName(parsed.fullName);
       const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId!) as Record<string, unknown>;
       const now = new Date().toISOString();
 

@@ -108,6 +108,7 @@ export function PeriodEntryModal({
         value={periodEnd}
         initialFocusDate={periodStart}
         minDate={periodStart || undefined}
+        maxDate={getTodayIstDate()}
         error={modalFieldErrors.periodEnd}
         onChange={(val) => {
           setPeriodEnd(val);

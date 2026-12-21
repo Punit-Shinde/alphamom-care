@@ -41,6 +41,7 @@ export const styles = StyleSheet.create({
   },
   windowLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: PALETTE.grey[700], flex: 1, flexShrink: 1 },
   windowDate: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink, flexShrink: 1, textAlign: 'right' },
+  windowLate: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.danger, width: '100%', textAlign: 'right', marginTop: 2 },
   draftCycleBox: {
     backgroundColor: PALETTE.grey[50],
     borderRadius: RADII.md,

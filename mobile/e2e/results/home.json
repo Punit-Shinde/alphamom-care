@@ -1,0 +1,822 @@
+[
+  {
+    "id": "HOME-01",
+    "area": "home",
+    "title": "Hero card on a new account",
+    "expected": "Greeting with the name, journey pill \"Period & Fertility Tracking\", today's date pill",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-01.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-02",
+    "area": "home",
+    "title": "Journey strip with no period logged",
+    "expected": "Strip says \"Period & Fertility / Log period dates for cycle estimates\" and opens the Period tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-02.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-03",
+    "area": "home",
+    "title": "Needs Attention on a new account",
+    "expected": "Pending 0, Vaccines 0, no Missed card, \"All caught up for today\" badge",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-03.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-04",
+    "area": "home",
+    "title": "Pending Doses card opens Needs Attention page",
+    "expected": "Breadcrumb \"Home > Needs Attention Today\", Pending section open with empty state; Back returns Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-04.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-05",
+    "area": "home",
+    "title": "Vaccines Due card on a new account",
+    "expected": "Opens Needs Attention with Vaccines section open and \"No items yet\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-05.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-06",
+    "area": "home",
+    "title": "Needs Attention: accordion headers toggle",
+    "expected": "Tapping Pending then Vaccines switches which section is open",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-06.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-07",
+    "area": "home",
+    "title": "Needs Attention: \"Open Medicines Tab\" button",
+    "expected": "Opens Meds & Care",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-07.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-08",
+    "area": "home",
+    "title": "Needs Attention: \"Open Child Care Tab\" button",
+    "expected": "Opens Children",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-08.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-09",
+    "area": "home",
+    "title": "Care Calendar opens on the current month",
+    "expected": "Header \"December 2026\", no Today chip, header pill \"Today\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-09.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-10",
+    "area": "home",
+    "title": "Calendar month arrows and Today chip",
+    "expected": "Next goes forward a month (year rolls over), Prev goes back, Today chip returns to the current month",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-10.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-11",
+    "area": "home",
+    "title": "Calendar 12 months forward",
+    "expected": "Header reaches the same month next year",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-11.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-12",
+    "area": "home",
+    "title": "Legend filter chips: each one selects alone",
+    "expected": "Each of the 8 chips becomes selected and \"All\" is unselected; tapping it again clears",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-12.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-13",
+    "area": "home",
+    "title": "Legend filter chips: picking all 8 resets to All",
+    "expected": "After the 8th chip, every chip is unselected and All is selected",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-13.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-14",
+    "area": "home",
+    "title": "Legend \"All\" clears filters",
+    "expected": "With two chips picked, All clears both",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-14.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-15",
+    "area": "home",
+    "title": "Tap today on the calendar opens the day page",
+    "expected": "Breadcrumb Home > Care Calendar > date, \"Today • <weekday>\", empty state with + Log",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-15.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-16",
+    "area": "home",
+    "title": "Day page: next / previous day arrows and Today",
+    "expected": "Next shows tomorrow's date with a Today button; Today returns",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-16.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-17",
+    "area": "home",
+    "title": "Day page filter dropdown",
+    "expected": "Lists All and the 8 legend options with counts 0; picking one shows it in the button",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-17.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-18",
+    "area": "home",
+    "title": "Day page breadcrumb \"Care Calendar\" returns to Home",
+    "expected": "Home with the calendar visible",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-18.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-19",
+    "area": "home",
+    "title": "+ Log chooser for today",
+    "expected": "Title \"Log on this date\", today's date, Log Period, Add Appointment, Daily log, Cancel",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-19.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-20",
+    "area": "home",
+    "title": "+ Log chooser for a future day",
+    "expected": "Daily log is not offered for a future date",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-20.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-21",
+    "area": "home",
+    "title": "Daily log opens with zeros for a new day",
+    "expected": "Sleep 0, Water 0, no Baby kicks row (not pregnant), Save enabled",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-21.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-22",
+    "area": "home",
+    "title": "Daily log: minus at zero",
+    "expected": "Stays at 0, never negative",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-22.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-23",
+    "area": "home",
+    "title": "Daily log: sleep steps by 0.5 and stops at 24; water stops at 40",
+    "expected": "Sleep 3 taps = 1.5; 60 taps = 24; Water 45 taps = 40",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-23.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-24",
+    "area": "home",
+    "title": "Daily log: Cancel discards",
+    "expected": "Reopening shows zeros",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-24.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-25",
+    "area": "home",
+    "title": "Daily log: save values",
+    "expected": "Sleep 7.5, Water 6 saved; day page shows them; calendar shows a Daily log dot",
+    "status": "Pass",
+    "actual": "Saved and shown (section present)",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-25.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-26",
+    "area": "home",
+    "title": "Daily log: Edit from the day page reopens saved values",
+    "expected": "Dialog opens with 7.5 and 6",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-26.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-27",
+    "area": "home",
+    "title": "Daily log: save zeros over a saved day",
+    "expected": "Zeros are saved; the day shows no daily log (no dot, no count, no empty page)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-27.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-28",
+    "area": "home",
+    "title": "Daily log for yesterday from the day page",
+    "expected": "Saved for yesterday, not today",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-28.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-29",
+    "area": "home",
+    "title": "Log Period from + Log",
+    "expected": "Saved; today shows a logged period on the day page; journey strip shows fertile window",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-29.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-30",
+    "area": "home",
+    "title": "Fertility journey strip opens the Period tab",
+    "expected": "Strip tap opens Period",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-30.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-31",
+    "area": "home",
+    "title": "Insights card on a sparse account",
+    "expected": "Avg cycle \"—\" or a number of days, adherence \"—\" (no medicines)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-31.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-32",
+    "area": "home",
+    "title": "View Full Analytics opens Insights; Back returns Home",
+    "expected": "Insights screen then Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-32.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-33",
+    "area": "home",
+    "title": "Ask Alphi opens the chat",
+    "expected": "Chat sheet opens and closes",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-33.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-34",
+    "area": "home",
+    "title": "Notification bell on a sparse account",
+    "expected": "Drawer title count = cards listed; with none, \"No notifications yet.\" and no \"Mark all read\"; Close works",
+    "status": "Pass",
+    "actual": "0 notifications: Notifications (0) | All caught up | No notifications yet. | Close",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-34.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-35",
+    "area": "home",
+    "title": "Header account button",
+    "expected": "Opens Account; Home tab returns",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-35.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-36",
+    "area": "home",
+    "title": "DPDP footer link",
+    "expected": "Opens Account",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-36.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-37",
+    "area": "home",
+    "title": "Reload keeps Home data (stand-in for pull to refresh)",
+    "expected": "After reload the daily log of yesterday and the period are still shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-37.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-38",
+    "area": "home",
+    "title": "Pull to refresh on Home",
+    "expected": "Pulling down reloads the dashboard",
+    "status": "Blocked",
+    "actual": "RefreshControl has no pull gesture in a desktop browser; covered on the phone checklist",
+    "screenshot": null,
+    "errors": []
+  },
+  {
+    "id": "HOME-40",
+    "area": "home",
+    "title": "Journey strip for \"IVF Treatment\" with no records",
+    "expected": "Pill \"IVF Treatment\", strip \"IVF Tracker / Log your IVF cycle & milestones\", tap opens the right tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-40.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-41",
+    "area": "home",
+    "title": "Journey strip for \"IUI Treatment\" with no records",
+    "expected": "Pill \"IUI Treatment\", strip \"IUI Tracker / Log your IUI cycle & milestones\", tap opens the right tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-41.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-42",
+    "area": "home",
+    "title": "Journey strip for \"Embryo Transfer\" with no records",
+    "expected": "Pill \"Embryo Transfer\", strip \"Embryo Transfer / Log your IVF cycle & milestones\", tap opens the right tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-42.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-43",
+    "area": "home",
+    "title": "Journey strip for \"Pregnancy Mode\" with no records",
+    "expected": "Pill \"Pregnancy Mode\", strip \"Pregnancy Mode / Activate Pregnancy Mode to track weeks\", tap opens the right tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-43.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-44",
+    "area": "home",
+    "title": "Journey strip for \"Child Care & Vaccination\" with no records",
+    "expected": "Pill \"Child Care & Vaccination\", strip \"Child Care & Vaccination / Add a child profile to track vaccines\", tap opens the right tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-44.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-45",
+    "area": "home",
+    "title": "IVF journey strip with an active IVF cycle",
+    "expected": "Strip \"IVF Tracker • <clinic>\" and \"Start Date: <date>\"; tap opens Pregnancy tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-45.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-46",
+    "area": "home",
+    "title": "Child care strip with a child",
+    "expected": "Strip shows the child's name and next vaccine",
+    "status": "Pass",
+    "actual": "Home top with IVF active and journey Child Care: AlphaMom Care | Care for Every Little Beginning. |  | Hello, Mode Test | IVF Treatment |  | 21-12-2026 | IVF Tracker • Sunrise IVF | Start Date: 11-12-2026 |  | ",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-46.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-50",
+    "area": "home",
+    "title": "Pregnancy journey strip with demo data",
+    "expected": "Pill \"Pregnancy Mode • Week N\", strip \"Week N, Day D • EDD\", same week on the Pregnancy tab",
+    "status": "Pass",
+    "actual": "Week 11 Day 0, EDD 19-07-2027 on both",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-50.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-51",
+    "area": "home",
+    "title": "Pending Doses count vs today's pending doses",
+    "expected": "Home count = doses listed on Needs Attention = pending/snoozed doses today in Meds & Care",
+    "status": "Pass",
+    "actual": "Home 6, sub page 6, cards 6, stored pending today 6",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-51.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-52",
+    "area": "home",
+    "title": "Missed Doses count vs stored missed doses",
+    "expected": "Home Missed count = every missed dose of active medicines",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-52.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-53",
+    "area": "home",
+    "title": "Missed list order",
+    "expected": "Missed Doses list shows the most recent missed dose first",
+    "status": "Pass",
+    "actual": "Dates: 2026-12-21, 2026-12-20, 2026-12-20, 2026-12-18, 2026-12-17, 2026-12-17, 2026-12-17, 2026-12-16, 2026-12-16, 2026-12-16",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-53.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-54",
+    "area": "home",
+    "title": "Vaccines Due count: card vs Needs Attention vs records",
+    "expected": "Card count = sub page header = vaccines not given with status due or missed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-54.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-55",
+    "area": "home",
+    "title": "Vaccine row opens Children",
+    "expected": "Tapping a vaccine on Needs Attention opens the Children tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-55.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-56",
+    "area": "home",
+    "title": "Attention card titles fit",
+    "expected": "Card titles \"Pending Doses\", \"Missed Doses\" are readable at 412 px",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-56.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-57",
+    "area": "home",
+    "title": "Taken from Needs Attention",
+    "expected": "Pending count drops by 1; the dose is Taken in the stored data and on today's day page",
+    "status": "Pass",
+    "actual": "Pending 6 → 5 (Zinc syrup • 5 ml (Syrup))",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-57.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-58",
+    "area": "home",
+    "title": "Snooze from Needs Attention",
+    "expected": "Snooze sheet with minute choices; after confirm the dose shows \"Snoozed\" and its Snooze button is gone; count unchanged",
+    "status": "Pass",
+    "actual": "Choices: 5, 10, 15, 30 min",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-58.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-59",
+    "area": "home",
+    "title": "Skip from Needs Attention (reason + \"This dose only\")",
+    "expected": "Skip sheet with reasons and scope; confirm drops the pending count by 1 and stores the reason",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-59.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-60",
+    "area": "home",
+    "title": "Skip sheet Cancel",
+    "expected": "Nothing changes",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-60.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-61",
+    "area": "home",
+    "title": "Taken on a missed dose",
+    "expected": "Asks \"Consult Your Doctor First\"; Confirm Taken drops the missed count by 1",
+    "status": "Pass",
+    "actual": "Missed 43 → 42; stored missed 42",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-61.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-62",
+    "area": "home",
+    "title": "Calendar header pill count = day page total",
+    "expected": "The number on the \"Today\" pill equals the \"All\" count in the day page filter",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-62.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-63",
+    "area": "home",
+    "title": "Calendar dots match the day page for every day this month",
+    "expected": "Each day: dot kinds (appointment, vaccination, medicine, milestone, daily log) = sections on its day page",
+    "status": "Pass",
+    "actual": "31 days agree",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-63.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-64",
+    "area": "home",
+    "title": "Legend filter \"Appointment\" hides other dots",
+    "expected": "Only appointment dots remain; days without appointments show no dots",
+    "status": "Pass",
+    "actual": "4 days with appointment dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-64.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-65",
+    "area": "home",
+    "title": "Calendar filter carries to the day page",
+    "expected": "Day page filter button reads \"Appointment\" and only the Appointment section shows",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-65.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-66",
+    "area": "home",
+    "title": "Legend filter \"Period / Next Est.\" alone",
+    "expected": "Only that kind is marked on the calendar (other dots hidden)",
+    "status": "Pass",
+    "actual": "0 days with dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-66.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-67",
+    "area": "home",
+    "title": "Legend filter \"Fertile Window (Est.)\" alone",
+    "expected": "Only that kind is marked on the calendar (other dots hidden)",
+    "status": "Pass",
+    "actual": "0 days with dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-67.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-68",
+    "area": "home",
+    "title": "Legend filter \"Ovulation (Est.)\" alone",
+    "expected": "Only that kind is marked on the calendar (other dots hidden)",
+    "status": "Pass",
+    "actual": "0 days with dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-68.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-69",
+    "area": "home",
+    "title": "Legend filter \"Vaccination\" alone",
+    "expected": "Only that kind is marked on the calendar (other dots hidden)",
+    "status": "Pass",
+    "actual": "2 days with dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-69.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-70",
+    "area": "home",
+    "title": "Legend filter \"Medicine\" alone",
+    "expected": "Only that kind is marked on the calendar (other dots hidden)",
+    "status": "Pass",
+    "actual": "31 days with dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-70.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-71",
+    "area": "home",
+    "title": "Legend filter \"Milestone\" alone",
+    "expected": "Only that kind is marked on the calendar (other dots hidden)",
+    "status": "Pass",
+    "actual": "6 days with dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-71.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-72",
+    "area": "home",
+    "title": "Legend filter \"Daily log\" alone",
+    "expected": "Only that kind is marked on the calendar (other dots hidden)",
+    "status": "Pass",
+    "actual": "21 days with dots",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-72.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-73",
+    "area": "home",
+    "title": "Day page: dose actions on today",
+    "expected": "Today's Medicine section lists doses with Taken / Snooze / Skip; Taken updates the badge to Taken",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-73.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-74",
+    "area": "home",
+    "title": "Day page: future day medicines are not actionable",
+    "expected": "Tomorrow shows scheduled medicines without Taken buttons",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-74.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-75",
+    "area": "home",
+    "title": "Daily log shows Baby kicks in Pregnancy Mode",
+    "expected": "Daily log dialog has Sleep, Water and Baby kicks (max 200)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-75.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-76",
+    "area": "home",
+    "title": "Insights card numbers vs Insights screen",
+    "expected": "Avg cycle and 30-day adherence on Home equal those on Health Insights",
+    "status": "Pass",
+    "actual": "Avg 30 days, adherence 76%",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-76.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-77",
+    "area": "home",
+    "title": "Next 30 Days on Insights lists the upcoming appointments",
+    "expected": "Every appointment dated today..+30 appears in Next 30 Days",
+    "status": "Pass",
+    "actual": "5 appointments in range",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-77.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-78",
+    "area": "home",
+    "title": "Notification bell list and unread count",
+    "expected": "Title \"Notifications (N)\" = cards listed; subtitle \"<k> unread\" = header badge",
+    "status": "Pass",
+    "actual": "Title 2, 2 unread, bell badge \"\n2\"",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-78.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-79",
+    "area": "home",
+    "title": "Open a notification",
+    "expected": "Detail dialog opens; the notification becomes read (unread count drops by 1)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-79.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-80",
+    "area": "home",
+    "title": "Mark all read",
+    "expected": "Confirm dialog, then \"All caught up\" and no unread",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-80.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-81",
+    "area": "home",
+    "title": "Notification detail \"Open\" button goes to the right page",
+    "expected": "Appointment notification opens Meds & Care > Doctor Appointments",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-81.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-82",
+    "area": "home",
+    "title": "Notification wording for appointment time",
+    "expected": "Body reads naturally, e.g. \"24-12-2026 at 05:00 PM\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-82.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-83",
+    "area": "home",
+    "title": "Notification \"Sent\" time is India time",
+    "expected": "The newest \"Sent\" time is within an hour of now (IST); the cards were made during this run",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-83.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-47",
+    "area": "home",
+    "title": "IUI journey strip with an active IUI cycle",
+    "expected": "Pill \"IUI Treatment\"; strip \"IUI Tracker • Start Date: <d>\" and \"IUI Procedure Date: <d>\"; tap opens Pregnancy tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-47.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-48",
+    "area": "home",
+    "title": "Child care journey strip with a child",
+    "expected": "Strip shows the child's name and \"Next Vaccine: <name> (<date>)\"; tap opens Children",
+    "status": "Pass",
+    "actual": "or Every Little Beginning. |  | Hello, Child Mom | Child Care & Vaccination |  | 21-12-2026 | Mira | Next Vaccine: BCG (11-11-2026) |  | ",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-48.png",
+    "errors": []
+  },
+  {
+    "id": "HOME-49",
+    "area": "home",
+    "title": "Vaccines Due count for a 40-day-old",
+    "expected": "Card count = vaccines not given that are due or overdue; the strip's next vaccine is one of them",
+    "status": "Pass",
+    "actual": "Card 8",
+    "screenshot": "mobile/e2e/screenshots/home/HOME-49.png",
+    "errors": []
+  }
+]

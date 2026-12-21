@@ -13,6 +13,7 @@ import { TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import { MEDICINE_FORMS } from '../utils';
+import { translateDoseQuantityText } from '../doseUnits';
 import { styles } from '../styles';
 
 export function TodayDosesSubPage({
@@ -74,7 +75,7 @@ export function TodayDosesSubPage({
                     />
                   </View>
                   <Text style={styles.meta}>
-                    {d.quantity} (
+                    {translateDoseQuantityText(lang, d.quantity)} (
                     {(MEDICINE_FORMS as readonly string[]).includes(d.form)
                       ? t(lang, `medForm_${d.form}` as any)
                       : d.form}

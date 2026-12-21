@@ -62,7 +62,8 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
         symptoms: cycles[i].symptoms,
         notes: cycles[i].notes,
       },
-    });
+      // Loaded a second time: the same periods are already logged and are refused as duplicates
+    }).catch(() => undefined);
     start = addDays(start, -cycles[i].length);
   }
   await apiRequest('/fertility/profile', {
@@ -361,14 +362,18 @@ export async function loadDemoData(onProgress?: (step: string) => void): Promise
 
   // 5. Pregnancies: Aarohi's delivered one in history, and a current one with records
   step('Pregnancy');
+  // A running pregnancy must have an LMP within 42 weeks: this one is started and closed in the
+  // same step, then given its real (older) dates as history
   const past = await apiRequest<{ pregnancy: any }>('/pregnancy', {
     method: 'POST',
-    body: { lmpDate: addDays(babyDob, -276), notes: 'Normal delivery at 39 weeks' },
+    body: { lmpDate: d(-1), notes: 'Normal delivery at 39 weeks' },
   });
   if (past.pregnancy?.id) {
     await apiRequest(`/pregnancy/${past.pregnancy.id}`, {
       method: 'PUT',
       body: {
+        lmpDate: addDays(babyDob, -276),
+        pregnancyStartDate: addDays(babyDob, -276),
         status: 'delivered',
         isActive: false,
         milestones: [{ date: addDays(babyDob, -150), title: 'First kicks felt', notes: '' }],

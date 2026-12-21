@@ -60,10 +60,19 @@ export function ChildProfilesCard({
                     borderRadius={7}
                     fallback={ILLUSTRATIONS.childCare}
                   />
-                  <Text style={[styles.childChipTxt, active && styles.childChipTxtActive]}>
+                  {/* A long name is cut short so the age stays visible */}
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={[styles.childChipTxt, active && styles.childChipTxtActive, { maxWidth: 150 }]}
+                  >
                     {ch.name}
-                    {formatChildAge(lang, ch.dob) ? ` (${formatChildAge(lang, ch.dob)})` : ''}
                   </Text>
+                  {formatChildAge(lang, ch.dob) ? (
+                    <Text style={[styles.childChipTxt, active && styles.childChipTxtActive]}>
+                      ({formatChildAge(lang, ch.dob)})
+                    </Text>
+                  ) : null}
                 </View>
               </TouchableOpacity>
             );

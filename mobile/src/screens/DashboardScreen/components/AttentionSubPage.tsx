@@ -13,7 +13,9 @@ import {
 import { DoseActionModals, TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { HomeCalendarModals, useHomeCareCalendar } from '../../../components/HomeCareCalendar';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { translateDoseQuantityText } from '../../MedicineScreen/doseUnits';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
+import { setTabSessionValue } from '../../../preferences/tabSessionState';
 import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import type { MainTab } from '../DashboardScreen';
@@ -58,7 +60,7 @@ export function AttentionSubPage({
   handleDoseAction: (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
   ) => Promise<void>;
   setSkipTarget: (dose: any) => void;
   setSnoozeTarget: (dose: any) => void;
@@ -123,7 +125,7 @@ export function AttentionSubPage({
               ) : null}
             </View>
             <Text style={styles.doseTitle}>
-              {d.medicineName} • {d.quantity} ({d.form})
+              {d.medicineName} • {translateDoseQuantityText(lang, d.quantity)} ({d.form})
             </Text>
             <Text style={styles.doseMeta}>
               {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
@@ -183,7 +185,7 @@ export function AttentionSubPage({
             <PillBadge label={translateStatusLabel(lang, d.status)} tone="danger" />
           </View>
           <Text style={styles.doseTitle}>
-            {d.medicineName} • {d.quantity} ({d.form})
+            {d.medicineName} • {translateDoseQuantityText(lang, d.quantity)} ({d.form})
           </Text>
           <Text style={styles.doseMeta}>
             {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
@@ -232,6 +234,11 @@ export function AttentionSubPage({
           key={`att-vax-${v.id}`}
           activeOpacity={0.8}
           onPress={() => {
+            // Open the Children tab on this vaccine's child, not whichever child was picked last
+            if (v.childId) {
+              setTabSessionValue('child:selectedId', v.childId);
+              setTabSessionValue('child:subTab', 'vaccines');
+            }
             setSubPage('home');
             onNavigateTab('children');
           }}

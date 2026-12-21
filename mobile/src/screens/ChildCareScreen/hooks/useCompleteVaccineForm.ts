@@ -1,34 +1,56 @@
 import { useState } from 'react';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
+import { checkPastDate, InputError } from '@shared/inputRules';
 import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
 import { t, type Language } from '../../../i18n/translations';
 
 export function useCompleteVaccineForm({
   lang,
   selectedChildId,
+  childDob,
   loadChildDetails,
 }: {
   lang: Language;
   selectedChildId: string | null;
+  /** The date given cannot be before this */
+  childDob: string | null;
   loadChildDetails: (cid: string) => Promise<void>;
 }) {
   // Complete Vaccine Modal
-  const [completeModalVax, setCompleteModalVax] = useState<any>(null);
+  const [completeModalVax, setCompleteModalVaxRaw] = useState<any>(null);
+  /** Why the last save was refused (a date before birth or in the future) */
+  const [completeError, setCompleteError] = useState('');
+  const setCompleteModalVax = (v: any) => {
+    setCompleteError('');
+    setCompleteModalVaxRaw(v);
+  };
   const [actualDate, setActualDate] = useState(getTodayIstDate());
   const [compClinic, setCompClinic] = useState('');
   const [compDoc, setCompDoc] = useState('');
 
   const submitCompleteVaccine = async () => {
     if (!selectedChildId || !completeModalVax) return;
-    await apiRequest(`/children/${selectedChildId}/vaccines/${completeModalVax.id}/complete`, {
-      method: 'POST',
-      body: {
-        actualDate,
-        hospitalOrClinic: compClinic,
-        doctorName: compDoc,
-      },
-    });
+    setCompleteError('');
+    try {
+      checkPastDate(actualDate, childDob);
+    } catch (e) {
+      setCompleteError(e instanceof InputError ? t(lang, e.code) : String(e));
+      return;
+    }
+    try {
+      await apiRequest(`/children/${selectedChildId}/vaccines/${completeModalVax.id}/complete`, {
+        method: 'POST',
+        body: {
+          actualDate,
+          hospitalOrClinic: compClinic,
+          doctorName: compDoc,
+        },
+      });
+    } catch (e) {
+      setCompleteError(e instanceof Error ? e.message : String(e));
+      return;
+    }
     setCompleteModalVax(null);
     await loadChildDetails(selectedChildId);
   };
@@ -47,7 +69,7 @@ export function useCompleteVaccineForm({
     const childId = selectedChildId;
     showAppAlert({
       title: t(lang, 'markNotDoneTitle'),
-      message: `${v.vaccineName}\n\n${t(lang, 'markNotDoneMsg')}`,
+      message: `${v.vaccineName}\n\n${t(lang, 'markNotDoneMsgKeepClinic')}`,
       buttons: [
         {
           label: t(lang, 'markNotDone'),
@@ -76,6 +98,9 @@ export function useCompleteVaccineForm({
     compDoc,
     setCompDoc,
     submitCompleteVaccine,
+    completeError,
+    setCompleteError,
+    childDob,
   };
 }
 

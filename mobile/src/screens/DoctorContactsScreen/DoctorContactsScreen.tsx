@@ -27,6 +27,7 @@ import {
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
 import { showAppAlert } from '../../components/CommonUI';
+import { isValidEmail, isValidPhone } from '@shared/inputRules';
 
 export function DoctorContactsScreen({
   lang,
@@ -49,6 +50,7 @@ export function DoctorContactsScreen({
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [err, setErr] = useState('');
+  const [fieldErrs, setFieldErrs] = useState<{ phone?: string; whatsapp?: string; email?: string }>({});
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,6 +93,7 @@ export function DoctorContactsScreen({
     setAddress('');
     setNotes('');
     setErr('');
+    setFieldErrs({});
     setModalOpen(true);
   };
 
@@ -105,12 +108,24 @@ export function DoctorContactsScreen({
     setAddress(d.address || '');
     setNotes(d.notes || '');
     setErr('');
+    setFieldErrs({});
     setModalOpen(true);
   };
 
   const saveDoctor = async () => {
     if (!doctorName.trim()) {
       setErr(t(lang, 'errDoctorNameRequired'));
+      return;
+    }
+    // Same rules as the save (checkDoctorContact), shown under each field
+    const errs = {
+      phone: phone.trim() && !isValidPhone(phone.trim()) ? t(lang, 'inputPhoneInvalid') : undefined,
+      whatsapp: whatsapp.trim() && !isValidPhone(whatsapp.trim()) ? t(lang, 'inputPhoneInvalid') : undefined,
+      email: email.trim() && !isValidEmail(email.trim()) ? t(lang, 'inputEmailInvalid') : undefined,
+    };
+    setFieldErrs(errs);
+    if (errs.phone || errs.whatsapp || errs.email) {
+      setErr('');
       return;
     }
     setErr('');
@@ -204,6 +219,16 @@ export function DoctorContactsScreen({
                 </TouchableOpacity>
               </View>
 
+              {d.email ? (
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(`mailto:${d.email}`).catch(() => showAppAlert({ title: d.doctorName, message: d.email }))}
+                  accessibilityRole="link"
+                  style={styles.emailRow}
+                >
+                  <Ionicons name="mail-outline" size={14} color={COLORS.deepTeal} />
+                  <Text style={styles.emailTxt}>{d.email}</Text>
+                </TouchableOpacity>
+              ) : null}
               {d.address ? <Text style={[styles.meta, { marginTop: 4 }]}>{d.address}</Text> : null}
               {d.notes ? <Text style={[styles.notesTxt]}>{d.notes}</Text> : null}
 
@@ -258,9 +283,36 @@ export function DoctorContactsScreen({
         <LabeledInput label={`${t(lang, 'doctorName')} *`} value={doctorName} onChangeText={setDoctorName} placeholder={t(lang, 'phDoctorSurname')} />
         <LabeledInput label={t(lang, 'doctorSpecialtyLabel')} value={specialty} onChangeText={setSpecialty} />
         <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} />
-        <LabeledInput label={t(lang, 'phoneNumberLabel')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <LabeledInput label="WhatsApp" value={whatsapp} onChangeText={setWhatsapp} keyboardType="phone-pad" />
-        <LabeledInput label={t(lang, 'emailLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" />
+        <LabeledInput
+          label={t(lang, 'phoneNumberLabel')}
+          value={phone}
+          onChangeText={(v) => {
+            setPhone(v);
+            setFieldErrs((p) => ({ ...p, phone: undefined }));
+          }}
+          error={fieldErrs.phone}
+          keyboardType="phone-pad"
+        />
+        <LabeledInput
+          label="WhatsApp"
+          value={whatsapp}
+          onChangeText={(v) => {
+            setWhatsapp(v);
+            setFieldErrs((p) => ({ ...p, whatsapp: undefined }));
+          }}
+          error={fieldErrs.whatsapp}
+          keyboardType="phone-pad"
+        />
+        <LabeledInput
+          label={t(lang, 'emailLabel')}
+          value={email}
+          onChangeText={(v) => {
+            setEmail(v);
+            setFieldErrs((p) => ({ ...p, email: undefined }));
+          }}
+          error={fieldErrs.email}
+          keyboardType="email-address"
+        />
         <LabeledInput label={t(lang, 'addressLabel')} value={address} onChangeText={setAddress} multiline />
         <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} multiline />
       </FormModal>
@@ -268,7 +320,10 @@ export function DoctorContactsScreen({
       <ConfirmDialog
         visible={Boolean(deleteId)}
         title={t(lang, 'confirmDelete')}
-        message={t(lang, 'delete')}
+        message={t(lang, 'confirmDeleteDoctor').replace(
+          '{name}',
+          doctors.find((d) => d.id === deleteId)?.doctorName || ''
+        )}
         confirmLabel={t(lang, 'delete')}
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteId(null)}
@@ -285,6 +340,8 @@ export function DoctorContactsScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
+  emailRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, alignSelf: 'flex-start' },
+  emailTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: COLORS.deepTeal, textDecorationLine: 'underline' },
   headerIllus: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.softAqua },
   scrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   card: {

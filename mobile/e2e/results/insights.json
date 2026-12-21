@@ -1,0 +1,512 @@
+[
+  {
+    "id": "INS-01",
+    "area": "insights",
+    "title": "Home Insights card on a new account",
+    "expected": "Avg cycle \"—\", Medicine Adherence · Last 30 days \"—\", View Full Analytics link",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-01.png",
+    "errors": []
+  },
+  {
+    "id": "INS-02",
+    "area": "insights",
+    "title": "Open Health Insights on a new account",
+    "expected": "Breadcrumb Home > Health Insights & Trends; empty state \"Start logging periods, medicines or appointments...\"; no range chips",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-02.png",
+    "errors": []
+  },
+  {
+    "id": "INS-03",
+    "area": "insights",
+    "title": "Ask Alphi about these charts (web)",
+    "expected": "Opens the Alphi sheet (web: \"not available in this version\") without an error",
+    "status": "Pass",
+    "actual": "Sheet says Alphi needs the Android app",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-03.png",
+    "errors": []
+  },
+  {
+    "id": "INS-56",
+    "area": "insights",
+    "title": "Alphi sheet close (X) button",
+    "expected": "Sheet closes, Insights still shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-56.png",
+    "errors": []
+  },
+  {
+    "id": "INS-04",
+    "area": "insights",
+    "title": "Breadcrumb \"Home\" goes back",
+    "expected": "Home screen shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-04.png",
+    "errors": []
+  },
+  {
+    "id": "INS-05",
+    "area": "insights",
+    "title": "Back arrow goes back",
+    "expected": "Home screen shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-05.png",
+    "errors": []
+  },
+  {
+    "id": "INS-06",
+    "area": "insights",
+    "title": "One period logged: every card in its empty state",
+    "expected": "Range chips 7/30/90 (no pregnancy chip); Next 30 \"Nothing due...\"; Cycle \"Log at least 2 periods...\"; Last period and Next period (est.); vitals, medicines, daily log and visits empty texts",
+    "status": "Pass",
+    "actual": "Last 01-12-2026, next 29-12-2026",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-06.png",
+    "errors": []
+  },
+  {
+    "id": "INS-07",
+    "area": "insights",
+    "title": "Empty cards hidden: dose timing, mood, IVF/IUI, children, growth",
+    "expected": "Those cards do not show without data",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-07.png",
+    "errors": []
+  },
+  {
+    "id": "INS-08",
+    "area": "insights",
+    "title": "Share summary for doctor (one cycle)",
+    "expected": "Share text has the title, the range, last period",
+    "status": "Pass",
+    "actual": "*AlphaMom Care health summary* / From 22-11-2026 to 21-12-2026 /  / *Cycle & Ovulation* / Last period: 01-12-2026 /  / Estimates from your own logs, not medical advice.",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-08.png",
+    "errors": []
+  },
+  {
+    "id": "INS-09",
+    "area": "insights",
+    "title": "Avg cycle and next period: Insights vs Period tab with a 65-day gap",
+    "expected": "Both screens give the same average and the same next period date",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-09.png",
+    "errors": []
+  },
+  {
+    "id": "INS-10",
+    "area": "insights",
+    "title": "Cycle card stats by hand (65 and 30 day gaps)",
+    "expected": "The 65-day gap is left out like on the Period tab: Avg 30 days, Shortest 30 days, Longest 30 days, Regular badge; readout \"Cycle from <c>: 30 days\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-10.png",
+    "errors": []
+  },
+  {
+    "id": "INS-11",
+    "area": "insights",
+    "title": "Shortest / Longest show a unit",
+    "expected": "Shortest and Longest read \"30 days\" / \"65 days\" like Avg cycle",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-11.png",
+    "errors": []
+  },
+  {
+    "id": "INS-12",
+    "area": "insights",
+    "title": "Cycle bars: tap each bar",
+    "expected": "Readout above the bars changes to the tapped cycle",
+    "status": "Pass",
+    "actual": "1 bars",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-12.png",
+    "errors": []
+  },
+  {
+    "id": "INS-13",
+    "area": "insights",
+    "title": "Home card avg cycle vs Insights",
+    "expected": "Home shows the same average as Insights",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-13.png",
+    "errors": []
+  },
+  {
+    "id": "INS-14",
+    "area": "insights",
+    "title": "Pregnancy Mode: Next period (est.) hidden, This pregnancy chip and card shown",
+    "expected": "No \"Next period (est.)\"; \"This pregnancy\" chip; Pregnancy Progress card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-14.png",
+    "errors": []
+  },
+  {
+    "id": "INS-15",
+    "area": "insights",
+    "title": "This pregnancy range",
+    "expected": "Medicine stat label reads \"Last 6 days\" and the share range starts at the LMP",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-15.png",
+    "errors": []
+  },
+  {
+    "id": "INS-16",
+    "area": "insights",
+    "title": "Pregnancy card numbers",
+    "expected": "Week 1, day 5; due date 22-09-2027 in 275 days",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-16.png",
+    "errors": []
+  },
+  {
+    "id": "INS-17",
+    "area": "insights",
+    "title": "Demo data: every card shows",
+    "expected": "Next 30, Cycle, Pregnancy, Vitals, Medicines, Dose timing, Daily log, Mood, IVF/IUI, Visits, Child vaccines, Child growth",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-17.png",
+    "errors": []
+  },
+  {
+    "id": "INS-18",
+    "area": "insights",
+    "title": "Range chips: 30 days selected by default",
+    "expected": "30 days chip selected",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-18.png",
+    "errors": []
+  },
+  {
+    "id": "INS-19",
+    "area": "insights",
+    "title": "Range 7 days: medicine numbers by hand",
+    "expected": "Selected; \"Last 7 days\" stat equals taken / (taken + skipped + missed) over the last 7 days; legend counts match",
+    "status": "Pass",
+    "actual": "74%, Taken 68 / Skipped 10 / Missed 14",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-19.png",
+    "errors": []
+  },
+  {
+    "id": "INS-20",
+    "area": "insights",
+    "title": "Range 90 days: medicine numbers by hand",
+    "expected": "Selected; \"Last 90 days\" stat equals taken / (taken + skipped + missed) over the last 90 days; legend counts match",
+    "status": "Pass",
+    "actual": "76%, Taken 274 / Skipped 35 / Missed 51",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-20.png",
+    "errors": []
+  },
+  {
+    "id": "INS-21",
+    "area": "insights",
+    "title": "Range 30 days: medicine numbers by hand",
+    "expected": "Selected; \"Last 30 days\" stat equals taken / (taken + skipped + missed) over the last 30 days; legend counts match",
+    "status": "Pass",
+    "actual": "75%, Taken 252 / Skipped 35 / Missed 47",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-21.png",
+    "errors": []
+  },
+  {
+    "id": "INS-22",
+    "area": "insights",
+    "title": "Last 7 days stat by hand",
+    "expected": "Equals the 7-day adherence from stored doses",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-22.png",
+    "errors": []
+  },
+  {
+    "id": "INS-23",
+    "area": "insights",
+    "title": "Home card adherence = Insights 30 days",
+    "expected": "Home \"Medicine Adherence · Last 30 days\" equals the 30-day number",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-23.png",
+    "errors": []
+  },
+  {
+    "id": "INS-24",
+    "area": "insights",
+    "title": "Home card stays on 30 days after picking 7 days in Insights",
+    "expected": "Insights 7 days; Home still shows the 30-day number; Insights remembers 7 days",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-24.png",
+    "errors": []
+  },
+  {
+    "id": "INS-25",
+    "area": "insights",
+    "title": "Per-medicine list sorted lowest first",
+    "expected": "Percentages ascending",
+    "status": "Pass",
+    "actual": "0, 50, 50, 57, 64, 73",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-25.png",
+    "errors": []
+  },
+  {
+    "id": "INS-26",
+    "area": "insights",
+    "title": "Dose timing slots add up to the overall missed and skipped",
+    "expected": "Sum of Missed and Skipped over Morning/Afternoon/Evening/Night = Medicine Adherence counts",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-26.png",
+    "errors": []
+  },
+  {
+    "id": "INS-27",
+    "area": "insights",
+    "title": "Avg cycle by hand (Insights rule) and vs Period tab and Home",
+    "expected": "Insights avg = gaps 18-60 days over 6 months, whole days; Home and Period tab show the same number",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-27.png",
+    "errors": []
+  },
+  {
+    "id": "INS-28",
+    "area": "insights",
+    "title": "Next period hidden in pregnancy mode (demo has a pregnancy)",
+    "expected": "No \"Next period (est.)\" in the cycle card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-28.png",
+    "errors": []
+  },
+  {
+    "id": "INS-29",
+    "area": "insights",
+    "title": "Next 30 Days list by hand",
+    "expected": "Same items and dates as the stored appointments, vaccines and course ends (first 12)",
+    "status": "Pass",
+    "actual": "10 rows",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-29.png",
+    "errors": []
+  },
+  {
+    "id": "INS-30",
+    "area": "insights",
+    "title": "Next 30 Days chips",
+    "expected": "Chips: All, Mom, Meds, Aarohi",
+    "status": "Pass",
+    "actual": "All, Mom, Aarohi, Meds",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-30.png",
+    "errors": []
+  },
+  {
+    "id": "INS-31",
+    "area": "insights",
+    "title": "Next 30 Days filter: Mom",
+    "expected": "Only Mom items (3)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-31.png",
+    "errors": []
+  },
+  {
+    "id": "INS-32",
+    "area": "insights",
+    "title": "Next 30 Days filter: Meds",
+    "expected": "Only Meds items (4)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-32.png",
+    "errors": []
+  },
+  {
+    "id": "INS-33",
+    "area": "insights",
+    "title": "Next 30 Days filter: Aarohi",
+    "expected": "Only Aarohi items (3)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-33.png",
+    "errors": []
+  },
+  {
+    "id": "INS-34",
+    "area": "insights",
+    "title": "Next 30 Days: All chip shows everything again",
+    "expected": "All rows back",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-34.png",
+    "errors": []
+  },
+  {
+    "id": "INS-40",
+    "area": "insights",
+    "title": "Vaccine name in Next 30 Days vs Child Vaccines card",
+    "expected": "The same dose name in both places",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-40.png",
+    "errors": []
+  },
+  {
+    "id": "INS-41",
+    "area": "insights",
+    "title": "Upcoming Visits: \"Today\" / \"In N days\"",
+    "expected": "Each label equals the days between today and the visit date",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-41.png",
+    "errors": []
+  },
+  {
+    "id": "INS-42",
+    "area": "insights",
+    "title": "\"In 1 days\" grammar",
+    "expected": "One day away reads \"Tomorrow\" or \"In 1 day\"",
+    "status": "Pass",
+    "actual": "No visit one day away",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-42.png",
+    "errors": []
+  },
+  {
+    "id": "INS-43",
+    "area": "insights",
+    "title": "BP \"1 high readings\" wording",
+    "expected": "Singular for one reading",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-43.png",
+    "errors": []
+  },
+  {
+    "id": "INS-44",
+    "area": "insights",
+    "title": "Line charts: axis titles and units",
+    "expected": "Weight kg / BP mmHg / Sugar mg/dL over Date; pregnancy gain over Week of pregnancy; growth over Age (months); \"Touch or slide\" hint",
+    "status": "Pass",
+    "actual": "Week of pregnancy. 10 • 0 → 1.8 kg | Date. 6 • 58.8 → 59.7 kg | Date. 6 • 142 → 114 mmHg | Date. 6 • 104 → 89 mg/dL | Date. 10 • 11 → 8  | Age (months). 4 • 3.3 → 13.9 kg | Age (months). 4 • 51 → 95.5 cm | Age (months). 7 • 3 → 7.4 kg | Age (months). 7 • 49 → 66.1 cm",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-44.png",
+    "errors": []
+  },
+  {
+    "id": "INS-45",
+    "area": "insights",
+    "title": "Weight chart: tap and drag readout",
+    "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
+    "status": "Pass",
+    "actual": "left \"23-11-2026 Weight: 58.8 kg\" | right \"20-12-2026 Weight: 59.7 kg\" | mid \"07-12-2026 Weight: 59.2 kg\"",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-45.png",
+    "errors": []
+  },
+  {
+    "id": "INS-46",
+    "area": "insights",
+    "title": "Blood pressure chart: tap and drag readout",
+    "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
+    "status": "Pass",
+    "actual": "left \"23-11-2026 Upper: 142 mmHg Lower: 92 mmHg\" | right \"20-12-2026 Upper: 114 mmHg Lower: 72 mmHg\" | mid \"07-12-2026 Upper: 120 mmHg Lower: 78 mmHg\"",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-46.png",
+    "errors": []
+  },
+  {
+    "id": "INS-47",
+    "area": "insights",
+    "title": "Blood sugar chart: tap and drag readout",
+    "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
+    "status": "Pass",
+    "actual": "left \"23-11-2026 Sugar: 104 mg/dL\" | right \"20-12-2026 Sugar: 89 mg/dL\" | mid \"07-12-2026 Sugar: 94 mg/dL\"",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-47.png",
+    "errors": []
+  },
+  {
+    "id": "INS-48",
+    "area": "insights",
+    "title": "Pregnancy weight gain chart: tap and drag readout",
+    "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
+    "status": "Pass",
+    "actual": "left \"Week 1 • 12-10-2026 Gained: 0 kg Expected range: 0 – 0.2 kg\" | right \"Week 10 • 20-12-2026 Gained: 1.8 kg Expected range: 0.4 – 1.5 kg\" | mid \"Week 5 • 09-11-2026 Gained: 0.3 kg Expected range: 0.2 – 0.8 kg\"",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-48.png",
+    "errors": []
+  },
+  {
+    "id": "INS-49",
+    "area": "insights",
+    "title": "Child growth weight chart: tap and drag readout",
+    "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
+    "status": "Pass",
+    "actual": "left \"0 months • 17-12-2023 Weight: 3.3 kg\" | right \"35.6 months • 06-12-2026 Weight: 13.9 kg\" | mid \"23 months • 16-11-2025 Weight: 11.2 kg\"",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-49.png",
+    "errors": []
+  },
+  {
+    "id": "INS-50",
+    "area": "insights",
+    "title": "Baby kicks chart: tap and drag readout",
+    "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
+    "status": "Pass",
+    "actual": "left \"12-12-2026 Kicks: 11\" | right \"21-12-2026 Kicks: 8\" | mid \"16-12-2026 Kicks: 12\"",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-50.png",
+    "errors": []
+  },
+  {
+    "id": "INS-51",
+    "area": "insights",
+    "title": "Weight latest by hand",
+    "expected": "Latest weight in the card = newest stored weight in the last 30 days",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-51.png",
+    "errors": []
+  },
+  {
+    "id": "INS-52",
+    "area": "insights",
+    "title": "Sleep and water bars: tap each bar",
+    "expected": "Readout shows the tapped day and its stored value; averages match the stored logs",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-52.png",
+    "errors": []
+  },
+  {
+    "id": "INS-53",
+    "area": "insights",
+    "title": "Mood & Symptoms: period symptom counts by hand",
+    "expected": "Counts over the last 6 cycles match the stored symptoms",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-53.png",
+    "errors": []
+  },
+  {
+    "id": "INS-54",
+    "area": "insights",
+    "title": "Share summary for doctor (demo)",
+    "expected": "Share text has pregnancy, vitals, cycle, medicine adherence with the same numbers as the screen, next 30 days",
+    "status": "Pass",
+    "actual": "57 lines",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-54.png",
+    "errors": []
+  },
+  {
+    "id": "INS-55",
+    "area": "insights",
+    "title": "No text cut off or page scrolling sideways",
+    "expected": "Page width fits the phone; no element wider than the screen",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/insights/INS-55.png",
+    "errors": []
+  }
+]

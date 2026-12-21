@@ -13,6 +13,8 @@ import {
 } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { ALLOWED_ROUTES_OF_ADMINISTRATION, LEGACY_ROUTES_OF_ADMINISTRATION } from '@shared/medicineSchedule';
+import { quantityOf } from '@shared/inputRules';
+import { translateDoseUnit } from '../doseUnits';
 import { t, translateRouteOfAdmin, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import { FREQUENCY_OPTIONS, MEDICINE_FORMS, OTHER_UNITS, TABLET_QUANTITIES, WEEKDAYS } from '../utils';
@@ -48,17 +50,21 @@ export function MedicineFormModal({
     strengthUnknown,
     setStrengthUnknown,
     form,
-    setForm,
+    onSelectForm,
     customForm,
     setCustomForm,
     routeOfAdministration,
-    setRouteOfAdministration,
+    routeOtherMode,
+    onSelectRoute,
+    onRouteOtherText,
     tabletChoice,
     setTabletChoice,
     quantityValue,
     setQuantityValue,
     quantityUnit,
     setQuantityUnit,
+    customUnit,
+    onSelectUnit,
     startDate,
     setStartDate,
     endDate,
@@ -107,9 +113,14 @@ export function MedicineFormModal({
   // A saved route is one of the choices, an old choice, or the text typed for "Other way"
   const isLegacyRoute = (LEGACY_ROUTES_OF_ADMINISTRATION as readonly string[]).includes(routeOfAdministration);
   const routeChoice =
-    !routeOfAdministration || isLegacyRoute || (ALLOWED_ROUTES_OF_ADMINISTRATION as readonly string[]).includes(routeOfAdministration)
-      ? routeOfAdministration
-      : 'other';
+    routeOtherMode
+      ? 'other'
+      : !routeOfAdministration || isLegacyRoute || (ALLOWED_ROUTES_OF_ADMINISTRATION as readonly string[]).includes(routeOfAdministration)
+        ? routeOfAdministration
+        : 'other';
+  // A unit typed by the user (or one not in the list) shows the text box; a listed unit is picked from the list only
+  const unitIsTyped = customUnit || !(OTHER_UNITS as readonly string[]).includes(quantityUnit);
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
 
   const personOptions =
     forMemberType === 'child'
@@ -127,13 +138,17 @@ export function MedicineFormModal({
         />
       }
       footer={
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
-          <PrimaryButton label={t(lang, 'save')} onPress={saveMedicine} style={{ flex: 1 }} />
+        <View>
+          {/* Shown next to Save, so a refused save is never silent while the form is scrolled */}
+          {formError ? <InfoNotice text={formError} tone="error" /> : null}
+          {!formError && hasFieldErrors ? <InfoNotice text={t(lang, 'medFixMarkedFields' as any)} tone="error" /> : null}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setFormOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label={t(lang, 'save')} onPress={saveMedicine} style={{ flex: 1 }} />
+          </View>
         </View>
       }
     >
-      {formError ? <InfoNotice text={formError} tone="error" /> : null}
 
       {/* Faster way to add: photo of the prescription or bill, read by Alphi */}
       {!editingId ? (
@@ -164,6 +179,7 @@ export function MedicineFormModal({
               activeOpacity={0.78}
               onPress={() => {
                 setForMemberType(opt.key);
+                clearFieldError('forMember');
                 if (opt.key === 'self') {
                   setForMemberId('');
                   setForMemberName('');
@@ -188,10 +204,10 @@ export function MedicineFormModal({
           label={t(lang, 'journeyContextLabel')}
           value={journeyContext}
           options={[
-            { value: 'general', label: t(lang, 'status_all') },
+            { value: 'general', label: t(lang, 'medCtxGeneral' as any) },
             { value: 'pre_pregnancy', label: t(lang, 'sub_fertility') },
             { value: 'ivf', label: t(lang, 'sub_ivf') },
-            { value: 'post_transfer', label: 'Transfer' },
+            { value: 'post_transfer', label: t(lang, 'sub_transfer') },
             { value: 'iui', label: t(lang, 'sub_iui') },
             { value: 'pregnancy', label: t(lang, 'sub_pregnancy') },
           ]}
@@ -202,7 +218,9 @@ export function MedicineFormModal({
           label={t(lang, 'selectPersonLabel')}
           value={forMemberId}
           options={personOptions}
+          error={fieldErrors.forMember}
           onChange={(id) => {
+            clearFieldError('forMember');
             setForMemberId(id);
             const found = childrenList.find((c) => c.id === id);
             setForMemberName(found?.name || '');
@@ -212,7 +230,11 @@ export function MedicineFormModal({
         <LabeledInput
           label={t(lang, 'selectPersonLabel')}
           value={forMemberName}
-          onChangeText={setForMemberName}
+          onChangeText={(v) => {
+            setForMemberName(v);
+            if (v.trim()) clearFieldError('forMember');
+          }}
+          error={fieldErrors.forMember}
           placeholder={t(lang, 'childName')}
         />
       )}
@@ -267,24 +289,7 @@ export function MedicineFormModal({
         label={`3. ${t(lang, 'medicineForm')} *`}
         value={form}
         options={MEDICINE_FORMS.map((f) => ({ value: f, label: t(lang, `medForm_${f}` as any) }))}
-        onChange={(f) => {
-          setForm(f);
-          if (f === 'Tablet') {
-            setTabletChoice('1 Tablet');
-            setQuantityValue('1');
-            setQuantityUnit('Tablet');
-          } else if (f === 'Capsule') {
-            setQuantityUnit('Capsules');
-          } else if (f === 'Syrup') {
-            setQuantityUnit('ml');
-          } else if (f === 'Injection') {
-            setQuantityUnit('Injections');
-          } else if (f === 'Drops') {
-            setQuantityUnit('Drops');
-          } else if (f === 'Sachet') {
-            setQuantityUnit('Sachets');
-          }
-        }}
+        onChange={onSelectForm}
       />
       {form === 'Other' ? (
         <LabeledInput
@@ -299,18 +304,19 @@ export function MedicineFormModal({
         />
       ) : null}
 
-      {/* 4. Quantity per Dose */}
+      {/* 4. Quantity per Dose (units stored as their English word, shown translated) */}
       {form === 'Tablet' ? (
         <>
           <SelectDropdown
             label={`4. ${t(lang, 'quantityPerDose')} *`}
             value={tabletChoice}
-            options={TABLET_QUANTITIES.map((tq) => ({
-              value: tq,
-              label: tq === 'Custom Quantity' ? t(lang, 'customQuantity') : `${tq.split(' ')[0]} ${t(lang, 'medForm_Tablet')}`,
-            }))}
+            options={TABLET_QUANTITIES.map((tq) => {
+              const n = tq.split(' ')[0];
+              return { value: tq, label: tq === 'Custom Quantity' ? t(lang, 'customQuantity') : `${n} ${translateDoseUnit(lang, 'Tablet', n)}` };
+            })}
             onChange={(tq) => {
               setTabletChoice(tq);
+              clearFieldError('quantity');
               if (tq !== 'Custom Quantity') {
                 const num = tq.split(' ')[0];
                 setQuantityValue(num);
@@ -319,48 +325,48 @@ export function MedicineFormModal({
             }}
           />
           {tabletChoice === 'Custom Quantity' ? (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <LabeledInput label={t(lang, 'quantityPerDose')} value={quantityValue} onChangeText={setQuantityValue} placeholder="0.5 / 5" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <LabeledInput label={t(lang, 'medicineForm')} value={quantityUnit} onChangeText={setQuantityUnit} placeholder={t(lang, 'medForm_Tablet')} />
-              </View>
-            </View>
+            <LabeledInput
+              label={t(lang, 'quantityPerDose')}
+              value={quantityValue}
+              onChangeText={(v) => {
+                setQuantityValue(v);
+                clearFieldError('quantity');
+                setQuantityUnit((quantityOf(v) ?? 1) > 1 ? 'Tablets' : 'Tablet');
+              }}
+              error={fieldErrors.quantity}
+              placeholder="½ / 1 1/2"
+            />
           ) : null}
         </>
       ) : (
         <>
           <SelectDropdown
             label={`4. ${t(lang, 'quantityPerDose')} *`}
-            value={(OTHER_UNITS as readonly string[]).includes(quantityUnit) ? quantityUnit : 'Custom Units'}
+            value={unitIsTyped ? 'Custom Units' : quantityUnit}
             options={OTHER_UNITS.map((u) => ({
               value: u,
-              label:
-                u === 'Custom Units'
-                  ? t(lang, 'customQuantity')
-                  : u === 'Drops'
-                    ? t(lang, 'medForm_Drops')
-                    : u === 'Capsules'
-                      ? t(lang, 'medForm_Capsule')
-                      : u === 'Injections'
-                        ? t(lang, 'medForm_Injection')
-                        : u === 'Sachets'
-                          ? t(lang, 'medForm_Sachet')
-                          : u,
+              label: u === 'Custom Units' ? t(lang, 'customQuantity') : translateDoseUnit(lang, u, quantityValue),
             }))}
-            onChange={(u) => {
-              if (u !== 'Custom Units') setQuantityUnit(u);
-              else setQuantityUnit('');
-            }}
+            onChange={onSelectUnit}
           />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>
-              <LabeledInput label={t(lang, 'quantityPerDose')} value={quantityValue} onChangeText={setQuantityValue} placeholder="5" />
+              <LabeledInput
+                label={t(lang, 'quantityPerDose')}
+                value={quantityValue}
+                onChangeText={(v) => {
+                  setQuantityValue(v);
+                  clearFieldError('quantity');
+                }}
+                error={fieldErrors.quantity}
+                placeholder="5"
+              />
             </View>
-            <View style={{ flex: 1 }}>
-              <LabeledInput label={t(lang, 'medicineForm')} value={quantityUnit} onChangeText={setQuantityUnit} placeholder="ml" />
-            </View>
+            {unitIsTyped ? (
+              <View style={{ flex: 1 }}>
+                <LabeledInput label={t(lang, 'medUnitLabel' as any)} value={quantityUnit} onChangeText={setQuantityUnit} placeholder="ml" />
+              </View>
+            ) : null}
           </View>
         </>
       )}
@@ -390,7 +396,7 @@ export function MedicineFormModal({
 
       {/* 7. FOOD INSTRUCTION DROPDOWN (NO PRE-SELECTION) */}
       <SelectDropdown
-        label={`7. ${t(lang, 'foodInstruction')} *`}
+        label={`7. ${t(lang, 'medFoodLabel' as any)} *`}
         value={foodInstruction || ''}
         options={[
           { value: 'before_food', label: t(lang, 'beforeFood') },
@@ -416,13 +422,23 @@ export function MedicineFormModal({
         <MultiSelectDropdown
           label={t(lang, 'selectDaysOfWeek')}
           values={selectedWeekdays.map(String)}
+          error={fieldErrors.weekdays}
           options={WEEKDAYS.map((_, idx) => ({ value: String(idx), label: t(lang, `wd_${idx}` as any) }))}
           onChange={(next) => setSelectedWeekdays(next.map(Number).sort((a, b) => a - b))}
         />
       ) : null}
 
       {['custom_alternate_day_interval', 'custom_number_of_days'].includes(frequencyType) ? (
-        <LabeledInput label={t(lang, 'repeatEveryNDays')} value={intervalDays} onChangeText={setIntervalDays} keyboardType="numeric" />
+        <LabeledInput
+          label={t(lang, 'repeatEveryNDays')}
+          value={intervalDays}
+          onChangeText={(v) => {
+            setIntervalDays(v);
+            clearFieldError('interval');
+          }}
+          error={fieldErrors.interval}
+          keyboardType="numeric"
+        />
       ) : null}
 
       {frequencyType === 'custom_interval_based' ? (
@@ -437,6 +453,7 @@ export function MedicineFormModal({
             ]}
             onChange={(v) => setCustomIntervalMode(v as 'days' | 'hours' | 'cycle')}
           />
+          {fieldErrors.interval ? <InfoNotice text={fieldErrors.interval} tone="error" /> : null}
           {customIntervalMode === 'days' ? (
             <LabeledInput label={t(lang, 'repeatEveryNDays')} value={intervalDays} onChangeText={setIntervalDays} keyboardType="numeric" />
           ) : customIntervalMode === 'hours' ? (
@@ -455,12 +472,21 @@ export function MedicineFormModal({
       ) : null}
 
       {['once_a_month', 'custom_times_per_month'].includes(frequencyType) ? (
-        <LabeledInput label={t(lang, 'monthDaysLabel')} value={monthDaysText} onChangeText={setMonthDaysText} />
+        <LabeledInput
+          label={t(lang, 'monthDaysLabel')}
+          value={monthDaysText}
+          onChangeText={(v) => {
+            setMonthDaysText(v);
+            clearFieldError('monthDays');
+          }}
+          error={fieldErrors.monthDays}
+        />
       ) : null}
 
       {frequencyType === 'custom_date_based' ? (
         <View style={{ marginBottom: 12 }}>
           <Text style={styles.fieldLabel}>{t(lang, 'customDatesCalendar')}</Text>
+          {fieldErrors.customDates ? <InfoNotice text={fieldErrors.customDates} tone="error" /> : null}
           <View style={styles.chipWrap}>
             {customDatesText
               .split(',')
@@ -485,7 +511,10 @@ export function MedicineFormModal({
           <PrimaryButton
             label={t(lang, 'addDateCalendar')}
             tone="outline"
-            onPress={() => setCustomCalOpen(true)}
+            onPress={() => {
+              clearFieldError('customDates');
+              setCustomCalOpen(true);
+            }}
             style={{ paddingVertical: 10 }}
           />
         </View>
@@ -535,14 +564,14 @@ export function MedicineFormModal({
             // An older record keeps its old choice visible
             ...(isLegacyRoute ? [{ value: routeOfAdministration, label: translateRouteOfAdmin(lang, routeOfAdministration) }] : []),
           ]}
-          onChange={setRouteOfAdministration}
+          onChange={onSelectRoute}
         />
         {/* "Other way": the typed text is what gets saved and shown */}
         {routeChoice === 'other' ? (
           <LabeledInput
             label={t(lang, 'routeOtherLabel')}
             value={routeOfAdministration === 'other' ? '' : routeOfAdministration}
-            onChangeText={(v) => setRouteOfAdministration(v.trim() ? v.slice(0, 80) : 'other')}
+            onChangeText={onRouteOtherText}
             placeholder={t(lang, 'routeOtherPlaceholder')}
           />
         ) : null}

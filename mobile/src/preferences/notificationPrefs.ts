@@ -1,6 +1,9 @@
 import { getStoredValue, setStoredValue } from '../api/client';
 
-export type SnoozeMinutesPref = 5 | 10 | 15 | 30;
+/** Snooze choices, the same in Notification Settings (the default) and the dose Snooze dialog. */
+export const SNOOZE_MINUTE_CHOICES = [5, 10, 15, 30] as const;
+
+export type SnoozeMinutesPref = (typeof SNOOZE_MINUTE_CHOICES)[number];
 
 export interface NotificationPrefs {
   medicineAlarms: boolean;
@@ -24,8 +27,9 @@ let cachedPrefs: NotificationPrefs | null = null;
 
 function sanitizePrefs(raw: Partial<NotificationPrefs> | null | undefined): NotificationPrefs {
   const s = Number(raw?.snoozeMinutes);
-  const validSnooze: SnoozeMinutesPref =
-    s === 5 || s === 10 || s === 15 || s === 30 ? s : DEFAULT_NOTIFICATION_PREFS.snoozeMinutes;
+  const validSnooze: SnoozeMinutesPref = (SNOOZE_MINUTE_CHOICES as readonly number[]).includes(s)
+    ? (s as SnoozeMinutesPref)
+    : DEFAULT_NOTIFICATION_PREFS.snoozeMinutes;
   return {
     medicineAlarms:
       typeof raw?.medicineAlarms === 'boolean'

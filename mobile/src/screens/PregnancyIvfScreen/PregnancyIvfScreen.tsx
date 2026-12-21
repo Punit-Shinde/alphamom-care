@@ -69,9 +69,16 @@ export function PregnancyIvfScreen({
   const [msg, setMsg] = useState('');
   const { ivfCycles, iuiCycles, pregData, globalHealthRecords, loading, medicines, loadAll } = usePregnancyData();
   // A positive IVF / IUI test turns Pregnancy Mode on (server side): show the pregnancy tab
+  // (also from IVF / IUI History > Edit: back to the Pregnancy tab's page, where the tracker is)
   const onPregnancyActivated = () => {
     setSub('pregnancy');
+    setSubPage('root');
     setMsg(t(lang, 'msgPregAutoActivated'));
+  };
+  // Opening a sub-page clears the last message; going back keeps it (a save on a sub-page shows there)
+  const openSubPage = (page: SubPage) => {
+    if (page !== 'root') setMsg('');
+    setSubPage(page);
   };
   const ivf = useIvfForm({ ivfCycles, loadAll, setMsg, onPregnancyActivated });
   const iui = useIuiForm({ iuiCycles, loadAll, setMsg, onPregnancyActivated });
@@ -125,7 +132,8 @@ export function PregnancyIvfScreen({
           lang={lang}
           ivfCycles={ivfCycles}
           ivf={ivf}
-          setSubPage={setSubPage}
+          setSubPage={openSubPage}
+          notice={msg}
           onCloseCycle={(id) => askCloseCycle(lang, 'ivf', id, afterClose)}
         />
       );
@@ -137,7 +145,8 @@ export function PregnancyIvfScreen({
           lang={lang}
           iuiCycles={iuiCycles}
           iui={iui}
-          setSubPage={setSubPage}
+          setSubPage={openSubPage}
+          notice={msg}
           onCloseCycle={(id) => askCloseCycle(lang, 'iui', id, afterClose)}
         />
       );
@@ -149,14 +158,15 @@ export function PregnancyIvfScreen({
           lang={lang}
           pregData={pregData}
           logs={logs}
-          setSubPage={setSubPage}
+          setSubPage={openSubPage}
+          notice={msg}
           onEndPregnancy={endPregnancy}
         />
       );
     }
 
     if (subPage === 'milestones') {
-      return <MilestonesPage lang={lang} pregData={pregData} logs={logs} setSubPage={setSubPage} />;
+      return <MilestonesPage lang={lang} pregData={pregData} logs={logs} setSubPage={openSubPage} notice={msg} />;
     }
 
     if (subPage === 'motherHealth') {
@@ -166,13 +176,14 @@ export function PregnancyIvfScreen({
           pregData={pregData}
           globalHealthRecords={globalHealthRecords}
           logs={logs}
-          setSubPage={setSubPage}
+          setSubPage={openSubPage}
+          notice={msg}
         />
       );
     }
 
     // subPage === 'scans'
-    return <ScansPage lang={lang} pregData={pregData} logs={logs} setSubPage={setSubPage} />;
+    return <ScansPage lang={lang} pregData={pregData} logs={logs} setSubPage={openSubPage} notice={msg} />;
   };
 
   if (loading && !pregData) {
@@ -220,14 +231,14 @@ export function PregnancyIvfScreen({
             subtitle={t(lang, 'ivfHistorySub')}
             imageSource={ILLUSTRATIONS.ivfCare}
             count={ivfCycles.length}
-            onPress={() => setSubPage('ivfHistory')}
+            onPress={() => openSubPage('ivfHistory')}
           />
 
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['ivf', 'post_transfer']}
             title={t(lang, 'ivfMedsTitle')}
-            onPress={() => setSubPage('medicines')}
+            onPress={() => openSubPage('medicines')}
           />
 
           <SummaryLinkCard
@@ -247,14 +258,14 @@ export function PregnancyIvfScreen({
             subtitle={t(lang, 'iuiHistorySub')}
             imageSource={ILLUSTRATIONS.iuiCare}
             count={iuiCycles.length}
-            onPress={() => setSubPage('iuiHistory')}
+            onPress={() => openSubPage('iuiHistory')}
           />
 
           <JourneyMedicinesCard
             medicines={medicines}
             contexts={['iui']}
             title={t(lang, 'postIuiMedsTitle')}
-            onPress={() => setSubPage('medicines')}
+            onPress={() => openSubPage('medicines')}
           />
 
           <SummaryLinkCard
@@ -275,7 +286,7 @@ export function PregnancyIvfScreen({
           medicines={medicines}
           logs={logs}
           setSelectedWeekInfo={setSelectedWeekInfo}
-          setSubPage={setSubPage}
+          setSubPage={openSubPage}
           onEndPregnancy={endPregnancy}
         />
       ) : null}

@@ -105,8 +105,8 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
             <>
               <View style={styles.statRow}>
                 <Stat label={ai(lang, 'avgCycle')} value={`${cycle.cycleLengthDays.avg} ${days}`} />
-                <Stat label={ai(lang, 'shortest')} value={`${cycle.cycleLengthDays.min}`} />
-                <Stat label={ai(lang, 'longest')} value={`${cycle.cycleLengthDays.max}`} />
+                <Stat label={ai(lang, 'shortest')} value={`${cycle.cycleLengthDays.min} ${days}`} />
+                <Stat label={ai(lang, 'longest')} value={`${cycle.cycleLengthDays.max} ${days}`} />
               </View>
               <View style={styles.rowBetween}>
                 <Text style={styles.caption}>{ai(lang, 'cycleLengthTrend')}</Text>
@@ -143,7 +143,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
             <Text style={styles.big}>{ai(lang, 'weekDay', { w: preg.gestationalWeek, d: preg.gestationalDay })}</Text>
             <PercentBar percent={Math.round(((preg.gestationalWeek - 1) * 7 + preg.gestationalDay) / 2.8)} color={COLORS.pinkDeep} />
             <View style={styles.kvList}>
-              <KV k={ai(lang, 'dueIn', { n: preg.daysUntilDueDate })} v={formatDate(preg.estimatedDueDate)} />
+              <KV k={preg.daysUntilDueDate === 1 ? t(lang, 'insDueInOne') : ai(lang, 'dueIn', { n: preg.daysUntilDueDate })} v={formatDate(preg.estimatedDueDate)} />
               {preg.weight ? (
                 <KV k={ai(lang, 'weightChange')} v={`${preg.weight.changeKg > 0 ? '+' : ''}${preg.weight.changeKg} kg`} />
               ) : null}
@@ -212,7 +212,11 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
               <View key={i} style={styles.apptRow}>
                 <View style={styles.apptWhen}>
                   <Text style={styles.apptWhenTxt}>
-                    {a.daysFromToday === 0 ? ai(lang, 'today') : ai(lang, 'inDays', { n: a.daysFromToday })}
+                    {a.daysFromToday === 0
+                      ? ai(lang, 'today')
+                      : a.daysFromToday === 1
+                        ? t(lang, 'insInOneDay')
+                        : ai(lang, 'inDays', { n: a.daysFromToday })}
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>

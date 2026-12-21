@@ -449,9 +449,21 @@ const NOTE_RE = /\b(note|notes|mood|feel|feeling|felt|question|questions|diary|j
 const NOTE_DEV = ['नोट', 'नोंद', 'मूड', 'महसूस', 'वाटत', 'सवाल', 'प्रश्न'];
 
 /** Removes the "add a note" part so the saved text is what the user wanted to keep. */
+const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A Hindi / Marathi save verb, optionally after "note": "नोंद करा", "नोट जोड़ो", "एक नोट लिखो". Longest first. */
+const DEV_CMD = `(?:(?:एक|ही|यह|हे|माझी|मेरी)\\s+)?(?:(?:नोट|नोंद)\\s+)?(?:${[...ANY_ADD_DEVANAGARI]
+  .sort((x, y) => y.length - x.length)
+  .map(escapeRe)
+  .join('|')})`;
+/** The verb at the start ("नोंद करा डोकेदुखी आहे") or at the end ("सिरदर्द है, नोट करो"), with "नोट:" alone too. */
+const DEV_CMD_START = new RegExp(`^(?:${DEV_CMD}(?=[\\s:,\\-–—]|$)|(?:नोट|नोंद)(?=\\s*:))\\s*[:\\-–—,]?\\s*`);
+const DEV_CMD_END = new RegExp(`[\\s,.;:\\-–—]*(?:^|\\s)${DEV_CMD}[\\s.!।]*$`);
+
 function stripCommand(text: string): string {
   return text
     .replace(POLITE, '')
+    .replace(DEV_CMD_START, '')
+    .replace(DEV_CMD_END, '')
     .replace(
       /^(?:add|log|save|create|record|write|jot|note|enter|track|mark)(?:\s+down)?\b\s*(?:(?:a|an|my|new|the|this)\s+)*(?:(?:care\s+)?note|notes|entry|record|reading|period|vitals)?\s*(?:(?:for|about|that|saying|:)\s*)?/i,
       ''

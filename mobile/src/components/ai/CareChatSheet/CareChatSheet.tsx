@@ -192,7 +192,10 @@ export function CareChatSheet({ lang }: { lang: Language }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{ai(lang, 'chatTitle')}</Text>
-              <Text style={styles.sub}>{ai(lang, 'chatSub')}</Text>
+              {/* "Runs fully on your phone" would contradict the panel below when it cannot run here */}
+              <Text style={styles.sub}>
+                {!chatReady && model.status === 'unsupported' ? t(lang, 'alphiUnavailableSubtitle') : ai(lang, 'chatSub')}
+              </Text>
             </View>
             {chatReady ? (
               <>
@@ -288,6 +291,18 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                     maxLength={500}
                     onSubmitEditing={submit}
                     submitBehavior="blurAndSubmit"
+                    // The web ignores submitBehavior on a multi-line box: Enter sends, Shift+Enter is a new line
+                    onKeyPress={
+                      Platform.OS === 'web'
+                        ? (e) => {
+                            const k = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+                            if (k.key === 'Enter' && !k.shiftKey && !k.isComposing) {
+                              e.preventDefault();
+                              submit();
+                            }
+                          }
+                        : undefined
+                    }
                     returnKeyType="send"
                   />
                   {/* End icons: scan a bill or prescription, then voice */}

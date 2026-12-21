@@ -7,6 +7,7 @@ import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
 import { addDays, getTodayIstDate } from '../../../shared/src/dateUtils.js';
 import { predictionsPausedForUser, settleJourneyAfterClose } from '../services/activeMode.js';
+import { checkIuiCycle, checkIvfCycle, checkPeriodEntry, checkPregnancyDates } from '../../../shared/src/inputRules.js';
 import {
   buildIuiTimeline,
   buildIvfTimeline,
@@ -79,6 +80,11 @@ export function createPregnancyRouter(db: DatabaseSync) {
   };
 
   // ---------------- A. BEFORE PREGNANCY – PERIOD & FERTILITY ----------------
+  const periodStartsOf = (uid: string) =>
+    (db.prepare('SELECT id, start_date, end_date FROM period_cycles WHERE user_id = ?').all(uid) as Array<Record<string, unknown>>).map(
+      (r) => ({ id: String(r.id), startDate: String(r.start_date), endDate: r.end_date ? String(r.end_date) : null })
+    );
+
   router.get('/fertility', (req: AuthenticatedRequest, res) => {
     const uid = req.userId!;
     const profile = db.prepare('SELECT * FROM fertility_profiles WHERE user_id = ?').get(uid) as Record<string, unknown> | undefined;
@@ -184,6 +190,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
     });
     try {
       const parsed = schema.parse(req.body);
+      checkPeriodEntry(parsed, periodStartsOf(req.userId!));
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       db.prepare(
@@ -244,6 +251,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
     });
     try {
       const parsed = schema.parse(req.body);
+      checkPeriodEntry({ id: String(req.params.id), ...parsed }, periodStartsOf(req.userId!));
       const now = new Date().toISOString();
       const info = db
         .prepare(
@@ -352,6 +360,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
   router.post('/ivf', (req: AuthenticatedRequest, res) => {
     try {
       const p = ivfSchema.parse(req.body);
+      checkIvfCycle(p);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       const computedBeta =
@@ -424,6 +433,19 @@ export function createPregnancyRouter(db: DatabaseSync) {
       if (!existing) return res.status(404).json({ error: 'IVF cycle not found' });
       const p = patchOf(ivfSchema).parse(req.body);
       const now = new Date().toISOString();
+      // Dates and counts are checked as they will be saved; closing an older cycle (status only) is always allowed
+      if (['startDate', 'stimulationStartDate', 'eggRetrievalDate', 'embryoTransferDate', 'transferType', 'eggsRetrieved', 'embryosFrozen'].some((k) => (p as Record<string, unknown>)[k] !== undefined)) {
+        const old = formatIvfRow(existing);
+        checkIvfCycle({
+          startDate: p.startDate !== undefined ? p.startDate : old.startDate,
+          stimulationStartDate: p.stimulationStartDate !== undefined ? p.stimulationStartDate : old.stimulationStartDate,
+          eggRetrievalDate: p.eggRetrievalDate !== undefined ? p.eggRetrievalDate : old.eggRetrievalDate,
+          embryoTransferDate: p.embryoTransferDate !== undefined ? p.embryoTransferDate : old.embryoTransferDate,
+          transferType: p.transferType ?? old.transferType,
+          eggsRetrieved: p.eggsRetrieved !== undefined ? p.eggsRetrieved : old.eggsRetrieved,
+          embryosFrozen: p.embryosFrozen !== undefined ? p.embryosFrozen : old.embryosFrozen,
+        });
+      }
 
       const transferDate = p.embryoTransferDate !== undefined ? p.embryoTransferDate : (existing.embryo_transfer_date as string | null);
       const embryoAge = p.embryoAge ?? String(existing.embryo_age);
@@ -497,9 +519,11 @@ export function createPregnancyRouter(db: DatabaseSync) {
     }
   });
 
+  // A cycle logged by mistake; the journey it set falls back to what the records say
   router.delete('/ivf/:id', (req: AuthenticatedRequest, res) => {
     const info = db.prepare('DELETE FROM ivf_cycles WHERE id = ? AND user_id = ?').run(String(req.params.id), req.userId!);
     if (!info.changes) return res.status(404).json({ error: 'IVF cycle not found' });
+    settleJourneyAfterClose(db, req.userId!, ['ivf', 'embryo_transfer']);
     return res.json({ ok: true });
   });
 
@@ -530,6 +554,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
   router.post('/iui', (req: AuthenticatedRequest, res) => {
     try {
       const p = iuiSchema.parse(req.body);
+      checkIuiCycle(p);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       const testDate = p.pregnancyTestDate || (p.iuiProcedureDate ? addDays(p.iuiProcedureDate, 14) : null);
@@ -587,6 +612,14 @@ export function createPregnancyRouter(db: DatabaseSync) {
       if (!existing) return res.status(404).json({ error: 'IUI cycle not found' });
       const p = patchOf(iuiSchema).parse(req.body);
       const now = new Date().toISOString();
+      if (['startDate', 'triggerInjectionDate', 'iuiProcedureDate'].some((k) => (p as Record<string, unknown>)[k] !== undefined)) {
+        const old = formatIuiRow(existing);
+        checkIuiCycle({
+          startDate: p.startDate !== undefined ? p.startDate : old.startDate,
+          triggerInjectionDate: p.triggerInjectionDate !== undefined ? p.triggerInjectionDate : old.triggerInjectionDate,
+          iuiProcedureDate: p.iuiProcedureDate !== undefined ? p.iuiProcedureDate : old.iuiProcedureDate,
+        });
+      }
       const procDate = p.iuiProcedureDate !== undefined ? p.iuiProcedureDate : (existing.iui_procedure_date as string | null);
       const testDate =
         p.pregnancyTestDate !== undefined
@@ -649,6 +682,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
   router.delete('/iui/:id', (req: AuthenticatedRequest, res) => {
     const info = db.prepare('DELETE FROM iui_cycles WHERE id = ? AND user_id = ?').run(String(req.params.id), req.userId!);
     if (!info.changes) return res.status(404).json({ error: 'IUI cycle not found' });
+    settleJourneyAfterClose(db, req.userId!, ['iui']);
     return res.json({ ok: true });
   });
 
@@ -691,6 +725,7 @@ export function createPregnancyRouter(db: DatabaseSync) {
       if (!lmpDate) {
         return res.status(400).json({ error: 'Provide LMP date, current week, or Expected Delivery Date.' });
       }
+      checkPregnancyDates({ lmpDate, eddDate: p.eddDate ?? null }, today);
       const eddDate = p.eddDate || addDays(lmpDate, 280);
       const id = insertPregnancy(
         req.userId!,
@@ -729,9 +764,11 @@ export function createPregnancyRouter(db: DatabaseSync) {
         )
         .optional(),
       ultrasoundRecords: z
-        .array(z.object({ date: z.string(), scanType: z.string(), findings: z.string() }))
+        .array(z.object({ id: z.string().optional(), date: z.string(), scanType: z.string(), findings: z.string() }))
         .optional(),
-      milestones: z.array(z.object({ date: z.string(), title: z.string(), notes: z.string().optional() })).optional(),
+      milestones: z
+        .array(z.object({ id: z.string().optional(), date: z.string(), title: z.string(), notes: z.string().optional() }))
+        .optional(),
       notes: z.string().max(1500).optional(),
     });
 
@@ -745,6 +782,12 @@ export function createPregnancyRouter(db: DatabaseSync) {
       const eddDate = p.eddDate ?? (p.lmpDate ? addDays(p.lmpDate, 280) : String(existing.edd_date));
       const wasActive = Number(existing.is_active) === 1;
       const isActive = p.isActive !== undefined ? p.isActive : wasActive;
+      // New dates for a running pregnancy must make sense (history keeps its old dates)
+      if (isActive && (p.lmpDate || p.eddDate)) {
+        checkPregnancyDates({ lmpDate: p.lmpDate || (p.eddDate ? calculateLmpFromEdd(p.eddDate) : null), eddDate: p.eddDate ?? null });
+      }
+      // Every milestone and scan gets an id, so one can be changed or removed on its own
+      for (const list of [p.milestones, p.ultrasoundRecords]) for (const item of list ?? []) item.id = item.id || crypto.randomUUID();
       // Active and status always agree: restarting clears the end, closing needs a real outcome
       let status = p.status ?? String(existing.status);
       let endedAt = (existing.ended_at as string | null) ?? null;
@@ -791,7 +834,47 @@ export function createPregnancyRouter(db: DatabaseSync) {
     }
   });
 
+  // One milestone or scan on the Pregnancy page: PUT changes it, DELETE removes it
+  const logItemRoute = (kind: 'milestones' | 'scans') => (req: AuthenticatedRequest, res: import('express').Response) => {
+    try {
+      const existing = db.prepare('SELECT * FROM pregnancies WHERE id = ? AND user_id = ?').get(String(req.params.id), req.userId!) as
+        | Record<string, unknown>
+        | undefined;
+      if (!existing) return res.status(404).json({ error: 'Pregnancy record not found' });
+      const column = kind === 'milestones' ? 'milestones_encrypted' : 'ultrasound_records_encrypted';
+      const list = withItemIds(decryptJson<Array<Record<string, string>>>(existing[column] as string | null, []));
+      const idx = list.findIndex((x) => x.id === String(req.params.itemId));
+      if (idx === -1) return res.status(404).json({ error: kind === 'milestones' ? 'Milestone not found' : 'Scan not found' });
+      if (req.method === 'DELETE') {
+        list.splice(idx, 1);
+      } else {
+        const fields = kind === 'milestones' ? ['date', 'title', 'notes'] : ['date', 'scanType', 'findings'];
+        const next = { ...list[idx] };
+        for (const f of fields) if (typeof req.body?.[f] === 'string') next[f] = req.body[f].trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(next.date || ''))) return res.status(400).json({ error: 'Please pick a valid date.' });
+        if (!String((kind === 'milestones' ? next.title : next.scanType) || '').trim()) {
+          return res.status(400).json({ error: kind === 'milestones' ? 'Milestone title is required' : 'Scan type is required' });
+        }
+        list[idx] = next;
+      }
+      db.prepare(`UPDATE pregnancies SET ${column} = ?, updated_at = ? WHERE id = ?`).run(encryptJson(list), new Date().toISOString(), String(req.params.id));
+      const updated = db.prepare('SELECT * FROM pregnancies WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
+      return res.json({ pregnancy: formatPregnancyRow(updated) });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update pregnancy record' });
+    }
+  };
+  router.put('/pregnancy/:id/milestones/:itemId', logItemRoute('milestones'));
+  router.delete('/pregnancy/:id/milestones/:itemId', logItemRoute('milestones'));
+  router.put('/pregnancy/:id/scans/:itemId', logItemRoute('scans'));
+  router.delete('/pregnancy/:id/scans/:itemId', logItemRoute('scans'));
+
   return router;
+}
+
+/** Older milestones and scans have no id: they get a stable one from their place in the list. */
+function withItemIds(list: Array<Record<string, string>>): Array<Record<string, string>> {
+  return list.map((x, i) => (x && !x.id ? { ...x, id: `legacy-${i}` } : x));
 }
 
 function formatIvfRow(row: Record<string, unknown>) {
@@ -890,8 +973,8 @@ function formatPregnancyRow(row: Record<string, unknown>) {
     endedAt: row.ended_at ? String(row.ended_at) : null,
     progress: calculatePregnancyProgress(lmpDate, pregnancyStartDate, eddDate),
     motherHealthRecords: decryptJson<Array<Record<string, string>>>(row.mother_health_records_encrypted as string | null, []),
-    ultrasoundRecords: decryptJson<Array<Record<string, string>>>(row.ultrasound_records_encrypted as string | null, []),
-    milestones: decryptJson<Array<Record<string, string>>>(row.milestones_encrypted as string | null, []),
+    ultrasoundRecords: withItemIds(decryptJson<Array<Record<string, string>>>(row.ultrasound_records_encrypted as string | null, [])),
+    milestones: withItemIds(decryptJson<Array<Record<string, string>>>(row.milestones_encrypted as string | null, [])),
     notes: decryptText(row.notes_encrypted as string | null) || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,

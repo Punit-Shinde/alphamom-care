@@ -21,6 +21,8 @@ export const REMINDER_OPTIONS: Array<{ offset: 5 | 4 | 3 | 0; key: 'rem_5' | 're
 export interface AppointmentItem {
   id: string;
   childId: string | null;
+  /** Filled in by the screen from the children list (not stored): whose visit it is */
+  childName?: string;
   appointmentType: string;
   doctorName: string;
   clinicOrHospital: string;

@@ -36,10 +36,13 @@ export function SelectedChildCard({
           fallback={ILLUSTRATIONS.childCare}
         />
         <View style={{ flex: 1 }}>
-          <Text style={styles.bold}>
+          {/* A long name takes at most two lines; the age has its own line so it always shows */}
+          <Text style={styles.bold} numberOfLines={2} ellipsizeMode="tail">
             {selectedChild.name}
-            {formatChildAge(lang, selectedChild.dob) ? ` • ${formatChildAge(lang, selectedChild.dob)}` : ''}
           </Text>
+          {formatChildAge(lang, selectedChild.dob) ? (
+            <Text style={[styles.meta, { fontWeight: '700' }]}>{formatChildAge(lang, selectedChild.dob)}</Text>
+          ) : null}
           <Text style={styles.meta}>
             {t(lang, 'dob')}: {formatDate(selectedChild.dob)}{selectedChild.gender ? ` • ${translateGenderLabel(lang, selectedChild.gender)}` : ''}{selectedChild.bloodGroup ? ` • ${selectedChild.bloodGroup}` : ''}
           </Text>

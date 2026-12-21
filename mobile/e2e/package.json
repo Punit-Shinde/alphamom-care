@@ -1,0 +1,12 @@
+{
+  "name": "alphamom-e2e",
+  "private": true,
+  "description": "Browser QA run of the app (expo start --web), kept apart from the app's own dependencies",
+  "scripts": {
+    "test": "playwright test",
+    "report": "node tools/build-report.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

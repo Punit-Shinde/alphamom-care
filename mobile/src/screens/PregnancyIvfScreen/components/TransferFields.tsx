@@ -46,7 +46,15 @@ export function TransferFields({ lang, ivf }: { lang: Language; ivf: IvfForm }) 
         ]}
         onChange={(v) => setEmbryoAge(v as 'day3' | 'day5')}
       />
-      <DatePickerField label={t(lang, 'embryoTransferDate')} value={transferDate} initialFocusDate={eggRetrievalDate || ivfStart} onChange={setTransferDate} optional />
+      {/* Not before the cycle start; a fresh transfer not before egg retrieval (same rule as the save) */}
+      <DatePickerField
+        label={t(lang, 'embryoTransferDate')}
+        value={transferDate}
+        initialFocusDate={eggRetrievalDate || ivfStart}
+        minDate={(transferType === 'fresh' ? eggRetrievalDate || ivfStart : ivfStart) || undefined}
+        onChange={setTransferDate}
+        optional
+      />
       <DatePickerField label={`${t(lang, 'betaHcgReminder')} (${t(lang, 'date')})`} value={betaHcgDate} initialFocusDate={transferDate || ivfStart} minDate={transferDate || undefined} onChange={setBetaHcgDate} optional />
       <SelectDropdown
         label={t(lang, 'betaHcgResult')}

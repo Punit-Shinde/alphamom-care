@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { t, useLanguage } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
 import { currentAppAlert, dismissAppAlert, subscribeAppAlert, type AppAlertButton } from './appAlertStore';
@@ -21,6 +21,9 @@ export function AppAlertHost() {
     b.onPress?.();
   };
   const cancelBtn = buttons.find((b) => b.tone === 'cancel');
+  // On the web a Modal's layer is added to the page when it mounts and later layers sit on top:
+  // mounted at app start, this one would open under the Alphi chat sheet. Mount it when shown.
+  if (Platform.OS === 'web' && !alert) return null;
 
   return (
     <Modal

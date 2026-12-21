@@ -27,3 +27,15 @@ test('Next 30 days items say whose they are, and are not capped before filtering
   assert.equal(items.find((i) => i.kind === 'courseEnd').owner, 'meds');
   assert.ok(items.filter((i) => i.owner === 'c1').every((i) => i.ownerName === 'Aarohi'));
 });
+
+test('Next 30 days names a vaccine with its dose, like the Child Vaccines card', () => {
+  const s = toHealthSnapshot({
+    children: [{ id: 'c1', name: 'Aarohi' }],
+    vaccineRecords: [
+      { childId: 'c1', vaccineName: 'Influenza', doseNumber: 'Dose 1', recommendedDate: '2026-12-22' },
+      { childId: 'c1', vaccineName: 'OPV Dose 2', doseNumber: 'Dose 2', recommendedDate: '2026-12-23' },
+    ],
+  });
+  const titles = getNext30Days(s, TODAY).map((i) => i.title);
+  assert.deepEqual(titles, ['Influenza Dose 1', 'OPV Dose 2']);
+});

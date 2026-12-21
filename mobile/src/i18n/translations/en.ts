@@ -1,3 +1,5 @@
+import { FIX_STRINGS } from './fixes';
+
 /** English strings. Every other language must have exactly these keys. */
 export const en = {
   appName: 'AlphaMom Care',
@@ -1315,6 +1317,8 @@ export const en = {
   voiceNoPermission: 'Allow microphone access to use voice input.',
   voiceLangUnavailable: 'This language is not available for voice on this phone. Download it in Google voice settings or switch to English.',
   voiceGenericError: 'Voice input stopped. Please try again.',
+  // Strings added by the QA fixes live in ./fixes, one file per area
+  ...FIX_STRINGS.en,
 };
 
 export type Translations = typeof en;

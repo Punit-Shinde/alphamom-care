@@ -1,0 +1,1012 @@
+[
+  {
+    "id": "ALPHI-01",
+    "area": "alphi",
+    "title": "Header robot opens Alphi; web has no model",
+    "expected": "Chat opens with a clear \"not available\" message and a link to Health Insights; no input box",
+    "status": "Pass",
+    "actual": " Not available in this version Alphi needs the full Android app. Your Health Insights still work here. Open Health Insights",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-01.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-02",
+    "area": "alphi",
+    "title": "No-model panel: header subtitle and wording",
+    "expected": "Header and body agree (web cannot run Alphi)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-02.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-03",
+    "area": "alphi",
+    "title": "No-model panel: history and new chat buttons hidden",
+    "expected": "Only the Close button in the header",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-03.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-04",
+    "area": "alphi",
+    "title": "Open Health Insights from the no-model panel",
+    "expected": "Chat closes, Health Insights opens",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-04.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-05",
+    "area": "alphi",
+    "title": "Home \"Ask Alphi\" opens the chat",
+    "expected": "Same Alphi sheet opens",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-05.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-06",
+    "area": "alphi",
+    "title": "Get help > Ask Alphi opens the chat",
+    "expected": "Same Alphi sheet opens",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-06.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-07",
+    "area": "alphi",
+    "title": "Header robot hides while the chat is open and returns after Close",
+    "expected": "Robot shown again after Close",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-07.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-10",
+    "area": "alphi",
+    "title": "Empty chat: greeting, 4 quick prompts, disclaimer, Send disabled",
+    "expected": "Greeting, Analyse my last 6 cycles / Check my medicine streak / Prepare notes for my next visit / Are vaccines up to date?, disclaimer",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-10.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-24",
+    "area": "alphi",
+    "title": "Scan button: photo choice shows above the chat",
+    "expected": "Take Photo / Choose from Gallery / Cancel shown on top of the chat and tappable",
+    "status": "Pass",
+    "actual": "Choice shown; Take Photo explains scanning needs the installed app",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-24.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-25",
+    "area": "alphi",
+    "title": "Mic button on web",
+    "expected": "Starts listening, or a message about voice input shows above the chat; no crash",
+    "status": "Pass",
+    "actual": "Mic did not start; message shown above the chat: Speak | Allow microphone access to use voice input. | OK",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-25.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-11",
+    "area": "alphi",
+    "title": "Empty and spaces-only message",
+    "expected": "Nothing is sent",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-11.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-12",
+    "area": "alphi",
+    "title": "Keyboard Enter sends the message",
+    "expected": "Enter sends (send key on the keyboard)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-12.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-13",
+    "area": "alphi",
+    "title": "Quick prompt chip sends its question and Alphi answers",
+    "expected": "Question shown as a user bubble, then a reply",
+    "status": "Pass",
+    "actual": "Reply: [Mock AI, dev only] • your medicine list: showing active • your medicine records: windowDays 30, from 2026-11-22, to 202",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-13.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-14",
+    "area": "alphi",
+    "title": "A question is not turned into a save card",
+    "expected": "No \"Review Before Adding\" card for \"what is my medicine schedule today\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-14.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-15",
+    "area": "alphi",
+    "title": "Very long message (over 500 characters)",
+    "expected": "Box stops at 500 characters; the bubble wraps inside the screen",
+    "status": "Pass",
+    "actual": "Box kept 500 characters; user bubble 338px of 384px",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-15.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-16",
+    "area": "alphi",
+    "title": "Reply bubbles up to 96% wide, user bubbles up to 88%",
+    "expected": "Bot bubble ≤ 96%, user ≤ 88% of the list",
+    "status": "Pass",
+    "actual": "user 88%, bot 80%",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-16.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-17",
+    "area": "alphi",
+    "title": "Close and reopen keeps the conversation",
+    "expected": "Same messages after reopening",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-17.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-18",
+    "area": "alphi",
+    "title": "Reload the app: chat continues",
+    "expected": "Most recent chat shown after a reload",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-18.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-19",
+    "area": "alphi",
+    "title": "History list shows the chat with its title and count",
+    "expected": "Previous chats: title = first question, \"N messages · Open now\"",
+    "status": "Pass",
+    "actual": "   Previous chats show my notes 21/12/2026 · 04:27 pm · 8 messages · Open now  ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-19.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-20",
+    "area": "alphi",
+    "title": "New chat starts empty; old chat stays in history and reopens",
+    "expected": "Empty chat, then history lists both, tapping the old one restores it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-20.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-21",
+    "area": "alphi",
+    "title": "Rename a chat in history",
+    "expected": "New name shown in the list",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-21.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-22",
+    "area": "alphi",
+    "title": "Rename with an empty name",
+    "expected": "Save refused or old name kept; never an empty title",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-22.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-23",
+    "area": "alphi",
+    "title": "Delete a chat (with confirm)",
+    "expected": "Asks \"Delete this chat?\", then the row is gone",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-23.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-30",
+    "area": "alphi",
+    "title": "Medicine command with name, strength, times and food: only the course length is asked",
+    "expected": "One question \"For how many days is folic acid?\" with 5/7/15/30/90 days, Other, Skip, Cancel",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-30.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-31",
+    "area": "alphi",
+    "title": "Question card layout",
+    "expected": "Card fills the reply width (not squashed); buttons on one line; nothing sticks out",
+    "status": "Pass",
+    "actual": "card 341px, bubble 96% of list",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-31.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-32",
+    "area": "alphi",
+    "title": "Pick \"7 days\": save card shows every field",
+    "expected": "folic acid (5 mg), 1 Tablet • Tablet • By mouth, Twice daily • After food • today → today+6, 9:00 AM and 9:00 PM chips",
+    "status": "Pass",
+    "actual": "A few quick questions before I add this: Review Before Adding • Medicines & Care folic acid (5 mg) 1 Tablet • Tablet • By mouth (swallow) Twice Daily • After Food • 21-12-2026 → 27-12-2026 Reminder Frequency Once Daily T",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-32.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-33",
+    "area": "alphi",
+    "title": "Medicine card layout",
+    "expected": "Card fills the reply width; Edit / Cancel / Confirm & Add each on one line; chips wrap inside the card",
+    "status": "Pass",
+    "actual": "card 341px",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-33.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-34",
+    "area": "alphi",
+    "title": "Every medicine field editable on the card",
+    "expected": "Name, strength, frequency, food, form, route, Other way text, amount, days, doctor, notes all change",
+    "status": "Pass",
+    "actual": "Edited name, strength, food, form, route (Other way + text)",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-34.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-35",
+    "area": "alphi",
+    "title": "Course days and amount per dose",
+    "expected": "Typing 10 days moves the end date to today+9; amount accepts 2",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-35.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-36",
+    "area": "alphi",
+    "title": "Frequency chips: Once daily drops to one time, Three times fills three",
+    "expected": "Once: 1 chip; Three times: 3 chips",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-36.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-37",
+    "area": "alphi",
+    "title": "Remove all times: Save blocked with a hint",
+    "expected": "\"Please pick manual reminder time(s) before saving.\"; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-37.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-38",
+    "area": "alphi",
+    "title": "+ Add time with the clock",
+    "expected": "New time chip appears",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-38.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-39",
+    "area": "alphi",
+    "title": "Empty medicine name",
+    "expected": "\"Medicine name is required.\"; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-39.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-40",
+    "area": "alphi",
+    "title": "Confirm & Add saves the medicine",
+    "expected": "Card shows ✓ Added and locks (no buttons)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-40.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-41",
+    "area": "alphi",
+    "title": "Saved medicine on Meds & Care with the card values",
+    "expected": "Folvite 10 mg, Capsule, before food, 8:15 AM and 8:30 PM, route = typed text",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-41.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-42",
+    "area": "alphi",
+    "title": "Saved medicine on Home",
+    "expected": "Home Care Calendar / doses include Folvite",
+    "status": "Pass",
+    "actual": "Pending Doses 1 Folvite • 08:30 PM • Night ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-42.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-43",
+    "area": "alphi",
+    "title": "Medicine with nothing but a name: asks strength, then time, food, days",
+    "expected": "Questions one at a time, each with Other and Skip",
+    "status": "Pass",
+    "actual": "First: What strength is calcium?",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-43.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-44",
+    "area": "alphi",
+    "title": "Skip every question: card warns about the missing time and Save is blocked",
+    "expected": "Warning shown; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-44.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-45",
+    "area": "alphi",
+    "title": "Cancel a medicine card writes nothing",
+    "expected": "Card shows Cancelled; Calcium not on Meds & Care",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-45.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-46",
+    "area": "alphi",
+    "title": "Food question answered with \"Other…\" in own words",
+    "expected": "\"khane ke baad\" → After food",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-46.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-47",
+    "area": "alphi",
+    "title": "Medicine start date chip",
+    "expected": "Picking tomorrow keeps the 10-day course (end moves too)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-47.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-48",
+    "area": "alphi",
+    "title": "Typed \"Other\" for days and own time from the clock",
+    "expected": "Days \"12\" → end = today+11; clock time 7:45 AM used",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-48.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-50",
+    "area": "alphi",
+    "title": "Period command: card fields",
+    "expected": "Start yesterday, Heavy • Cramps, no questions",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-50.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-51",
+    "area": "alphi",
+    "title": "Period card: end date, flow and symptoms editable",
+    "expected": "End today, flow Medium, + Bloating shown on the card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-51.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-52",
+    "area": "alphi",
+    "title": "Period card start date cannot be in the future",
+    "expected": "Future days disabled, as in the Period form",
+    "status": "Pass",
+    "actual": "\nReview Be",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-52.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-53",
+    "area": "alphi",
+    "title": "Save period: shown on the Period page",
+    "expected": "Cycle starting yesterday with Medium flow on Period",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-53.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-54",
+    "area": "alphi",
+    "title": "Period with no flow said: asks flow; typed \"with clots\" goes to notes",
+    "expected": "Question \"How heavy is the flow?\"; Other text kept in notes",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-54.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-55",
+    "area": "alphi",
+    "title": "Appointment command: card fields",
+    "expected": "Dr. mehta, tomorrow 11:00 AM, type Gynecologist",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-55.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-56",
+    "area": "alphi",
+    "title": "Appointment card: type, clinic, purpose, time, notes editable",
+    "expected": "Ultrasound / Scan, Cloud Nine, NT scan, 4:30 PM shown on the card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-56.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-57",
+    "area": "alphi",
+    "title": "Save appointment: on Doctor Appointments and the Home calendar",
+    "expected": "Dr. Mehta tomorrow 4:30 PM on the appointments page and on tomorrow in the Care Calendar",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-57.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-58",
+    "area": "alphi",
+    "title": "Appointment with nothing said: doctor, day and time asked",
+    "expected": "Asks doctor (typed), day (Today/Tomorrow/Day after), time (10 AM / 12 PM / 5 PM)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-58.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-59",
+    "area": "alphi",
+    "title": "Appointment with no time: Save blocked",
+    "expected": "\"Pick the appointment time before saving.\"; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-59.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-60",
+    "area": "alphi",
+    "title": "Appointment with no doctor: Save blocked",
+    "expected": "\"Add the doctor's name before saving.\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-60.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-61",
+    "area": "alphi",
+    "title": "Appointment card date in the past",
+    "expected": "Same as the appointment form (past dates allowed there too)",
+    "status": "Pass",
+    "actual": "Past date 16-12-2026 accepted, as in the appointment form",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-61.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-62",
+    "area": "alphi",
+    "title": "Note command: card fields",
+    "expected": "Today • For Dr Next Visit, \"ask doctor about cramps\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-62.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-63",
+    "area": "alphi",
+    "title": "Note card: title, category, mood and text editable",
+    "expected": "Moods + Tired chosen, title and text changed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-63.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-64",
+    "area": "alphi",
+    "title": "Note with empty text",
+    "expected": "\"Note details are required.\"; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-64.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-65",
+    "area": "alphi",
+    "title": "Save note: shown in My Notes",
+    "expected": "Note with title Cramps and Moods category in My Notes",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-65.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-66",
+    "area": "alphi",
+    "title": "Vitals command asks the day, then shows BP and weight",
+    "expected": "Question \"Which day is this for?\", Today → card 62 / 120/80",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-66.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-67",
+    "area": "alphi",
+    "title": "Vitals card edit boxes: labels readable",
+    "expected": "Each box labelled once (Weight, BP, Sugar) and readable at phone width",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-67.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-68",
+    "area": "alphi",
+    "title": "Vitals with every value cleared",
+    "expected": "\"Enter weight, blood pressure or sugar before saving.\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-68.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-69",
+    "area": "alphi",
+    "title": "Vitals with impossible values (weight 999, BP \"abc\")",
+    "expected": "Error shown, nothing saved (as on the Health Vitals form)",
+    "status": "Pass",
+    "actual": "Weight must be a number from 20 to 250 kg.",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-69.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-70",
+    "area": "alphi",
+    "title": "Vitals card date in the future",
+    "expected": "Future days disabled, as in the Health Vitals form",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-70.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-71",
+    "area": "alphi",
+    "title": "Save valid vitals: shown on Health Vitals",
+    "expected": "120/80 and 62 kg on Health Vitals for today",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-71.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-72",
+    "area": "alphi",
+    "title": "Daily log: water asks the day, card shows Water 8",
+    "expected": "Today → \"Water (glasses): 8\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-72.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-73",
+    "area": "alphi",
+    "title": "Daily log with zero values",
+    "expected": "\"Enter sleep, water or kicks before saving.\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-73.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-74",
+    "area": "alphi",
+    "title": "Daily log extreme value (water 9999)",
+    "expected": "Box limits the value or an error is shown",
+    "status": "Pass",
+    "actual": "Box kept 9999; iew Before Adding • Daily Log Date: 21-12-2026 ✎ Sleep must be a number from 0 to 24 hours.  Done Cancel Confirm & Add ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-74.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-75",
+    "area": "alphi",
+    "title": "Daily log: sleep \"last night\" is yesterday; save shows on the day",
+    "expected": "Sleep 7.5 on yesterday; Home calendar shows the daily log",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-75.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-81",
+    "area": "alphi",
+    "title": "Refused daily log values are not saved (not even capped)",
+    "expected": "Care Calendar day shows no Sleep 30 / Water 9999, nor capped Sleep 24 / Water 40",
+    "status": "Pass",
+    "actual": "Nothing saved for today",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-81.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-76",
+    "area": "alphi",
+    "title": "Doctor command: card fields and edit",
+    "expected": "Dr. Mehta, Gynecologist, 9876543210; clinic editable",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-76.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-77",
+    "area": "alphi",
+    "title": "Doctor phone with letters / too short",
+    "expected": "Error shown, nothing saved (as on the Doctors form)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-77.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-78",
+    "area": "alphi",
+    "title": "Save doctor: on Doctors & Clinics",
+    "expected": "Dr. Mehta, Gynecologist, Motherhood Clinic listed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-78.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-79",
+    "area": "alphi",
+    "title": "Doctor with only a name: asks specialty and phone",
+    "expected": "\"What kind of doctor is Dr. Rao?\" then phone",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-79.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-82",
+    "area": "alphi",
+    "title": "Typed-answer row on a question card: Done button readable",
+    "expected": "Done button wide enough for its label next to the answer box",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-82.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-80",
+    "area": "alphi",
+    "title": "Appointment doctor question offers saved doctors",
+    "expected": "Dr. Mehta • Gynecologist offered as a choice",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-80.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-90",
+    "area": "alphi",
+    "title": "Quick prompts answer with demo data",
+    "expected": "Each prompt gets a reply, no error bubble",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-90.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-91",
+    "area": "alphi",
+    "title": "Dose: \"I took my iron tablet\" with two iron medicines",
+    "expected": "Asks which dose; choices show times in the app format (e.g. 09:00 AM)",
+    "status": "Pass",
+    "actual": " Review Before Adding: Review Before Adding • Medicine dose Iron + Folic Acid • 09:00 PM • Night Mark as taken Cancel Confirm & Add ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-91.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-92",
+    "area": "alphi",
+    "title": "Dose: pick one and confirm",
+    "expected": "Card \"Mark as taken\"; ✓ Added; dose shows Taken in Today's Medicines",
+    "status": "Pass",
+    "actual": "One open iron dose: shown straight on the card",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-92.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-93",
+    "area": "alphi",
+    "title": "Dose skip: \"skipped progesterone today\"",
+    "expected": "Card \"Mark as skipped\" or a dose question",
+    "status": "Pass",
+    "actual": " Review Before Adding: Review Before Adding • Medicine dose Progesterone • 11:00 PM • Bedtime Mark as skipped Cancel Confirm & Add ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-93.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-94",
+    "area": "alphi",
+    "title": "Vaccine: \"Aarohi got her BCG today\"",
+    "expected": "BCG for Aarohi shown to confirm (or the due list to pick from); dates in the app format",
+    "status": "Pass",
+    "actual": " A few quick questions before I add this:  Which vaccine was given? BCG (Birth Dose) is already marked as given for Aarohi on 05-06-2026. Typhoid conjugate (Dose 1) • 16-12-2026  Influenza (Dose 1) • 10-01-2027  MR-1 ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-94.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-95",
+    "area": "alphi",
+    "title": "Vaccine: confirm marks it done on the child",
+    "expected": "Card ✓ Added; Children shows the vaccine completed",
+    "status": "Pass",
+    "actual": "Marked Typhoid conjugate (Dose 1)",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-95.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-96",
+    "area": "alphi",
+    "title": "Edit medicine time with two iron medicines",
+    "expected": "Asks which one; choices readable (times in app format)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-96.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-97",
+    "area": "alphi",
+    "title": "Edit medicine time: confirm changes the medicine",
+    "expected": "Card \"Reminder times → 10:00 PM\"; All Medicines shows 10:00 PM for that medicine",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-97.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-98",
+    "area": "alphi",
+    "title": "Edit with nothing said: asks what to change, then the value",
+    "expected": "\"What do you want to change?\" (Reminder times / Food / End date), then \"New …?\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-98.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-99",
+    "area": "alphi",
+    "title": "Reschedule an appointment from chat",
+    "expected": "Card shows the appointment and Date → tomorrow, Time → 11:00 AM; dates in app format",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-99.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-100",
+    "area": "alphi",
+    "title": "Clarify: one medicine not named",
+    "expected": "\"Which medicine do you mean?\" with each medicine, All medicines, Ask as it is, Other…",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-100.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-101",
+    "area": "alphi",
+    "title": "Clarify: pick a choice locks the card and asks the clearer question",
+    "expected": "Chosen option ticked, others dimmed and disabled; a reply follows",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-101.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-102",
+    "area": "alphi",
+    "title": "Clarify: which child, answered with Other… in own words",
+    "expected": "Aarohi / Vihaan / All children; typed text is shown as the choice and sent",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-102.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-103",
+    "area": "alphi",
+    "title": "Clarify: \"how am I doing?\" offers topics",
+    "expected": "Title \"What would you like to know about?\" with at least 3 topics",
+    "status": "Pass",
+    "actual": "  What would you like to know about? My medicines  My pregnancy  My child  Upcoming appointments  Sleep and water  Weight, BP and sugar  A short summary of everything  Ask as it is  Other… ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-103.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-104",
+    "area": "alphi",
+    "title": "Clarify: time period question",
+    "expected": "\"For which time period?\" with Last 7 days / 30 days / 3 months",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-104.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-105",
+    "area": "alphi",
+    "title": "Redirect cards open the right page",
+    "expected": "delete medicine → All Medicines; cancel appointment → Doctor Appointments; add baby → Children; change language → Account; edit period → Period",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-105.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-106",
+    "area": "alphi",
+    "title": "Redirect card layout",
+    "expected": "Card fills the reply width; the Open button on one line",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-106.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-110",
+    "area": "alphi",
+    "title": "Hindi command in the English app: period",
+    "expected": "Period card for today",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-110.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-111",
+    "area": "alphi",
+    "title": "Hindi command: medicine morning, empty stomach",
+    "expected": "Medicine आयरन, Before Food, 8:00 AM",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-111.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-112",
+    "area": "alphi",
+    "title": "Marathi command: note",
+    "expected": "Note card with \"डोकेदुखी\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-112.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-113",
+    "area": "alphi",
+    "title": "Hindi question is not a save card",
+    "expected": "\"मेरी दवा कब लेनी है\" gets a reply, no card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-113.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-114",
+    "area": "alphi",
+    "title": "App in Hindi: chat header, greeting, prompts, placeholder",
+    "expected": "All chat text in Hindi",
+    "status": "Pass",
+    "actual": "अल्फी डॉक्टर नहीं है। ये सिर्फ़ इस फ़ोन पर आपके रिकॉर्ड्स पढ़ता है।   ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-114.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-115",
+    "area": "alphi",
+    "title": "App in Hindi: save card labels translated",
+    "expected": "Card title, labels, buttons in Hindi",
+    "status": "Pass",
+    "actual": " जोड़ने से पहले जाँच लें: जोड़ने से पहले जाँच लें • डॉक्टर अपॉइंटमेंट Dr. mehta 22-12-2026 • 11:00 AM • सुबह गायनेकोलॉजिस्ट (Gynecologist) तारीख: 22-12-2026 ✎ समय: 11:00 AM • सुबह ✎  बदलें रद्द करें ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-115.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-116",
+    "area": "alphi",
+    "title": "App in Hindi: question card translated",
+    "expected": "Question, choices, Other/Skip/Cancel in Hindi",
+    "status": "Pass",
+    "actual": " जोड़ने से पहले कुछ छोटे सवाल:  calcium कितने mg की है? पता नहीं  अन्य… छोड़ें रद्द करें ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-116.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-117",
+    "area": "alphi",
+    "title": "App in Marathi: chat and cards translated",
+    "expected": "Header, greeting and card in Marathi",
+    "status": "Pass",
+    "actual": "अल्फी डॉक्टर नाही. ते फक्त या फोनवरचे तुमचे रेकॉर्ड्स वाचते.   ",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-117.png",
+    "errors": []
+  },
+  {
+    "id": "ALPHI-118",
+    "area": "alphi",
+    "title": "Back to English",
+    "expected": "Chat in English again",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-118.png",
+    "errors": []
+  }
+]

@@ -28,11 +28,20 @@ export function useAppointmentsManager({
   const load = async () => {
     const seq = ++loadSeq.current;
     try {
-      const res = await apiRequest<{ appointments: AppointmentItem[] }>('/appointments');
+      const [res, kids] = await Promise.all([
+        apiRequest<{ appointments: AppointmentItem[] }>('/appointments'),
+        // Names mark a child's visit in the shared list (not needed on a child's own page)
+        childId ? Promise.resolve(null) : apiRequest<{ children: any[] }>('/children').catch(() => null),
+      ]);
       if (seq !== loadSeq.current) return;
       // On a child's page only that child's visits are shown, never a sibling's
       const list = res.appointments || [];
-      setAppointments(childId ? list.filter((a) => a.childId === childId) : list);
+      const names = new Map<string, string>((kids?.children || []).map((c: any) => [c.id, c.name]));
+      setAppointments(
+        childId
+          ? list.filter((a) => a.childId === childId)
+          : list.map((a) => (a.childId && names.has(a.childId) ? { ...a, childName: names.get(a.childId) } : a))
+      );
     } catch {
       // handled gracefully
     }

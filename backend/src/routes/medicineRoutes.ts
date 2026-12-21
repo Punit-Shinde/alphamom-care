@@ -11,7 +11,7 @@ import {
   maskMobile,
   normalizeIndianMobile,
 } from '../security.js';
-import { getNowIstTime, getTodayIstDate } from '../../../shared/src/dateUtils.js';
+import { addDays, getNowIstTime, getTodayIstDate } from '../../../shared/src/dateUtils.js';
 import {
   ALLOWED_FOOD_INSTRUCTIONS,
   ALLOWED_FREQUENCY_TYPES,
@@ -23,6 +23,7 @@ import {
   type FrequencyType,
 } from '../../../shared/src/medicineSchedule.js';
 import { syncMedicineDoses } from '../services/medicineScheduler.js';
+import { checkMedicineEntry } from '../../../shared/src/inputRules.js';
 import { dispatchFamilyAlertIfAuthorized } from '../services/notificationEngine.js';
 
 const medicineFormEnum = z.enum([
@@ -108,6 +109,7 @@ export function createMedicineRouter(db: DatabaseSync) {
       if (p.form === 'Other' && !p.customForm.trim()) {
         return res.status(400).json({ error: 'Please specify the custom medicine form when selecting Other.' });
       }
+      checkMedicineEntry(p);
       validateFrequencyAndTimes({
         startDate: p.startDate,
         endDate: p.endDate,
@@ -187,6 +189,21 @@ export function createMedicineRouter(db: DatabaseSync) {
       const frequencyType = (p.frequencyType ?? String(existing.frequency_type)) as FrequencyType;
       const frequencyConfig = p.frequencyConfig ?? JSON.parse(String(existing.frequency_config_json || '{}'));
       const reminderTimes = p.reminderTimes ?? JSON.parse(String(existing.reminder_times_json || '[]'));
+      // Same entry rules as a new medicine when the checked fields change
+      if (
+        ['quantityValue', 'forMemberType', 'forMemberId', 'forMemberName', 'frequencyType', 'frequencyConfig'].some(
+          (k) => (p as Record<string, unknown>)[k] !== undefined
+        )
+      ) {
+        checkMedicineEntry({
+          quantityValue: p.quantityValue ?? String(existing.quantity_value),
+          forMemberType: p.forMemberType ?? String(existing.for_member_type || 'self'),
+          forMemberId: p.forMemberId ?? String(existing.for_member_id || ''),
+          forMemberName: p.forMemberName ?? String(existing.for_member_name || ''),
+          frequencyType,
+          frequencyConfig,
+        });
+      }
 
       validateFrequencyAndTimes({
         startDate,
@@ -321,7 +338,9 @@ export function createMedicineRouter(db: DatabaseSync) {
   });
 
   router.get('/medicines/history', (req: AuthenticatedRequest, res) => {
-    const limit = Math.min(200, Math.max(10, Number(req.query.limit || 100)));
+    const limit = Math.min(500, Math.max(10, Number(req.query.limit || 100)));
+    // Newest first, a page at a time (?offset=)
+    const offset = Math.max(0, Number(req.query.offset || 0) || 0);
     const rows = db
       .prepare(
         `SELECT d.*, m.medicine_name, m.brand_name, m.strength, m.form, m.custom_form, m.route_of_administration,
@@ -331,9 +350,9 @@ export function createMedicineRouter(db: DatabaseSync) {
          JOIN medicines m ON m.id = d.medicine_id
          WHERE d.user_id = ? AND d.status IN ('taken', 'skipped', 'missed')
          ORDER BY d.scheduled_date DESC, d.scheduled_time DESC
-         LIMIT ?`
+         LIMIT ? OFFSET ?`
       )
-      .all(req.userId!, limit) as Array<Record<string, unknown>>;
+      .all(req.userId!, limit, offset) as Array<Record<string, unknown>>;
 
     const totalRow = db
       .prepare(
@@ -343,7 +362,7 @@ export function createMedicineRouter(db: DatabaseSync) {
       )
       .get(req.userId!) as { total: number };
 
-    return res.json({ history: rows.map(formatDoseRow), total: Number(totalRow.total) });
+    return res.json({ history: rows.map(formatDoseRow), total: Number(totalRow.total), offset });
   });
 
   router.post('/medicines/doses/:doseId/action', (req: AuthenticatedRequest, res) => {
@@ -353,6 +372,8 @@ export function createMedicineRouter(db: DatabaseSync) {
       notes: z.string().max(300).optional(),
       skipScope: z.enum(['single', 'today', 'until_date']).optional().default('single'),
       skipUntilDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      /** Custom time: with skipUntilDate, doses on that date before this time are skipped too */
+      skipUntilTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     });
     try {
       const parsed = schema.parse(req.body);
@@ -386,6 +407,8 @@ export function createMedicineRouter(db: DatabaseSync) {
           const doseDate = String(dose.scheduled_date);
           const doseTime = String(dose.scheduled_time);
           const endDate = parsed.skipScope === 'today' ? doseDate : parsed.skipUntilDate || doseDate;
+          // Custom time: "until 18:00" on the end date skips the doses before 18:00 that day (no time: the whole day)
+          const endTime = parsed.skipScope === 'until_date' ? parsed.skipUntilTime || '' : '';
           if (endDate >= doseDate) {
             const extra = db
               .prepare(
@@ -395,9 +418,21 @@ export function createMedicineRouter(db: DatabaseSync) {
                    AND (
                      (scheduled_date = ? AND scheduled_time >= ?)
                      OR (scheduled_date > ? AND scheduled_date <= ?)
-                   )`
+                   )
+                   AND (scheduled_date < ? OR ? = '' OR scheduled_time < ?)`
               )
-              .all(String(dose.medicine_id), req.userId!, String(dose.id), doseDate, doseTime, doseDate, endDate) as Array<{ id: string }>;
+              .all(
+                String(dose.medicine_id),
+                req.userId!,
+                String(dose.id),
+                doseDate,
+                doseTime,
+                doseDate,
+                endDate,
+                endDate,
+                endTime,
+                endTime
+              ) as Array<{ id: string }>;
             const upd = db.prepare(
               `UPDATE medicine_doses SET status = 'skipped', snooze_until = NULL, action_at = ?, notes = ?, updated_at = ? WHERE id = ?`
             );
@@ -406,10 +441,12 @@ export function createMedicineRouter(db: DatabaseSync) {
               skippedIds.push(row.id);
             }
             // Doses past the generated horizon do not exist yet: remember the window for them
-            if (parsed.skipScope === 'until_date' && endDate > doseDate) {
+            // (whole days only: with a time, the end date itself is partly skipped, so the day before)
+            const lastWholeDay = endTime ? addDays(endDate, -1) : endDate;
+            if (parsed.skipScope === 'until_date' && lastWholeDay > doseDate) {
               db.prepare(
                 `UPDATE medicines SET skip_until_date = MAX(skip_until_date, ?), updated_at = ? WHERE id = ? AND user_id = ?`
-              ).run(endDate, nowIso, String(dose.medicine_id), req.userId!);
+              ).run(lastWholeDay, nowIso, String(dose.medicine_id), req.userId!);
             }
           }
         }

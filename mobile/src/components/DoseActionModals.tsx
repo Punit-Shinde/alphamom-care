@@ -2,15 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ConfirmDialog, DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from './CommonUI';
-import { DatePickerField } from './DateTimePickers';
-import { getTodayIstDate } from '@shared/dateUtils';
+import { DatePickerField, TimePickerField } from './DateTimePickers';
+import { getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
 import { t, type Language } from '../i18n/translations';
-import { getNotificationPrefs } from '../preferences/notificationPrefs';
+import { getNotificationPrefs, SNOOZE_MINUTE_CHOICES } from '../preferences/notificationPrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import type { TimeOfDaySlot } from '../utils/listOrder';
 import { offerPharmacyRestock } from '../services/pharmacyRestock';
 
-export const SNOOZE_CHOICES = [5, 10, 15, 20, 25, 30] as const;
+/** Same choices as the default snooze in Notification Settings. */
+export const SNOOZE_CHOICES = SNOOZE_MINUTE_CHOICES;
+
+const minutesLabel = (lang: Language, n: number) => t(lang, 'snoozeMinutesN' as any).replace('{n}', String(n));
 
 const SKIP_PRESET_KEYS = [
   'skipReason_sideEffects',
@@ -80,7 +83,7 @@ export function DoseActionModals({
   onConfirmSkip: (
     dose: any,
     reason: string,
-    opts?: { skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+    opts?: { skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
   ) => void | Promise<void>;
   onConfirmMissed?: (dose: any, reason: string) => void | Promise<void>;
   onConfirmSnooze: (dose: any, minutes: number) => void | Promise<void>;
@@ -90,6 +93,8 @@ export function DoseActionModals({
   const [customReason, setCustomReason] = useState<string>('');
   const [skipScope, setSkipScope] = useState<'single' | 'today' | 'until_date'>('single');
   const [skipUntilDate, setSkipUntilDate] = useState<string>(getTodayIstDate());
+  const [skipUntilTime, setSkipUntilTime] = useState<string>('');
+  const [skipUntilError, setSkipUntilError] = useState<string>('');
   const [snoozeMinutes, setSnoozeMinutes] = useState<number>(15);
 
   const reasonMode: 'skip' | 'missed' | null = skipTarget ? 'skip' : missedTarget ? 'missed' : null;
@@ -101,6 +106,8 @@ export function DoseActionModals({
       setCustomReason('');
       setSkipScope('single');
       setSkipUntilDate(reasonTarget?.scheduledDate || getTodayIstDate());
+      setSkipUntilTime('');
+      setSkipUntilError('');
     }
   }, [reasonTarget]);
 
@@ -123,13 +130,35 @@ export function DoseActionModals({
     const note = parts.join(' — ');
     const outOfStock = selectedPreset === t(lang, 'skipReason_outOfStock');
     const medName = reasonTarget?.medicineName ?? reasonTarget?.medicine_name;
+    if (reasonMode === 'skip' && skipScope === 'until_date') {
+      // Custom time: a date and time after this dose (and after now)
+      const doseDate = reasonTarget?.scheduledDate || getTodayIstDate();
+      const doseTime = reasonTarget?.scheduledTime || '00:00';
+      const today = getTodayIstDate();
+      const after = (d: string, tm: string, d2: string, tm2: string) => d > d2 || (d === d2 && tm > tm2);
+      if (!skipUntilDate || !skipUntilTime) {
+        setSkipUntilError(t(lang, 'skipUntilPickBoth' as any));
+        return;
+      }
+      if (!after(skipUntilDate, skipUntilTime, doseDate, doseTime) || !after(skipUntilDate, skipUntilTime, today, getNowIstTime())) {
+        setSkipUntilError(t(lang, 'skipUntilAfterDose' as any));
+        return;
+      }
+    }
     if (reasonMode === 'missed') {
       onConfirmMissed?.(reasonTarget, note);
     } else {
-      onConfirmSkip(reasonTarget, note, {
-        skipScope,
-        ...(skipScope === 'until_date' ? { skipUntilDate } : {}),
-      });
+      const doseDate = reasonTarget?.scheduledDate || getTodayIstDate();
+      const today = getTodayIstDate();
+      if (skipScope === 'today' && doseDate < today) {
+        // Until tomorrow for an older dose: everything up to the end of today
+        onConfirmSkip(reasonTarget, note, { skipScope: 'until_date', skipUntilDate: today });
+      } else {
+        onConfirmSkip(reasonTarget, note, {
+          skipScope,
+          ...(skipScope === 'until_date' ? { skipUntilDate, skipUntilTime } : {}),
+        });
+      }
     }
     if (outOfStock) offerPharmacyRestock(lang, medName);
   };
@@ -193,8 +222,9 @@ export function DoseActionModals({
               {(
                 [
                   { key: 'single', labelKey: 'skipScopeSingle' },
-                  { key: 'today', labelKey: 'skipScopeToday' },
-                  { key: 'until_date', labelKey: 'skipScopeUntilDate' },
+                  // "Until tomorrow": this dose and the rest of its day; doses start again tomorrow
+                  { key: 'today', labelKey: 'skipScopeUntilTomorrow' },
+                  { key: 'until_date', labelKey: 'skipScopeCustomTime' },
                 ] as const
               ).map((opt) => {
                 const active = skipScope === opt.key;
@@ -202,25 +232,43 @@ export function DoseActionModals({
                   <TouchableOpacity
                     key={opt.key}
                     activeOpacity={0.78}
-                    onPress={() => setSkipScope(opt.key)}
+                    onPress={() => {
+                      setSkipScope(opt.key);
+                      setSkipUntilError('');
+                    }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     style={[styles.choiceChip, active && styles.choiceChipActive]}
                   >
                     <Text style={[styles.choiceChipTxt, active && styles.choiceChipTxtActive]}>
-                      {t(lang, opt.labelKey)}
+                      {t(lang, opt.labelKey as any)}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
             {skipScope === 'until_date' ? (
-              <DatePickerField
-                label={t(lang, 'skipUntilDateLabel')}
-                value={skipUntilDate}
-                minDate={reasonTarget?.scheduledDate || getTodayIstDate()}
-                onChange={setSkipUntilDate}
-              />
+              <>
+                <Text style={styles.skipScopeLabel}>{t(lang, 'skipCustomTimeHint' as any)}</Text>
+                <DatePickerField
+                  label={t(lang, 'skipUntilDateLabel')}
+                  value={skipUntilDate}
+                  minDate={reasonTarget?.scheduledDate > getTodayIstDate() ? reasonTarget.scheduledDate : getTodayIstDate()}
+                  onChange={(v) => {
+                    setSkipUntilDate(v);
+                    setSkipUntilError('');
+                  }}
+                />
+                <TimePickerField
+                  label={t(lang, 'skipUntilTimeLabel' as any)}
+                  value={skipUntilTime}
+                  error={skipUntilError || undefined}
+                  onChange={(v) => {
+                    setSkipUntilTime(v);
+                    setSkipUntilError('');
+                  }}
+                />
+              </>
             ) : null}
           </View>
         ) : null}
@@ -239,7 +287,7 @@ export function DoseActionModals({
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={onCloseSnooze} style={{ flex: 1 }} />
             <PrimaryButton
-              label={`${t(lang, 'snoozeConfirmBtn')} (${snoozeMinutes} min)`}
+              label={`${t(lang, 'snoozeConfirmBtn')} (${minutesLabel(lang, snoozeMinutes)})`}
               onPress={() => {
                 if (snoozeTarget) onConfirmSnooze(snoozeTarget, snoozeMinutes);
               }}
@@ -261,7 +309,7 @@ export function DoseActionModals({
                 style={[styles.snoozeTile, active && styles.snoozeTileActive]}
               >
                 <Ionicons name="time-outline" size={16} color={active ? '#FFFFFF' : COLORS.deepTeal} />
-                <Text style={[styles.snoozeTileTxt, active && styles.snoozeTileTxtActive]}>{mins} min</Text>
+                <Text style={[styles.snoozeTileTxt, active && styles.snoozeTileTxtActive]}>{minutesLabel(lang, mins)}</Text>
               </TouchableOpacity>
             );
           })}
@@ -367,7 +415,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   snoozeTile: {
-    width: '31%',
+    // Two per row: four choices make a 2 x 2 grid
+    width: '46%',
     flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',

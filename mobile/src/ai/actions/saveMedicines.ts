@@ -1,3 +1,4 @@
+import { INPUT_LIMITS, quantityOf } from '@shared/inputRules';
 import type { MedicineDraftData, PendingDraft } from './draftTypes';
 
 /** The body the medicines API takes for one Alphi medicine card. */
@@ -21,7 +22,7 @@ export function medicineBodyFromDraft(m: MedicineDraftData) {
   };
 }
 
-export type MedicineDraftProblem = 'low_ocr' | 'name' | 'times' | 'questions';
+export type MedicineDraftProblem = 'low_ocr' | 'name' | 'quantity' | 'times' | 'questions';
 
 /** What still stops a medicine card from being saved, or null when it is ready. */
 export function medicineDraftProblem(d: PendingDraft): MedicineDraftProblem | null {
@@ -29,6 +30,10 @@ export function medicineDraftProblem(d: PendingDraft): MedicineDraftProblem | nu
   if (!m) return 'name';
   if (d.warnings?.includes('low_ocr')) return 'low_ocr';
   if (!m.medicineName.trim()) return 'name';
+  // A quantity read off a prescription that is not a number is flagged here, so it is corrected or
+  // skipped on its own card instead of making the save of every scanned medicine fail
+  const q = quantityOf(m.quantityValue || '1');
+  if (q === null || !Number.isFinite(q) || q <= 0 || q > INPUT_LIMITS.medicineQuantityMax) return 'quantity';
   if (d.asks?.length) return 'questions';
   const minTimes = m.frequencyType === 'twice_daily' ? 2 : m.frequencyType === 'three_times_daily' ? 3 : 1;
   if (m.reminderTimes.length < minTimes) return 'times';

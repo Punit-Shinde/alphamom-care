@@ -27,6 +27,22 @@ import {
   type FrequencyType,
 } from '@shared/medicineSchedule';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '@shared/disclaimer';
+import {
+  checkDailyLogValue,
+  checkDoctorContact,
+  checkChildProfile,
+  checkGrowthReading,
+  checkIuiCycle,
+  checkIvfCycle,
+  checkMedicineEntry,
+  checkPastDate,
+  checkPeriodEntry,
+  checkPersonName,
+  checkPregnancyDates,
+  checkVaccineReminder,
+  checkVitals,
+  normalizeIndianMobileOrNull,
+} from '@shared/inputRules';
 import { loadDb, saveDb, type OfflineUserData } from './storage';
 import { deriveActiveMode, journeyAfterClose, modeToJourney, predictionsPausedFor } from '../state/activeMode';
 
@@ -41,12 +57,11 @@ function cleanDateOfBirth(v: unknown): string | undefined {
   return s;
 }
 
+/** Only an Indian mobile (6-9 then 9 digits, optional +91 / 0 in front), same rule as the server. */
 function normalizeMobile(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 10 && /^[6-9]/.test(digits)) return `+91${digits}`;
-  if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) return `+${digits}`;
-  if (digits.length >= 10 && digits.length <= 15) return `+${digits}`;
-  throw new Error('Invalid mobile number format. Please enter a valid 10-digit Indian mobile number.');
+  const mobile = normalizeIndianMobileOrNull(raw);
+  if (!mobile) throw new Error('Invalid mobile number format. Please enter a valid 10-digit Indian mobile number.');
+  return mobile;
 }
 
 function maskMobile(m: string): string {
@@ -84,7 +99,7 @@ function createEmptyUserData(user: any): OfflineUserData {
  * Today's doses whose time already passed are kept only if that time is still on the schedule,
  * so an edited time never leaves a second dose for the same day.
  */
-function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string) {
+function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string, includeEarlierToday = false) {
   const med = ud.medicines.find((m) => m.id === medicineId);
   if (!med) return;
 
@@ -102,7 +117,7 @@ function syncMedicineDosesLocal(ud: OfflineUserData, medicineId: string) {
   ud.medicineDoses = ud.medicineDoses.filter(
     (d) => !(isOpen(d) && d.scheduledDate === today && !todaysTimes.has(d.scheduledTime))
   );
-  insertUpcomingDosesLocal(ud, med, occs);
+  insertUpcomingDosesLocal(ud, med, occs, includeEarlierToday);
 }
 
 const DOSE_HORIZON_DAYS = 60;
@@ -148,8 +163,17 @@ function generateScheduleLocal(med: any, fromDate: string) {
   );
 }
 
-/** Adds doses still ahead of now; a dose whose time already passed today is never created overdue. */
-function insertUpcomingDosesLocal(ud: OfflineUserData, med: any, occs: ReturnType<typeof generateScheduleLocal>) {
+/**
+ * Adds doses still ahead of now; a dose whose time already passed today is never created overdue,
+ * except on restore (`includeEarlierToday`), where today's earlier doses come back pending so she
+ * can still mark them, as on the phone the backup came from.
+ */
+function insertUpcomingDosesLocal(
+  ud: OfflineUserData,
+  med: any,
+  occs: ReturnType<typeof generateScheduleLocal>,
+  includeEarlierToday = false
+) {
   const today = getTodayIstDate();
   const nowTime = getNowIstTime();
   const now = new Date().toISOString();
@@ -159,7 +183,8 @@ function insertUpcomingDosesLocal(ud: OfflineUserData, med: any, occs: ReturnTyp
   // A dose inside a "skip until" window the user already chose is born skipped, so it never reminds
   const skipUntil: string = med.skipUntilDate || '';
   for (const occ of occs) {
-    if (occ.scheduledDate < today || (occ.scheduledDate === today && occ.scheduledTime <= nowTime)) continue;
+    if (occ.scheduledDate < today) continue;
+    if (!includeEarlierToday && occ.scheduledDate === today && occ.scheduledTime <= nowTime) continue;
     const key = `${occ.scheduledDate}|${occ.scheduledTime}`;
     if (existingKeys.has(key)) continue;
     ud.medicineDoses.push({
@@ -253,6 +278,7 @@ function buildMedicineLocal(b: any, now: string) {
     throw new Error('Please specify the custom medicine form when selecting Other.');
   }
   if (!String(b.medicineName || '').trim()) throw new Error('Medicine name is required');
+  checkMedicineEntry(b);
   const med = {
     id: makeId(),
     medicineName: String(b.medicineName).trim(),
@@ -449,6 +475,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   for (const appt of ud.appointments) {
     if (!notifPrefs.appointmentAlerts) break;
     if (appt.status !== 'scheduled' || appt.appointmentDate < nowDate) continue;
+    // An appointment earlier today has passed: no "Today" reminder for it
+    if (appt.appointmentDate === nowDate && String(appt.appointmentTime || '') < nowTime) continue;
     const daysUntil = diffDays(nowDate, appt.appointmentDate);
     if ((appt.reminderOffsets || [5, 4, 3, 0]).includes(daysUntil)) {
       const dedupe = `appt:${appt.id}:d${daysUntil}`;
@@ -559,6 +587,10 @@ function formatVaccine(v: any) {
   const isCatchUp = status === 'missed' || Boolean(v.actualDate && diffDays(v.recommendedDate, v.actualDate) > 14);
   return { ...v, status, isCatchUp };
 }
+
+const MEDICINE_CHECKED_KEYS = ['quantityValue', 'forMemberType', 'forMemberId', 'forMemberName', 'frequencyType', 'frequencyConfig'];
+const IVF_CHECKED_KEYS = ['startDate', 'stimulationStartDate', 'eggRetrievalDate', 'embryoTransferDate', 'transferType', 'eggsRetrieved', 'embryosFrozen'];
+const IUI_CHECKED_KEYS = ['startDate', 'triggerInjectionDate', 'iuiProcedureDate'];
 
 let dbOpQueue: Promise<any> = Promise.resolve();
 
@@ -714,10 +746,11 @@ async function executeOfflineRequest<T = any>(
     if (method === 'GET') return { user: ud.user } as T;
     if (method === 'PUT') {
       const dateOfBirth = cleanDateOfBirth(body.dateOfBirth);
+      const fullName = body.fullName !== undefined ? checkPersonName(body.fullName) : undefined;
       ud.user = {
         ...ud.user,
         ...(dateOfBirth !== undefined ? { dateOfBirth } : {}),
-        ...(body.fullName !== undefined ? { fullName: body.fullName } : {}),
+        ...(fullName !== undefined ? { fullName } : {}),
         ...(body.email !== undefined ? { email: body.email } : {}),
         ...(body.language !== undefined ? { language: body.language } : {}),
         ...(body.activeJourney !== undefined ? { activeJourney: body.activeJourney } : {}),
@@ -762,6 +795,32 @@ async function executeOfflineRequest<T = any>(
     const hadActivePregnancy = ud.pregnancies.some((p) => p.isActive);
     // One daily log per day: skip days this phone already logged
     const loggedDays = new Set((ud.dailyLogs ?? []).map((l: any) => l.date));
+    // Doses: the history (taken / skipped / missed) and today's still-open doses, so a dose due
+    // earlier today can still be marked. Older open doses are not restored (they would all turn
+    // missed); future ones are regenerated. A dose already on this phone for the same medicine,
+    // day and time is not added twice: an open one takes the backup's answer instead.
+    const today = getTodayIstDate();
+    const SETTLED = ['taken', 'skipped', 'missed'];
+    const OPEN = ['pending', 'snoozed'];
+    const doseKey = (d: any) => `${d.medicineId}|${d.scheduledDate}|${d.scheduledTime}`;
+    const phoneDoses = new Map(ud.medicineDoses.map((d) => [doseKey(d), d]));
+    const newDoses: any[] = [];
+    let settledFromBackup = 0;
+    for (const raw of Array.isArray(body.medicineDoses) ? body.medicineDoses : []) {
+      const d = normalizeBackupRow(raw);
+      if (!d?.id || !(SETTLED.includes(d.status) || (OPEN.includes(d.status) && d.scheduledDate === today))) continue;
+      const mine = phoneDoses.get(doseKey(d));
+      if (!mine) {
+        phoneDoses.set(doseKey(d), d);
+        newDoses.push(d);
+      } else if (OPEN.includes(mine.status) && SETTLED.includes(d.status)) {
+        mine.status = d.status;
+        mine.actionAt = d.actionAt ?? null;
+        mine.snoozeUntil = null;
+        if (typeof d.notes === 'string' && d.notes) mine.notes = d.notes;
+        settledFromBackup += 1;
+      }
+    }
     const restoredCounts = {
       periodCycles: mergeById(ud.periodCycles, body.periodCycles),
       medicines: mergeById(ud.medicines, body.medicines, (m) => {
@@ -778,13 +837,7 @@ async function executeOfflineRequest<T = any>(
       }),
       ivfCycles: mergeById(ud.ivfCycles, body.ivfCycles),
       iuiCycles: mergeById(ud.iuiCycles, body.iuiCycles),
-      // Only dose history is restored: pending doses are regenerated, old ones would all turn missed
-      medicineDoses: mergeById(
-        ud.medicineDoses,
-        Array.isArray(body.medicineDoses)
-          ? body.medicineDoses.filter((d: any) => ['taken', 'skipped', 'missed'].includes(d?.status))
-          : []
-      ),
+      medicineDoses: mergeById(ud.medicineDoses, newDoses) + settledFromBackup,
       vaccineRecords: mergeById(ud.vaccineRecords, body.vaccineRecords),
       growthRecords: mergeById(ud.growthRecords, body.growthRecords),
       motherHealthRecords: mergeById((ud.motherHealthRecords ??= []), body.motherHealthRecords),
@@ -811,10 +864,10 @@ async function executeOfflineRequest<T = any>(
         ud.user.dateOfBirth = bu.dateOfBirth;
       }
     }
-    // Restored medicines need their future doses generated, or they never remind
+    // Restored medicines need their doses generated (today's earlier ones too), or they never remind
     for (const m of restoredMedicines) {
       try {
-        syncMedicineDosesLocal(ud, m.id);
+        syncMedicineDosesLocal(ud, m.id, true);
       } catch {
         // invalid schedule in backup: keep the medicine, skip doses
       }
@@ -876,6 +929,22 @@ function closeActivePregnanciesLocal(ud: OfflineUserData, outcome: 'delivered' |
   }
 }
 
+/** Milestones and scans get an id, so one can be edited or deleted on its own. */
+function giveLogItemsIds(ud: OfflineUserData): boolean {
+  let changed = false;
+  for (const p of ud.pregnancies) {
+    for (const key of ['milestones', 'ultrasoundRecords'] as const) {
+      for (const item of Array.isArray(p[key]) ? p[key] : []) {
+        if (item && typeof item === 'object' && !item.id) {
+          item.id = makeId();
+          changed = true;
+        }
+      }
+    }
+  }
+  return changed;
+}
+
 /** Older versions switched pregnancies off without ending them: give those a real status. */
 function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
   let changed = false;
@@ -886,20 +955,6 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     }
   }
   return changed;
-}
-
-function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
-  const ordered = [...cycles]
-    .filter((c) => typeof c?.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
-    .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
-  const gaps: number[] = [];
-  for (let i = 1; i < ordered.length; i++) {
-    const prevMs = new Date(`${ordered[i - 1].startDate}T00:00:00Z`).getTime();
-    const curMs = new Date(`${ordered[i].startDate}T00:00:00Z`).getTime();
-    const diff = Math.round((curMs - prevMs) / 86_400_000);
-    if (diff >= 18 && diff <= 60) gaps.push(diff);
-  }
-  return gaps.length > 0 ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length) : 28;
 }
 
   // Fertility
@@ -926,10 +981,8 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     } as T;
   }
   if (pathname === '/fertility/profile' && method === 'PUT') {
-    const autoLen =
-      ud.periodCycles.length >= 2
-        ? computeAutoCycleLength(ud.periodCycles)
-        : Number(body.avgCycleLength || 28);
+    // Logged cycles decide when they give a real gap; otherwise the length she set here
+    const autoLen = computeEffectiveCycleLength(ud.periodCycles, Number(body.avgCycleLength) || 28);
     ud.fertilityProfile = {
       lmpDate: body.lmpDate ?? null,
       avgCycleLength: autoLen,
@@ -946,6 +999,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     } as T;
   }
   if (pathname === '/fertility/cycles' && method === 'POST') {
+    checkPeriodEntry({ startDate: body.startDate, endDate: body.endDate }, ud.periodCycles);
     const cycle = {
       id: makeId(),
       startDate: body.startDate,
@@ -977,6 +1031,14 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const id = pathname.split('/').pop()!;
     const idx = ud.periodCycles.findIndex((c) => c.id === id);
     if (idx === -1) throw new Error('Period record not found');
+    checkPeriodEntry(
+      {
+        id,
+        startDate: body.startDate ?? ud.periodCycles[idx].startDate,
+        endDate: body.endDate !== undefined ? body.endDate : ud.periodCycles[idx].endDate,
+      },
+      ud.periodCycles
+    );
     ud.periodCycles[idx] = {
       ...ud.periodCycles[idx],
       startDate: body.startDate ?? ud.periodCycles[idx].startDate,
@@ -1024,9 +1086,12 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     } as T;
   }
   if (pathname === '/ivf' && method === 'POST') {
+    const counts = checkIvfCycle(body);
     const cycle = {
       id: makeId(),
       ...body,
+      eggsRetrieved: counts.eggsRetrieved,
+      embryosFrozen: counts.embryosFrozen,
       betaHcgDate:
         body.betaHcgDate ||
         (body.embryoTransferDate ? addDays(body.embryoTransferDate, body.embryoAge === 'day3' ? 13 : 11) : null),
@@ -1056,7 +1121,11 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     if (idx === -1) throw new Error('IVF cycle not found');
     const wasActive = ud.ivfCycles[idx].status === 'active';
     const wasPositive = isPositiveTestResult(ud.ivfCycles[idx].betaHcgResult);
-    ud.ivfCycles[idx] = { ...ud.ivfCycles[idx], ...body, updatedAt: now };
+    const merged = { ...ud.ivfCycles[idx], ...body };
+    // Checked when dates or counts change; closing an older cycle (status only) is always allowed
+    const touchesData = IVF_CHECKED_KEYS.some((k) => k in body);
+    const counts = touchesData ? checkIvfCycle(merged) : {};
+    ud.ivfCycles[idx] = { ...merged, ...counts, updatedAt: now };
     // Closing the cycle moves the picked journey on, so the app does not stay in IVF mode
     if (wasActive && ud.ivfCycles[idx].status !== 'active') {
       ud.ivfCycles[idx].closedAt = ud.ivfCycles[idx].closedAt || getTodayIstDate();
@@ -1079,6 +1148,21 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     return { cycle: { ...ivfCycle, timeline: buildIvfTimeline(ivfCycle) }, pregnancyActivated } as T;
   }
 
+  // A cycle logged by mistake: an open one that set the journey hands it back to what the records say
+  if ((pathname.startsWith('/ivf/') || pathname.startsWith('/iui/')) && pathname.split('/').length === 3 && method === 'DELETE') {
+    const isIvf = pathname.startsWith('/ivf/');
+    const id = pathname.split('/')[2];
+    const list: any[] = isIvf ? ud.ivfCycles : ud.iuiCycles;
+    const cycle = list.find((c) => c.id === id);
+    if (!cycle) throw new Error(isIvf ? 'IVF cycle not found' : 'IUI cycle not found');
+    if (isIvf) ud.ivfCycles = ud.ivfCycles.filter((c) => c.id !== id);
+    else ud.iuiCycles = ud.iuiCycles.filter((c) => c.id !== id);
+    const journeys = isIvf ? ['ivf', 'embryo_transfer'] : ['iui'];
+    if (journeys.includes(ud.user.activeJourney)) ud.user.activeJourney = journeyAfterClose(ud);
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+
   // IUI
   if (pathname === '/iui' && method === 'GET') {
     return {
@@ -1086,6 +1170,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     } as T;
   }
   if (pathname === '/iui' && method === 'POST') {
+    checkIuiCycle(body);
     const cycle = {
       id: makeId(),
       ...body,
@@ -1116,6 +1201,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     if (idx === -1) throw new Error('IUI cycle not found');
     const wasActive = ud.iuiCycles[idx].status === 'active';
     const wasPositive = isPositiveTestResult(ud.iuiCycles[idx].pregnancyTestResult);
+    if (IUI_CHECKED_KEYS.some((k) => k in body)) checkIuiCycle({ ...ud.iuiCycles[idx], ...body });
     ud.iuiCycles[idx] = { ...ud.iuiCycles[idx], ...body, updatedAt: now };
     if (wasActive && ud.iuiCycles[idx].status !== 'active') {
       ud.iuiCycles[idx].closedAt = ud.iuiCycles[idx].closedAt || getTodayIstDate();
@@ -1138,7 +1224,8 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
 
   // Pregnancy
   if (pathname === '/pregnancy' && method === 'GET') {
-    if (repairPregnancyStatusesLocal(ud)) await saveDb(db);
+    const repaired = repairPregnancyStatusesLocal(ud);
+    if (giveLogItemsIds(ud) || repaired) await saveDb(db);
     const list = ud.pregnancies.map((p) => ({
       ...p,
       progress: calculatePregnancyProgress(p.lmpDate, p.pregnancyStartDate, p.eddDate),
@@ -1155,6 +1242,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
           ? calculateLmpFromEdd(body.eddDate)
           : null);
     if (!lmpDate) throw new Error('Provide LMP date, current week, or Expected Delivery Date.');
+    checkPregnancyDates({ lmpDate, eddDate: body.eddDate || null }, today);
     closeActivePregnanciesLocal(ud, body.previousOutcome === 'delivered' ? 'delivered' : 'ended', now);
     const preg = {
       id: makeId(),
@@ -1174,14 +1262,49 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     await saveDb(db);
     return { pregnancy: { ...preg, progress: calculatePregnancyProgress(preg.lmpDate, preg.pregnancyStartDate, preg.eddDate) } } as T;
   }
+  // One milestone or scan on the Pregnancy page: PUT changes it, DELETE removes it
+  const logItemMatch = /^\/pregnancy\/([^/]+)\/(milestones|scans)\/([^/]+)$/.exec(pathname);
+  if (logItemMatch && (method === 'PUT' || method === 'DELETE')) {
+    const [, pregId, kind, itemId] = logItemMatch;
+    const preg = ud.pregnancies.find((p) => p.id === pregId);
+    if (!preg) throw new Error('Pregnancy record not found');
+    giveLogItemsIds(ud);
+    const listKey = kind === 'milestones' ? 'milestones' : 'ultrasoundRecords';
+    const list: any[] = preg[listKey] || [];
+    const idx = list.findIndex((x) => x.id === itemId);
+    if (idx === -1) throw new Error(kind === 'milestones' ? 'Milestone not found' : 'Scan not found');
+    if (method === 'DELETE') {
+      list.splice(idx, 1);
+    } else {
+      const fields = kind === 'milestones' ? ['date', 'title', 'notes'] : ['date', 'scanType', 'findings'];
+      const next = { ...list[idx] };
+      for (const f of fields) if (typeof body[f] === 'string') next[f] = body[f].trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(next.date || ''))) throw new Error('Please pick a valid date.');
+      if (!String(kind === 'milestones' ? next.title : next.scanType || '').trim()) {
+        throw new Error(kind === 'milestones' ? 'Milestone title is required' : 'Scan type is required');
+      }
+      list[idx] = next;
+    }
+    preg[listKey] = list;
+    preg.updatedAt = now;
+    await saveDb(db);
+    return { pregnancy: { ...preg, progress: calculatePregnancyProgress(preg.lmpDate, preg.pregnancyStartDate, preg.eddDate) } } as T;
+  }
+
   if (pathname.startsWith('/pregnancy/') && method === 'PUT') {
     const id = pathname.split('/')[2];
     const idx = ud.pregnancies.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error('Pregnancy record not found');
     const wasActive = Boolean(ud.pregnancies[idx].isActive);
+    // New dates for a running pregnancy must make sense (history can keep its old dates)
+    const staysActive = body.isActive !== undefined ? Boolean(body.isActive) : wasActive;
+    if (staysActive && (body.lmpDate || body.eddDate)) {
+      checkPregnancyDates({ lmpDate: body.lmpDate || (body.eddDate ? calculateLmpFromEdd(body.eddDate) : null), eddDate: body.eddDate || null });
+    }
     // Same as the server: a new LMP without a new due date moves the due date with it
     const eddPatch = body.lmpDate && !body.eddDate ? { eddDate: addDays(body.lmpDate, 280) } : {};
     ud.pregnancies[idx] = { ...ud.pregnancies[idx], ...body, ...eddPatch, updatedAt: now };
+    giveLogItemsIds(ud);
     const preg = ud.pregnancies[idx];
     if (preg.isActive) {
       // Restarted (or still running): active and status always agree
@@ -1301,8 +1424,11 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const all = ud.medicineDoses
       .filter((d) => medMap.has(d.medicineId) && ['taken', 'skipped', 'missed'].includes(d.status))
       .sort((a, b) => `${b.scheduledDate}${b.scheduledTime}`.localeCompare(`${a.scheduledDate}${a.scheduledTime}`));
-    const history = all.slice(0, 100).map((d) => formatDose(d, medMap.get(d.medicineId)));
-    return { history, total: all.length } as T;
+    // Newest first, a page at a time (the list asks for more with ?offset=)
+    const limit = Math.min(500, Math.max(10, Number(query.get('limit')) || 100));
+    const offset = Math.max(0, Number(query.get('offset')) || 0);
+    const history = all.slice(offset, offset + limit).map((d) => formatDose(d, medMap.get(d.medicineId)));
+    return { history, total: all.length, offset } as T;
   }
 
   if (pathname.startsWith('/medicines/doses/') && pathname.endsWith('/action') && method === 'POST') {
@@ -1329,13 +1455,17 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       const doseDate = dose.scheduledDate;
       const doseTime = dose.scheduledTime;
       const endDate = body.skipScope === 'today' ? doseDate : body.skipUntilDate || doseDate;
+      // Custom time: "until 18:00" on the end date skips the doses before 18:00 that day (no time: the whole day)
+      const endTime =
+        body.skipScope === 'until_date' && /^\d{2}:\d{2}$/.test(String(body.skipUntilTime || '')) ? String(body.skipUntilTime) : '';
+      const beforeEnd = (date: string, time: string) => date < endDate || (date === endDate && (!endTime || time < endTime));
       if (endDate >= doseDate) {
         for (const extra of ud.medicineDoses) {
           if (extra.id === dose.id || extra.medicineId !== dose.medicineId) continue;
           if (!['pending', 'snoozed'].includes(extra.status)) continue;
           const inRange =
-            (extra.scheduledDate === doseDate && extra.scheduledTime >= doseTime) ||
-            (extra.scheduledDate > doseDate && extra.scheduledDate <= endDate);
+            ((extra.scheduledDate === doseDate && extra.scheduledTime >= doseTime) || extra.scheduledDate > doseDate) &&
+            beforeEnd(extra.scheduledDate, extra.scheduledTime);
           if (inRange) {
             extra.status = 'skipped';
             extra.snoozeUntil = null;
@@ -1345,8 +1475,10 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
           }
         }
         // Doses past the generated horizon do not exist yet: remember the window for them
-        if (body.skipScope === 'until_date' && endDate > doseDate && med && endDate > (med.skipUntilDate || '')) {
-          med.skipUntilDate = endDate;
+        // (whole days only: with a time, the end date itself is partly skipped, so the day before)
+        const lastWholeDay = endTime ? addDays(endDate, -1) : endDate;
+        if (body.skipScope === 'until_date' && lastWholeDay > doseDate && med && lastWholeDay > (med.skipUntilDate || '')) {
+          med.skipUntilDate = lastWholeDay;
         }
       }
     }
@@ -1376,6 +1508,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const idx = ud.medicines.findIndex((m) => m.id === id);
     if (idx === -1) throw new Error('Medicine not found');
     const next = { ...ud.medicines[idx], ...body, updatedAt: now };
+    if (MEDICINE_CHECKED_KEYS.some((k) => k in body)) checkMedicineEntry(next);
     next.displayForm = next.form === 'Other' && next.customForm ? next.customForm : next.form;
     next.foodInstructionLabel = formatFoodInstructionLabel(next.foodInstruction);
     ud.medicines[idx] = next;
@@ -1477,9 +1610,10 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     return { children: ud.children } as T;
   }
   if (pathname === '/children' && method === 'POST') {
+    const childName = checkChildProfile(body) as string;
     const child = {
       id: makeId(),
-      name: String(body.name).trim(),
+      name: childName,
       dob: body.dob,
       gender: body.gender || '',
       birthWeightKg: body.birthWeightKg ?? null,
@@ -1536,7 +1670,8 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     if (idx === -1) throw new Error('Child not found');
     const prevDob = ud.children[idx].dob;
     const prevJe = Boolean(ud.children[idx].isJeEndemicDistrict);
-    ud.children[idx] = { ...ud.children[idx], ...body, updatedAt: now };
+    const newName = checkChildProfile(body, { partial: true });
+    ud.children[idx] = { ...ud.children[idx], ...body, ...(newName !== undefined ? { name: newName } : {}), updatedAt: now };
     // JE district switched: add the JE doses, or drop the ones not given yet (same as the server)
     const nextJe = Boolean(ud.children[idx].isJeEndemicDistrict);
     if (nextJe !== prevJe) {
@@ -1584,6 +1719,30 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     return { child: ud.children[idx] } as T;
   }
 
+  // A child added by mistake: its vaccines, growth readings and reminders go with it. Its medicines
+  // and their dose history stay (health records are never dropped silently): they keep the
+  // child's name and lose only the link. Appointments for the child stay, without the child.
+  if (pathname.startsWith('/children/') && pathname.split('/').length === 3 && method === 'DELETE') {
+    const childId = pathname.split('/')[2];
+    const child = ud.children.find((c) => c.id === childId);
+    if (!child) throw new Error('Child not found');
+    ud.children = ud.children.filter((c) => c.id !== childId);
+    ud.vaccineRecords = ud.vaccineRecords.filter((v) => v.childId !== childId);
+    ud.growthRecords = ud.growthRecords.filter((g) => g.childId !== childId);
+    for (const m of ud.medicines) {
+      if (m.forMemberType === 'child' && m.forMemberId === childId) {
+        m.forMemberId = '';
+        m.forMemberName = m.forMemberName || child.name;
+        m.updatedAt = now;
+      }
+    }
+    for (const a of ud.appointments) if (a.childId === childId) a.childId = null;
+    tidyNotificationsLocal(ud);
+    if (ud.user.activeJourney === 'child_care' && ud.children.length === 0) ud.user.activeJourney = journeyAfterClose(ud);
+    await saveDb(db);
+    return { ok: true } as T;
+  }
+
   if (pathname.endsWith('/vaccines') && method === 'GET') {
     const childId = pathname.split('/')[2];
     const list = ud.vaccineRecords
@@ -1599,6 +1758,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
 
   if (pathname.endsWith('/vaccines/custom') && method === 'POST') {
     const childId = pathname.split('/')[2];
+    checkVaccineReminder(body.recommendedDate, body.reminderDate);
     const vax = {
       id: makeId(),
       childId,
@@ -1634,7 +1794,8 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const vaxId = pathname.split('/')[4];
     const vax = ud.vaccineRecords.find((v) => v.id === vaxId);
     if (!vax) throw new Error('Vaccine not found');
-    vax.actualDate = body.actualDate;
+    // Given on a real day: not in the future, not before the child was born
+    vax.actualDate = checkPastDate(body.actualDate, ud.children.find((c) => c.id === vax.childId)?.dob);
     if (body.hospitalOrClinic !== undefined) vax.hospitalOrClinic = body.hospitalOrClinic;
     if (body.doctorName !== undefined) vax.doctorName = body.doctorName;
     await saveDb(db);
@@ -1649,7 +1810,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       throw new Error('Government schedule vaccines cannot be modified or deleted.');
     }
     if (method === 'PUT') {
-      ud.vaccineRecords[idx] = { ...ud.vaccineRecords[idx], ...body };
+      const nextVax = { ...ud.vaccineRecords[idx], ...body };
+      checkVaccineReminder(nextVax.recommendedDate, nextVax.reminderDate);
+      ud.vaccineRecords[idx] = nextVax;
       await saveDb(db);
       return { vaccine: formatVaccine(ud.vaccineRecords[idx]) } as T;
     }
@@ -1677,19 +1840,45 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
   }
   if (pathname.endsWith('/growth') && method === 'POST') {
     const childId = pathname.split('/')[2];
+    const child = ud.children.find((c) => c.id === childId);
+    if (!child) throw new Error('Child not found');
+    const reading = checkGrowthReading(body);
     const rec = {
       id: makeId(),
       childId,
-      recordedDate: body.recordedDate,
-      weightKg: body.weightKg ?? null,
-      heightCm: body.heightCm ?? null,
-      headCircumferenceCm: body.headCircumferenceCm ?? null,
+      recordedDate: checkPastDate(body.recordedDate, child.dob),
+      ...reading,
       milestones: body.milestones || [],
       notes: body.notes || '',
     };
     ud.growthRecords.push(rec);
     await saveDb(db);
     return { id: rec.id } as T;
+  }
+  // One growth reading: PUT corrects it (same checks as a new one), DELETE removes it
+  const growthMatch = /^\/children\/([^/]+)\/growth\/([^/]+)$/.exec(pathname);
+  if (growthMatch && (method === 'PUT' || method === 'DELETE')) {
+    const [, childId, recId] = growthMatch;
+    const idx = ud.growthRecords.findIndex((r) => r.id === recId && r.childId === childId);
+    if (idx === -1) throw new Error('Growth record not found');
+    if (method === 'DELETE') {
+      ud.growthRecords.splice(idx, 1);
+      await saveDb(db);
+      return { ok: true } as T;
+    }
+    const child = ud.children.find((c) => c.id === childId);
+    const merged = { ...ud.growthRecords[idx], ...body };
+    const reading = checkGrowthReading(merged);
+    ud.growthRecords[idx] = {
+      ...merged,
+      ...reading,
+      id: recId,
+      childId,
+      recordedDate: checkPastDate(merged.recordedDate, child?.dob),
+      updatedAt: now,
+    };
+    await saveDb(db);
+    return { record: ud.growthRecords[idx] } as T;
   }
 
   // Appointments
@@ -1776,9 +1965,10 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       .map((d) => formatDose(d, activeMedsMap.get(d.medicineId)));
 
     const pendingMedicineDoses = todaysMedicines.filter((d) => d.status === 'pending' || d.status === 'snoozed');
+    // Every missed dose of an active medicine, newest first (the card previews the first)
     const missedMedicineDoses = ud.medicineDoses
       .filter((d) => d.status === 'missed' && activeMedsMap.has(d.medicineId))
-      .slice(0, 10)
+      .sort((a, b) => `${b.scheduledDate}${b.scheduledTime}`.localeCompare(`${a.scheduledDate}${a.scheduledTime}`))
       .map((d) => formatDose(d, activeMedsMap.get(d.medicineId)));
 
     const upcomingAppointments = ud.appointments
@@ -1794,7 +1984,9 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
         childName: childNames.get(v.childId) || 'Child',
       }))
       .filter((v) => v.recommendedDate <= next14 || v.status === 'missed' || v.status === 'due')
-      .slice(0, 6);
+      // Most urgent first: the longest overdue, then due, then the next ones coming up (all children)
+      .sort((a, b) => a.recommendedDate.localeCompare(b.recommendedDate) || String(a.childName).localeCompare(String(b.childName)));
+    const vaccinesDueCount = upcomingVaccinations.filter((v) => v.status === 'due' || v.status === 'missed').length;
 
     const activePreg = ud.pregnancies.find((p) => p.isActive);
     const pregnancySummary = activePreg
@@ -1840,8 +2032,10 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       todaysMedicines,
       pendingMedicineDoses,
       missedMedicineDoses,
+      missedDosesCount: missedMedicineDoses.length,
       upcomingAppointments,
       upcomingVaccinations,
+      vaccinesDueCount,
       pregnancySummary,
       ivfSummary: ivfSummary
         ? {
@@ -1875,14 +2069,12 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
   }
   if (pathname === '/health-records' && method === 'POST') {
     const list = (ud.motherHealthRecords ??= []);
+    const values = checkVitals(body);
     const record = {
       id: makeId(),
       pregnancyId: body.pregnancyId ?? null,
-      date: body.date || getTodayIstDate(),
-      weightKg: String(body.weightKg || '').trim(),
-      bloodPressure: String(body.bloodPressure || '').trim(),
-      bloodSugar: String(body.bloodSugar || '').trim(),
-      notes: String(body.notes || '').trim(),
+      date: body.date ? checkPastDate(body.date) : getTodayIstDate(),
+      ...values,
       createdAt: now,
       updatedAt: now,
     };
@@ -1895,7 +2087,8 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const list = (ud.motherHealthRecords ??= []);
     const idx = list.findIndex((r) => r.id === id);
     if (idx === -1) throw new Error('Health record not found');
-    list[idx] = { ...list[idx], ...body, updatedAt: now };
+    const merged = { ...list[idx], ...body };
+    list[idx] = { ...merged, ...checkVitals(merged), date: merged.date ? checkPastDate(merged.date) : getTodayIstDate(), updatedAt: now };
     await saveDb(db);
     return { record: list[idx] } as T;
   }
@@ -1921,18 +2114,17 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const date = pathname.split('/')[2];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Invalid date');
     const list = (ud.dailyLogs ??= []);
-    const num = (v: unknown, max: number) => {
-      const n = Number(v);
-      return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 2) / 2) : null;
-    };
+    // Out-of-range values are refused, never capped: what she confirmed is what is saved
+    const values: Record<string, number | null> = {};
+    for (const k of ['sleepHours', 'waterGlasses', 'kickCount'] as const) {
+      if (k in body) values[k] = checkDailyLogValue(k, body[k]);
+    }
     let row = list.find((l) => l.date === date);
     if (!row) {
       row = { id: makeId(), date, createdAt: now };
       list.push(row);
     }
-    if ('sleepHours' in body) row.sleepHours = num(body.sleepHours, 24);
-    if ('waterGlasses' in body) row.waterGlasses = num(body.waterGlasses, 40);
-    if ('kickCount' in body) row.kickCount = num(body.kickCount, 200);
+    Object.assign(row, values);
     row.updatedAt = now;
     await saveDb(db);
     return { log: row } as T;
@@ -1987,6 +2179,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     return { doctors } as T;
   }
   if (pathname === '/doctors' && method === 'POST') {
+    checkDoctorContact(body);
     const list = (ud.doctorContacts ??= []);
     const doctor = {
       id: makeId(),
@@ -2010,6 +2203,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const list = (ud.doctorContacts ??= []);
     const idx = list.findIndex((d) => d.id === id);
     if (idx === -1) throw new Error('Doctor contact not found');
+    checkDoctorContact({ ...list[idx], ...body });
     list[idx] = { ...list[idx], ...body, updatedAt: now };
     await saveDb(db);
     return { doctor: list[idx] } as T;

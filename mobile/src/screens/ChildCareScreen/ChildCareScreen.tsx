@@ -74,8 +74,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
   const childForm = useChildProfileForm({ setSelectedChildId, loadChildren, loadChildDetails });
   const vaxForm = useCustomVaccineForm({ selectedChildId, selectedChild, loadChildDetails });
-  const completeForm = useCompleteVaccineForm({ lang, selectedChildId, loadChildDetails });
-  const growthForm = useGrowthForm({ selectedChildId, loadChildDetails });
+  const childDob: string | null = selectedChild?.dob || null;
+  const completeForm = useCompleteVaccineForm({ lang, selectedChildId, childDob, loadChildDetails });
+  const growthForm = useGrowthForm({ lang, selectedChildId, childDob, loadChildDetails });
 
   const renderView = () => {
     if (selectedChild && subPage === 'appointments') {
@@ -134,7 +135,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
           lang={lang}
           growthData={growthData}
           setSubPage={setSubPage}
-          setGrowthOpen={growthForm.setGrowthOpen}
+          growthForm={growthForm}
         />
       );
     }
@@ -182,7 +183,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
               setGrowthChartMode={setGrowthChartMode}
               chartWidth={chartWidth}
               setChartWidth={setChartWidth}
-              setGrowthOpen={growthForm.setGrowthOpen}
+              onAddGrowth={growthForm.openNewGrowth}
               setSubPage={setSubPage}
             />
           ) : null}

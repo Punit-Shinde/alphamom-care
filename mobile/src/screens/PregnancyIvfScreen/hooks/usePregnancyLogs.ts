@@ -23,8 +23,18 @@ export function usePregnancyLogs({
   const [pregLogTab, setPregLogTab] = useState<PregLogTab>('milestones');
 
   // Modals
-  const [activateModalOpen, setActivateModalOpen] = useState(false);
-  const [logModalOpen, setLogModalOpen] = useState(false);
+  const [activateModalOpen, setActivateModalOpenRaw] = useState(false);
+  const [logModalOpen, setLogModalOpenRaw] = useState(false);
+  /** Why the last save in the open dialog was refused (dates out of range, impossible values) */
+  const [pregFormError, setPregFormError] = useState('');
+  const setActivateModalOpen = (open: boolean) => {
+    setPregFormError('');
+    setActivateModalOpenRaw(open);
+  };
+  const setLogModalOpen = (open: boolean) => {
+    setPregFormError('');
+    setLogModalOpenRaw(open);
+  };
 
   // Pregnancy state
   const [pregStartMode, setPregStartModeRaw] = useState<'lmp' | 'week' | 'edd' | 'transfer'>('lmp');
@@ -58,6 +68,90 @@ export function usePregnancyLogs({
   const [milestoneTitle, setMilestoneTitle] = useState('');
   const [milestoneNotes, setMilestoneNotes] = useState('');
 
+  /** Set while the log dialog edits a saved milestone / scan / health record instead of adding one */
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+
+  /** Opens the log dialog empty, to add a milestone, health record or scan. */
+  const openAddLog = (tab: PregLogTab) => {
+    setEditingLogId(null);
+    setPregLogTab(tab);
+    setLogDate(getTodayIstDate());
+    setMilestoneTitle('');
+    setMilestoneNotes('');
+    setScanType('');
+    setScanFindings('');
+    setMotherWeight('');
+    setMotherBp('');
+    setMotherSugar('');
+    setMotherHealthNotes('');
+    setLogModalOpen(true);
+  };
+
+  /** Opens the log dialog with a saved entry, to correct it. */
+  const openEditLog = (tab: PregLogTab, item: any) => {
+    setEditingLogId(item.id);
+    setPregLogTab(tab);
+    setLogDate(item.date || getTodayIstDate());
+    if (tab === 'milestones') {
+      setMilestoneTitle(item.title || '');
+      setMilestoneNotes(item.notes || '');
+    } else if (tab === 'scans') {
+      setScanType(item.scanType || '');
+      setScanFindings(item.findings || '');
+    } else {
+      setMotherWeight(item.weightKg != null ? String(item.weightKg) : '');
+      setMotherBp(item.bloodPressure || '');
+      setMotherSugar(item.bloodSugar != null ? String(item.bloodSugar) : '');
+      setMotherHealthNotes(item.notes || '');
+    }
+    setLogModalOpen(true);
+  };
+
+  /** Deletes a milestone, scan or health record, after asking. */
+  const deleteLog = (tab: PregLogTab, item: any) => {
+    const active = pregData?.activePregnancy;
+    const path =
+      tab === 'health'
+        ? `/health-records/${item.id}`
+        : `/pregnancy/${active?.id}/${tab === 'milestones' ? 'milestones' : 'scans'}/${item.id}`;
+    const remove = async () => {
+      setMsg('');
+      try {
+        await apiRequest(path, { method: 'DELETE' });
+        setMsg(t(lang, 'pregEntryDeleted'));
+      } catch (e) {
+        setMsg(e instanceof Error ? e.message : t(lang, 'errSaveEntry'));
+      }
+      await loadAll();
+    };
+    showAppAlert({
+      title: t(lang, 'confirmDelete'),
+      message: t(lang, 'pregDeleteEntryConfirm'),
+      buttons: [
+        { label: t(lang, 'delete'), tone: 'danger', onPress: () => void remove() },
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+      ],
+    });
+  };
+
+  /** Saves the log dialog: PUT to the entry when editing, else the add request. Errors stay in the dialog. */
+  const saveLog = async (add: () => Promise<unknown>, editPath: string, editBody: Record<string, unknown>) => {
+    setMsg('');
+    setPregFormError('');
+    try {
+      if (editingLogId) await apiRequest(editPath, { method: 'PUT', body: editBody });
+      else await add();
+    } catch (e) {
+      setPregFormError(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+    setMsg(t(lang, editingLogId ? 'pregEntryUpdated' : 'pregEntrySaved'));
+    setEditingLogId(null);
+    setLogModalOpen(false);
+    await loadAll();
+    return true;
+  };
+
   /** Set while the start form edits an existing pregnancy's dates instead of starting a new one */
   const [editingPregId, setEditingPregId] = useState<string | null>(null);
 
@@ -82,28 +176,46 @@ export function usePregnancyLogs({
   /** LMP and due date from whichever way the form was filled in; null when something is missing. */
   const datesFromForm = (): { lmpDate: string; eddDate?: string } | null => {
     if (pregStartMode === 'week') {
-      const week = Math.min(42, Math.max(1, Number(pregWeek) || 1));
-      const day = Math.min(6, Math.max(0, Number(pregDay) || 0));
+      // Refused, not changed: an empty or out-of-range week must not start a made-up pregnancy
+      const weekText = String(pregWeek).trim();
+      const dayText = String(pregDay).trim() || '0';
+      const week = /^\d+$/.test(weekText) ? Number(weekText) : NaN;
+      const day = /^\d+$/.test(dayText) ? Number(dayText) : NaN;
+      if (!(week >= 1 && week <= 42)) {
+        setPregFormError(t(lang, 'pregWeekRange'));
+        return null;
+      }
+      if (!(day >= 0 && day <= 6)) {
+        setPregFormError(t(lang, 'pregDayRange'));
+        return null;
+      }
       return { lmpDate: calculateLmpFromWeekDay(week, day, getTodayIstDate()) };
     }
     if (pregStartMode === 'edd') {
-      if (!pregEdd) setMsg(t(lang, 'pregDateRequired'));
+      if (!pregEdd) setPregFormError(t(lang, 'pregDateRequired'));
       return pregEdd ? { lmpDate: calculateLmpFromEdd(pregEdd), eddDate: pregEdd } : null;
     }
     if (pregStartMode === 'transfer') {
       if (!pregTransferDate) {
-        setMsg(t(lang, 'pregTransferDateRequired'));
+        setPregFormError(t(lang, 'pregTransferDateRequired'));
         return null;
       }
       // Day 5 transfer = 2w5d, Day 3 = 2w3d (same rule as a positive Beta-hCG)
       return { lmpDate: lmpFromPositiveTreatment({ embryoTransferDate: pregTransferDate, embryoAge: pregEmbryoAge }) };
     }
-    if (!pregLmp) setMsg(t(lang, 'pregDateRequired'));
+    if (!pregLmp) setPregFormError(t(lang, 'pregDateRequired'));
     return pregLmp ? { lmpDate: pregLmp } : null;
   };
 
   const createPregnancy = async (body: Record<string, any>, previousOutcome?: 'delivered' | 'ended') => {
-    await apiRequest('/pregnancy', { method: 'POST', body: { ...body, ...(previousOutcome ? { previousOutcome } : {}) } });
+    try {
+      await apiRequest('/pregnancy', { method: 'POST', body: { ...body, ...(previousOutcome ? { previousOutcome } : {}) } });
+    } catch (e) {
+      // Refused (e.g. a due date in the past): back to the form with the reason
+      setActivateModalOpen(true);
+      setPregFormError(e instanceof Error ? e.message : String(e));
+      return;
+    }
     setMsg(t(lang, 'msgPregModeActivated'));
     setActivateModalOpen(false);
     await loadAll();
@@ -111,12 +223,18 @@ export function usePregnancyLogs({
 
   const activatePregnancyMode = async () => {
     setMsg('');
+    setPregFormError('');
     const dates = datesFromForm();
     if (!dates) return;
     const body = { ...dates, pregnancyStartDate: pregStart };
     // The empty-state card uses this too: only the open dialog can be editing
     if (editingPregId && activateModalOpen) {
-      await apiRequest(`/pregnancy/${editingPregId}`, { method: 'PUT', body });
+      try {
+        await apiRequest(`/pregnancy/${editingPregId}`, { method: 'PUT', body });
+      } catch (e) {
+        setPregFormError(e instanceof Error ? e.message : String(e));
+        return;
+      }
       setMsg(t(lang, 'msgPregDatesUpdated'));
       setEditingPregId(null);
       setActivateModalOpen(false);
@@ -157,60 +275,72 @@ export function usePregnancyLogs({
 
   const addMotherHealthLog = async () => {
     const active = pregData?.activePregnancy;
-    await apiRequest('/health-records', {
-      method: 'POST',
-      body: {
-        date: logDate || getTodayIstDate(),
-        weightKg: motherWeight,
-        bloodPressure: motherBp,
-        bloodSugar: motherSugar,
-        notes: motherHealthNotes,
-        pregnancyId: active?.id ?? null,
-      },
-    });
+    const fields = {
+      date: logDate || getTodayIstDate(),
+      weightKg: motherWeight,
+      bloodPressure: motherBp,
+      bloodSugar: motherSugar,
+      notes: motherHealthNotes,
+    };
+    // Nothing typed, or a value that is not a sensible number, is refused with the reason
+    const ok = await saveLog(
+      () => apiRequest('/health-records', { method: 'POST', body: { ...fields, pregnancyId: active?.id ?? null } }),
+      `/health-records/${editingLogId}`,
+      fields
+    );
+    if (!ok) return;
     setMotherWeight('');
     setMotherBp('');
     setMotherSugar('');
     setMotherHealthNotes('');
-    setLogModalOpen(false);
-    await loadAll();
   };
 
   const addUltrasoundLog = async () => {
     const active = pregData?.activePregnancy;
-    if (!active || !scanType.trim()) return;
-    const nextScans = [
-      ...(active.ultrasoundRecords || []),
-      { date: logDate || getTodayIstDate(), scanType, findings: scanFindings },
-    ];
-    await apiRequest(`/pregnancy/${active.id}`, {
-      method: 'PUT',
-      body: { ultrasoundRecords: nextScans },
-    });
+    if (!scanType.trim()) {
+      setPregFormError(t(lang, 'pregScanTypeRequired'));
+      return;
+    }
+    if (!active) return;
+    const entry = { date: logDate || getTodayIstDate(), scanType: scanType.trim(), findings: scanFindings.trim() };
+    const ok = await saveLog(
+      () =>
+        apiRequest(`/pregnancy/${active.id}`, {
+          method: 'PUT',
+          body: { ultrasoundRecords: [...(active.ultrasoundRecords || []), entry] },
+        }),
+      `/pregnancy/${active.id}/scans/${editingLogId}`,
+      entry
+    );
+    if (!ok) return;
     setScanType('');
     setScanFindings('');
-    setLogModalOpen(false);
-    await loadAll();
   };
 
   const addMilestoneLog = async () => {
     const active = pregData?.activePregnancy;
-    if (!active || !milestoneTitle.trim()) return;
-    const nextMilestones = [
-      ...(active.milestones || []),
-      { date: logDate || getTodayIstDate(), title: milestoneTitle.trim(), notes: milestoneNotes.trim() },
-    ];
-    await apiRequest(`/pregnancy/${active.id}`, {
-      method: 'PUT',
-      body: { milestones: nextMilestones },
-    });
+    if (!milestoneTitle.trim()) {
+      setPregFormError(t(lang, 'pregMilestoneTitleRequired'));
+      return;
+    }
+    if (!active) return;
+    const entry = { date: logDate || getTodayIstDate(), title: milestoneTitle.trim(), notes: milestoneNotes.trim() };
+    const ok = await saveLog(
+      () =>
+        apiRequest(`/pregnancy/${active.id}`, {
+          method: 'PUT',
+          body: { milestones: [...(active.milestones || []), entry] },
+        }),
+      `/pregnancy/${active.id}/milestones/${editingLogId}`,
+      entry
+    );
+    if (!ok) return;
     setMilestoneTitle('');
     setMilestoneNotes('');
-    setLogModalOpen(false);
-    await loadAll();
   };
 
   return {
+    pregFormError,
     pregLogTab, setPregLogTab,
     activateModalOpen, setActivateModalOpen,
     logModalOpen, setLogModalOpen,
@@ -239,6 +369,10 @@ export function usePregnancyLogs({
     addMotherHealthLog,
     addUltrasoundLog,
     addMilestoneLog,
+    editingLogId,
+    openAddLog,
+    openEditLog,
+    deleteLog,
   };
 }
 

@@ -10,10 +10,12 @@ import {
   translateStatusLabel,
   type Language,
 } from '../../i18n/translations';
+import { translateDoseQuantityText } from '../../screens/MedicineScreen/doseUnits';
 import type { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import type { MainTab } from '../../screens/DashboardScreen';
 import { ai } from '../../ai/i18n';
-import { PALETTE } from '../../theme';
+import { setTabSessionValue } from '../../preferences/tabSessionState';
+import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import { styles } from './styles';
 import { CALENDAR_COLORS, type CareMilestone, type LegendFilterKey } from './utils';
 
@@ -228,6 +230,11 @@ export function buildDaySubPageContent(
           <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="peach" />
         </View>
         <Text style={styles.eventTitle}>Dr. {a.doctorName}</Text>
+        {a.childName ? (
+          <Text style={[styles.eventMeta, { fontFamily: FONT_FAMILY.semiBold, color: COLORS.pinkDeep }]}>
+            {t(lang, 'apptForChild').replace('{name}', a.childName)}
+          </Text>
+        ) : null}
         {a.clinicOrHospital ? <Text style={styles.eventMeta}>{a.clinicOrHospital}</Text> : null}
         {a.purpose ? <Text style={styles.eventMeta}>{t(lang, 'purposeLabel')}: {a.purpose}</Text> : null}
         <View style={styles.eventActionRow}>
@@ -265,6 +272,11 @@ export function buildDaySubPageContent(
         key={`vax-${v.id}`}
         activeOpacity={0.8}
         onPress={() => {
+          // Open the Children tab on this vaccine's child, not the one selected last
+          if (v.childId) {
+            setTabSessionValue('child:selectedId', v.childId);
+            setTabSessionValue('child:subTab', 'vaccines');
+          }
           onCloseDaySubPage?.();
           onNavigateTab('children');
         }}
@@ -314,7 +326,7 @@ export function buildDaySubPageContent(
           />
         </View>
         <Text style={styles.eventTitle}>
-          {d.medicineName} • {d.quantity} ({d.form})
+          {d.medicineName} • {translateDoseQuantityText(lang, d.quantity)} ({d.form})
         </Text>
         <Text style={styles.eventMeta}>
           {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}

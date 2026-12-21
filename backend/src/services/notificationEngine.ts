@@ -203,6 +203,8 @@ export function runNotificationTick(
     .all(nowDate) as Array<Record<string, unknown>>;
 
   eachSafely(appointments, 'appointment', (appt) => {
+    // An appointment earlier today has passed: no "Today" reminder for it
+    if (String(appt.appointment_date) === nowDate && String(appt.appointment_time || '') < nowTime) return;
     const daysUntil = diffDays(nowDate, String(appt.appointment_date));
     const offsets = JSON.parse(String(appt.reminder_offsets_json || '[5,4,3,0]')) as number[];
     if (offsets.includes(daysUntil)) {

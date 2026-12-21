@@ -1,0 +1,296 @@
+[
+  {
+    "id": "CHILD-D01",
+    "title": "Home \"Vaccines Due\" is capped at 6 and can hide a second child's due vaccines entirely",
+    "severity": "High",
+    "checks": [
+      "CHILD-120",
+      "CHILD-121"
+    ],
+    "steps": [
+      "New account > Children > + Add: 'Six Mo', DOB 6 months ago; Save",
+      "+ Add: 'Baby New', DOB 3 days ago; Save",
+      "Home > Needs Attention Today > Vaccines Due, then tap the card"
+    ],
+    "expected": "Count 19 (16 overdue for Six Mo + 3 birth doses due for Baby New, as the Children pages show); the list includes BCG / bOPV-0 / Hep B (Baby New)",
+    "actual": "Home shows 6. The list holds only Six Mo's first 6 overdue doses; Baby New's due birth doses never appear on Home. The list is cut with slice(0, 6) before any sort, in the order the records were created, so whichever child was added first fills it.",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:1797",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-121.png",
+    "priority": 4,
+    "fix": "fixed",
+    "fixNote": "Phase 1 data change; UI rechecked by CHILD-120/121 (Home uses vaccinesDueCount, list has both children)."
+  },
+  {
+    "id": "CHILD-D02",
+    "title": "Growth measurements have no validation: empty, 0, negative, 500 kg and text are all saved",
+    "severity": "High",
+    "checks": [
+      "CHILD-93",
+      "CHILD-94",
+      "CHILD-95",
+      "CHILD-96",
+      "CHILD-97",
+      "CHILD-98",
+      "CHILD-100"
+    ],
+    "steps": [
+      "Children > child > Growth > + Add",
+      "Leave weight and height empty (or type 0, -5, 500, -40 cm, abc); Save"
+    ],
+    "expected": "An error, as on the birth weight field (0.3-25 kg); nothing saved. The server copy rejects weight outside 0.3-80 kg and height outside 20-180 cm.",
+    "actual": "Every value is saved with no message: an empty record, 0 kg, -5 kg, 500 kg, -40 cm and 'abc' (stored as an empty record). After 500 kg the WHO chart's y axis runs -200 to 600 kg and the WHO lines are flattened at the bottom. Several readings on one day also log React 'two children with the same key' errors.",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/hooks/useGrowthForm.ts:18 (no checks) and mobile/src/offline/offlineApi.ts:1678 (no schema, unlike backend/src/routes/childRoutes.ts:392)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-100.png",
+    "priority": 5,
+    "fix": "fixed",
+    "fixNote": "Phase 1 data check, plus the growth form now runs checkGrowthReading / checkPastDate before saving and shows the translated error inline."
+  },
+  {
+    "id": "CHILD-D03",
+    "title": "Growth records cannot be edited or deleted",
+    "severity": "Medium",
+    "checks": [
+      "CHILD-99"
+    ],
+    "steps": [
+      "Children > Growth > Growth Measurements"
+    ],
+    "expected": "Each record has Edit and Delete, so a typo can be fixed",
+    "actual": "Records are read-only; there is no PUT/DELETE for growth in the phone API either. A wrong reading (e.g. 500 kg) stays in the list and the WHO chart for good.",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/components/GrowthRecordsPage.tsx:44",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-99.png",
+    "fix": "fixed",
+    "fixNote": "Growth Measurements page: Edit (opens the form as Edit Measurement, PUT) and Delete (confirm, DELETE) on each record."
+  },
+  {
+    "id": "CHILD-D04",
+    "title": "No way to delete a child profile",
+    "severity": "Medium",
+    "checks": [
+      "CHILD-17"
+    ],
+    "steps": [
+      "Children > child > Edit",
+      "Look for Delete on the form, card or chips"
+    ],
+    "expected": "A delete option (the server has DELETE /children/:id)",
+    "actual": "None in the UI, and the phone's offline API has no DELETE /children route. A child added by mistake (wrong DOB, test entry) stays forever with its vaccine reminders.",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/components/ChildProfileModal.tsx:60 and mobile/src/offline/offlineApi.ts:1533",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-17.png",
+    "fix": "fixed",
+    "fixNote": "Edit Child Profile has Delete child profile; the confirm names the child and says vaccines, growth and reminders go while medicines, dose history and visits stay."
+  },
+  {
+    "id": "CHILD-D05",
+    "title": "A vaccine can be marked given before the child was born",
+    "severity": "Medium",
+    "checks": [
+      "CHILD-52"
+    ],
+    "steps": [
+      "Children > Govt Vaccines > BCG > Mark Completed",
+      "Actual Vaccination Date: 5 days before the DOB; Save"
+    ],
+    "expected": "Days before the DOB disabled in the picker",
+    "actual": "Saved: BCG given 16-06-2026 for a child born 21-06-2026. The picker has only maxDate.",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/components/CompleteVaccineModal.tsx:46",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-52.png",
+    "fix": "fixed",
+    "fixNote": "Mark Completed / Edit date picker has minDate = DOB and maxDate = today; the date is checked before saving with the error shown inline."
+  },
+  {
+    "id": "CHILD-D06",
+    "title": "A growth reading can be dated before the child was born",
+    "severity": "Medium",
+    "checks": [
+      "CHILD-101"
+    ],
+    "steps": [
+      "Children > Growth > + Add",
+      "Date: 20 days before DOB, weight 3; Save"
+    ],
+    "expected": "Dates before the DOB disabled",
+    "actual": "Saved; the chart quietly places it at 0 months as if it were a birth reading.",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/components/GrowthMeasurementModal.tsx:43",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-101.png",
+    "fix": "fixed",
+    "fixNote": "Growth date picker has minDate = DOB and maxDate = today; checked inline before saving."
+  },
+  {
+    "id": "CHILD-D07",
+    "title": "Tapping a vaccine in Home's Vaccines Due list opens the wrong child",
+    "severity": "Medium",
+    "checks": [
+      "CHILD-122"
+    ],
+    "steps": [
+      "Two children (Six Mo first, Baby New last added)",
+      "Home > Vaccines Due > tap 'BCG (Six Mo)'"
+    ],
+    "expected": "Children opens with Six Mo selected",
+    "actual": "Children opens on Baby New (whichever child was selected last); the tap only switches tab.",
+    "likelyFile": "mobile/src/screens/DashboardScreen/components/AttentionSubPage.tsx:236",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-122.png",
+    "fix": "fixed",
+    "fixNote": "Home Vaccines Due tap sets the Children tab to that vaccine's child (and the Vaccines tab) before switching tab (AttentionSubPage.tsx, owned by Home)."
+  },
+  {
+    "id": "CHILD-D08",
+    "title": "Implausible birth measurements accepted (20 kg / 120 cm newborn)",
+    "severity": "Low",
+    "checks": [
+      "CHILD-150"
+    ],
+    "steps": [
+      "Children > + Add",
+      "Name, DOB 2 days ago, Birth Weight 20, Birth Height 120; Save"
+    ],
+    "expected": "Refused; the server copy allows at most 10 kg / 80 cm at birth",
+    "actual": "Saved (app limits are 0.3-25 kg and 20-150 cm), and the values become the first growth record",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/hooks/useChildProfileForm.ts:82",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-150.png",
+    "fix": "fixed",
+    "fixNote": "Birth weight 0.3-10 kg and birth height 20-80 cm, as the server; errors name the range."
+  },
+  {
+    "id": "CHILD-D09",
+    "title": "Child DOB up to 25 years back is accepted without a warning",
+    "severity": "Low",
+    "checks": [
+      "CHILD-19"
+    ],
+    "steps": [
+      "Children > + Add",
+      "DOB 01-01-2001 (oldest year in the picker); Save"
+    ],
+    "expected": "Blocked or warned (the infant schedule ends at 16 years)",
+    "actual": "Saved: age '25 years 11 months', 34 vaccines all MISSED, and they count toward Home's overdue alerts",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/hooks/useChildProfileForm.ts:78",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-19.png",
+    "fix": "fixed",
+    "fixNote": "A DOB over 16 years ago shows a warning under the date (the schedule ends at 16); saving is still allowed."
+  },
+  {
+    "id": "CHILD-D10",
+    "title": "Custom vaccine reminder date can be after the vaccine date",
+    "severity": "Low",
+    "checks": [
+      "CHILD-64"
+    ],
+    "steps": [
+      "Custom Vaccines > + Add Custom Vaccine",
+      "Date: today+10; Advanced > Reminder Date: today+20; Save"
+    ],
+    "expected": "Refused: a reminder after the dose is useless",
+    "actual": "Saved without a check",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/hooks/useCustomVaccineForm.ts:40",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-64.png",
+    "fix": "fixed",
+    "fixNote": "Reminder date picker maxDate = vaccine date; moving the vaccine date earlier pulls the reminder back; inline error before save."
+  },
+  {
+    "id": "CHILD-D11",
+    "title": "\"Mark not done\" keeps the clinic although the dialog says it is removed",
+    "severity": "Low",
+    "checks": [
+      "CHILD-58"
+    ],
+    "steps": [
+      "Custom vaccine > Mark Completed, clinic 'Undo Test Clinic'; Save",
+      "Mark not done > confirm",
+      "Edit > Advanced > Hospital or Clinic"
+    ],
+    "expected": "Dialog text: 'The date given and clinic details are removed'",
+    "actual": "Only the date is cleared; the clinic stays 'Undo Test Clinic' (also for Govt vaccines, in the store and backup)",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:1628",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-58.png",
+    "fix": "fixed",
+    "fixNote": "Dialog now says only the date given is removed and the clinic and doctor stay, which is what the data does (clinic is part of the plan on custom vaccines)."
+  },
+  {
+    "id": "CHILD-D12",
+    "title": "Completed custom vaccine: no way to change the date given",
+    "severity": "Low",
+    "checks": [
+      "CHILD-70"
+    ],
+    "steps": [
+      "Custom vaccine > Mark Completed; Save",
+      "Tap Edit"
+    ],
+    "expected": "Same as Govt vaccines: Edit changes the date given and clinic",
+    "actual": "Edit opens the plan form (no Actual Vaccination Date); the date can only be changed via Mark not done, then Mark Completed again",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/components/CustomVaccinesPage.tsx:110",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-70.png",
+    "fix": "fixed",
+    "fixNote": "Completed custom vaccines get an Edit date given button that opens the completion form, as on Govt vaccines."
+  },
+  {
+    "id": "CHILD-D13",
+    "title": "Growth form keeps the last date used",
+    "severity": "Low",
+    "checks": [
+      "CHILD-105"
+    ],
+    "steps": [
+      "Growth > + Add, pick a past date, Save",
+      "+ Add again"
+    ],
+    "expected": "Date starts at today",
+    "actual": "Date still shows the previous reading's date, so a new reading is easily saved on the old day",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/hooks/useGrowthForm.ts:31",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-105.png",
+    "fix": "fixed",
+    "fixNote": "+ Add on the Growth tab and page always opens with today's date and empty fields."
+  },
+  {
+    "id": "CHILD-D14",
+    "title": "Vaccine Timeline month headings are raw \"2026-12\" keys",
+    "severity": "Low",
+    "checks": [
+      "CHILD-75"
+    ],
+    "steps": [
+      "Children > Chronological Vaccination Calendar"
+    ],
+    "expected": "Month name in the app's date style and language (e.g. 'Dec 2026')",
+    "actual": "'2026-12', '2027-03' ... in every language and date format",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/components/VaccineTimelinePage.tsx:64",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-75.png",
+    "fix": "fixed",
+    "fixNote": "Timeline month headings are the month name and year in the app language (year first when the date format is YYYY-MM-DD)."
+  },
+  {
+    "id": "CHILD-D15",
+    "title": "No length limit on the child name; long names push the age off the chip",
+    "severity": "Low",
+    "checks": [
+      "CHILD-15"
+    ],
+    "steps": [
+      "Children > + Add",
+      "Name of 192 characters; Save"
+    ],
+    "expected": "Limited (server allows 120) and the chip truncates with the age still visible",
+    "actual": "Saved whole; header wraps to 12 lines; chip runs off screen hiding '(1 month)'",
+    "likelyFile": "mobile/src/screens/ChildCareScreen/components/ChildProfileModal.tsx:85",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/children/CHILD-15.png",
+    "fix": "fixed",
+    "fixNote": "Name input limited to 120 characters (and cut on save); chip cuts the name with ... and keeps (age) visible; header name at most 2 lines with the age on its own line."
+  }
+]

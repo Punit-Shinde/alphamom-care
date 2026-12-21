@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { handleOfflineRequest } from '../offline/offlineApi';
 import { ApiError } from './errors';
 import { t, type Language } from '../i18n/translations';
+import { inputErrorCodeFor } from '@shared/inputRules';
 
 type TranslationKey = Parameters<typeof t>[1];
 
@@ -29,9 +30,11 @@ const OFFLINE_ERROR_KEYS: [RegExp, TranslationKey][] = [
 
 function translateOfflineError(err: unknown): unknown {
   const msg = err instanceof Error ? err.message : '';
-  const hit = OFFLINE_ERROR_KEYS.find(([re]) => re.test(msg));
-  if (!hit) return err;
-  const text = t(apiLang, hit[1]);
+  // Input checks shared with the server (@shared/inputRules): the message names its translation key
+  const code = inputErrorCodeFor(msg);
+  const key: TranslationKey | undefined = code ?? OFFLINE_ERROR_KEYS.find(([re]) => re.test(msg))?.[1];
+  if (!key) return err;
+  const text = t(apiLang, key);
   return err instanceof ApiError ? new ApiError(text, err.status) : new Error(text);
 }
 
@@ -267,7 +270,7 @@ async function apiRequestOnce<T>(
   }
 
   if (!res.ok) {
-    throw new ApiError(friendlyServerError(data.error) || `Request failed (${res.status})`, res.status);
+    throw translateOfflineError(new ApiError(friendlyServerError(data.error) || `Request failed (${res.status})`, res.status));
   }
 
   return data as T;

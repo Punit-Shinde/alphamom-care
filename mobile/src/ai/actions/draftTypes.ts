@@ -144,6 +144,8 @@ export interface DraftAsk {
   key: DraftAskKey;
   /** Choices that come from the user's data (saved doctors, today's doses). */
   options?: { label: string; value: string }[];
+  /** vaxWhich: the vaccine named in the message is already recorded (date in the user's format). */
+  alreadyGiven?: { vaccine: string; child: string; date: string };
 }
 
 export interface PendingDraft {

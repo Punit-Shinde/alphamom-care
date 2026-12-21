@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { getWeeklyDevelopment, getWeeklyTimeline } from '@shared/content/weeklyDevelopmentI18n';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { BabySizeIllustration } from '../../../components/BabySizeIllustration';
 import {
@@ -46,7 +47,33 @@ export function PregnancyTrackerSection({
     globalHealthRecords.length + (pregData?.activePregnancy?.motherHealthRecords || []).length;
   // The weekly timeline opens at the current week instead of week 1
   const timelineRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const scrolledToWeek = useRef(false);
+  /** Which pregnancy and week the timeline was last scrolled to (scrolls again for a new one) */
+  const scrolledFor = useRef('');
+  const currentCardX = useRef<number | null>(null);
+  const progress = pregData?.activePregnancy?.progress;
+  const currentWeek: number = progress?.gestationalWeek ?? 0;
+  // Week guide in the app language; the English size name (sizeKey) still picks the picture
+  const sizeKeyOf = (week: number) =>
+    (progress?.weeklyTimeline || []).find((w: any) => w.week === week)?.babySizeComparison;
+  const timeline = progress
+    ? getWeeklyTimeline(lang).map((w) => ({ ...w, sizeKey: sizeKeyOf(w.week) || w.babySizeComparison }))
+    : [];
+  // The card for the current week is the latest guide week at or before it (week 13 shows the week 12 card)
+  const currentStageWeek = timeline.reduce((acc, w) => (w.week <= currentWeek ? w.week : acc), timeline[0]?.week ?? 0);
+  const weekInfo = progress
+    ? {
+        ...getWeeklyDevelopment(currentWeek, lang),
+        trimester: progress.trimester,
+        sizeKey: progress.weeklyInfo?.babySizeComparison,
+      }
+    : null;
+  // Scroll once both the card and the scroll view are laid out (order differs between web and phone)
+  const scrollKey = `${pregData?.activePregnancy?.id}:${currentStageWeek}`;
+  const scrollToCurrent = () => {
+    if (scrolledFor.current === scrollKey || currentCardX.current === null || !timelineRef.current) return;
+    scrolledFor.current = scrollKey;
+    timelineRef.current.scrollTo({ x: Math.max(0, currentCardX.current - 16), animated: false });
+  };
   return (
     <>
       {pregData?.activePregnancy ? (
@@ -84,20 +111,17 @@ export function PregnancyTrackerSection({
             </View>
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => setSelectedWeekInfo(pregData.activePregnancy.progress.weeklyInfo)}
+              onPress={() => setSelectedWeekInfo(weekInfo)}
               accessibilityRole="button"
               style={styles.babySizeRow}
             >
-              <BabySizeIllustration
-                comparison={pregData.activePregnancy.progress.weeklyInfo.babySizeComparison}
-                size={96}
-              />
+              <BabySizeIllustration comparison={weekInfo?.sizeKey} size={96} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.muted}>
-                  {t(lang, 'babySizeGuide')}: {pregData.activePregnancy.progress.weeklyInfo.babySizeComparison} • {pregData.activePregnancy.progress.weeklyInfo.summary}
+                  {t(lang, 'babySizeGuide')}: {weekInfo?.babySizeComparison} • {weekInfo?.summary}
                 </Text>
                 <Text style={[styles.bold, { marginTop: 6 }]}>
-                  {t(lang, 'milestonePrefix')}: {pregData.activePregnancy.progress.weeklyInfo.milestone}
+                  {t(lang, 'milestonePrefix')}: {weekInfo?.milestone}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -120,20 +144,25 @@ export function PregnancyTrackerSection({
           {/* Visual 40-Week Pregnancy Timeline */}
           <Card>
             <SectionTitle title={t(lang, 'weeklyTimelineTitle')} subtitle={t(lang, 'weeklyTimelineSub')} />
-            <ScrollView ref={timelineRef} horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView
+              ref={timelineRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              onContentSizeChange={scrollToCurrent}
+              onLayout={scrollToCurrent}
+            >
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                {(pregData.activePregnancy.progress.weeklyTimeline || []).map((wt: any) => {
-                  const isReached = pregData.activePregnancy.progress.gestationalWeek >= wt.week;
-                  const isCurrentStage = pregData.activePregnancy.progress.weeklyInfo?.week === wt.week;
+                {timeline.map((wt) => {
+                  const isReached = currentWeek >= wt.week;
+                  const isCurrentStage = currentStageWeek === wt.week;
                   return (
                     <TouchableOpacity
                       key={wt.week}
                       onLayout={
                         isCurrentStage
                           ? (e) => {
-                              if (scrolledToWeek.current) return;
-                              scrolledToWeek.current = true;
-                              timelineRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 16), animated: false });
+                              currentCardX.current = e.nativeEvent.layout.x;
+                              scrollToCurrent();
                             }
                           : undefined
                       }
@@ -148,14 +177,15 @@ export function PregnancyTrackerSection({
                     >
                       {/* Full-width cover image on top, details below */}
                       <BabySizeIllustration
-                        comparison={wt.babySizeComparison}
+                        comparison={wt.sizeKey}
                         size={112}
                         bgColor="#FFF8F5"
                         banner
                         bannerRadius={RADII.md - 1}
                       />
                       <View style={styles.weekCardBody}>
-                        <View style={{ alignSelf: 'flex-start' }}>
+                        {/* pointerEvents none: a tap on the pill opens the week like the rest of the card */}
+                        <View style={{ alignSelf: 'flex-start' }} pointerEvents="none">
                           <PillBadge label={`${t(lang, 'weekLabel')} ${wt.week} • T${wt.trimester}`} tone="teal" />
                         </View>
                         <Text style={[styles.bold, { marginTop: 6 }]}>{wt.babySizeComparison}</Text>

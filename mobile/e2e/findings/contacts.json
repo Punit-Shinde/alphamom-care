@@ -1,0 +1,167 @@
+[
+  {
+    "id": "CON-D01",
+    "title": "Health Vitals accepts impossible values (weight 999 or -5 or \"abc\", BP \"hello\" or 400/300, sugar 5000)",
+    "severity": "Medium",
+    "checks": [
+      "CON-35",
+      "CON-36",
+      "CON-37",
+      "CON-38",
+      "CON-39",
+      "CON-40"
+    ],
+    "steps": [
+      "Home > Health Vitals > + Add Health Record",
+      "Weight (kg): -5 (or 999, abc); or Blood Pressure: hello / 400/300; or Blood Sugar: 5000",
+      "Tap Save"
+    ],
+    "expected": "The value is refused with a message; nothing is saved",
+    "actual": "Every one is saved as a vitals record and listed (e.g. \"Weight (kg): -5\"). Only an all-empty form is refused.",
+    "likelyFile": "mobile/src/screens/GlobalHealthScreen/GlobalHealthScreen.tsx:71",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-36.png",
+    "fix": "fixed",
+    "fixNote": "Health Vitals shows each wrong value under its field (checkVitals per field) before saving; server/phone checks from phase 1 stay."
+  },
+  {
+    "id": "CON-D02",
+    "title": "Health Vitals records cannot be edited, only deleted",
+    "severity": "Low",
+    "checks": [
+      "CON-42"
+    ],
+    "steps": [
+      "Home > Health Vitals",
+      "Add a record",
+      "Look for an Edit action on the card"
+    ],
+    "expected": "Edit on each record to correct a mistyped value (the plan asks for edit; the offline API has PUT /health-records/:id)",
+    "actual": "Each card has only Delete; a typo means delete and re-enter",
+    "likelyFile": "mobile/src/screens/GlobalHealthScreen/GlobalHealthScreen.tsx:124",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-42.png",
+    "fix": "fixed",
+    "fixNote": "Each vitals card has Edit; the form opens filled and saves with PUT /health-records/:id."
+  },
+  {
+    "id": "CON-D03",
+    "title": "Health Vitals form keeps the values of a cancelled entry",
+    "severity": "Low",
+    "checks": [
+      "CON-41"
+    ],
+    "steps": [
+      "Home > Health Vitals > + Add Health Record",
+      "Type Weight 70",
+      "Cancel",
+      "Tap + Add Health Record again"
+    ],
+    "expected": "An empty form",
+    "actual": "The form reopens with Weight 70 still filled in (only the date and the error are reset)",
+    "likelyFile": "mobile/src/screens/GlobalHealthScreen/GlobalHealthScreen.tsx:110",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-41.png",
+    "fix": "fixed",
+    "fixNote": "+ Add Health Record always opens an empty form."
+  },
+  {
+    "id": "CON-D04",
+    "title": "Vitals card shows the form hint in its label: \"Blood Pressure (e.g., 118/76): 118/76\"",
+    "severity": "Low",
+    "checks": [
+      "CON-34"
+    ],
+    "steps": [
+      "Home > Health Vitals > add a record with a blood pressure",
+      "Read the card"
+    ],
+    "expected": "\"Blood Pressure: 118/76\"",
+    "actual": "\"Weight (kg): 62.5 • Blood Pressure (e.g., 118/76): 118/76 • Blood Sugar (mg/dL): 95\"",
+    "likelyFile": "mobile/src/screens/GlobalHealthScreen/GlobalHealthScreen.tsx:132",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-34.png",
+    "fix": "fixed",
+    "fixNote": "Card label reads \"Blood Pressure: 118/76\" (form keeps the hint)."
+  },
+  {
+    "id": "CON-D05",
+    "title": "Doctor's email is saved but never shown",
+    "severity": "Low",
+    "checks": [
+      "CON-52"
+    ],
+    "steps": [
+      "Home > Doctors & Clinics > + Add Doctor",
+      "Fill name and Email",
+      "Save and read the card"
+    ],
+    "expected": "The email (ideally tappable) on the doctor's card",
+    "actual": "The card shows name, specialty, clinic, address, notes and Call / WhatsApp / Open Maps; the email appears only inside Edit",
+    "likelyFile": "mobile/src/screens/DoctorContactsScreen/DoctorContactsScreen.tsx:207",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-52.png",
+    "fix": "fixed",
+    "fixNote": "Doctor card shows the email as a mailto link."
+  },
+  {
+    "id": "CON-D06",
+    "title": "Doctor phone and email are not checked (\"call me\" saved as a phone, Call opens tel:call me)",
+    "severity": "Low",
+    "checks": [
+      "CON-57",
+      "CON-58"
+    ],
+    "steps": [
+      "Doctors & Clinics > + Add Doctor",
+      "Phone: call me (or Email: not-an-email)",
+      "Save"
+    ],
+    "expected": "The field is refused with a message",
+    "actual": "Saved; the card offers Call and WhatsApp for \"call me\"",
+    "likelyFile": "mobile/src/screens/DoctorContactsScreen/DoctorContactsScreen.tsx:111",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-57.png",
+    "fix": "fixed",
+    "fixNote": "Phone, WhatsApp and email are also checked inline under each field (isValidPhone / isValidEmail) before saving."
+  },
+  {
+    "id": "CON-D07",
+    "title": "Changing a mood note to General keeps (and shows) its mood",
+    "severity": "Low",
+    "checks": [
+      "CON-15"
+    ],
+    "steps": [
+      "My Notes: a Moods note with mood Calm",
+      "Edit > pick General (the mood chips disappear)",
+      "Save"
+    ],
+    "expected": "General notes have no mood; the mood is dropped",
+    "actual": "The note is saved as General with moodTag \"calm\" and the card still shows \"Calm\"",
+    "likelyFile": "mobile/src/screens/CareNotesScreen/CareNotesScreen.tsx:108",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-15.png",
+    "fix": "fixed",
+    "fixNote": "Mood is saved only for Mood and Period notes; switching to General or Doctor visit drops it."
+  },
+  {
+    "id": "CON-D08",
+    "title": "Delete confirmations say only \"Delete\" (notes, vitals, doctors)",
+    "severity": "Low",
+    "checks": [
+      "CON-18"
+    ],
+    "steps": [
+      "My Notes (or Health Vitals, Doctors & Clinics)",
+      "Tap Delete on an item"
+    ],
+    "expected": "A message naming what will be deleted, like appointments (\"Delete this doctor appointment?\")",
+    "actual": "Title \"Confirm Delete\", message \"Delete\", buttons Cancel / Delete",
+    "likelyFile": "mobile/src/screens/CareNotesScreen/CareNotesScreen.tsx:276 (also GlobalHealthScreen.tsx:163, DoctorContactsScreen.tsx:271)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-18.png",
+    "fix": "fixed",
+    "fixNote": "Delete dialogs name the item: the note title or text, the vitals record date, the doctor's name."
+  }
+]

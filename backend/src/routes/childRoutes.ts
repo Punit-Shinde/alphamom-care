@@ -3,6 +3,7 @@ import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { patchOf } from '../validation.js';
+import { checkGrowthReading, checkPastDate, checkVaccineReminder } from '../../../shared/src/inputRules.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
 import { diffDays } from '../../../shared/src/dateUtils.js';
@@ -170,9 +171,20 @@ export function createChildRouter(db: DatabaseSync) {
     }
   });
 
+  // Vaccines and growth readings go with the child (foreign keys); appointments stay without it.
+  // Medicines and their dose history stay too, keeping the child's name, so no health record is
+  // lost silently (same as the app).
   router.delete('/children/:childId', (req: AuthenticatedRequest, res) => {
-    const info = db.prepare('DELETE FROM children WHERE id = ? AND user_id = ?').run(String(req.params.childId), req.userId!);
-    if (!info.changes) return res.status(404).json({ error: 'Child profile not found' });
+    const childId = String(req.params.childId);
+    const child = db.prepare('SELECT name FROM children WHERE id = ? AND user_id = ?').get(childId, req.userId!) as
+      | { name: string }
+      | undefined;
+    if (!child) return res.status(404).json({ error: 'Child profile not found' });
+    db.prepare(
+      `UPDATE medicines SET for_member_id = '', for_member_name = CASE WHEN for_member_name = '' THEN ? ELSE for_member_name END, updated_at = ?
+       WHERE user_id = ? AND for_member_type = 'child' AND for_member_id = ?`
+    ).run(String(child.name), new Date().toISOString(), req.userId!, childId);
+    db.prepare('DELETE FROM children WHERE id = ? AND user_id = ?').run(childId, req.userId!);
     return res.json({ ok: true });
   });
 
@@ -213,6 +225,7 @@ export function createChildRouter(db: DatabaseSync) {
       if (!child) return res.status(404).json({ error: 'Child profile not found' });
 
       const p = customVaccineSchema.parse(req.body);
+      checkVaccineReminder(p.recommendedDate, p.reminderDate);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       const reminderDate = p.reminderDate || p.recommendedDate;
@@ -265,6 +278,7 @@ export function createChildRouter(db: DatabaseSync) {
       const p = patchOf(customVaccineSchema).parse(req.body);
       const now = new Date().toISOString();
       const recDate = p.recommendedDate ?? String(existing.recommended_date);
+      checkVaccineReminder(recDate, p.reminderDate ?? String(existing.reminder_date || recDate));
       const actualDate = existing.actual_date ? String(existing.actual_date) : null;
 
       db.prepare(
@@ -309,6 +323,9 @@ export function createChildRouter(db: DatabaseSync) {
       if (!existing) return res.status(404).json({ error: 'Vaccine record not found' });
 
       const p = schema.parse(req.body);
+      // Given on a real day: not in the future, not before the child was born
+      const dob = (db.prepare('SELECT dob FROM children WHERE id = ?').get(String(req.params.childId)) as { dob: string } | undefined)?.dob;
+      checkPastDate(p.actualDate, dob);
       const now = new Date().toISOString();
       db.prepare(
         `UPDATE vaccine_records SET
@@ -396,9 +413,14 @@ export function createChildRouter(db: DatabaseSync) {
       notes: z.string().max(1000).optional().default(''),
     });
     try {
-      const child = db.prepare('SELECT id FROM children WHERE id = ? AND user_id = ?').get(String(req.params.childId), req.userId!);
+      const child = db.prepare('SELECT id, dob FROM children WHERE id = ? AND user_id = ?').get(String(req.params.childId), req.userId!) as
+        | { id: string; dob: string }
+        | undefined;
       if (!child) return res.status(404).json({ error: 'Child profile not found' });
       const p = schema.parse(req.body);
+      // At least one measurement, on a day between the birth and today
+      checkGrowthReading(p);
+      checkPastDate(p.recordedDate, child.dob);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
 
@@ -422,6 +444,62 @@ export function createChildRouter(db: DatabaseSync) {
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to log growth measurement' });
     }
+  });
+
+  // One growth reading: PUT corrects it (same checks as a new one), DELETE removes it
+  router.put('/children/:childId/growth/:recordId', (req: AuthenticatedRequest, res) => {
+    const schema = z.object({
+      recordedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      weightKg: z.number().nullable().optional(),
+      heightCm: z.number().nullable().optional(),
+      headCircumferenceCm: z.number().nullable().optional(),
+      milestones: z.array(z.string()).optional(),
+      notes: z.string().max(1000).optional(),
+    });
+    try {
+      const child = db.prepare('SELECT dob FROM children WHERE id = ? AND user_id = ?').get(String(req.params.childId), req.userId!) as
+        | { dob: string }
+        | undefined;
+      if (!child) return res.status(404).json({ error: 'Child profile not found' });
+      const existing = db
+        .prepare('SELECT * FROM growth_records WHERE id = ? AND child_id = ? AND user_id = ?')
+        .get(String(req.params.recordId), String(req.params.childId), req.userId!) as Record<string, unknown> | undefined;
+      if (!existing) return res.status(404).json({ error: 'Growth record not found' });
+      const p = schema.parse(req.body);
+      const pick = (v: number | null | undefined, old: unknown) => (v !== undefined ? v : old !== null && old !== undefined ? Number(old) : null);
+      const next = checkGrowthReading({
+        weightKg: pick(p.weightKg, existing.weight_kg),
+        heightCm: pick(p.heightCm, existing.height_cm),
+        headCircumferenceCm: pick(p.headCircumferenceCm, existing.head_circumference_cm),
+      });
+      const recordedDate = checkPastDate(p.recordedDate ?? String(existing.recorded_date), child.dob);
+      db.prepare(
+        `UPDATE growth_records SET recorded_date = ?, weight_kg = ?, height_cm = ?, head_circumference_cm = ?,
+           milestones_json = COALESCE(?, milestones_json), notes_encrypted = COALESCE(?, notes_encrypted)
+         WHERE id = ?`
+      ).run(
+        recordedDate,
+        next.weightKg,
+        next.heightCm,
+        next.headCircumferenceCm,
+        p.milestones !== undefined ? JSON.stringify(p.milestones) : null,
+        p.notes !== undefined ? encryptText(p.notes) : null,
+        String(req.params.recordId)
+      );
+      return res.json({
+        record: { id: String(req.params.recordId), childId: String(req.params.childId), recordedDate, ...next },
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update growth measurement' });
+    }
+  });
+
+  router.delete('/children/:childId/growth/:recordId', (req: AuthenticatedRequest, res) => {
+    const info = db
+      .prepare('DELETE FROM growth_records WHERE id = ? AND child_id = ? AND user_id = ?')
+      .run(String(req.params.recordId), String(req.params.childId), req.userId!);
+    if (!info.changes) return res.status(404).json({ error: 'Growth record not found' });
+    return res.json({ ok: true });
   });
 
   return router;

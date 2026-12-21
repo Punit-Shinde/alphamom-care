@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../../../components/CommonUI';
+import { Card, EmptyState, ILLUSTRATIONS, InfoNotice, PillBadge, SubPageHeader } from '../../../components/CommonUI';
 import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { styles } from '../styles';
@@ -13,8 +13,11 @@ export function PregHistoryPage({
   logs,
   setSubPage,
   onEndPregnancy,
+  notice,
 }: {
   lang: Language;
+  /** Result of the last restart or edit */
+  notice?: string;
   pregData: any;
   logs: PregnancyLogs;
   setSubPage: (page: SubPage) => void;
@@ -40,6 +43,7 @@ export function PregHistoryPage({
         }
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
+        {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {historyList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
@@ -52,7 +56,7 @@ export function PregHistoryPage({
                   {t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}
                 </Text>
                 <PillBadge
-                  label={hp.isActive ? t(lang, 'activeBadge') : translateStatusLabel(lang, hp.status)}
+                  label={hp.isActive ? t(lang, 'status_active') : translateStatusLabel(lang, hp.status)}
                   tone={hp.isActive ? 'success' : 'teal'}
                 />
               </View>

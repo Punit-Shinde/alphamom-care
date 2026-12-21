@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, PrimaryButton, SelectDropdown } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import {
+  SNOOZE_MINUTE_CHOICES,
   updateNotificationPrefs,
   type NotificationPrefs,
   type SnoozeMinutesPref,
@@ -98,17 +99,15 @@ export function NotificationSettingsCard({
         <SelectDropdown
           label={t(lang, 'snoozeDurationLabel')}
           value={String(notifPrefs.snoozeMinutes)}
-          options={[
-            { value: '5', label: '5 min' },
-            { value: '10', label: '10 min' },
-            { value: '15', label: '15 min' },
-            { value: '30', label: '30 min' },
-          ]}
+          options={SNOOZE_MINUTE_CHOICES.map((n) => ({
+            value: String(n),
+            label: t(lang, 'snoozeMinutesN' as any).replace('{n}', String(n)),
+          }))}
           onChange={async (val) => {
             const mins = Number(val) as SnoozeMinutesPref;
             const updated = await updateNotificationPrefs({ snoozeMinutes: mins });
             setNotifPrefs(updated);
-            setStatusMsg(`${t(lang, 'snoozeDurationLabel')}: ${mins} min`);
+            setStatusMsg(`${t(lang, 'snoozeDurationLabel')}: ${t(lang, 'snoozeMinutesN' as any).replace('{n}', String(mins))}`);
           }}
         />
         <PrimaryButton

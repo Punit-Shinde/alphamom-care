@@ -38,7 +38,7 @@ export function PeriodHistorySubPage({
         contentContainerStyle={styles.subPageScrollBody}
         showsVerticalScrollIndicator={false}
       >
-        <InfoNotice text={t(lang, 'careCalendarSub')} tone="info" />
+        <InfoNotice text={t(lang, 'periodHistoryHint')} tone="info" />
         {periodHistory.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
@@ -53,7 +53,11 @@ export function PeriodHistorySubPage({
                 {formatPeriodMarkingsLine(lang, vc) ? (
                   <Text style={styles.muted}>{formatPeriodMarkingsLine(lang, vc)}</Text>
                 ) : null}
-                {vc.notes ? <Text style={styles.muted}>{vc.notes}</Text> : null}
+                {vc.notes ? (
+                  <Text style={styles.muted} numberOfLines={3}>
+                    {vc.notes}
+                  </Text>
+                ) : null}
               </View>
               <TouchableOpacity onPress={() => onEditPeriod(vc)} style={styles.smallBtn}>
                 <Text style={styles.smallBtnTxt}>

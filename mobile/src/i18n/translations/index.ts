@@ -219,7 +219,13 @@ export function formatLocalizedNotification(
     const typeLabel = translateAppointmentType(lang, m.appointmentType);
     return {
       title: `${t(lang, 'notifApptTitle')} (${whenLabel}): Dr. ${m.doctorName || ''}`,
-      body: `${typeLabel} • ${formatDate(m.appointmentDate)} ${t(lang, 'notifOnWord')} ${formatTime(m.appointmentTime)}`.trim(),
+      // "24-12-2026 at 05:00 PM"; Hindi and Marathi put "on" after the date and "at" after the time
+      body: (!m.appointmentTime
+        ? `${typeLabel} • ${formatDate(m.appointmentDate)}`
+        : lang === 'en'
+          ? `${typeLabel} • ${formatDate(m.appointmentDate)} ${t(lang, 'notifAtWord')} ${formatTime(m.appointmentTime)}`
+          : `${typeLabel} • ${formatDate(m.appointmentDate)} ${t(lang, 'notifOnWord')} ${formatTime(m.appointmentTime)} ${t(lang, 'notifAtWord')}`
+      ).trim(),
     };
   }
 

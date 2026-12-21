@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getDisclaimerText } from '@shared/content/disclaimerI18n';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
   cancelAllScheduledMedicineNotifications,
@@ -68,7 +69,7 @@ export function SettingsScreen({
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || 'preset:mom_hero');
   const [statusMsg, setStatusMsg] = useState('');
   const [disclaimerOpen, setDisclaimerOpen] = useState(false);
-  const [disclaimerText, setDisclaimerText] = useState('');
+  const [nameError, setNameError] = useState('');
   const {
     backupPreview,
     setBackupPreview,
@@ -109,6 +110,7 @@ export function SettingsScreen({
       setActiveJourney(user?.activeJourney || 'planning');
       setFullName(user?.fullName || '');
       setDateOfBirth(user?.dateOfBirth || '');
+      setNameError('');
     }
     setProfileModalOpenRaw(open);
   };
@@ -133,9 +135,6 @@ export function SettingsScreen({
     getAppMode().then(setModeState).catch(() => {});
     getApiBaseUrl().then(setServerUrl).catch(() => {});
     getNotificationPrefs().then(setNotifPrefs).catch(() => {});
-    apiRequest<{ text: string }>('/disclaimer', { skipAuth: true })
-      .then((res) => setDisclaimerText(res.text))
-      .catch(() => {});
   }, []);
 
   const handleNotifToggle = async (
@@ -166,6 +165,11 @@ export function SettingsScreen({
 
   const saveProfile = async () => {
     setStatusMsg('');
+    // Same rule as the API (checkPersonName), shown under the field instead of after saving
+    if (!fullName.trim()) {
+      setNameError(t(lang, 'nameRequired'));
+      return;
+    }
     try {
       const res = await apiRequest<{ user: any }>('/account/profile', {
         method: 'PUT',
@@ -252,8 +256,7 @@ export function SettingsScreen({
         avatarUrl={avatarUrl}
         setAvatarUrl={setAvatarUrl}
         setProfileModalOpen={setProfileModalOpen}
-        fullName={fullName}
-        activeJourney={activeJourney}
+        activeJourney={user?.activeJourney || 'planning'}
         handleLanguageChange={handleLanguageChange}
         dateFormat={dateFormat}
         setDateFormat={setDateFormat}
@@ -314,7 +317,11 @@ export function SettingsScreen({
         avatarUrl={avatarUrl}
         setAvatarUrl={setAvatarUrl}
         fullName={fullName}
-        setFullName={setFullName}
+        setFullName={(v) => {
+          setFullName(v);
+          setNameError('');
+        }}
+        nameError={nameError}
         dateOfBirth={dateOfBirth}
         setDateOfBirth={setDateOfBirth}
         email={email}
@@ -328,7 +335,7 @@ export function SettingsScreen({
         lang={lang}
         disclaimerOpen={disclaimerOpen}
         setDisclaimerOpen={setDisclaimerOpen}
-        disclaimerText={disclaimerText}
+        disclaimerText={getDisclaimerText(lang)}
       />
 
       <BackupExportModal

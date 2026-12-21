@@ -1,12 +1,24 @@
 import { getTodayIstDate } from '@shared/dateUtils';
 import { apiRequest } from '../../api/client';
+import { formatDateByPref, formatTimeByPref } from '../../preferences/dateTimePrefs';
 import type { PendingDraft } from './draftTypes';
+
+/** How dates and times are written in choice labels: the user's chosen formats. */
+export interface DraftFormats {
+  formatDate: (iso: string) => string;
+  formatTime: (hhmm: string) => string;
+}
+const DEFAULT_FORMATS: DraftFormats = { formatDate: (v) => formatDateByPref(v), formatTime: (v) => formatTimeByPref(v) };
 
 /**
  * Fills the choices that come from the user's own records: saved doctors for an appointment,
  * and today's open doses for "I took my iron". Nothing is picked for the user here.
  */
-export async function enrichDrafts(drafts: PendingDraft[], message = ''): Promise<PendingDraft[]> {
+export async function enrichDrafts(
+  drafts: PendingDraft[],
+  message = '',
+  fmt: DraftFormats = DEFAULT_FORMATS
+): Promise<PendingDraft[]> {
   const needsDoctors = drafts.some((d) => d.asks?.some((a) => a.key === 'apptDoctor'));
   const needsDoses = drafts.some((d) => d.kind === 'dose');
 
@@ -21,8 +33,8 @@ export async function enrichDrafts(drafts: PendingDraft[], message = ''): Promis
 
   const out: PendingDraft[] = [];
   for (const d of drafts) {
-    if (d.kind === 'edit' && d.edit) out.push(await enrichEdit(d));
-    else if (d.kind === 'vaccine' && d.vaccine) out.push(await enrichVaccine(d));
+    if (d.kind === 'edit' && d.edit) out.push(await enrichEdit(d, fmt));
+    else if (d.kind === 'vaccine' && d.vaccine) out.push(await enrichVaccine(d, fmt));
     else out.push(d);
   }
   drafts = out;
@@ -62,7 +74,7 @@ export async function enrichDrafts(drafts: PendingDraft[], message = ''): Promis
         };
       }
       const options = list.slice(0, 6).map((x) => ({
-        label: `${x.medicineName}${x.strength && x.strength !== "Don't know" ? ` ${x.strength}` : ''} • ${x.scheduledTime}`,
+        label: `${x.medicineName}${x.strength && x.strength !== "Don't know" ? ` ${x.strength}` : ''} • ${fmt.formatTime(x.scheduledTime)}`,
         value: `${x.id}|${x.scheduledTime}|${x.medicineName}`,
       }));
       if (matching.length === 1) {
@@ -97,7 +109,7 @@ const score = (query: string, text: string) => {
 };
 
 /** Picks the record to change: one clear match is shown to confirm, otherwise a short list to choose from. */
-async function enrichEdit(d: PendingDraft): Promise<PendingDraft> {
+async function enrichEdit(d: PendingDraft, fmt: DraftFormats): Promise<PendingDraft> {
   const e = d.edit!;
   const today = getTodayIstDate();
   let rows: { id: string; label: string; start: string; text: string }[] = [];
@@ -106,7 +118,7 @@ async function enrichEdit(d: PendingDraft): Promise<PendingDraft> {
       const r = await apiRequest<{ active?: any[]; paused?: any[] }>('/medicines');
       rows = [...(r.active ?? []), ...(r.paused ?? [])].map((m) => ({
         id: m.id,
-        label: `${m.medicineName}${m.strength && m.strength !== "Don't know" ? ` ${m.strength}` : ''}${Array.isArray(m.reminderTimes) && m.reminderTimes.length ? ` • ${m.reminderTimes.join(', ')}` : ''}`,
+        label: `${m.medicineName}${m.strength && m.strength !== "Don't know" ? ` ${m.strength}` : ''}${Array.isArray(m.reminderTimes) && m.reminderTimes.length ? ` • ${m.reminderTimes.map(fmt.formatTime).join(', ')}` : ''}`,
         start: m.startDate || today,
         text: `${m.medicineName} ${m.brandName || ''}`,
       }));
@@ -116,7 +128,7 @@ async function enrichEdit(d: PendingDraft): Promise<PendingDraft> {
         .filter((a) => String(a.appointmentDate) >= today && (!a.status || a.status === 'scheduled'))
         .map((a) => ({
           id: a.id,
-          label: `Dr. ${String(a.doctorName || '').replace(/^dr\.?\s+/i, '')} • ${a.appointmentDate} ${a.appointmentTime || ''}`.trim(),
+          label: `Dr. ${String(a.doctorName || '').replace(/^dr\.?\s+/i, '')} • ${fmt.formatDate(a.appointmentDate)} ${a.appointmentTime ? fmt.formatTime(a.appointmentTime) : ''}`.trim(),
           start: a.appointmentDate,
           text: `${a.doctorName} ${a.appointmentType || ''} ${a.purpose || ''}`,
         }));
@@ -150,7 +162,7 @@ async function enrichEdit(d: PendingDraft): Promise<PendingDraft> {
 }
 
 /** Finds the vaccine that was given among the children's due vaccines. */
-async function enrichVaccine(d: PendingDraft): Promise<PendingDraft> {
+async function enrichVaccine(d: PendingDraft, fmt: DraftFormats): Promise<PendingDraft> {
   const v = d.vaccine!;
   const toChildren = (): PendingDraft => ({ ...d, kind: 'redirect', asks: [], vaccine: undefined, redirect: { page: 'children' } });
   let children: any[] = [];
@@ -162,18 +174,20 @@ async function enrichVaccine(d: PendingDraft): Promise<PendingDraft> {
   if (!children.length) return toChildren();
   const named = children.filter((c) => c.name && score(String(c.name), v.query) > 0);
   const pool = named.length ? named : children;
-  const due: { childId: string; childName: string; id: string; name: string; date: string }[] = [];
+  type Vax = { childId: string; childName: string; id: string; name: string; date: string };
+  const due: Vax[] = [];
+  /** Already given: kept to say so when the named vaccine is one of these. */
+  const given: Vax[] = [];
   for (const c of pool) {
     try {
       const r = await apiRequest<{ governmentSchedule?: any[]; customVaccines?: any[] }>(`/children/${c.id}/vaccines`);
       for (const x of [...(r.governmentSchedule ?? []), ...(r.customVaccines ?? [])]) {
-        if (x.actualDate) continue;
-        due.push({
+        (x.actualDate ? given : due).push({
           childId: c.id,
           childName: String(c.name || ''),
           id: x.id,
           name: `${x.vaccineName}${x.doseNumber && !String(x.vaccineName).includes(String(x.doseNumber)) ? ` (${x.doseNumber})` : ''}`,
-          date: String(x.recommendedDate || ''),
+          date: String(x.actualDate || x.recommendedDate || ''),
         });
       }
     } catch {
@@ -185,8 +199,16 @@ async function enrichVaccine(d: PendingDraft): Promise<PendingDraft> {
   const scored = due.map((x) => ({ x, n: score(v.query, x.name) }));
   const best = Math.max(...scored.map((s2) => s2.n));
   const matches = best > 0 ? scored.filter((s2) => s2.n === best).map((s2) => s2.x) : [];
+  // The named vaccine matches one already given better than any still due: say so above the choices,
+  // so a different vaccine is not marked by mistake
+  const givenScored = given.map((x) => ({ x, n: score(v.query, x.name) }));
+  const givenBest = givenScored.length ? Math.max(...givenScored.map((s2) => s2.n)) : 0;
+  const givenHit = givenBest > Math.max(0, best) ? givenScored.find((s2) => s2.n === givenBest)!.x : null;
+  const alreadyGiven = givenHit
+    ? { vaccine: givenHit.name, child: givenHit.childName, date: fmt.formatDate(givenHit.date) }
+    : undefined;
   const asks = d.asks ?? [];
-  if (matches.length === 1) {
+  if (matches.length === 1 && !givenHit) {
     const m = matches[0];
     return {
       ...d,
@@ -198,8 +220,8 @@ async function enrichVaccine(d: PendingDraft): Promise<PendingDraft> {
   const list = (matches.length ? matches : due).slice(0, 6);
   const many = pool.length > 1;
   const options = list.map((x) => ({
-    label: `${many ? `${x.childName} • ` : ''}${x.name}${x.date ? ` • ${x.date}` : ''}`,
+    label: `${many ? `${x.childName} • ` : ''}${x.name}${x.date ? ` • ${fmt.formatDate(x.date)}` : ''}`,
     value: `${x.childId}|${x.id}|${x.name.replace(/\|/g, ' ')}|${x.childName.replace(/\|/g, ' ')}`,
   }));
-  return { ...d, asks: asks.map((a) => (a.key === 'vaxWhich' ? { ...a, options } : a)) };
+  return { ...d, asks: asks.map((a) => (a.key === 'vaxWhich' ? { ...a, options, alreadyGiven } : a)) };
 }

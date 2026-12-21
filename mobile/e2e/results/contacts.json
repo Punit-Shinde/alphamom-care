@@ -1,0 +1,632 @@
+[
+  {
+    "id": "CON-01",
+    "area": "contacts",
+    "title": "My Notes opens from Home",
+    "expected": "Breadcrumb \"Home > My Notes\", \"+ Add Note\", chips All / Period / Moods / For Dr Next Visit / General, empty state",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-01.png",
+    "errors": []
+  },
+  {
+    "id": "CON-02",
+    "area": "contacts",
+    "title": "Save a note with no details",
+    "expected": "\"Please enter note details.\" and nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-02.png",
+    "errors": []
+  },
+  {
+    "id": "CON-03",
+    "area": "contacts",
+    "title": "Note details of only spaces",
+    "expected": "Treated as empty",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-03.png",
+    "errors": []
+  },
+  {
+    "id": "CON-04",
+    "area": "contacts",
+    "title": "Add form defaults",
+    "expected": "Category Period selected, date today, mood chips shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-04.png",
+    "errors": []
+  },
+  {
+    "id": "CON-05",
+    "area": "contacts",
+    "title": "Mood chips toggle",
+    "expected": "Each mood selects alone; tapping again clears",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-05.png",
+    "errors": []
+  },
+  {
+    "id": "CON-06",
+    "area": "contacts",
+    "title": "Mood chips per category",
+    "expected": "Shown for Period and Moods, hidden for For Dr Next Visit and General",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-06.png",
+    "errors": []
+  },
+  {
+    "id": "CON-07",
+    "area": "contacts",
+    "title": "Save a Period note with title and mood",
+    "expected": "Card shows Period badge, today's date, title, \"Anxious\", details",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-07.png",
+    "errors": []
+  },
+  {
+    "id": "CON-08",
+    "area": "contacts",
+    "title": "Note without a title",
+    "expected": "Saved; card has no empty title line",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-08.png",
+    "errors": []
+  },
+  {
+    "id": "CON-09",
+    "area": "contacts",
+    "title": "Save a \"Moods\" note",
+    "expected": "Stored with category mood",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-09.png",
+    "errors": []
+  },
+  {
+    "id": "CON-10",
+    "area": "contacts",
+    "title": "Save a \"For Dr Next Visit\" note",
+    "expected": "Stored with category doctor_visit",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-10.png",
+    "errors": []
+  },
+  {
+    "id": "CON-11",
+    "area": "contacts",
+    "title": "Category filter chips",
+    "expected": "Each chip shows only its notes; All shows every note",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-11.png",
+    "errors": []
+  },
+  {
+    "id": "CON-12",
+    "area": "contacts",
+    "title": "Add from a filtered list picks that category",
+    "expected": "With \"Moods\" chip on, + Add Note starts on Moods",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-12.png",
+    "errors": []
+  },
+  {
+    "id": "CON-13",
+    "area": "contacts",
+    "title": "Very long note (3000 chars)",
+    "expected": "Saved in full; text wraps inside the card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-13.png",
+    "errors": []
+  },
+  {
+    "id": "CON-14",
+    "area": "contacts",
+    "title": "Edit a note",
+    "expected": "Form titled Edit with saved values; change title, category and mood; saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-14.png",
+    "errors": []
+  },
+  {
+    "id": "CON-15",
+    "area": "contacts",
+    "title": "Change a mood note to General",
+    "expected": "Mood is dropped (General has no mood) and the card shows no mood",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-15.png",
+    "errors": []
+  },
+  {
+    "id": "CON-16",
+    "area": "contacts",
+    "title": "Note date in the future",
+    "expected": "A note can be dated ahead (e.g. for the next visit) or the picker blocks it; whichever, the card shows the stored date",
+    "status": "Pass",
+    "actual": "Future date allowed; stored 2026-12-31",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-16.png",
+    "errors": []
+  },
+  {
+    "id": "CON-17",
+    "area": "contacts",
+    "title": "Notes order",
+    "expected": "Newest date first",
+    "status": "Pass",
+    "actual": "6 notes",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-17.png",
+    "errors": []
+  },
+  {
+    "id": "CON-18",
+    "area": "contacts",
+    "title": "Delete a note: confirm text and Cancel",
+    "expected": "Dialog asks to confirm deleting the note; Cancel keeps it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-18.png",
+    "errors": []
+  },
+  {
+    "id": "CON-19",
+    "area": "contacts",
+    "title": "Delete a note",
+    "expected": "Removed from list and storage",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-19.png",
+    "errors": []
+  },
+  {
+    "id": "CON-20",
+    "area": "contacts",
+    "title": "Search notes",
+    "expected": "A search box filters notes",
+    "status": "Blocked",
+    "actual": "My Notes has no search field (only category chips); nothing to test",
+    "screenshot": null,
+    "errors": []
+  },
+  {
+    "id": "CON-21",
+    "area": "contacts",
+    "title": "My Notes Back and breadcrumb",
+    "expected": "Back returns Home; breadcrumb \"Home\" returns Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-21.png",
+    "errors": []
+  },
+  {
+    "id": "CON-30",
+    "area": "contacts",
+    "title": "Health Vitals opens from Home",
+    "expected": "Breadcrumb \"Home > Health Vitals\", \"+ Add Health Record\", empty state",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-30.png",
+    "errors": []
+  },
+  {
+    "id": "CON-31",
+    "area": "contacts",
+    "title": "Save an empty vitals record",
+    "expected": "\"Enter at least one measurement or note.\" and nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-31.png",
+    "errors": []
+  },
+  {
+    "id": "CON-32",
+    "area": "contacts",
+    "title": "Vitals date cannot be in the future",
+    "expected": "Tomorrow is disabled in the picker",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-32.png",
+    "errors": []
+  },
+  {
+    "id": "CON-33",
+    "area": "contacts",
+    "title": "Save every vitals field",
+    "expected": "Saved; card shows date, weight, BP, sugar and notes",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-33.png",
+    "errors": []
+  },
+  {
+    "id": "CON-34",
+    "area": "contacts",
+    "title": "Vitals card labels",
+    "expected": "Card labels read \"Weight (kg): 62.5 • Blood Pressure: 118/76 • Blood Sugar (mg/dL): 95\" (no form hint text)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-34.png",
+    "errors": []
+  },
+  {
+    "id": "CON-35",
+    "area": "contacts",
+    "title": "Impossible vitals: Weight 999 kg",
+    "expected": "Refused with a message; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-35.png",
+    "errors": []
+  },
+  {
+    "id": "CON-36",
+    "area": "contacts",
+    "title": "Impossible vitals: Weight -5",
+    "expected": "Refused with a message; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-36.png",
+    "errors": []
+  },
+  {
+    "id": "CON-37",
+    "area": "contacts",
+    "title": "Impossible vitals: Weight \"abc\"",
+    "expected": "Refused with a message; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-37.png",
+    "errors": []
+  },
+  {
+    "id": "CON-38",
+    "area": "contacts",
+    "title": "Impossible vitals: Blood pressure \"hello\"",
+    "expected": "Refused with a message; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-38.png",
+    "errors": []
+  },
+  {
+    "id": "CON-39",
+    "area": "contacts",
+    "title": "Impossible vitals: Blood pressure 400/300",
+    "expected": "Refused with a message; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-39.png",
+    "errors": []
+  },
+  {
+    "id": "CON-40",
+    "area": "contacts",
+    "title": "Impossible vitals: Blood sugar 5000",
+    "expected": "Refused with a message; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-40.png",
+    "errors": []
+  },
+  {
+    "id": "CON-41",
+    "area": "contacts",
+    "title": "Reopen the form after Cancel",
+    "expected": "Form opens empty, not with the cancelled values",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-41.png",
+    "errors": []
+  },
+  {
+    "id": "CON-42",
+    "area": "contacts",
+    "title": "Edit a vitals record",
+    "expected": "Each record has an Edit action to correct a value",
+    "status": "Pass",
+    "actual": "Edit opens filled; weight 62.5 → 63 on the same record",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-42.png",
+    "errors": []
+  },
+  {
+    "id": "CON-43",
+    "area": "contacts",
+    "title": "Delete a vitals record",
+    "expected": "Confirm then removed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-43.png",
+    "errors": []
+  },
+  {
+    "id": "CON-44",
+    "area": "contacts",
+    "title": "Health Vitals Back",
+    "expected": "Returns Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-44.png",
+    "errors": []
+  },
+  {
+    "id": "CON-50",
+    "area": "contacts",
+    "title": "Doctors & Clinics opens from Home",
+    "expected": "Breadcrumb \"Home > Doctors & Clinics\", \"+ Add Doctor\", empty state",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-50.png",
+    "errors": []
+  },
+  {
+    "id": "CON-51",
+    "area": "contacts",
+    "title": "Save a doctor with no name",
+    "expected": "\"Doctor name is required.\" and nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-51.png",
+    "errors": []
+  },
+  {
+    "id": "CON-52",
+    "area": "contacts",
+    "title": "Save a doctor with every field",
+    "expected": "Card: Dr. name, specialty, clinic, address, notes, email; Call / WhatsApp / Open Maps buttons",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-52.png",
+    "errors": []
+  },
+  {
+    "id": "CON-53",
+    "area": "contacts",
+    "title": "Call button",
+    "expected": "Opens tel:9876543210",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-53.png",
+    "errors": []
+  },
+  {
+    "id": "CON-54",
+    "area": "contacts",
+    "title": "WhatsApp button falls back to the phone number",
+    "expected": "Opens https://wa.me/919876543210",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-54.png",
+    "errors": []
+  },
+  {
+    "id": "CON-55",
+    "area": "contacts",
+    "title": "Open Maps button",
+    "expected": "Opens Google Maps searching \"Rao Clinic, MG Road, Pune\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-55.png",
+    "errors": []
+  },
+  {
+    "id": "CON-56",
+    "area": "contacts",
+    "title": "Edit a doctor",
+    "expected": "Form \"Edit Doctor\" prefilled; WhatsApp \"+91 98220 11223\" saved; WhatsApp opens wa.me/919822011223",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-56.png",
+    "errors": []
+  },
+  {
+    "id": "CON-57",
+    "area": "contacts",
+    "title": "Phone number that is not a number",
+    "expected": "\"call me\" is refused as a phone number",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-57.png",
+    "errors": []
+  },
+  {
+    "id": "CON-58",
+    "area": "contacts",
+    "title": "Email that is not an email",
+    "expected": "\"not-an-email\" is refused",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-58.png",
+    "errors": []
+  },
+  {
+    "id": "CON-59",
+    "area": "contacts",
+    "title": "Doctor with no phone or address",
+    "expected": "No Call / WhatsApp / Open Maps buttons on that card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-59.png",
+    "errors": []
+  },
+  {
+    "id": "CON-60",
+    "area": "contacts",
+    "title": "Doctors sorted by name",
+    "expected": "A to Z",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-60.png",
+    "errors": []
+  },
+  {
+    "id": "CON-61",
+    "area": "contacts",
+    "title": "Very long doctor name",
+    "expected": "Card text wraps; edit and delete icons stay on screen",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-61.png",
+    "errors": []
+  },
+  {
+    "id": "CON-62",
+    "area": "contacts",
+    "title": "Delete a doctor",
+    "expected": "Confirm, then removed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-62.png",
+    "errors": []
+  },
+  {
+    "id": "CON-63",
+    "area": "contacts",
+    "title": "Search doctors",
+    "expected": "A search box filters doctors",
+    "status": "Blocked",
+    "actual": "Doctors & Clinics has no search field; nothing to test",
+    "screenshot": null,
+    "errors": []
+  },
+  {
+    "id": "CON-64",
+    "area": "contacts",
+    "title": "Doctors Back returns Home",
+    "expected": "Home shown",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-64.png",
+    "errors": []
+  },
+  {
+    "id": "CON-65",
+    "area": "contacts",
+    "title": "Doctors & Clinics from Meds & Care",
+    "expected": "Breadcrumb \"Meds & Care > Doctors & Clinics\"; Back returns to Meds & Care",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-65.png",
+    "errors": []
+  },
+  {
+    "id": "CON-70",
+    "area": "contacts",
+    "title": "Your Pharmacy opens from Home",
+    "expected": "Breadcrumb \"Home > Your Pharmacy\", store \"Saksham Medical\", phone, email, address",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-70.png",
+    "errors": []
+  },
+  {
+    "id": "CON-71",
+    "area": "contacts",
+    "title": "Pharmacy phone row",
+    "expected": "Opens tel:+918669159734",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-71.png",
+    "errors": []
+  },
+  {
+    "id": "CON-72",
+    "area": "contacts",
+    "title": "Pharmacy WhatsApp row",
+    "expected": "Opens wa.me/918669159734 with the greeting text",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-72.png",
+    "errors": []
+  },
+  {
+    "id": "CON-73",
+    "area": "contacts",
+    "title": "Pharmacy email row",
+    "expected": "Opens mailto:sakshammedical2024@gmail.com",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-73.png",
+    "errors": []
+  },
+  {
+    "id": "CON-74",
+    "area": "contacts",
+    "title": "Pharmacy address asks before opening Maps",
+    "expected": "Confirm \"Open in Google Maps\"; Cancel opens nothing; Open Maps opens Google Maps",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-74.png",
+    "errors": []
+  },
+  {
+    "id": "CON-75",
+    "area": "contacts",
+    "title": "Pharmacy Call Now / WhatsApp / Open Maps buttons",
+    "expected": "Same targets as the rows",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-75.png",
+    "errors": []
+  },
+  {
+    "id": "CON-76",
+    "area": "contacts",
+    "title": "Pharmacy from Meds & Care",
+    "expected": "Breadcrumb \"Meds & Care > Your Pharmacy\"; Back returns to Meds & Care",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-76.png",
+    "errors": []
+  },
+  {
+    "id": "CON-77",
+    "area": "contacts",
+    "title": "Pharmacy breadcrumb from Home",
+    "expected": "Tapping \"Home\" in the breadcrumb returns Home",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-77.png",
+    "errors": []
+  },
+  {
+    "id": "CON-80",
+    "area": "contacts",
+    "title": "Add Family on Home is inert",
+    "expected": "Shows \"Family sharing is coming soon\"; closing it stays on Home; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-80.png",
+    "errors": []
+  },
+  {
+    "id": "CON-81",
+    "area": "contacts",
+    "title": "Authorized Family Members on Meds & Care is inert",
+    "expected": "Same coming-soon message; stays on Meds & Care",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/contacts/CON-81.png",
+    "errors": []
+  },
+  {
+    "id": "CON-82",
+    "area": "contacts",
+    "title": "Doctors / Pharmacy opened from Account",
+    "expected": "Breadcrumb names Account",
+    "status": "Blocked",
+    "actual": "Account has no link to Doctors & Clinics or Your Pharmacy (the Account breadcrumb branch is reachable only through Alphi page links, covered by the alphi area)",
+    "screenshot": null,
+    "errors": []
+  }
+]

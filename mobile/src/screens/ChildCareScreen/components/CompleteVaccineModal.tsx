@@ -5,6 +5,7 @@ import {
   CollapsibleSection,
   DialogHeader,
   FormModal,
+  InfoNotice,
   LabeledInput,
   PrimaryButton,
 } from '../../../components/CommonUI';
@@ -23,6 +24,9 @@ export function CompleteVaccineModal({ lang, form }: { lang: Language; form: Com
     compDoc,
     setCompDoc,
     submitCompleteVaccine,
+    completeError,
+    setCompleteError,
+    childDob,
   } = form;
 
   return (
@@ -43,7 +47,17 @@ export function CompleteVaccineModal({ lang, form }: { lang: Language; form: Com
         </View>
       }
     >
-      <DatePickerField label={t(lang, 'actualDate')} value={actualDate} onChange={setActualDate} maxDate={getTodayIstDate()} />
+      {completeError ? <InfoNotice text={completeError} tone="error" /> : null}
+      <DatePickerField
+        label={t(lang, 'actualDate')}
+        value={actualDate}
+        onChange={(v) => {
+          setActualDate(v);
+          setCompleteError('');
+        }}
+        minDate={childDob || undefined}
+        maxDate={getTodayIstDate()}
+      />
       <CollapsibleSection
         title={t(lang, 'advClinicDetails')}
         subtitle={t(lang, 'advClinicDetailsSub')}

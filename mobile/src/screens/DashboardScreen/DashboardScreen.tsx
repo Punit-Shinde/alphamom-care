@@ -142,7 +142,7 @@ export function DashboardScreen({
   const handleDoseAction = async (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
   ) => {
     setSafetyMsg(null);
     try {
@@ -154,6 +154,7 @@ export function DashboardScreen({
       if (opts?.notes) body.notes = opts.notes;
       if (opts?.skipScope) body.skipScope = opts.skipScope;
       if (opts?.skipUntilDate) body.skipUntilDate = opts.skipUntilDate;
+      if (opts?.skipUntilTime) body.skipUntilTime = opts.skipUntilTime;
       const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body,
@@ -183,11 +184,11 @@ export function DashboardScreen({
   );
   const pendingDoses: any[] = data?.pendingMedicineDoses || [];
   const missedDoses: any[] = data?.missedMedicineDoses || [];
-  const missedCount: number = missedDoses.length;
+  // True totals from the dashboard (the lists are sorted most urgent first)
+  const missedCount: number = data?.missedDosesCount ?? missedDoses.length;
   const upcomingVaccinations: any[] = data?.upcomingVaccinations || [];
-  const dueVaxCount: number = upcomingVaccinations.filter(
-    (v: any) => v.status === 'due' || v.status === 'missed'
-  ).length;
+  const dueVaxCount: number =
+    data?.vaccinesDueCount ?? upcomingVaccinations.filter((v: any) => v.status === 'due' || v.status === 'missed').length;
   const allCaughtUp = pendingDoses.length === 0 && missedCount === 0 && dueVaxCount === 0;
   const overdueVaxCount = upcomingVaccinations.filter((v: any) => v.status === 'missed').length;
 

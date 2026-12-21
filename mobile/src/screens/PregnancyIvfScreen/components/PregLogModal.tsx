@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { DialogHeader, FormModal, LabeledInput, PrimaryButton } from '../../../components/CommonUI';
+import { DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
@@ -31,6 +31,8 @@ export function PregLogModal({ lang, logs }: { lang: Language; logs: PregnancyLo
     setScanType,
     scanFindings,
     setScanFindings,
+    pregFormError,
+    editingLogId,
   } = logs;
   return (
     <FormModal
@@ -45,7 +47,7 @@ export function PregLogModal({ lang, logs }: { lang: Language; logs: PregnancyLo
               ? t(lang, 'motherHealthTitle')
               : t(lang, 'ultrasoundScansTitle')
           }
-          subtitle={t(lang, 'pregLogsSub')}
+          subtitle={editingLogId ? t(lang, 'editEntryTitle') : t(lang, 'pregLogsSub')}
         />
       }
       footer={
@@ -65,6 +67,7 @@ export function PregLogModal({ lang, logs }: { lang: Language; logs: PregnancyLo
         </View>
       }
     >
+      {pregFormError ? <InfoNotice text={pregFormError} tone="error" /> : null}
       <DatePickerField label={t(lang, 'date')} value={logDate} onChange={setLogDate} />
       {pregLogTab === 'milestones' ? (
         <>

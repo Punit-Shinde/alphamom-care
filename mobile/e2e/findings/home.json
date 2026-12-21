@@ -1,0 +1,123 @@
+[
+  {
+    "id": "HOME-D01",
+    "title": "Home \"Missed Doses\" count stops at 10 (about 50 missed doses stored)",
+    "severity": "Medium",
+    "checks": [
+      "HOME-52",
+      "HOME-61"
+    ],
+    "steps": [
+      "New account > Account > Privacy & Backup > Load sample data",
+      "Home: read the Missed Doses card count",
+      "Compare with the missed doses of active medicines (Meds & Care > Medicine History)"
+    ],
+    "expected": "The card and the Needs Attention list count every missed dose (51-53 with the sample data, depending on the time of day)",
+    "actual": "Card and list show 10. Marking one missed dose Taken leaves the count at 10 (the next one slides in), so the number never moves until fewer than 10 remain",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:1781",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/home/HOME-52.png",
+    "priority": 6,
+    "fix": "fixed",
+    "fixNote": "Dashboard returns all missed doses of active medicines plus missedDosesCount; Home uses the count (phone and server)."
+  },
+  {
+    "id": "HOME-D02",
+    "title": "Missed doses on Home are in storage order, not latest first",
+    "severity": "Low",
+    "checks": [
+      "HOME-53"
+    ],
+    "steps": [
+      "Load sample data",
+      "Home > Missed Doses card (preview line) > open the list"
+    ],
+    "expected": "The card previews the latest missed dose and the list runs newest first",
+    "actual": "Preview shows a dose from 03-12-2026; the list reads 03-12, 16-12, 22-11, 24-11, 27-11, 01-12 ... (the first 10 stored, unsorted)",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:1779",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/home/HOME-53.png",
+    "fix": "fixed",
+    "fixNote": "Missed doses are sorted newest first, so the card previews the latest one."
+  },
+  {
+    "id": "HOME-D03",
+    "title": "Needs Attention card titles are cut off (\"Pendin...\", \"Missed ...\", \"Vaccine...\")",
+    "severity": "Low",
+    "checks": [
+      "HOME-56"
+    ],
+    "steps": [
+      "Open Home at phone width (412 px)",
+      "Look at the two cards under Needs Attention Today"
+    ],
+    "expected": "Full titles \"Pending Doses\", \"Missed Doses\", \"Vaccines Due\"",
+    "actual": "The count badge leaves too little room; titles end in an ellipsis on every account (also the new-account cards)",
+    "likelyFile": "mobile/src/screens/DashboardScreen/components/AttentionSummaryCard.tsx:159",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/home/HOME-56.png",
+    "fix": "fixed",
+    "fixNote": "Needs Attention cards put the title on its own line (up to 2 lines) under the icon; the count sits top right, so titles are not cut at 412 px."
+  },
+  {
+    "id": "HOME-D04",
+    "title": "Appointment notifications read \"24-12-2026 on 05:00 PM\"",
+    "severity": "Low",
+    "checks": [
+      "HOME-82"
+    ],
+    "steps": [
+      "Have an appointment in the next 5 days",
+      "Open the bell (or see the alert strip under the header)"
+    ],
+    "expected": "\"24-12-2026 at 05:00 PM\"",
+    "actual": "\"IUI Treatment • 24-12-2026 on 05:00 PM • Evening\"",
+    "likelyFile": "mobile/src/i18n/translations/en.ts:70 (notifOnWord)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/home/HOME-78.png",
+    "fix": "fixed",
+    "fixNote": "Appointment notification reads \"<date> at <time>\" in English (notifAtWord); Hindi / Marathi read \"<date> को/रोजी <time> बजे/वाजता\"."
+  },
+  {
+    "id": "HOME-D05",
+    "title": "Notification \"Sent\" time is shown in UTC (5 h 30 min behind India time)",
+    "severity": "Medium",
+    "checks": [
+      "HOME-83"
+    ],
+    "steps": [
+      "Load sample data (or have any appointment in the next 5 days)",
+      "Open the bell at 13:56 IST",
+      "Read \"Sent ...\" on a card made a minute ago"
+    ],
+    "expected": "Sent 21-12-2026 01:54 PM",
+    "actual": "Sent 21-12-2026 08:24 AM: created_at is stored with toISOString() (UTC) and the drawer and detail dialog cut the date and time out of the string without converting; before 05:30 IST the date is the previous day too",
+    "likelyFile": "mobile/src/preferences/dateTimePrefs.tsx:64 (formatDateTimeByPref) with mobile/src/offline/offlineApi.ts:330 (nowIso)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/home/HOME-78.png",
+    "priority": 9,
+    "fix": "fixed",
+    "fixNote": "formatDateTimeByPref converts timestamps with a time zone (created_at in UTC) to India time before formatting."
+  },
+  {
+    "id": "HOME-D06",
+    "title": "Home \"Vaccines Due\" count stops at 6 (8 due or overdue for a 40-day-old)",
+    "severity": "Medium",
+    "checks": [
+      "HOME-49"
+    ],
+    "steps": [
+      "New account, journey Child Care",
+      "Children > + Add: child born 40 days ago",
+      "Home: read Vaccines Due"
+    ],
+    "expected": "8 (every vaccine not given that is due or overdue)",
+    "actual": "6; the dashboard keeps only the first 6 stored records (unsorted), so the count and list on Needs Attention undercount",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:1797",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/home/HOME-49.png",
+    "duplicateOf": "CHILD-D01",
+    "fix": "fixed",
+    "fixNote": "Same fix as CHILD-D01: no cap, sorted, true vaccinesDueCount."
+  }
+]

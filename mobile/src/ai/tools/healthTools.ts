@@ -7,6 +7,7 @@
  * unit-tested without React Native, SQLite or the network.
  */
 import { addDays, diffDays, getTodayIstDate } from '@shared/dateUtils';
+import { cycleGapsFromStarts, roundCycleLength, trimesterForWeek } from '@shared/pregnancyEngine';
 import { getDailyLogTrends, getDoseTiming, getNext30Days, getVitalsTrends } from '../insightsTrends';
 import { FAMILY_SHARING_ENABLED } from '../../config/features';
 import { deriveActiveMode, predictionsPausedFor, type ActiveMode } from '../../state/activeMode';
@@ -116,17 +117,16 @@ export function getCycleSummary(s: HealthSnapshot, args: { months?: number }, to
   // Intervals use the cycle just before the window too, so the first logged period counts.
   const firstIdx = all.indexOf(inWindow[0]);
   const chain = firstIdx > 0 ? all.slice(firstIdx - 1) : inWindow;
-  const intervals: number[] = [];
-  for (let i = 1; i < chain.length; i++) {
-    const len = diffDays(chain[i - 1].startDate, chain[i].startDate);
-    if (len >= 10 && len <= 90) intervals.push(len);
-  }
+  // Same gap rule as the Period tab (shared): a gap outside it is a missed or double log
+  const intervals = cycleGapsFromStarts(chain.map((c) => c.startDate)).map((g) => g.length);
   const durations = inWindow
     .filter((c) => isIso(c.endDate) && c.endDate >= c.startDate)
     .map((c) => diffDays(c.startDate, c.endDate) + 1)
     .filter((d) => d <= 15);
 
-  const cycle = stats(intervals);
+  const rawCycle = stats(intervals);
+  // The average is shown and predicted with as whole days, the same number as the Period tab and Home
+  const cycle = rawCycle ? { ...rawCycle, avg: roundCycleLength(rawCycle.avg) } : null;
   // Users who set up Fertility with only a last period date have a profile but no logged cycles;
   // the Fertility page shows estimates from it, so the summary must too.
   const profileLmp = isIso(s.fertilityProfile?.lmpDate) && s.fertilityProfile.lmpDate <= today ? s.fertilityProfile.lmpDate : null;
@@ -192,7 +192,7 @@ export function getPregnancyProgress(
     referenceDate: ref,
     gestationalWeek: week,
     gestationalDay: days % 7,
-    trimester: week <= 12 ? 1 : week <= 27 ? 2 : 3,
+    trimester: trimesterForWeek(week),
     estimatedDueDate: edd,
     daysUntilDueDate: diffDays(ref, edd),
     weight:
@@ -891,10 +891,7 @@ export function getCycleLengthSeries(s: HealthSnapshot, max = 8, today = getToda
     .map((c) => c?.startDate)
     .filter((d): d is string => isIso(d) && d <= today)
     .sort();
-  const out: { start: string; length: number }[] = [];
-  for (let i = 1; i < starts.length; i++) {
-    const length = diffDays(starts[i - 1], starts[i]);
-    if (length >= 10 && length <= 90) out.push({ start: starts[i], length });
-  }
-  return out.slice(-max);
+  return cycleGapsFromStarts(starts)
+    .map((g) => ({ start: g.to, length: g.length }))
+    .slice(-max);
 }

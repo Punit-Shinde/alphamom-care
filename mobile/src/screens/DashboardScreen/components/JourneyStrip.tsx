@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { getWeeklyDevelopment } from '@shared/content/weeklyDevelopmentI18n';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import type { MainTab } from '../DashboardScreen';
@@ -32,7 +33,11 @@ export function JourneyStrip({
             {t(lang, 'weekLabel')} {data.pregnancySummary.gestationalWeek}, {t(lang, 'dayLabel')} {data.pregnancySummary.gestationalDay} • {t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}
           </Text>
           <Text style={styles.journeySub} numberOfLines={2}>
-            {data.pregnancySummary.weeklyInfo.babySizeComparison} — {data.pregnancySummary.weeklyInfo.summary}
+            {(() => {
+              // Week guide in the app language (the summary's weeklyInfo is English only)
+              const info = getWeeklyDevelopment(Number(data.pregnancySummary.gestationalWeek) || 1, lang);
+              return `${info.babySizeComparison} — ${info.summary}`;
+            })()}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={COLORS.pinkDeep} />
@@ -50,15 +55,20 @@ export function JourneyStrip({
       >
         <View style={{ flex: 1 }}>
           <Text style={styles.journeyTitle}>
-            {t(lang, 'sub_ivf')} • {data.ivfSummary.clinic_name || t(lang, 'pendingLabel')}
+            {/* No clinic: no stand-in word ("Pending" read as the cycle's status) */}
+            {t(lang, 'sub_ivf')}
+            {data.ivfSummary.clinic_name ? ` • ${data.ivfSummary.clinic_name}` : ''}
           </Text>
           <Text style={styles.journeySub}>
-            {data.ivfSummary.start_date
-              ? `${t(lang, 'startDate')}: ${formatDate(data.ivfSummary.start_date)}`
-              : `${t(lang, 'embryoTransferDate')}: ${formatDate(data.ivfSummary.embryo_transfer_date)}`}
-            {data.ivfSummary.beta_hcg_date
-              ? ` • ${t(lang, 'betaHcgReminder')}: ${formatDate(data.ivfSummary.beta_hcg_date)}`
-              : ''}
+            {[
+              data.ivfSummary.start_date ? `${t(lang, 'startDate')}: ${formatDate(data.ivfSummary.start_date)}` : '',
+              !data.ivfSummary.start_date && data.ivfSummary.embryo_transfer_date
+                ? `${t(lang, 'embryoTransferDate')}: ${formatDate(data.ivfSummary.embryo_transfer_date)}`
+                : '',
+              data.ivfSummary.beta_hcg_date ? `${t(lang, 'betaHcgReminder')}: ${formatDate(data.ivfSummary.beta_hcg_date)}` : '',
+            ]
+              .filter(Boolean)
+              .join(' • ') || t(lang, 'ivfHistorySub')}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />

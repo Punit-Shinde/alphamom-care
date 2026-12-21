@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const { handleOfflineRequest: api } = await import('../src/offline/offlineApi.ts');
+const { addDays, getTodayIstDate } = await import('../../shared/src/dateUtils.ts');
 
 async function newUser(mobile) {
   const r = await api('/auth/local-register', {
@@ -37,13 +38,15 @@ test('offline: transfer-only IVF has no start date; positive Beta-hCG starts one
 
 test('offline: only one pregnancy is ever Active; ended ones can be restarted', async () => {
   const token = await newUser('9876500102');
-  await api('/pregnancy', { method: 'POST', token, body: { lmpDate: '2026-01-01' } });
-  await api('/pregnancy', { method: 'POST', token, body: { lmpDate: '2026-10-01', previousOutcome: 'delivered' } });
+  // A running pregnancy's LMP must be within 42 weeks of today, so the dates are relative
+  const firstLmp = addDays(getTodayIstDate(), -250);
+  await api('/pregnancy', { method: 'POST', token, body: { lmpDate: firstLmp } });
+  await api('/pregnancy', { method: 'POST', token, body: { lmpDate: addDays(getTodayIstDate(), -60), previousOutcome: 'delivered' } });
   let list = await api('/pregnancy', { token });
   list = list.history;
   assert.equal(list.length, 2);
   assert.equal(list.filter((p) => p.status === 'active' || p.isActive).length, 1);
-  const old = list.find((p) => p.lmpDate === '2026-01-01');
+  const old = list.find((p) => p.lmpDate === firstLmp);
   assert.equal(old.status, 'delivered');
 
   await api(`/pregnancy/${old.id}`, { method: 'PUT', token, body: { isActive: true } });
@@ -55,10 +58,11 @@ test('offline: only one pregnancy is ever Active; ended ones can be restarted', 
   assert.equal(list.filter((p) => p.status === 'active').length, 1);
 
   // Editing the LMP moves the due date
-  await api(`/pregnancy/${old.id}`, { method: 'PUT', token, body: { lmpDate: '2026-07-10' } });
+  const newLmp = addDays(getTodayIstDate(), -100);
+  await api(`/pregnancy/${old.id}`, { method: 'PUT', token, body: { lmpDate: newLmp } });
   list = await api('/pregnancy', { token });
   list = list.history;
-  assert.equal(list.find((p) => p.id === old.id).eddDate, '2027-04-16');
+  assert.equal(list.find((p) => p.id === old.id).eddDate, addDays(newLmp, 280));
 });
 
 test('offline: a vaccine marked done by mistake can be undone; JE district switch adds or drops JE doses', async () => {

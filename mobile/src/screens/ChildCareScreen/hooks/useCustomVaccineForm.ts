@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Keyboard } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
+import { checkVaccineReminder, InputError } from '@shared/inputRules';
 import { t, useLanguage } from '../../../i18n/translations';
 
 export function useCustomVaccineForm({
@@ -38,6 +39,11 @@ export function useCustomVaccineForm({
     const errs: Record<string, string> = {};
     if (!vName.trim()) errs.vName = t(lang, 'errVaccineNameRequired');
     if (!vDate.trim()) errs.vDate = t(lang, 'errVaccineDateRequired');
+    try {
+      checkVaccineReminder(vDate.trim(), vRemDate.trim());
+    } catch (e) {
+      if (e instanceof InputError) errs.vRemDate = t(lang, e.code);
+    }
     if (Object.keys(errs).length > 0) {
       setVaxErrors(errs);
       return;

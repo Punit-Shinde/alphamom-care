@@ -1,3 +1,4 @@
+import { diffDays, getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,9 @@ export function FertilityWindowCard({
   estimates: any;
   formatDate: (value: string | null | undefined) => string;
 }) {
+  // Once the expected date has passed she is told the period is late, not shown a past date alone
+  const next: string | undefined = estimates.expectedNextPeriodDate;
+  const daysLate = next ? diffDays(next, getTodayIstDate()) : 0;
   return (
     <Card>
       <SectionTitle
@@ -40,6 +44,11 @@ export function FertilityWindowCard({
           <Ionicons name="calendar-clear-outline" size={18} color={COLORS.pinkDeep} />
           <Text style={styles.windowLabel}>{t(lang, 'expectedNextPeriod')}</Text>
           <Text style={styles.windowDate}>{formatDate(estimates.expectedNextPeriodDate)}</Text>
+          {daysLate > 0 ? (
+            <Text style={styles.windowLate}>
+              {daysLate === 1 ? t(lang, 'periodLateOne') : t(lang, 'periodLateN').replace('{n}', String(daysLate))}
+            </Text>
+          ) : null}
         </View>
       </View>
       <Footnote text={t(lang, 'estimatesNotMedical')} style={{ marginTop: 10, marginBottom: 0 }} />

@@ -1,0 +1,243 @@
+[
+  {
+    "id": "IVF-D01",
+    "title": "Positive result saved from IVF History > Edit starts Pregnancy Mode silently: no message, user left on IVF History",
+    "severity": "Medium",
+    "checks": [
+      "IVF-49",
+      "IVF-48"
+    ],
+    "steps": [
+      "IVF > IVF Treatment History & Timeline > Edit a cycle with a transfer",
+      "Pregnancy Test / Beta-hCG Result: Positive",
+      "Update IVF Record"
+    ],
+    "expected": "'Test positive: Pregnancy Mode is now on...' and the Pregnancy sub-tab, as when saved via + Log Cycle Event (IVF-23 passes that way)",
+    "actual": "Stays on IVF History with no message; Pregnancy Mode is on in the background. Same root cause: every save / restart message (IVF cycle saved, IUI cycle updated, Pregnancy restarted) is drawn only on the Pregnancy root page, so on a history page nothing confirms the save",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/PregnancyIvfScreen.tsx:72-75 (onPregnancyActivated sets the tab but not subPage 'root'), :213 (InfoNotice only on root)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-49.png",
+    "fix": "fixed",
+    "fixNote": "A positive result from History > Edit goes back to the Pregnancy sub-tab's page with \"Test positive: Pregnancy Mode is now on...\"."
+  },
+  {
+    "id": "IVF-D02",
+    "title": "IUI history never shows the test result (Positive / Negative)",
+    "severity": "Medium",
+    "checks": [
+      "IVF-42"
+    ],
+    "steps": [
+      "IUI > IUI Treatment History > Edit",
+      "Pregnancy Test Result: Negative > Update IUI Cycle"
+    ],
+    "expected": "Timeline 'Pregnancy Test Reminder: <date> (Negative)', like the IVF Beta-hCG step",
+    "actual": "'Pregnancy Test Reminder: 29-12-2026' only; the result is not shown anywhere on the card",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/IuiHistoryPage.tsx:91 (step.detail not rendered)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-42.png",
+    "fix": "fixed",
+    "fixNote": "IUI timeline shows the test result like IVF: \"Pregnancy Test Reminder: <date> (Negative)\"."
+  },
+  {
+    "id": "IVF-D03",
+    "title": "Empty IVF / IUI cycles can be saved, and they switch the app into treatment mode",
+    "severity": "Medium",
+    "checks": [
+      "IVF-05",
+      "IVF-37",
+      "IVF-06"
+    ],
+    "steps": [
+      "IVF > History > + Add IVF Cycle (or IUI > + Add IUI Cycle)",
+      "Tap Save with every field empty"
+    ],
+    "expected": "Asks for at least a start, procedure or transfer date; nothing saved",
+    "actual": "An Active cycle '— • —' is saved; Home switches to 'IVF Tracker • Pending / Transfer Date: ' (blank date) and Period predictions pause",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/hooks/useIvfForm.ts:89 (saveIvfCycle), useIuiForm.ts:62 (saveIuiCycle): no checks; mobile/src/screens/DashboardScreen/components/JourneyStrip.tsx:56-58",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-06.png",
+    "priority": 7,
+    "fix": "fixed",
+    "fixNote": "An IVF cycle needs a start, stimulation, retrieval or transfer date; an IUI cycle a start, trigger or IUI date (phone and server); the dialog shows the error."
+  },
+  {
+    "id": "IVF-D04",
+    "title": "Transfer date can be before the IVF start and before egg retrieval",
+    "severity": "Medium",
+    "checks": [
+      "IVF-09",
+      "IVF-10"
+    ],
+    "steps": [
+      "IVF > + Add IVF Cycle",
+      "Start 30 days ago, Egg Retrieval 16 days ago",
+      "Transfer Date: 40 (or 20) days ago"
+    ],
+    "expected": "Days before the start (and, for a fresh transfer, before retrieval) disabled, as for Egg Retrieval and Stimulation",
+    "actual": "Both accepted; the timeline then lists the transfer before the cycle started",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/TransferFields.tsx:49 (no minDate)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-10.png",
+    "fix": "fixed",
+    "fixNote": "Refused on save (phone and server); the Transfer Date calendar now starts at the cycle start, or at egg retrieval for a fresh transfer."
+  },
+  {
+    "id": "IVF-D05",
+    "title": "IUI trigger injection date can be after the IUI procedure",
+    "severity": "Low",
+    "checks": [
+      "IVF-36"
+    ],
+    "steps": [
+      "IUI > + Add IUI Cycle",
+      "Procedure 6 days ago",
+      "Advanced > Trigger Injection Date: 2 days ago"
+    ],
+    "expected": "Disabled: the trigger shot comes before the procedure",
+    "actual": "Accepted",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/IuiCycleModal.tsx:74 (only minDate = start)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-36.png",
+    "fix": "fixed",
+    "fixNote": "Refused on save (phone and server); the Trigger Injection Date calendar now ends at the IUI date."
+  },
+  {
+    "id": "IVF-D06",
+    "title": "Count fields accept text and negatives: 'abc' eggs silently lost, '-3' embryos frozen saved",
+    "severity": "Medium",
+    "checks": [
+      "IVF-12"
+    ],
+    "steps": [
+      "IVF > + Add IVF Cycle > Advanced",
+      "Eggs Retrieved Count 'abc', Embryos Frozen Count '-3'",
+      "Save IVF Cycle"
+    ],
+    "expected": "Error, nothing saved",
+    "actual": "Saved: eggsRetrieved = null (typed value dropped without a word), card shows 'Embryos Frozen Count: -3'",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/hooks/useIvfForm.ts:116,120",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-12.png",
+    "fix": "fixed",
+    "fixNote": "Eggs retrieved / embryos frozen must be whole numbers 0-100; the form sends what was typed so \"abc\" and -3 are refused, not dropped or saved."
+  },
+  {
+    "id": "IVF-D07",
+    "title": "IVF and IUI cycles cannot be deleted",
+    "severity": "Medium",
+    "checks": [
+      "IVF-20"
+    ],
+    "steps": [
+      "IVF > IVF Treatment History & Timeline",
+      "Look for Delete on a cycle"
+    ],
+    "expected": "A cycle logged by mistake can be deleted (with confirmation)",
+    "actual": "Only Edit and Close cycle (Completed / Cancelled); a wrong or empty cycle stays in history for good (same on IUI)",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/IvfHistoryPage.tsx, IuiHistoryPage.tsx; the phone's offline API has no DELETE for /ivf or /iui (mobile/src/offline/offlineApi.ts:1053,1113), though backend/src/routes/pregnancyRoutes.ts:501 has one",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-20.png",
+    "fix": "fixed",
+    "fixNote": "Delete on each IVF / IUI history card, with a confirm dialog, then \"Cycle deleted.\" (DELETE /ivf/:id, /iui/:id)."
+  },
+  {
+    "id": "IVF-D08",
+    "title": "Logged details are saved but never shown on the history cards",
+    "severity": "Medium",
+    "checks": [
+      "IVF-39",
+      "IVF-51"
+    ],
+    "steps": [
+      "Save an IUI cycle with doctor, follicle and ovulation notes and trigger time (or an IVF cycle with eggs, fertilization, embryo development, freezing, transfer and stimulation details)",
+      "Open the History page"
+    ],
+    "expected": "What was logged is visible on the cycle card",
+    "actual": "IUI card: no doctor, follicle, ovulation or trigger time. IVF card: no fertilization ('8 fertilized'), embryo development ('4 blastocysts'), freezing ('Vitrified'), transfer details or stimulation notes; the embryo development note is not even in the Edit form, so it can never be seen again",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/IuiHistoryPage.tsx:50-95, IvfHistoryPage.tsx:83-110",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-39.png",
+    "fix": "fixed",
+    "fixNote": "IVF card lists stimulation notes, eggs retrieved, fertilization, embryo development, freezing and transfer details; IUI card shows doctor, trigger time, follicle and ovulation notes; Edit lists the logged embryo development."
+  },
+  {
+    "id": "IVF-D09",
+    "title": "IVF history lines reuse form button text: '• Add Follicle Monitoring Record (21-12-2026): ...'",
+    "severity": "Low",
+    "checks": [
+      "IVF-14"
+    ],
+    "steps": [
+      "Save an IVF cycle with a follicle and a scan/blood note",
+      "Open IVF History"
+    ],
+    "expected": "Record labels such as 'Follicle monitoring (date): ...'",
+    "actual": "'• Add Follicle Monitoring Record (21-12-2026): 6 follicles 14-18mm', '• Add Ultrasound & Blood Test Record (...)'",
+    "likelyFile": "mobile/src/screens/PregnancyIvfScreen/components/IvfHistoryPage.tsx:85-94",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-14.png",
+    "fix": "fixed",
+    "fixNote": "History lines read \"Follicle monitoring (date): ...\" and \"Scan / blood test (date): ...\" (own labels, translated)."
+  },
+  {
+    "id": "IVF-D10",
+    "title": "Home strip for an IVF cycle without clinic reads 'IVF Tracker • Pending'",
+    "severity": "Low",
+    "checks": [
+      "IVF-28",
+      "IVF-06"
+    ],
+    "steps": [
+      "Save a transfer-only IVF cycle with no clinic",
+      "Open Home"
+    ],
+    "expected": "No status-like word in place of the clinic name; no empty 'Transfer Date:'",
+    "actual": "'IVF Tracker • Pending / Transfer Date: 16-12-2026 • Beta-hCG ...' (reads as if the cycle were pending); with no dates 'Transfer Date: ' is blank",
+    "likelyFile": "mobile/src/screens/DashboardScreen/components/JourneyStrip.tsx:53-58",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-28.png",
+    "fix": "fixed",
+    "fixNote": "Home strip shows \"IVF Tracker\" alone when no clinic, and only the dates that exist (one change in the Home agent's JourneyStrip.tsx)."
+  },
+  {
+    "id": "IVF-D11",
+    "title": "Status badge casing differs: 'COMPLETED' vs 'Active' / 'Cancelled' (pregnancy 'ACTIVE')",
+    "severity": "Low",
+    "checks": [
+      "IVF-50"
+    ],
+    "steps": [
+      "Close an IUI cycle as Completed",
+      "Open IUI History"
+    ],
+    "expected": "One style for all badges",
+    "actual": "'COMPLETED' in capitals next to 'Active' and 'Cancelled'",
+    "likelyFile": "mobile/src/i18n/translations/en.ts:187 (status_completed) vs :1114-1117",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-50.png",
+    "fix": "fixed",
+    "fixNote": "Cycle badges read Active / Completed / Cancelled; pregnancy history badge uses \"Active\" too (spec regexes updated)."
+  },
+  {
+    "id": "IVF-D12",
+    "title": "IVF / IUI timeline steps, 'Dr.' and save messages are English in Hindi",
+    "severity": "Low",
+    "checks": [
+      "IVF-46",
+      "IVF-47"
+    ],
+    "steps": [
+      "Save an IVF cycle",
+      "Switch to Hindi",
+      "Open IVF History; update via + Log Cycle Event"
+    ],
+    "expected": "Hindi text",
+    "actual": "'IVF Cycle Started', 'Embryo Transfer (Fresh - Day 5)', 'Beta-hCG Blood Test', 'Dr.' and 'IVF / Embryo Transfer record updated.' in English (also 'IVF cycle saved.', 'IUI cycle saved/updated.')",
+    "likelyFile": "shared/src/pregnancyEngine.ts:241-262,280-288 (timeline labels); mobile/src/screens/PregnancyIvfScreen/hooks/useIvfForm.ts:132,135; useIuiForm.ts:86,89; IvfHistoryPage.tsx:83",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/ivf/IVF-46.png",
+    "fix": "fixed",
+    "fixNote": "Timeline step labels translated in the UI by step key (transfer type, embryo day, result), \"Dr.\" and all IVF / IUI save messages translated."
+  }
+]

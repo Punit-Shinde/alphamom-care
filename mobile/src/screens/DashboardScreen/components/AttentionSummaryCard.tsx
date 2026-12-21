@@ -3,6 +3,7 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, PillBadge, SectionTitle } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
+import { translateDoseQuantityText } from '../../MedicineScreen/doseUnits';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../../theme';
 import { styles } from '../styles';
@@ -60,7 +61,7 @@ export function AttentionSummaryCard({
     preview: nextPending
       ? `${nextPending.medicineName} • ${formatTimeWithSlot(nextPending.scheduledTime, lang)}`
       : t(lang, 'allCaughtUpToday'),
-    sub: nextPending ? `${nextPending.quantity} (${nextPending.form})` : t(lang, 'tapChipForDetails'),
+    sub: nextPending ? `${translateDoseQuantityText(lang, nextPending.quantity)} (${nextPending.form})` : t(lang, 'tapChipForDetails'),
   });
 
   // Only show Missed Doses slide when missed data exists
@@ -77,9 +78,9 @@ export function AttentionSummaryCard({
       preview: latestMissed
         ? `${latestMissed.medicineName} • ${formatTimeWithSlot(latestMissed.scheduledTime, lang)}`
         : t(lang, 'missedDoses'),
-      sub: latestMissed?.scheduledDate
-        ? `${formatDate(latestMissed.scheduledDate)} • ${t(lang, 'tapChipForDetails')}`
-        : t(lang, 'tapChipForDetails'),
+      // The date alone: the "tap a card" hint is already under the section title, and together
+      // they do not fit the half-width card in Hindi / Marathi
+      sub: latestMissed?.scheduledDate ? formatDate(latestMissed.scheduledDate) : t(lang, 'tapChipForDetails'),
     });
   }
 
@@ -153,22 +154,21 @@ export function AttentionSummaryCard({
                         { flex: 1, marginRight: 0, backgroundColor: s.bg, borderColor: s.border },
                       ]}
                     >
-                      <View style={styles.carouselTop}>
-                        <View style={[styles.carouselTitleRow, { flex: 1 }]}>
-                          <Ionicons name={s.icon} size={18} color={s.accent} />
-                          <Text style={[styles.sectionTitle, { color: s.accent, fontSize: 14.5, flexShrink: 1 }]} numberOfLines={1}>
-                            {s.title}
-                          </Text>
-                        </View>
-                        <View style={[styles.carouselCountBadge, { backgroundColor: '#FFFFFF' }]}>
-                          <Text style={[styles.carouselCountTxt, { color: s.accent }]}>{s.count}</Text>
-                        </View>
+                      {/* The title gets the full card width on its own line under the icon (two cards
+                          side by side at 412 px, and longer Hindi / Marathi titles, do not fit title and
+                          count on one line). The count sits top right, after the title in reading order. */}
+                      <Ionicons name={s.icon} size={18} color={s.accent} />
+                      <Text style={[styles.sectionTitle, { color: s.accent, fontSize: 14.5, marginTop: 6 }]} numberOfLines={2}>
+                        {s.title}
+                      </Text>
+                      <View style={[styles.carouselCountBadge, { backgroundColor: '#FFFFFF', position: 'absolute', top: 10, right: 12 }]}>
+                        <Text style={[styles.carouselCountTxt, { color: s.accent }]}>{s.count}</Text>
                       </View>
                       <Text style={styles.carouselPreview} numberOfLines={page.length > 1 ? 2 : 1}>
                         {s.preview}
                       </Text>
                       <View style={[styles.carouselTop, { marginTop: 4 }]}>
-                        <Text style={[styles.carouselSub, { flex: 1 }]} numberOfLines={1}>
+                        <Text style={[styles.carouselSub, { flex: 1 }]} numberOfLines={2}>
                           {s.sub}
                         </Text>
                         <Ionicons name="chevron-forward" size={16} color={s.accent} />

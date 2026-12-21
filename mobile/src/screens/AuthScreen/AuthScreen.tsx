@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   // Image, // gradient background hidden
   KeyboardAvoidingView,
@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { getTodayIstDate } from '@shared/dateUtils';
+import { getDisclaimerText } from '@shared/content/disclaimerI18n';
+import { INPUT_LIMITS, normalizeIndianMobileOrNull } from '@shared/inputRules';
 import { apiRequest, setAuthToken } from '../../api/client';
 import { DatePickerField } from '../../components/DateTimePickers';
 // LOCAL-ONLY: server mode is off, see LOCAL_ONLY in api/client.ts
@@ -31,6 +32,7 @@ import { LanguagePickerModal } from './components/LanguagePickerModal';
 // import { ServerConfigModal } from './components/ServerConfigModal';
 import { TermsConsentModal } from './components/TermsConsentModal';
 import { styles } from './styles';
+import { latestUserDob } from './utils';
 
 // const AUTH_BG_ASSET = require('../../../assets/auth-bg.png');
 
@@ -55,7 +57,6 @@ export function AuthScreen({
   const [dpdpConsent, setDpdpConsent] = useState(false);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
-  const [disclaimerText, setDisclaimerText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // LOCAL-ONLY: server settings
@@ -68,18 +69,14 @@ export function AuthScreen({
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
   const kbHeight = useKeyboardHeight();
 
-  useEffect(() => {
-    // LOCAL-ONLY: server settings
-    // getAppMode().then(setModeState).catch(() => {});
-    // getApiBaseUrl().then(setServerUrl).catch(() => {});
-    apiRequest<{ title: string; text: string }>('/disclaimer', { skipAuth: true })
-      .then((res) => setDisclaimerText(res.text))
-      .catch(() => {
-        setDisclaimerText(
-          'AlphaMom Care is an informational and healthcare management application only. Always consult a Registered Medical Practitioner (RMP) for medical advice.'
-        );
-      });
-  }, []);
+  // LOCAL-ONLY: server settings
+  // useEffect(() => {
+  //   getAppMode().then(setModeState).catch(() => {});
+  //   getApiBaseUrl().then(setServerUrl).catch(() => {});
+  // }, []);
+
+  // Terms in the app language, from the shared text (the same the server serves in English)
+  const disclaimerText = getDisclaimerText(lang);
 
   /** Checks name and mobile, then shows the terms; the account is made once they are accepted. */
   const handleContinuePress = () => {
@@ -88,7 +85,8 @@ export function AuthScreen({
       setError(t(lang, 'nameRequired'));
       return;
     }
-    if (!mobile.trim()) {
+    // Same rule as the account API, so a bad number is caught before the terms dialog
+    if (!normalizeIndianMobileOrNull(mobile)) {
       setError(t(lang, 'errMobileInvalid'));
       return;
     }
@@ -249,13 +247,14 @@ export function AuthScreen({
             value={fullName}
             onChangeText={setFullName}
             placeholder={t(lang, 'phFullName')}
+            maxLength={INPUT_LIMITS.nameMaxLength}
           />
 
           <DatePickerField
             label={t(lang, 'yourDob')}
             value={dateOfBirth}
             onChange={setDateOfBirth}
-            maxDate={getTodayIstDate()}
+            maxDate={latestUserDob()}
             initialFocusDate="1995-01-01"
             yearsBack={70}
             optional

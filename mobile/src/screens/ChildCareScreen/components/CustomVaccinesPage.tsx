@@ -37,7 +37,7 @@ export function CustomVaccinesPage({
   vaxForm: CustomVaccineForm;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const { setCompleteModalVax, setActualDate, setCompClinic, setCompDoc, markNotDone } = completeForm;
+  const { setCompleteModalVax, setActualDate, setCompClinic, setCompDoc, markNotDone, openEditCompletion } = completeForm;
   const {
     setEditingVaxId,
     setVName,
@@ -88,7 +88,7 @@ export function CustomVaccinesPage({
                 {v.brandName ? `${v.brandName} • ` : ''}{v.recommendedAgeLabel} • {formatDate(v.recommendedDate)}
               </Text>
               {v.actualDate ? <Text style={styles.meta}>{t(lang, 'actualDate')}: {formatDate(v.actualDate)}</Text> : null}
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                 {v.status !== 'completed' ? (
                   <TouchableOpacity
                     onPress={() => {
@@ -102,9 +102,15 @@ export function CustomVaccinesPage({
                     <Text style={styles.completeBtnText}>✓ {t(lang, 'markCompleted')}</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity onPress={() => markNotDone(v)} style={styles.editBtn} accessibilityRole="button">
-                    <Text style={styles.editBtnText}>{t(lang, 'markNotDone')}</Text>
-                  </TouchableOpacity>
+                  <>
+                    {/* Given: change the date given or clinic, as on Govt vaccines */}
+                    <TouchableOpacity onPress={() => openEditCompletion(v)} style={styles.editBtn} accessibilityRole="button">
+                      <Text style={styles.editBtnText}>{t(lang, 'editDateGiven')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => markNotDone(v)} style={styles.editBtn} accessibilityRole="button">
+                      <Text style={styles.editBtnText}>{t(lang, 'markNotDone')}</Text>
+                    </TouchableOpacity>
+                  </>
                 )}
                 <TouchableOpacity
                   onPress={() => {

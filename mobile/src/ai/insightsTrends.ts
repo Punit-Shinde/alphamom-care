@@ -14,6 +14,12 @@ const num = (v: unknown) => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 const round1 = (n: number) => Math.round(n * 10) / 10;
+/** "Influenza Dose 1": the name with its dose, as healthTools (Child Vaccines card) writes it */
+const vaccineLabel = (v: any) => {
+  const name = str(v?.vaccineName).trim();
+  const dose = str(v?.doseNumber).trim();
+  return dose && !name.toLowerCase().includes(dose.toLowerCase()) ? `${name} ${dose}` : name;
+};
 
 export interface Point {
   date: string;
@@ -284,7 +290,8 @@ export function getNext30Days(s: HealthSnapshot, today: string): UpcomingItem[] 
     if (v.recommendedDate < today || v.recommendedDate > until) continue;
     // A vaccine whose child was deleted has nobody to show it for
     if (!childName.has(v.childId)) continue;
-    items.push({ date: v.recommendedDate, kind: 'vaccine', title: str(v.vaccineName), sub: childName.get(v.childId) ?? '', owner: String(v.childId), ownerName: childName.get(v.childId) });
+    // Named with its dose, as on the Child Vaccines card
+    items.push({ date: v.recommendedDate, kind: 'vaccine', title: vaccineLabel(v), sub: childName.get(v.childId) ?? '', owner: String(v.childId), ownerName: childName.get(v.childId) });
   }
   for (const m of s.medicines) {
     if (m?.status !== 'active' || !isIso(m?.endDate) || m.endDate < today || m.endDate > until) continue;

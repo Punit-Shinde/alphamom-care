@@ -132,7 +132,7 @@ export function NotificationDetailDialog({
 
   const runDoseAction = async (
     action: DoseAction,
-    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
   ) => {
     if (!dose) return;
     const snoozeMins = action === 'snooze' ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes) : 15;
@@ -144,6 +144,7 @@ export function NotificationDetailDialog({
         ...(opts?.notes?.trim() ? { notes: opts.notes.trim() } : {}),
         ...(opts?.skipScope ? { skipScope: opts.skipScope } : {}),
         ...(opts?.skipUntilDate ? { skipUntilDate: opts.skipUntilDate } : {}),
+        ...(opts?.skipUntilTime ? { skipUntilTime: opts.skipUntilTime } : {}),
       },
     });
     if (res.safetyGuidance) setSafetyMsg(res.safetyGuidance);

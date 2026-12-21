@@ -11,27 +11,47 @@ export interface FertilityEstimate {
   estimateDisclaimer: string;
 }
 
+/** Gaps between period starts outside this range are a missed log or a double log, not a cycle. */
+export const CYCLE_GAP_RANGE = { min: 18, max: 60 } as const;
+/** The average cycle length the app shows and predicts with is a whole number in this range. */
+export const CYCLE_LENGTH_RANGE = { min: 20, max: 45 } as const;
+
+/** Cycle lengths (days between consecutive period starts, `from` to `to`) that count, oldest first. */
+export function cycleGapsFromStarts(startDates: string[]): Array<{ from: string; to: string; length: number }> {
+  const ordered = [...new Set(startDates.filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+  const out: Array<{ from: string; to: string; length: number }> = [];
+  for (let i = 1; i < ordered.length; i++) {
+    const length = diffDays(ordered[i - 1], ordered[i]);
+    if (length >= CYCLE_GAP_RANGE.min && length <= CYCLE_GAP_RANGE.max) out.push({ from: ordered[i - 1], to: ordered[i], length });
+  }
+  return out;
+}
+
+/** One rounding everywhere (Period tab, Home, Insights, Alphi): whole days, kept in CYCLE_LENGTH_RANGE. */
+export function roundCycleLength(value: number): number {
+  const n = Number.isFinite(value) ? Math.round(value) : 28;
+  return Math.min(CYCLE_LENGTH_RANGE.max, Math.max(CYCLE_LENGTH_RANGE.min, n));
+}
+
+/**
+ * The cycle length predictions use: the average of logged cycles when there is at least one
+ * real gap; otherwise the length she set (the fallback, i.e. her Edit Pattern setting), and only
+ * without one the length stored with her latest period.
+ */
 export function computeEffectiveCycleLength(
   cycles: Array<{ startDate: string; cycleLength?: number | null }>,
-  fallbackCycleLength = 28
+  fallbackCycleLength?: number | null
 ): number {
-  const chronological = [...cycles]
-    .filter((c) => typeof c.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
-    .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  if (chronological.length >= 2) {
-    const gaps: number[] = [];
-    for (let i = 1; i < chronological.length; i++) {
-      const len = diffDays(chronological[i - 1].startDate, chronological[i].startDate);
-      if (len >= 18 && len <= 60) gaps.push(len);
-    }
-    if (gaps.length > 0) {
-      const avg = Math.round(gaps.reduce((sum, g) => sum + g, 0) / gaps.length);
-      return Math.min(45, Math.max(20, avg));
-    }
+  const gaps = cycleGapsFromStarts(cycles.map((c) => c?.startDate));
+  if (gaps.length > 0) {
+    return roundCycleLength(gaps.reduce((sum, g) => sum + g.length, 0) / gaps.length);
   }
-  const latestCycleLen = chronological[chronological.length - 1]?.cycleLength;
-  const candidate = Number(latestCycleLen || fallbackCycleLength || 28);
-  return Math.min(45, Math.max(20, Math.round(Number.isFinite(candidate) ? candidate : 28)));
+  const latest = [...cycles]
+    .filter((c) => typeof c?.startDate === 'string')
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    .pop();
+  const candidate = Number(fallbackCycleLength || latest?.cycleLength || 28);
+  return roundCycleLength(candidate);
 }
 
 export function calculateLmpFromWeekDay(
@@ -116,6 +136,15 @@ const WEEKLY_DEVELOPMENT: Record<number, { size: string; summary: string; milest
   40: { size: 'Watermelon', summary: 'Estimated delivery window reached.', milestone: 'Estimated Due Date (EDD)' },
 };
 
+/**
+ * Trimester of a pregnancy week as the tracker shows it ("Week N"): weeks 1-13 are the first,
+ * 14-27 the second, 28 on the third. Matches the weekly guide ("2nd Trimester begins" at week 14,
+ * "3rd Trimester begins" at week 28).
+ */
+export function trimesterForWeek(week: number): 1 | 2 | 3 {
+  return week <= 13 ? 1 : week <= 27 ? 2 : 3;
+}
+
 function getWeeklyInfo(week: number) {
   const clamped = Math.min(42, Math.max(1, week));
   const keys = Object.keys(WEEKLY_DEVELOPMENT)
@@ -146,7 +175,7 @@ export function calculatePregnancyProgress(
   const clampedDays = Math.min(294, rawDays);
   const gestationalWeek = Math.floor(clampedDays / 7) + 1;
   const gestationalDay = clampedDays % 7;
-  const trimester: 1 | 2 | 3 = gestationalWeek <= 12 ? 1 : gestationalWeek <= 27 ? 2 : 3;
+  const trimester = trimesterForWeek(gestationalWeek);
   const progressPercent = Math.min(100, Math.max(0, Math.round((clampedDays / 280) * 100)));
 
   return {
@@ -161,7 +190,7 @@ export function calculatePregnancyProgress(
     weeklyInfo: getWeeklyInfo(gestationalWeek),
     weeklyTimeline: Object.entries(WEEKLY_DEVELOPMENT).map(([w, info]) => ({
       week: Number(w),
-      trimester: Number(w) <= 12 ? 1 : Number(w) <= 27 ? 2 : 3,
+      trimester: trimesterForWeek(Number(w)),
       babySizeComparison: info.size,
       summary: info.summary,
       milestone: info.milestone,

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "SET-D01",
+    "title": "Restore drops today's doses that were due earlier and not marked yet",
+    "severity": "High",
+    "checks": [
+      "SET-56",
+      "SET-52"
+    ],
+    "steps": [
+      "Account with medicines; this morning's doses not marked yet (still pending)",
+      "Privacy & Backup > Download Data Backup (JSON)",
+      "New phone / new account > Restore from Backup (JSON) > choose the file > Restore",
+      "Meds & Care > Today's Medicines"
+    ],
+    "expected": "All 17 doses of today, the unmarked ones still pending so she can mark them Taken",
+    "actual": "Only 9 of 17: the 8 doses due before the restore time are gone, so they can no longer be marked or counted (Pending / Missed on Home also lose them). Also seen in a plain backup -> restore of sample data a few minutes later (SET-52): Pending Doses 9 -> 7, Today's Medicines 17 -> 15",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:785 (restore keeps only taken / skipped / missed doses) and :162 (insertUpcomingDosesLocal skips times already past today)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/settings/SET-56.png",
+    "priority": 1,
+    "fix": "fixed",
+    "fixNote": "Restore now brings back today's still-open doses and regenerates today's earlier doses for restored medicines (insertUpcomingDosesLocal includeEarlierToday); doses are matched by medicine+date+time so nothing doubles."
+  },
+  {
+    "id": "SET-D02",
+    "title": "Backup file is named with the UTC date, not the India date",
+    "severity": "Low",
+    "checks": [
+      "SET-80"
+    ],
+    "steps": [
+      "At 01:00 India time on 22-12-2026",
+      "Account > Privacy & Backup > Download Data Backup (JSON)"
+    ],
+    "expected": "alphamom-care-backup-2026-12-22.json (Home shows today as 22-12-2026)",
+    "actual": "alphamom-care-backup-2026-12-21.json (wrong day between 00:00 and 05:30 India time)",
+    "likelyFile": "mobile/src/screens/SettingsScreen/hooks/useBackupRestore.ts:83 (new Date().toISOString().slice(0, 10))",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/settings/SET-80.png",
+    "fix": "fixed",
+    "fixNote": "Backup file name uses getTodayIstDate() (India date)."
+  },
+  {
+    "id": "SET-D03",
+    "title": "Default snooze choices differ from the dose Snooze dialog",
+    "severity": "Low",
+    "checks": [
+      "SET-29"
+    ],
+    "steps": [
+      "Account > Notification Settings > Default Snooze Duration",
+      "Home > Pending Doses > Snooze on a dose"
+    ],
+    "expected": "Same choices in both places",
+    "actual": "Settings offers 5, 10, 15, 30 min; the Snooze dialog offers 5, 10, 15, 20, 25, 30 min (20 and 25 cannot be made the default)",
+    "likelyFile": "mobile/src/screens/SettingsScreen/components/NotificationSettingsCard.tsx:101 vs mobile/src/components/DoseActionModals.tsx:13 (SNOOZE_CHOICES)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/settings/SET-29.png",
+    "fix": "fixed",
+    "fixNote": "Both offer 5, 10, 15, 30 min from one list (SNOOZE_MINUTE_CHOICES in notificationPrefs.ts)."
+  },
+  {
+    "id": "SET-D04",
+    "title": "Restoring the same backup again says 'Backup restored (app settings)'",
+    "severity": "Low",
+    "checks": [
+      "SET-47"
+    ],
+    "steps": [
+      "Download a backup",
+      "Restore from Backup (JSON) with that same file into the same account"
+    ],
+    "expected": "'Backup checked. Everything in it was already here.' (no records were added)",
+    "actual": "'Backup restored (app settings).' because the notification settings in every app backup always count as restored",
+    "likelyFile": "mobile/src/screens/SettingsScreen/hooks/useBackupRestore.ts:294",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/settings/SET-47.png",
+    "fix": "fixed",
+    "fixNote": "Notification settings count as restored only when a value really changes; the same backup again now says nothing new."
+  }
+]

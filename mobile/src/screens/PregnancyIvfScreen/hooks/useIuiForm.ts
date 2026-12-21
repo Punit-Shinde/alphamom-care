@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
+import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
+import { t, useLanguage } from '../../../i18n/translations';
 
 /** IUI form state, its modal, and the save action. */
 export function useIuiForm({
@@ -15,7 +17,14 @@ export function useIuiForm({
   /** A positive pregnancy test result has started Pregnancy Mode */
   onPregnancyActivated: () => void;
 }) {
-  const [iuiModalOpen, setIuiModalOpen] = useState(false);
+  const lang = useLanguage();
+  const [iuiModalOpen, setIuiModalOpenRaw] = useState(false);
+  /** Why the last save was refused (shown in the dialog) */
+  const [iuiFormError, setIuiFormError] = useState('');
+  const setIuiModalOpen = (open: boolean) => {
+    setIuiFormError('');
+    setIuiModalOpenRaw(open);
+  };
 
   // IUI state
   const [editingIuiId, setEditingIuiId] = useState<string | null>(null);
@@ -47,6 +56,8 @@ export function useIuiForm({
 
   const loadIuiForEdit = (c: any) => {
     setEditingIuiId(c.id);
+    setIuiFollicle('');
+    setIuiOvulation('');
     setIuiStart(c.startDate || '');
     setIuiClinic(c.clinicName || '');
     setIuiDoctor(c.doctorName || '');
@@ -59,6 +70,7 @@ export function useIuiForm({
 
   const saveIuiCycle = async () => {
     setMsg('');
+    setIuiFormError('');
     const existing = editingIuiId ? iuiCycles.find((c) => c.id === editingIuiId) : null;
     const todayStr = getTodayIstDate();
     const payload = {
@@ -81,12 +93,17 @@ export function useIuiForm({
     };
 
     let res: { pregnancyActivated?: boolean } | undefined;
-    if (editingIuiId) {
-      res = await apiRequest(`/iui/${editingIuiId}`, { method: 'PUT', body: payload });
-      setMsg('IUI cycle updated.');
-    } else {
-      res = await apiRequest('/iui', { method: 'POST', body: payload });
-      setMsg('IUI cycle saved.');
+    try {
+      if (editingIuiId) {
+        res = await apiRequest(`/iui/${editingIuiId}`, { method: 'PUT', body: payload });
+        setMsg(t(lang, 'msgIuiUpdated'));
+      } else {
+        res = await apiRequest('/iui', { method: 'POST', body: payload });
+        setMsg(t(lang, 'msgIuiSaved'));
+      }
+    } catch (e) {
+      setIuiFormError(e instanceof Error ? e.message : String(e));
+      return;
     }
     setEditingIuiId(null);
     setIuiFollicle('');
@@ -96,8 +113,32 @@ export function useIuiForm({
     if (res?.pregnancyActivated) onPregnancyActivated();
   };
 
+  /** Deletes a cycle logged by mistake, after asking. */
+  const deleteIuiCycle = (id: string) => {
+    const remove = async () => {
+      setMsg('');
+      try {
+        await apiRequest(`/iui/${id}`, { method: 'DELETE' });
+        setMsg(t(lang, 'msgCycleDeleted'));
+      } catch (e) {
+        setMsg(e instanceof Error ? e.message : t(lang, 'errSaveEntry'));
+      }
+      await loadAll();
+    };
+    showAppAlert({
+      title: t(lang, 'confirmDelete'),
+      message: t(lang, 'deleteCycleConfirm'),
+      buttons: [
+        { label: t(lang, 'delete'), tone: 'danger', onPress: () => void remove() },
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+      ],
+    });
+  };
+
   return {
+    deleteIuiCycle,
     iuiModalOpen, setIuiModalOpen,
+    iuiFormError,
     editingIuiId,
     iuiStart, setIuiStart,
     iuiClinic, setIuiClinic,

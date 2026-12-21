@@ -124,7 +124,13 @@ export function ScanStepperCard({
         setErr(
           t(
             lang,
-            problem === 'low_ocr' ? 'draftLowOcrName' : problem === 'times' ? 'scanStepPickTime' : 'errMedicineNameRequired'
+            problem === 'low_ocr'
+              ? 'draftLowOcrName'
+              : problem === 'times'
+                ? 'scanStepPickTime'
+                : problem === 'quantity'
+                  ? ('scanQtyFix' as any)
+                  : 'errMedicineNameRequired'
           )
         );
         return;

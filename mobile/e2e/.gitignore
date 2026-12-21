@@ -1,0 +1,5 @@
+node_modules/
+test-output/
+scratch/
+# Recreated by every run (about 75 MB); kept on disk, not in git
+screenshots/

@@ -1,0 +1,116 @@
+[
+  {
+    "id": "INS-D01",
+    "title": "Avg cycle and next period differ between Health Insights and the Period tab when one gap is over 60 days",
+    "severity": "Medium",
+    "checks": [
+      "INS-09"
+    ],
+    "steps": [
+      "New account > Period tab: log 3 periods 100, 35 and 5 days ago (gaps 65 and 30 days) > Save Cycles",
+      "Note Avg Cycle and Expected Next Period",
+      "Home > View Full Analytics: Cycle & Ovulation card"
+    ],
+    "expected": "Both screens give the same average and the same next period date",
+    "actual": "Period tab: 30 Days, next period 15-01-2027. Insights: 47.5 days, next period 02-02-2027 (18 days later). Home card: 48 days. The Period tab drops gaps outside 18-60 days; Insights keeps gaps of 10-90 days.",
+    "likelyFile": "mobile/src/ai/tools/healthTools.ts:122 (10-90 day window) vs shared/src/pregnancyEngine.ts:25 (18-60 day window)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/insights/INS-09.png",
+    "priority": 10,
+    "fix": "fixed",
+    "fixNote": "Insights uses the shared gap rule (cycleGapsFromStarts, 18-60 days) for the summary and the cycle-length chart."
+  },
+  {
+    "id": "INS-D02",
+    "title": "Avg cycle reads differently on Home, Period tab and Insights (rounded vs one decimal)",
+    "severity": "Low",
+    "checks": [
+      "INS-13",
+      "INS-27"
+    ],
+    "steps": [
+      "Load sample data",
+      "Home: Health Insights card; Period tab: Avg Cycle; Home > View Full Analytics: Avg cycle"
+    ],
+    "expected": "The same number on all three",
+    "actual": "Home \"30 days\", Period tab \"30 Days\", Insights \"29.6 days\" (with the 65-day gap case: Home 48, Insights 47.5)",
+    "likelyFile": "mobile/src/components/ai/InsightsHomeCard.tsx:39 (Math.round) vs mobile/src/screens/HealthInsightsScreen/HealthInsightsScreen.tsx:107",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/insights/INS-27.png",
+    "fix": "fixed",
+    "fixNote": "Average cycle is rounded once with the shared roundCycleLength (whole days, 20-45) for Period tab, Home and Insights."
+  },
+  {
+    "id": "INS-D03",
+    "title": "Shortest and Longest cycle show a bare number with no unit",
+    "severity": "Low",
+    "checks": [
+      "INS-11"
+    ],
+    "steps": [
+      "Insights with 2+ cycles: Cycle & Ovulation card"
+    ],
+    "expected": "\"30 days\" / \"65 days\" like Avg cycle",
+    "actual": "\"30\" and \"65\" next to \"47.5 days\"",
+    "likelyFile": "mobile/src/screens/HealthInsightsScreen/HealthInsightsScreen.tsx:108",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/insights/INS-11.png",
+    "fix": "fixed",
+    "fixNote": "Shortest and Longest show \"N days\" like Avg cycle."
+  },
+  {
+    "id": "INS-D04",
+    "title": "\"1 high readings (140/90 or more)\" wording",
+    "severity": "Low",
+    "checks": [
+      "INS-43"
+    ],
+    "steps": [
+      "Load sample data > Insights > Weight, BP & Sugar card, under the BP chart"
+    ],
+    "expected": "\"1 high reading\"",
+    "actual": "\"1 high readings (140/90 or more)\"",
+    "likelyFile": "mobile/src/ai/i18n.ts:120 (bpHighN has no singular form)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/insights/INS-43.png",
+    "fix": "fixed",
+    "fixNote": "Singular for one: \"1 high reading\", \"In 1 day\", \"Due date in 1 day\", \"Period symptoms, last cycle\", \"1 month\" (screen and doctor summary)."
+  },
+  {
+    "id": "INS-D05",
+    "title": "Next 30 Days names a vaccine without its dose (\"Influenza\") while Child Vaccines says \"Influenza Dose 1\"",
+    "severity": "Low",
+    "checks": [
+      "INS-40"
+    ],
+    "steps": [
+      "Load sample data > Insights: Next 30 Days row for Aarohi's vaccine; Child Vaccines card"
+    ],
+    "expected": "The same dose name in both places",
+    "actual": "Next 30 Days: \"Influenza\"; Child Vaccines: \"Next due: Influenza Dose 1 • 10-01-2027\"",
+    "likelyFile": "mobile/src/ai/insightsTrends.ts:287 (uses vaccineName; healthTools uses vaccineLabel)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/insights/INS-40.png",
+    "fix": "fixed",
+    "fixNote": "Next 30 Days names vaccines with their dose, the same way as the Child Vaccines card."
+  },
+  {
+    "id": "INS-D06",
+    "title": "Dragging across a chart with a mouse selects the axis labels (blue highlight)",
+    "severity": "Low",
+    "checks": [
+      "INS-46"
+    ],
+    "steps": [
+      "Load sample data > Insights > Blood pressure chart",
+      "Press and drag sideways with the mouse"
+    ],
+    "expected": "Readout moves; nothing gets selected",
+    "actual": "The readout works, but the SVG axis labels and the y-unit get text-selected (blue boxes) while dragging",
+    "likelyFile": "mobile/src/components/ai/LineChart.tsx:173 (plot View has no userSelect: none)",
+    "browserOnly": true,
+    "screenshot": "mobile/e2e/screenshots/insights/INS-46.png",
+    "fix": "fixed",
+    "fixNote": "Charts are not text-selectable on web (userSelect none on LineChart); spec now checks nothing is selected while dragging."
+  }
+]

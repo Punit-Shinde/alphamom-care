@@ -1,0 +1,572 @@
+[
+  {
+    "id": "PREG-01",
+    "area": "pregnancy",
+    "title": "Empty state of the Pregnancy sub-tab",
+    "expected": "4 start ways shown, LMP empty (not today), start date today, Mother's Health and medicines cards shown, no History card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-01.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-02",
+    "area": "pregnancy",
+    "title": "Activate with LMP empty",
+    "expected": "\"Pick the date first.\" shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-02.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-03",
+    "area": "pregnancy",
+    "title": "LMP in the future",
+    "expected": "Tomorrow cannot be picked",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-03.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-04",
+    "area": "pregnancy",
+    "title": "Start date before the LMP",
+    "expected": "Days before the LMP are disabled in the start date calendar",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-04.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-05",
+    "area": "pregnancy",
+    "title": "Start (confirmation) date in the future",
+    "expected": "Future dates cannot be picked (a pregnancy cannot be confirmed in the future)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-05.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-06",
+    "area": "pregnancy",
+    "title": "From Current Week with the week left empty",
+    "expected": "Error asking for the week, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-06.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-07",
+    "area": "pregnancy",
+    "title": "From Current Week = 50 (above the 1–42 range)",
+    "expected": "Error: week must be 1–42, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-07.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-08",
+    "area": "pregnancy",
+    "title": "From Current Week = 0",
+    "expected": "Error: week must be 1–42, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-08.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-09",
+    "area": "pregnancy",
+    "title": "Extra Days = 9 (above the 0–6 range)",
+    "expected": "Error: days must be 0–6, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-09.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-10",
+    "area": "pregnancy",
+    "title": "From Current Week = 12, Extra Days = 3",
+    "expected": "Week 12, Day 3; EDD = LMP + 280 with LMP 80 days ago; Trimester 1; Home agrees",
+    "status": "Pass",
+    "actual": "Week 12, Day 3, Trimester 1, EDD 09-07-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-10.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-11",
+    "area": "pregnancy",
+    "title": "From Due Date with EDD empty",
+    "expected": "\"Pick the date first.\", nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-11.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-12",
+    "area": "pregnancy",
+    "title": "From Due Date with an EDD in the past (10 days ago)",
+    "expected": "Refused (or at least a warning): a due date in the past is not a running pregnancy",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-12.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-13",
+    "area": "pregnancy",
+    "title": "From Due Date with an EDD 300 days ahead (LMP would be in the future)",
+    "expected": "Refused: the EDD cannot be more than 280 days away",
+    "status": "Pass",
+    "actual": "Date beyond 280 days cannot be picked",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-13.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-14",
+    "area": "pregnancy",
+    "title": "From Due Date with EDD 150 days ahead",
+    "expected": "LMP = EDD − 280 (130 days ago): Week 19, Day 4; EDD as picked; Home agrees",
+    "status": "Pass",
+    "actual": "Week 19, Day 4, Trimester 2, EDD 20-05-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-14.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-15",
+    "area": "pregnancy",
+    "title": "From Embryo Transfer with no transfer date",
+    "expected": "\"Pick the embryo transfer date.\", nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-15.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-16",
+    "area": "pregnancy",
+    "title": "From Embryo Transfer: transfer date tomorrow",
+    "expected": "Tomorrow cannot be picked",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-16.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-17",
+    "area": "pregnancy",
+    "title": "From Embryo Transfer: Day 5 embryo, transfer 20 days ago",
+    "expected": "Embryo age defaults to Day 5; LMP = transfer − 19 days → Week 6, Day 4; EDD = transfer + 261; Home agrees",
+    "status": "Pass",
+    "actual": "Week 6, Day 4, Trimester 1, EDD 19-08-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-17.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-18",
+    "area": "pregnancy",
+    "title": "From Embryo Transfer: Day 3 embryo, transfer 20 days ago",
+    "expected": "LMP = transfer − 17 days → Week 6, Day 2; EDD = transfer + 263; Home agrees",
+    "status": "Pass",
+    "actual": "Week 6, Day 2, Trimester 1, EDD 21-08-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-18.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-19",
+    "area": "pregnancy",
+    "title": "From LMP 300 days ago (more than 42 weeks)",
+    "expected": "Refused or warned: a pregnancy cannot be over 42 weeks",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-19.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-20",
+    "area": "pregnancy",
+    "title": "From LMP 84 days ago (valid)",
+    "expected": "Week 13, Day 0; Trimester 1; EDD = LMP + 280; \"Pregnancy Mode activated.\"; Home strip and status pill agree",
+    "status": "Pass",
+    "actual": "Week 13, Day 0, Trimester 1, EDD 05-07-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-20.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-55",
+    "area": "pregnancy",
+    "title": "Period tab during Pregnancy Mode when no period was ever logged",
+    "expected": "Says predictions are paused for the pregnancy (not the \"Track Your Cycle\" setup asking for past periods)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-55.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-21",
+    "area": "pregnancy",
+    "title": "History after the activation checks above",
+    "expected": "Exactly one pregnancy is ACTIVE; closed ones show \"Ended\" with a closed date",
+    "status": "Pass",
+    "actual": "1 ACTIVE, 4 closed",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-21.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-22",
+    "area": "pregnancy",
+    "title": "Tracker at 84 days after LMP",
+    "expected": "Week 13, Day 0, Trimester 1 (weeks 1-13), EDD = LMP + 280, progress bar; Home agrees",
+    "status": "Pass",
+    "actual": "Week 13, Day 0, Trimester 1, EDD 05-07-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-22.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-23",
+    "area": "pregnancy",
+    "title": "Trimester pill and the week's milestone text agree",
+    "expected": "The milestone shown for the current week matches the trimester pill (no \"End of 1st Trimester\" under \"Trimester 2\")",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-23.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-25",
+    "area": "pregnancy",
+    "title": "Weekly timeline opens at the current stage",
+    "expected": "The Week 12 card (current stage for week 13) is on screen without scrolling by hand (plan-1 Phase 4.4)",
+    "status": "Pass",
+    "actual": "Week 12 card at x=75",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-25.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-24",
+    "area": "pregnancy",
+    "title": "Tap the baby size row",
+    "expected": "Week info dialog opens titled \"Week 13 • T1\" with the Lime comparison and Trimester 1 text; Close closes it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-24.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-26",
+    "area": "pregnancy",
+    "title": "Weekly timeline: tap the Week 20 card",
+    "expected": "Dialog \"Week 20 • T2\", Banana, TIFFA milestone, Trimester 2 text; Close closes it",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-26.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-27",
+    "area": "pregnancy",
+    "title": "Period tab during Pregnancy Mode (a period was logged)",
+    "expected": "\"Pregnancy Mode active: future predictions paused.\" and no fertile window",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-27.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-28",
+    "area": "pregnancy",
+    "title": "Edit Pregnancy Dates opens with the saved dates",
+    "expected": "Dialog \"Edit Pregnancy Dates\", LMP and start date pre-filled with the saved values",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-28.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-29",
+    "area": "pregnancy",
+    "title": "Edit Pregnancy Dates: Cancel",
+    "expected": "Nothing changes",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-29.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-30",
+    "area": "pregnancy",
+    "title": "Edit Pregnancy Dates: LMP to 100 days ago, Save",
+    "expected": "\"Pregnancy dates updated.\"; Week 15, Day 2; EDD moves to new LMP + 280; Home agrees",
+    "status": "Pass",
+    "actual": "Week 15, Day 2, Trimester 2, EDD 19-06-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-30.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-31",
+    "area": "pregnancy",
+    "title": "Edit Pregnancy Dates via \"From Due Date\": EDD 100 days ahead",
+    "expected": "EDD as picked; Week 26, Day 5 (LMP 180 days ago); Home agrees; still one pregnancy",
+    "status": "Pass",
+    "actual": "Week 26, Day 5, Trimester 2, EDD 31-03-2027; Home agrees; EDD field was pre-filled with \"19-06-2027\"",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-31.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-32",
+    "area": "pregnancy",
+    "title": "Pregnancy Milestones page",
+    "expected": "Opens with breadcrumb Pregnancy › Milestones, \"+ Add Milestone\" and empty state",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-32.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-33",
+    "area": "pregnancy",
+    "title": "Add Milestone with the title empty",
+    "expected": "Error shown (\"title required\"), nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-33.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-34",
+    "area": "pregnancy",
+    "title": "Add Milestone with title, notes and a past date",
+    "expected": "Listed as \"DD-MM-YYYY — title\" with notes; card count 1",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-34.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-35",
+    "area": "pregnancy",
+    "title": "Add Milestone with a 400-character title",
+    "expected": "Saved and shown wrapped, nothing cut off or wider than the screen",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-35.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-36",
+    "area": "pregnancy",
+    "title": "Milestone can be edited or deleted",
+    "expected": "Each milestone has Edit and Delete: Edit opens it filled in and saves the change; Delete asks first and removes it",
+    "status": "Pass",
+    "actual": "Edit pre-filled and saved; Delete confirmed and removed",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-36.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-37",
+    "area": "pregnancy",
+    "title": "Ultrasound & Scan Records: Save with scan type empty",
+    "expected": "Error shown, nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-37.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-38",
+    "area": "pregnancy",
+    "title": "Add a scan (NT scan, findings)",
+    "expected": "Listed \"DD-MM-YYYY — NT Scan\" with findings; card count 1",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-38.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-39",
+    "area": "pregnancy",
+    "title": "Mother's Health Record: Save with every field empty",
+    "expected": "Error \"enter at least one value\" (as on the Global Health page), nothing saved",
+    "status": "Pass",
+    "actual": "Refused with \"Enter at least one value.\"",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-39.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-40",
+    "area": "pregnancy",
+    "title": "Mother's Health Record: weight 'abc', sugar 9999",
+    "expected": "Non-numbers and impossible values refused",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-40.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-41",
+    "area": "pregnancy",
+    "title": "Mother's Health Record: valid entry",
+    "expected": "Listed with weight 62.5, BP 118/76, sugar 95; card count matches the list",
+    "status": "Pass",
+    "actual": "1 records, card count 1",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-41.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-42",
+    "area": "pregnancy",
+    "title": "Mother's Health Record: breadcrumb and Back",
+    "expected": "Breadcrumb \"Pregnancy\" and the back arrow both return to the Pregnancy page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-42.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-43",
+    "area": "pregnancy",
+    "title": "Pregnancy Medicine Reminders link",
+    "expected": "Opens the Medicines sub-page (breadcrumb Pregnancy › Medicines) and returns",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-43.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-44",
+    "area": "pregnancy",
+    "title": "Pregnancy History with one active pregnancy",
+    "expected": "One item: LMP and EDD, ACTIVE, Week/Day same as tracker, Edit and Close buttons, \"+ Start New Pregnancy\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-44.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-45",
+    "area": "pregnancy",
+    "title": "Start New Pregnancy while one is active, then Cancel the question",
+    "expected": "Asks \"A pregnancy is still running\" (Baby is born / Pregnancy ended / Cancel); Cancel keeps the current one unchanged",
+    "status": "Pass",
+    "actual": "New form LMP was \"\"",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-45.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-46",
+    "area": "pregnancy",
+    "title": "Start New Pregnancy: answer \"Baby is born\"",
+    "expected": "Old one shows \"Baby born\" with closed date, new one ACTIVE (LMP 30 days ago); only one ACTIVE; Home shows the new one",
+    "status": "Pass",
+    "actual": "Week 5, Day 2, Trimester 1, EDD 28-08-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-46.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-47",
+    "area": "pregnancy",
+    "title": "Close this pregnancy → Pregnancy ended",
+    "expected": "\"Pregnancy closed. It is kept in your history.\"; Pregnancy tab back to the start form; Home strip no longer shows a pregnancy; history shows Ended with today as closed date",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-47.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-48",
+    "area": "pregnancy",
+    "title": "Period tab after closing",
+    "expected": "Paused notice gone",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-48.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-49",
+    "area": "pregnancy",
+    "title": "Restart the ended pregnancy (none active)",
+    "expected": "Asks \"Restart this pregnancy?\"; after Restart it is ACTIVE again with its dates; Home shows it",
+    "status": "Pass",
+    "actual": "Week 5, Day 2, Trimester 1, EDD 28-08-2027; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-49.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-50",
+    "area": "pregnancy",
+    "title": "Restart the delivered pregnancy while another is active",
+    "expected": "Warns the running one will be closed; after Restart only the restarted one is ACTIVE",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-50.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-51",
+    "area": "pregnancy",
+    "title": "Breadcrumb on Pregnancy History",
+    "expected": "\"Pregnancy\" breadcrumb returns to the Pregnancy page",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-51.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-52",
+    "area": "pregnancy",
+    "title": "Restarted pregnancy keeps its records",
+    "expected": "Milestones, scans and health records logged earlier are still there",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-52.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-53",
+    "area": "pregnancy",
+    "title": "Due date has passed (LMP 285 days ago)",
+    "expected": "\"Your due date has passed\" card with \"Close this pregnancy\"; Week 41, Day 5",
+    "status": "Pass",
+    "actual": "Week 41, Day 5, Trimester 3, EDD 16-12-2026; Home agrees",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-53.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-54",
+    "area": "pregnancy",
+    "title": "Past-due card: Close this pregnancy → Baby is born",
+    "expected": "Congratulations message; Home moves to child care (add your baby)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-54.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-56",
+    "area": "pregnancy",
+    "title": "Pregnancy tracker in Hindi",
+    "expected": "Baby size, weekly summary and milestone text are in Hindi",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-56.png",
+    "errors": []
+  },
+  {
+    "id": "PREG-57",
+    "area": "pregnancy",
+    "title": "Week info dialog in Hindi",
+    "expected": "Dialog texts (\"At Week …\", trimester explanation, \"Why Compared Like This?\") are in Hindi",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/pregnancy/PREG-57.png",
+    "errors": []
+  }
+]

@@ -1,0 +1,263 @@
+[
+  {
+    "id": "MED-D01",
+    "title": "\"Once a Week\" preselects Mon + Thu and schedules two doses a week",
+    "severity": "High",
+    "checks": [
+      "MED-57"
+    ],
+    "steps": [
+      "Meds & Care > + Add",
+      "Fill name, strength, end date, food, one reminder time",
+      "Reminder Frequency: Once a Week (leave the days as shown)",
+      "Save",
+      "Look at Today / Care Calendar for the next 7 days"
+    ],
+    "expected": "A once-a-week medicine has one dose a week (one day, e.g. the start day); choosing more than one day is refused.",
+    "actual": "\"Select Days of Week\" is prefilled with \"Mon, Thu\" (the Two Times a Week default) and the medicine is saved with doses on Mon 21-12 and Thu 24-12, i.e. twice a week. Nothing limits Once a Week to one day.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/hooks/useMedicineForm.ts:41 (default [1,4] used for once_a_week); shared/src/medicineSchedule.ts validateFrequencyAndTimes has no once_a_week check",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-57.png",
+    "priority": 2,
+    "fix": "fixed",
+    "fixNote": "Once a Week preselects the start date's weekday and keeps one day; shared checkMedicineEntry refuses more than one weekday (phone and server)."
+  },
+  {
+    "id": "MED-D02",
+    "title": "\"Once a Month\" is prefilled with \"1,15\" but only day 1 is used",
+    "severity": "Medium",
+    "checks": [
+      "MED-58"
+    ],
+    "steps": [
+      "Meds & Care > + Add",
+      "Reminder Frequency: Once a Month",
+      "Leave \"Day(s) of Month\" as prefilled (1,15)",
+      "Save"
+    ],
+    "expected": "Once a Month prefills one day (e.g. the start day) and the doses fall on the day(s) the field shows.",
+    "actual": "Field shows \"1,15\"; doses are created only on the 1st (01-01-2027, 01-02-2027). The 15th is dropped without a word, and the start date's day (21st) is not used either.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/hooks/useMedicineForm.ts:47 (monthDaysText '1,15' shared with Custom Times Per Month); shared/src/medicineSchedule.ts once_a_month uses monthDays[0]",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-58.png",
+    "fix": "fixed",
+    "fixNote": "Once a Month prefills the start date's day; more than one day, or a day outside 1-31, is refused with a message instead of being dropped."
+  },
+  {
+    "id": "MED-D03",
+    "title": "Negative / zero / huge quantity per dose is saved",
+    "severity": "Medium",
+    "checks": [
+      "MED-23"
+    ],
+    "steps": [
+      "Meds & Care > + Add",
+      "Medicine Form: Syrup",
+      "Quantity per Dose: -5",
+      "Fill the rest and Save"
+    ],
+    "expected": "Quantity must be a positive, sensible number; -5 is refused with an error.",
+    "actual": "Saved as \"-5 ml\" with no error; the dose cards read \"-5 ml (Syrup)\". There is no check on the quantity at all (text field, any value).",
+    "likelyFile": "mobile/src/screens/MedicineScreen/hooks/useMedicineForm.ts:153-185 (saveMedicine validation) and :229",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-23.png",
+    "fix": "fixed",
+    "fixNote": "Also checked in the form before saving: the error shows under Quantity per Dose (accepts 1/2, ½, 1 1/2)."
+  },
+  {
+    "id": "MED-D04",
+    "title": "Medicine for a Child saves with no child name",
+    "severity": "Medium",
+    "checks": [
+      "MED-25"
+    ],
+    "steps": [
+      "New account (no child profile)",
+      "Meds & Care > + Add > Child",
+      "Leave \"Select Person\" empty, fill the rest",
+      "Save"
+    ],
+    "expected": "A child medicine needs a child: error and nothing saved.",
+    "actual": "Saved with forMemberType child and an empty name; the card and dose rows do not say whose medicine it is.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/hooks/useMedicineForm.ts:153 (no forMemberName check)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-25.png",
+    "fix": "fixed",
+    "fixNote": "Also checked in the form before saving: the error shows under Select Person."
+  },
+  {
+    "id": "MED-D05",
+    "title": "Schedule errors appear at the top of the scrolled form, out of sight, and in English only",
+    "severity": "Medium",
+    "checks": [
+      "MED-18",
+      "MED-21"
+    ],
+    "steps": [
+      "Meds & Care > + Add",
+      "Two Times a Week, pick 3 days (or Custom Date-Based with no date)",
+      "Scroll down, tap Save"
+    ],
+    "expected": "The error shows next to the field or scrolls into view, in the user's language; the multi-select stops at 2 days for Two Times a Week.",
+    "actual": "Nothing visible happens: the message (\"Two Times a Week requires selecting 2 weekdays.\", \"Custom Date-Based Schedule requires at least one date.\") is drawn at the top of the form above the scroll position. The text is the raw English message thrown by the schedule engine, not a translation key. The day picker allows 3 days for Two Times a Week.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/components/MedicineFormModal.tsx:136 (formError notice at top); useMedicineForm.ts:263; shared/src/medicineSchedule.ts:118-146",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-18.png",
+    "fix": "fixed",
+    "fixNote": "Schedule rules are checked before saving and each message shows under its field, translated (engine messages mapped to keys); a notice sits next to Save; Two Times a Week refuses a third day, Once a Week keeps exactly one."
+  },
+  {
+    "id": "MED-D06",
+    "title": "Home \"Missed Doses\" is capped at 10",
+    "severity": "Medium",
+    "checks": [
+      "MED-93"
+    ],
+    "steps": [
+      "Account > Privacy & Backup > Load sample data",
+      "Home: read Missed Doses",
+      "Compare with Health Insights > Medicine Adherence (Missed) or History"
+    ],
+    "expected": "Home Missed Doses = missed doses of active medicines (44 in the demo run).",
+    "actual": "Home shows 10; Health Insights shows 45 missed for 30 days. The dashboard takes the first 10 unsorted missed doses and Home counts that list, so the number and the \"latest missed\" preview are wrong.",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:1779-1782 (missedMedicineDoses .slice(0, 10), no sort); mobile/src/screens/DashboardScreen/DashboardScreen.tsx:186",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-93.png",
+    "duplicateOf": "HOME-D01",
+    "fix": "fixed",
+    "fixNote": "Same fix as HOME-D01: missed doses are no longer capped at 10."
+  },
+  {
+    "id": "MED-D07",
+    "title": "Medicine History card count does not match the list (list stops at 100)",
+    "severity": "Low",
+    "checks": [
+      "MED-91"
+    ],
+    "steps": [
+      "Load sample data",
+      "Meds & Care: Medicine History shows 364",
+      "Open it and scroll to the end"
+    ],
+    "expected": "The page lists the 364 rows the card promises (or paginates / says \"latest 100\").",
+    "actual": "Only the newest 100 rows are listed, with no \"load more\" or note.",
+    "likelyFile": "mobile/src/offline/offlineApi.ts:1304 (all.slice(0, 100)); MedicineHistorySubPage.tsx",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-91.png",
+    "fix": "fixed",
+    "fixNote": "/medicines/history takes ?offset= (phone and server); the History page shows \"Showing n of total\" and a Show more button."
+  },
+  {
+    "id": "MED-D08",
+    "title": "Powder (and Other) keep the previous form's unit",
+    "severity": "Low",
+    "checks": [
+      "MED-10"
+    ],
+    "steps": [
+      "Meds & Care > + Add",
+      "Medicine Form: Drops, then Powder",
+      "Look at Quantity per Dose"
+    ],
+    "expected": "Powder gets its own unit (or an empty custom unit to fill).",
+    "actual": "Quantity stays \"Drops\" (or \"Tablet\" when coming from Tablet), so a powder is saved as \"1 Drops\"; Other keeps \"Sachet\" after Sachet.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/components/MedicineFormModal.tsx:270-288 (no branch for Powder / Other)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-10.png",
+    "fix": "fixed",
+    "fixNote": "Each form sets its own unit: Powder -> Scoops; Other -> a unit the user types (saved as the custom form when left empty)."
+  },
+  {
+    "id": "MED-D09",
+    "title": "Journey Phase Tag shows \"ALL\" and a hard-coded English \"Transfer\"",
+    "severity": "Low",
+    "checks": [
+      "MED-09"
+    ],
+    "steps": [
+      "Meds & Care > + Add > Journey Phase Tag (Optional)"
+    ],
+    "expected": "Readable translated labels, e.g. \"General\" and \"Embryo Transfer\" (key sub_transfer exists).",
+    "actual": "Options: ALL, Period & Fertility, IVF Tracker, Transfer, IUI Tracker, Pregnancy Mode. \"ALL\" is the status-filter word in capitals; \"Transfer\" is a literal string, so Hindi / Marathi show English.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/components/MedicineFormModal.tsx:191 and :194",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-09.png",
+    "fix": "fixed",
+    "fixNote": "Options read General, Period & Fertility, IVF Tracker, Embryo Transfer (sub_transfer), IUI Tracker, Pregnancy Mode, all translated."
+  },
+  {
+    "id": "MED-D10",
+    "title": "Repeat interval of 1 day is silently changed to 2",
+    "severity": "Low",
+    "checks": [
+      "MED-22"
+    ],
+    "steps": [
+      "Meds & Care > + Add",
+      "Custom Alternate-Day Interval, Repeat Every N Days: 1",
+      "Save"
+    ],
+    "expected": "An error saying the interval must be 2 or more (the engine's rule), or the value saved as typed.",
+    "actual": "Saved with no message as every 2 days; same for 0 or text (falls back to 2 / 3).",
+    "likelyFile": "mobile/src/screens/MedicineScreen/hooks/useMedicineForm.ts:195 and :204",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-22.png",
+    "fix": "fixed",
+    "fixNote": "Also checked in the form before saving: the error shows under Repeat Every N Days."
+  },
+  {
+    "id": "MED-D11",
+    "title": "Typing a route name in \"Other way\" switches the choice and hides the text box",
+    "severity": "Low",
+    "checks": [
+      "MED-30"
+    ],
+    "steps": [
+      "Add / Edit medicine > Extra Details > How to Take: Other way",
+      "Type \"vaginal\" (or \"rectal\", \"injection\", \"other\") in \"How do you take it?\""
+    ],
+    "expected": "The typed text stays as the Other way description.",
+    "actual": "The dropdown jumps to \"Vaginal (tablet / gel / pessary)\" and the text box disappears mid-typing; typing \"other\" saves no text at all. The typed text is stored in the same field as the route key.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/components/MedicineFormModal.tsx:101-105 and :545",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-30.png",
+    "fix": "fixed",
+    "fixNote": "Other way is kept as its own state: the text box stays while typing; text equal to a route word is saved capitalised so it stays typed text."
+  },
+  {
+    "id": "MED-D12",
+    "title": "Tablet quantity choices read \"2 Tablet\", \"3 Tablet\", \"4 Tablet\"",
+    "severity": "Low",
+    "checks": [
+      "MED-11"
+    ],
+    "steps": [
+      "Meds & Care > + Add > 4. Quantity per Dose"
+    ],
+    "expected": "\"2 Tablets\" etc. (the stored unit is already \"Tablets\").",
+    "actual": "Singular for every number.",
+    "likelyFile": "mobile/src/screens/MedicineScreen/components/MedicineFormModal.tsx:310",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-11.png",
+    "fix": "fixed",
+    "fixNote": "Choices read 1 Tablet, 2 Tablets, 3 Tablets, 4 Tablets (translated, plural by the amount)."
+  },
+  {
+    "id": "MED-D13",
+    "title": "Skip sheet scopes differ from the plan (\"Until tomorrow\", \"Custom time\")",
+    "severity": "Low",
+    "checks": [
+      "MED-88"
+    ],
+    "steps": [
+      "Today's Medicines > Skip on a pending dose"
+    ],
+    "expected": "plan-1.md item 2: This dose only, Until tomorrow, Custom time.",
+    "actual": "This dose only, Rest of today, Until a date (a date, no time). Confirm which wording the client agreed.",
+    "likelyFile": "mobile/src/components/DoseActionModals.tsx:194-198",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-88.png",
+    "fix": "fixed",
+    "fixNote": "Skip sheet: This dose only / Until tomorrow / Custom time (date + time pickers, must be after the dose and now); API takes skipUntilTime (phone and server)."
+  }
+]

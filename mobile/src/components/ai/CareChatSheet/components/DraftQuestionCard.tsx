@@ -76,6 +76,14 @@ export function DraftQuestionCard({
         <Ionicons name="help-circle-outline" size={18} color={COLORS.deepTeal} />
         <Text style={styles.title}>{q.title}</Text>
       </View>
+      {ask.alreadyGiven ? (
+        <Text style={card.warnTxt}>
+          {t(lang, 'vaxAlreadyGiven')
+            .replace('{vaccine}', ask.alreadyGiven.vaccine)
+            .replace('{child}', ask.alreadyGiven.child)
+            .replace('{date}', ask.alreadyGiven.date)}
+        </Text>
+      ) : null}
 
       {shown.map((o) => (
         <TouchableOpacity
@@ -99,12 +107,12 @@ export function DraftQuestionCard({
             keyboardType={q.other === 'number' ? 'number-pad' : q.other === 'phone' ? 'phone-pad' : 'default'}
             onSubmitEditing={submitTyped}
             returnKeyType="done"
-            style={[card.input, { flex: 1 }]}
+            style={[card.input, card.rowInput]}
           />
           <TouchableOpacity
             disabled={!text.trim()}
             onPress={submitTyped}
-            style={[card.btn, card.btnPrimary, { flex: 0 }, !text.trim() && { opacity: 0.5 }]}
+            style={[card.btn, card.btnPrimary, styles.doneBtn, !text.trim() && { opacity: 0.5 }]}
             accessibilityRole="button"
           >
             <Text style={card.btnPrimaryTxt}>{t(lang, 'done')}</Text>
@@ -163,5 +171,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.aquaBorder,
     backgroundColor: COLORS.softAqua,
   },
+  // Sized to its label: "flex: 0" would be a zero-width basis on web and cut "Done"
+  doneBtn: { flexGrow: 0, flexShrink: 0 },
   optionTxt: { flex: 1, fontFamily: FONT_FAMILY.semiBold, fontSize: 13, color: PALETTE.grey[800] },
 });

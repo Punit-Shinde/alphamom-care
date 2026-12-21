@@ -105,7 +105,8 @@ export function CareNotesScreen({
       const body = {
         category,
         date: noteDate || getTodayIstDate(),
-        moodTag,
+        // Only mood and period notes carry a mood (the chips are hidden for the others)
+        moodTag: category === 'mood' || category === 'period' ? moodTag : '',
         title: title.trim(),
         content: content.trim(),
       };
@@ -273,7 +274,13 @@ export function CareNotesScreen({
       <ConfirmDialog
         visible={Boolean(deleteId)}
         title={t(lang, 'confirmDelete')}
-        message={t(lang, 'delete')}
+        message={(() => {
+          // Name the note: its title, else the start of its text
+          const n = notes.find((x) => x.id === deleteId);
+          const label = String(n?.title || n?.content || '').trim();
+          const short = label.length > 60 ? `${label.slice(0, 60)}…` : label;
+          return short ? `${t(lang, 'confirmDeleteNote')}\n"${short}"` : t(lang, 'confirmDeleteNote');
+        })()}
         confirmLabel={t(lang, 'delete')}
         cancelLabel={t(lang, 'cancel')}
         onCancel={() => setDeleteId(null)}

@@ -131,7 +131,7 @@ export function useHomeCareCalendar({
   const handleDoseAction = async (
     dose: any,
     action: 'taken' | 'snooze' | 'skip',
-    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
   ) => {
     try {
       const snoozeMins =
@@ -146,6 +146,7 @@ export function useHomeCareCalendar({
           ...(typeof opts?.notes === 'string' && opts.notes.trim() ? { notes: opts.notes.trim() } : {}),
           ...(opts?.skipScope ? { skipScope: opts.skipScope } : {}),
           ...(opts?.skipUntilDate ? { skipUntilDate: opts.skipUntilDate } : {}),
+          ...(opts?.skipUntilTime ? { skipUntilTime: opts.skipUntilTime } : {}),
         },
       });
       if (res.safetyGuidance) {

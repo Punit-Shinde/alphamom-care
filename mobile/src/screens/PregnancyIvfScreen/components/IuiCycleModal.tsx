@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { styles } from '../styles';
-import { CollapsibleSection, DialogHeader, FormModal, LabeledInput, PrimaryButton, SelectDropdown } from '../../../components/CommonUI';
+import { CollapsibleSection, DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton, SelectDropdown } from '../../../components/CommonUI';
 import { DatePickerField, TimePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import type { IuiForm } from '../hooks/useIuiForm';
@@ -13,6 +13,7 @@ export function IuiCycleModal({ lang, iui }: { lang: Language; iui: IuiForm }) {
     setIuiModalOpen,
     editingIuiId,
     saveIuiCycle,
+    iuiFormError,
     iuiStart,
     setIuiStart,
     iuiClinic,
@@ -51,6 +52,7 @@ export function IuiCycleModal({ lang, iui }: { lang: Language; iui: IuiForm }) {
         </View>
       }
     >
+      {iuiFormError ? <InfoNotice text={iuiFormError} tone="error" /> : null}
       <DatePickerField label={t(lang, 'iuiStartDate')} value={iuiStart} onChange={setIuiStart} optional />
       <LabeledInput label={t(lang, 'clinicName')} value={iuiClinic} onChangeText={setIuiClinic} />
       <LabeledInput label={t(lang, 'doctorName')} value={iuiDoctor} onChangeText={setIuiDoctor} />
@@ -71,7 +73,7 @@ export function IuiCycleModal({ lang, iui }: { lang: Language; iui: IuiForm }) {
       >
         <LabeledInput label={t(lang, 'follicleMonitoring')} value={iuiFollicle} onChangeText={setIuiFollicle} voice />
         <LabeledInput label={t(lang, 'ovulationMonitoring')} value={iuiOvulation} onChangeText={setIuiOvulation} voice />
-        <DatePickerField label={t(lang, 'triggerInjectionDate')} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} onChange={setTriggerDate} optional />
+        <DatePickerField label={t(lang, 'triggerInjectionDate')} value={triggerDate} initialFocusDate={iuiStart} minDate={iuiStart || undefined} maxDate={iuiProcDate || undefined} onChange={setTriggerDate} optional />
         <TimePickerField label={t(lang, 'triggerInjectionTime')} value={triggerTime} onChange={setTriggerTime} />
       </CollapsibleSection>
     </FormModal>

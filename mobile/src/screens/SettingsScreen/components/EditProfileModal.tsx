@@ -10,10 +10,11 @@ import {
   PrimaryButton,
   SelectDropdown,
 } from '../../../components/CommonUI';
-import { getTodayIstDate } from '@shared/dateUtils';
+import { INPUT_LIMITS } from '@shared/inputRules';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import { useActiveMode } from '../../../state/useActiveMode';
+import { latestUserDob } from '../../AuthScreen';
 import { JOURNEYS } from '../utils';
 
 export function EditProfileModal({
@@ -25,6 +26,7 @@ export function EditProfileModal({
   setAvatarUrl,
   fullName,
   setFullName,
+  nameError,
   dateOfBirth,
   setDateOfBirth,
   email,
@@ -40,7 +42,8 @@ export function EditProfileModal({
   avatarUrl: string;
   setAvatarUrl: React.Dispatch<React.SetStateAction<string>>;
   fullName: string;
-  setFullName: React.Dispatch<React.SetStateAction<string>>;
+  setFullName: (v: string) => void;
+  nameError: string;
   dateOfBirth: string;
   setDateOfBirth: React.Dispatch<React.SetStateAction<string>>;
   email: string;
@@ -70,12 +73,18 @@ export function EditProfileModal({
         defaultPresetId="preset:mom_hero"
         onChange={setAvatarUrl}
       />
-      <LabeledInput label={t(lang, 'fullName')} value={fullName} onChangeText={setFullName} />
+      <LabeledInput
+        label={t(lang, 'fullName')}
+        value={fullName}
+        onChangeText={setFullName}
+        error={nameError || undefined}
+        maxLength={INPUT_LIMITS.nameMaxLength}
+      />
       <DatePickerField
         label={t(lang, 'yourDob')}
         value={dateOfBirth}
         onChange={setDateOfBirth}
-        maxDate={getTodayIstDate()}
+        maxDate={latestUserDob()}
         initialFocusDate="1995-01-01"
         yearsBack={70}
         optional

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   Card,
   EmptyState,
@@ -9,7 +9,9 @@ import {
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
+import { COLORS } from '../../../theme';
 import { newestFirst } from '../../../utils/listOrder';
+import type { GrowthForm } from '../hooks/useGrowthForm';
 import { styles } from '../styles';
 import type { ChildSubPage } from '../utils';
 
@@ -17,12 +19,12 @@ export function GrowthRecordsPage({
   lang,
   growthData,
   setSubPage,
-  setGrowthOpen,
+  growthForm,
 }: {
   lang: Language;
   growthData: any;
   setSubPage: (next: ChildSubPage) => void;
-  setGrowthOpen: (open: boolean) => void;
+  growthForm: GrowthForm;
 }) {
   const { formatDate } = useDateTimePrefs();
   const records = newestFirst(growthData?.records || []);
@@ -35,7 +37,7 @@ export function GrowthRecordsPage({
           { label: t(lang, 'bcGrowth') },
         ]}
         subtitle={t(lang, 'growthShortSub')}
-        fullWidthAction={{ label: `+ ${t(lang, 'addMeasurement')}`, onPress: () => setGrowthOpen(true) }}
+        fullWidthAction={{ label: `+ ${t(lang, 'addMeasurement')}`, onPress: growthForm.openNewGrowth }}
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
         {records.length === 0 ? (
@@ -49,6 +51,20 @@ export function GrowthRecordsPage({
               <Text style={styles.meta}>
                 {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
               </Text>
+              {r.id ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity onPress={() => growthForm.openEditGrowth(r)} style={styles.editBtn} accessibilityRole="button">
+                    <Text style={styles.editBtnText}>{t(lang, 'edit')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => growthForm.deleteGrowth(r)}
+                    style={[styles.editBtn, { backgroundColor: COLORS.dangerBg }]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.editBtnText, { color: COLORS.danger }]}>{t(lang, 'delete')}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
             </View>
           ))
         )}

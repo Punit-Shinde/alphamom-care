@@ -1,0 +1,282 @@
+[
+  {
+    "id": "ALPHI-D01",
+    "title": "Daily log card says 'Added' with Sleep 30 h / Water 9999 glasses, but 24 and 40 are stored",
+    "severity": "Medium",
+    "checks": [
+      "ALPHI-74",
+      "ALPHI-81"
+    ],
+    "steps": [
+      "Open Alphi",
+      "Type 'log 8 glasses of water', pick Today",
+      "Edit: Water 99999 (box keeps 9999), Sleep 30",
+      "Confirm & Add",
+      "Home > Care Calendar > today > Daily log"
+    ],
+    "expected": "Impossible values refused with an error (or the card shows what is actually saved)",
+    "actual": "Card shows ✓ Added with Sleep 30 / Water 9999; the day shows Sleep 24 / Water 40. The values are capped silently by the offline API, so the confirmed card and the saved record disagree",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/components/ActionPreviewCard.tsx:198 (no range check) and mobile/src/offline/offlineApi.ts:1924 (silent clamp to 24/40/200)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-81.png",
+    "fix": "fixed",
+    "fixNote": "Daily log values out of range are refused with a message (sleep 0-24, water 0-40, kicks 0-200), never capped; the Alphi card shows the error."
+  },
+  {
+    "id": "ALPHI-D02",
+    "title": "Save card date picker allows future dates for a period start and for vitals",
+    "severity": "Medium",
+    "checks": [
+      "ALPHI-52",
+      "ALPHI-70"
+    ],
+    "steps": [
+      "Open Alphi",
+      "Type 'log my period, started yesterday, heavy flow with cramps'",
+      "Tap 'Date: … ✎', pick a day 3 days ahead",
+      "Same with 'log bp 120/80 and weight 62 kg' (2 days ahead)"
+    ],
+    "expected": "Future days disabled, as in the Period form (PeriodEntryModal maxDate today) and the Health Vitals form (maxDate today)",
+    "actual": "Future dates can be picked and saved from the card",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/components/ActionPreviewCard.tsx:796 (CalendarPickerModal for the entry date has no maxDate)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-52.png",
+    "fix": "fixed",
+    "fixNote": "Card date picker stops at today for period (start and end), vitals, daily log and vaccine entries, as in their own forms (ActionPreviewCard PAST_ONLY_KINDS)."
+  },
+  {
+    "id": "ALPHI-D03",
+    "title": "Home Care Calendar does not show an appointment saved from Alphi until the app is reloaded",
+    "severity": "Medium",
+    "checks": [
+      "ALPHI-57"
+    ],
+    "steps": [
+      "Open Alphi",
+      "Type 'add appointment with dr mehta tomorrow at 11 am', Confirm & Add",
+      "Close the chat, Home > Care Calendar > tomorrow"
+    ],
+    "expected": "Tomorrow lists Dr. Mehta (Doctor Appointments page already does)",
+    "actual": "'No events logged on this date yet.'; the appointment appears only after reloading the app",
+    "likelyFile": "mobile/src/components/HomeCareCalendar/hooks/useCalendarData.ts (no refresh after writes made from the chat sheet)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-57.png",
+    "fix": "fixed",
+    "fixNote": "Home Care Calendar reloads (debounced) after any save to appointments, periods, children, medicines, pregnancy, IVF/IUI or daily logs, from any screen or the chat (useCalendarData onApiMutation)."
+  },
+  {
+    "id": "ALPHI-D04",
+    "title": "Vitals card saves weight 999 kg and blood pressure 'abc' without any check",
+    "severity": "Medium",
+    "checks": [
+      "ALPHI-69"
+    ],
+    "steps": [
+      "Alphi: 'log bp 120/80 and weight 62 kg', Today",
+      "Edit: weight 999, BP abc",
+      "Confirm & Add"
+    ],
+    "expected": "Error shown, nothing saved",
+    "actual": "Saved (✓ Added). The Health Vitals form has no range check either (GlobalHealthScreen.tsx:72), so both entry points accept it",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/components/ActionPreviewCard.tsx:178",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-69.png",
+    "fix": "fixed",
+    "fixNote": "Vitals card runs @shared/inputRules checkVitals before saving and shows the translated error (weight 20-250, BP like 120/80, sugar 20-600); the API refuses too."
+  },
+  {
+    "id": "ALPHI-D05",
+    "title": "Choices and edit cards show raw dates (YYYY-MM-DD) and 24-hour times",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-93",
+      "ALPHI-94",
+      "ALPHI-96",
+      "ALPHI-99"
+    ],
+    "steps": [
+      "Load sample data",
+      "Alphi: 'Aarohi got her BCG today' / 'skipped progesterone today' / 'change my iron time to 10 pm' / 'reschedule my appointment with Dr Kavita to tomorrow at 11 am'"
+    ],
+    "expected": "Dates in the chosen date format (DD-MM-YYYY) and times as the app shows them (09:00 PM)",
+    "actual": "'Typhoid conjugate (Dose 1) • 2026-12-16', 'Progesterone 200 mg • 15:00', 'Iron + Folic Acid 100 mg • 09:00, 21:00', edit card titled 'Dr. Kavita Deshmukh • 2026-12-24 17:00'",
+    "likelyFile": "mobile/src/ai/actions/draftEnrich.ts:65, 109, 119, 201 (labels built from raw values)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-94.png",
+    "fix": "fixed",
+    "fixNote": "enrichDrafts takes the user's date/time formatters (from useCareChat): dose, medicine, appointment and vaccine choice labels and the edit card title use them."
+  },
+  {
+    "id": "ALPHI-D06",
+    "title": "Vaccine already given (BCG): Alphi lists other due vaccines without saying BCG is recorded",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-94"
+    ],
+    "steps": [
+      "Load sample data",
+      "Alphi: 'Aarohi got her BCG today'"
+    ],
+    "expected": "Says BCG is already marked given for Aarohi (or offers BCG), so an unrelated vaccine is not marked by mistake",
+    "actual": "'Which vaccine was given?' with Typhoid, Influenza, MR-1, fIPV-3, PCV booster, Vitamin A; nothing about BCG",
+    "likelyFile": "mobile/src/ai/actions/draftEnrich.ts:186 (completed vaccines skipped before matching the name)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-94.png",
+    "fix": "fixed",
+    "fixNote": "When the named vaccine matches one already given better than any due one, the question card says \"{vaccine} is already marked as given for {child} on {date}.\" and no due vaccine is auto-picked."
+  },
+  {
+    "id": "ALPHI-D07",
+    "title": "Note card does not show the title after editing it",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-63"
+    ],
+    "steps": [
+      "Alphi: 'add a note: ask doctor about cramps'",
+      "Edit: title 'Cramps', Moods, Tired, new text",
+      "Done"
+    ],
+    "expected": "Card shows every field that will be saved, title included (commit 5d05e5c 'every saved field visible')",
+    "actual": "Card shows date, category, mood and text; the title only appears in edit mode (it is saved)",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/components/ActionPreviewCard.tsx:419",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-63.png",
+    "fix": "fixed",
+    "fixNote": "Note card shows the title (bold) above the text when one is set."
+  },
+  {
+    "id": "ALPHI-D08",
+    "title": "Vitals edit boxes: hint written twice and three boxes crammed in one row",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-67"
+    ],
+    "steps": [
+      "Alphi: 'log bp 120/80 and weight 62 kg', Today",
+      "Edit"
+    ],
+    "expected": "Each box labelled once and readable at phone width",
+    "actual": "Placeholders 'Blood Pressure (e.g., 118/76) (120/80)', 'Weight (kg) (62)'; three in one row so the labels cannot fit. On web the 2nd and 3rd boxes stick out of the card (web inputs do not shrink)",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/components/ActionPreviewCard.tsx:505-523",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-67.png",
+    "fix": "fixed",
+    "fixNote": "Vitals edit: one box per line with its label above, hint only (e.g. 120/80) inside; daily log row boxes can shrink on web (minWidth 0)."
+  },
+  {
+    "id": "ALPHI-D09",
+    "title": "Doctor card saves phone '12ab'",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-77"
+    ],
+    "steps": [
+      "Alphi: 'add doctor Dr Mehta gynecologist 9876543210'",
+      "Edit: Phone 12ab",
+      "Confirm & Add"
+    ],
+    "expected": "Invalid phone refused",
+    "actual": "Saved. The Doctors & Clinics form has no check either",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/components/ActionPreviewCard.tsx:216",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-77.png",
+    "fix": "fixed",
+    "fixNote": "Same check as CON-D06: the Alphi doctor card now gets \"Please enter a valid phone number\"."
+  },
+  {
+    "id": "ALPHI-D10",
+    "title": "Marathi note command keeps the command words in the note text",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-112"
+    ],
+    "steps": [
+      "Alphi: 'नोंद करा डोकेदुखी आहे'"
+    ],
+    "expected": "Note text 'डोकेदुखी आहे' (English 'add a note: X' keeps only X)",
+    "actual": "Note text 'नोंद करा डोकेदुखी आहे'",
+    "likelyFile": "mobile/src/ai/actions/draftParser.ts:452 (stripCommand only knows English verbs)",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-112.png",
+    "fix": "fixed",
+    "fixNote": "stripCommand removes Hindi/Marathi save verbs (नोंद करा, नोट करो, नोट जोड़ो, ...) at the start or end of the text; test added."
+  },
+  {
+    "id": "ALPHI-D11",
+    "title": "'Not available' panel sits under the header 'Runs fully on your phone'",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-02"
+    ],
+    "steps": [
+      "Open Alphi where no model can run (web, or a phone that cannot run it)"
+    ],
+    "expected": "Header and body agree",
+    "actual": "Header 'Runs fully on your phone' above 'Not available in this version / Alphi needs the full Android app' (same header over 'Alphi can't run on this phone')",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/CareChatSheet.tsx:195",
+    "browserOnly": false,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-01.png",
+    "fix": "fixed",
+    "fixNote": "Header subtitle reads \"Not available here\" when the model cannot run (unsupported), instead of \"Runs fully on your phone\"."
+  },
+  {
+    "id": "ALPHI-D12",
+    "title": "Enter key adds a new line instead of sending",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-12"
+    ],
+    "steps": [
+      "Open Alphi (?mockai=1)",
+      "Type 'show my notes', press Enter"
+    ],
+    "expected": "Message sent",
+    "actual": "Box holds 'show my notes\\n'. react-native-web 0.21 ignores submitBehavior on a multiline input",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/CareChatSheet.tsx:283-292",
+    "browserOnly": true,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-12.png",
+    "fix": "fixed",
+    "fixNote": "On web Enter sends the chat message, Shift+Enter adds a line (onKeyPress; native unchanged)."
+  },
+  {
+    "id": "ALPHI-D13",
+    "title": "Done button squashed to 20px next to a typed answer",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-82"
+    ],
+    "steps": [
+      "Alphi: 'add doctor Dr Kulkarni', tap Pediatrician",
+      "Phone question shows the answer box"
+    ],
+    "expected": "Done readable",
+    "actual": "Done 20px wide, label cut. Style flex: 0 becomes CSS 'flex: 0' (basis 0%) on web; on Android Yoga sizes it to content",
+    "likelyFile": "mobile/src/components/ai/CareChatSheet/components/DraftQuestionCard.tsx:107, ClarifyCard.tsx:78",
+    "browserOnly": true,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-82.png",
+    "fix": "fixed",
+    "fixNote": "Done button uses flexGrow 0 / flexShrink 0 instead of flex 0 (DraftQuestionCard, ClarifyCard)."
+  },
+  {
+    "id": "ALPHI-D14",
+    "title": "Scan and mic messages open behind the Alphi chat (nothing visible happens)",
+    "severity": "Low",
+    "checks": [
+      "ALPHI-24",
+      "ALPHI-25"
+    ],
+    "steps": [
+      "Open Alphi (?mockai=1)",
+      "Tap the scan icon in the message box",
+      "Tap the mic icon"
+    ],
+    "expected": "Take Photo / Choose from Gallery choice, and the microphone message, shown above the chat (AppAlertHost says it is a native Modal so it shows over the chat sheet)",
+    "actual": "Both alerts render under the chat sheet: the screen does not change and the choices cannot be tapped until the chat is closed ('Allow microphone access to use voice input.' found behind it)",
+    "likelyFile": "mobile/src/components/CommonUI/AppAlertHost.tsx:26 (Modal mounted before the chat's Modal; on web the later portal stays on top)",
+    "browserOnly": true,
+    "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-24.png",
+    "fix": "fixed",
+    "fixNote": "AppAlertHost mounts its Modal only while an alert is shown on web, so its layer is added last and sits above the chat sheet."
+  }
+]

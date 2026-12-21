@@ -1,18 +1,25 @@
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../../../components/CommonUI';
 import { t, translateFoodInstruction, translateRouteOfAdmin, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { COLORS } from '../../../theme';
 import { styles } from '../styles';
+import { translateDoseQuantityText } from '../doseUnits';
 
 export function MedicineHistorySubPage({
   lang,
   history,
+  total,
+  onLoadMore,
   formatDate,
   formatTime,
   onBack,
 }: {
   lang: Language;
   history: any[];
+  /** All history rows; the list shows the newest first, a page at a time */
+  total?: number;
+  onLoadMore?: () => void;
   formatDate: (iso: string) => string;
   formatTime: (hhmm: string) => string;
   onBack: () => void;
@@ -36,7 +43,7 @@ export function MedicineHistorySubPage({
             <View key={h.id} style={styles.subPageItemCard}>
               <View style={styles.rowBetween}>
                 <Text style={[styles.bold, { flex: 1 }]}>
-                  {h.medicineName} • {h.quantity}
+                  {h.medicineName} • {translateDoseQuantityText(lang, h.quantity)}
                 </Text>
                 <PillBadge
                   label={translateStatusLabel(lang, h.status)}
@@ -56,6 +63,18 @@ export function MedicineHistorySubPage({
             </View>
           ))
         )}
+        {total !== undefined && total > history.length ? (
+          <View style={{ alignItems: 'center', paddingVertical: 12, gap: 8 }}>
+            <Text style={styles.meta}>
+              {t(lang, 'historyShowingOf').replace('{n}', String(history.length)).replace('{total}', String(total))}
+            </Text>
+            {onLoadMore ? (
+              <TouchableOpacity onPress={onLoadMore} accessibilityRole="button" style={{ paddingVertical: 8, paddingHorizontal: 16 }}>
+                <Text style={[styles.bold, { color: COLORS.deepTeal }]}>{t(lang, 'historyShowMore')}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );

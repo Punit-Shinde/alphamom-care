@@ -42,7 +42,7 @@ export function UtilitiesFooter({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'careNotesTitle')}</Text>
-                <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'addNoteBtn')}</Text>
+                <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'addNoteBtn')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
             </TouchableOpacity>
@@ -60,7 +60,7 @@ export function UtilitiesFooter({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'globalHealthTitle')}</Text>
-                <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'globalHealthSub')}</Text>
+                <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'globalHealthSub')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
             </TouchableOpacity>
@@ -79,7 +79,7 @@ export function UtilitiesFooter({
             <Image source={ILLUSTRATIONS.doctorAvatar} style={styles.utilityThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'doctorsClinicsTitle')}</Text>
-              <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'contactPageTitle')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
           </TouchableOpacity>
@@ -93,7 +93,7 @@ export function UtilitiesFooter({
             <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
-              <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'contactPageTitle')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
           </TouchableOpacity>
@@ -116,7 +116,7 @@ export function UtilitiesFooter({
             <View style={{ flex: 1 }}>
               <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'addFamilyMemberShort')}</Text>
               {FAMILY_SHARING_ENABLED ? (
-                <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'familyAlertsShort')}</Text>
+                <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'familyAlertsShort')}</Text>
               ) : (
                 <View style={{ alignSelf: 'flex-start', marginTop: 3 }}>
                   <PillBadge label={t(lang, 'comingSoonBadge')} tone="muted" size="sm" />
@@ -138,7 +138,7 @@ export function UtilitiesFooter({
             <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
-              <Text style={styles.utilitySub} numberOfLines={1}>{t(lang, 'contactPageTitle')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'contactPageTitle')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
           </TouchableOpacity>

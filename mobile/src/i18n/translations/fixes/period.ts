@@ -1,0 +1,40 @@
+import { defineStrings } from './define';
+
+export const periodStrings = defineStrings({
+  en: {
+    cycleLengthRangeErr: 'Cycle length is {min} to {max} days. Set to {n}.',
+    periodLongWarn: 'This period is {n} days long. Periods usually last 2 to 7 days. Check the end date, or tap Save again to keep it.',
+    periodLateOne: 'Late by 1 day',
+    periodLateN: 'Late by {n} days',
+    periodHistoryHint: 'Tap Edit to change a period, or + Log Past Cycle to add one.',
+    insBpHighOne: '1 high reading (140/90 or more)',
+    insInOneDay: 'In 1 day',
+    insDueInOne: 'Due date in 1 day',
+    insSymptomsOneCycle: 'Period symptoms, last cycle',
+    insOneMonth: '1 month',
+  },
+  hi: {
+    cycleLengthRangeErr: 'साइकिल की लंबाई {min} से {max} दिन होती है। {n} रखी गई।',
+    periodLongWarn: 'यह पीरियड {n} दिन लंबा है। पीरियड आमतौर पर 2 से 7 दिन चलता है। आखिरी तारीख जाँच लें, या रखने के लिए फिर से सेव दबाएँ।',
+    periodLateOne: '1 दिन देर',
+    periodLateN: '{n} दिन देर',
+    periodHistoryHint: 'पीरियड बदलने के लिए "एडिट करें" दबाएँ, या नया जोड़ने के लिए "+ पिछली साइकिल डालें" दबाएँ।',
+    insBpHighOne: '1 बार ज़्यादा (140/90 या उससे ऊपर)',
+    insInOneDay: '1 दिन में',
+    insDueInOne: 'ड्यू डेट 1 दिन में',
+    insSymptomsOneCycle: 'पीरियड के लक्षण, पिछली साइकल',
+    insOneMonth: '1 महीना',
+  },
+  mr: {
+    cycleLengthRangeErr: 'सायकलची लांबी {min} ते {max} दिवस असते. {n} ठेवली.',
+    periodLongWarn: 'ही पाळी {n} दिवसांची आहे. पाळी सहसा 2 ते 7 दिवस असते. शेवटची तारीख तपासा, किंवा ठेवण्यासाठी पुन्हा सेव्ह दाबा.',
+    periodLateOne: '1 दिवस उशीर',
+    periodLateN: '{n} दिवस उशीर',
+    periodHistoryHint: 'पाळी बदलण्यासाठी "एडिट करा" दाबा, किंवा नवीन जोडण्यासाठी "+ मागील सायकल नोंदवा" दाबा.',
+    insBpHighOne: '1 वेळा जास्त (140/90 किंवा जास्त)',
+    insInOneDay: '1 दिवसात',
+    insDueInOne: 'ड्यू डेट 1 दिवसात',
+    insSymptomsOneCycle: 'पाळीची लक्षणे, मागील सायकल',
+    insOneMonth: '1 महिना',
+  },
+});

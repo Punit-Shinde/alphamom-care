@@ -16,7 +16,6 @@ export function ProfilePrefsCard({
   avatarUrl,
   setAvatarUrl,
   setProfileModalOpen,
-  fullName,
   activeJourney,
   handleLanguageChange,
   dateFormat,
@@ -32,7 +31,6 @@ export function ProfilePrefsCard({
   avatarUrl: string;
   setAvatarUrl: React.Dispatch<React.SetStateAction<string>>;
   setProfileModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  fullName: string;
   activeJourney: string;
   handleLanguageChange: (nextLang: Language) => Promise<void>;
   dateFormat: DateTimePrefs['dateFormat'];
@@ -66,7 +64,10 @@ export function ProfilePrefsCard({
             fallback={ILLUSTRATIONS.heroMotherBaby}
           />
         </TouchableOpacity>
-        <Text style={styles.profileNameText}>{fullName || user?.fullName || 'Mom'}</Text>
+        {/* The saved name, not the editor's draft (a cancelled edit must not show here) */}
+        <Text style={styles.profileNameText} numberOfLines={3}>
+          {user?.fullName || 'Mom'}
+        </Text>
         {user?.mobileMasked ? <Text style={styles.profileMetaText}>{user.mobileMasked}</Text> : null}
         <View style={{ marginTop: 8 }}>
           <PillBadge label={journeyStatus} tone="peach" />
