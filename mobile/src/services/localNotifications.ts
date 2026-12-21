@@ -3,6 +3,8 @@ import * as Notifications from 'expo-notifications';
 import { getCachedNotificationPrefs, getNotificationPrefs } from '../preferences/notificationPrefs';
 import { apiRequest, getStoredLanguage } from '../api/client';
 import { t, translateFoodInstruction, TRANSLATIONS } from '../i18n/translations';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { showAppAlert } from '../components/CommonUI/appAlertStore';
 
 /** A medicine form ("Tablet") or food label ("After Food") in the user's language, as phone notifications show it. */
 function localizeDoseParts(lang: Awaited<ReturnType<typeof getStoredLanguage>>, form: string, foodLabel: string) {
@@ -121,6 +123,8 @@ export async function scheduleMedicineLocalNotification(dose: {
   }
   // A snooze (explicit time) re-arms on purpose; a plain reschedule must not bring back a handled dose
   if (!at && handledDoseIds.has(String(dose.id))) return;
+  // Nor one that already rang and is still in the tray: re-arming it would ring a second time
+  if (!at && (await isDoseAlarmInTray(dose.id))) return;
 
   const lang = await getStoredLanguage();
   const { formText, foodText } = localizeDoseParts(lang, dose.form, dose.foodInstructionLabel);
@@ -163,6 +167,10 @@ export async function scheduleMedicineAlarm(
       date,
       channelId:
         Platform.OS === 'android' ? (prefs.alarmSound ? MEDICINE_ALARM_CHANNEL : MEDICINE_SILENT_CHANNEL) : undefined,
+      // Android: a real alarm (setAlarmClock) rings at the set minute. The default can be moved
+      // by the system and some phones' battery savers, which rang a 10:00 dose at 9:58.
+      // Needs the exact-alarm permission (ensureExactAlarmPermission), else it is best effort.
+      delivery: 'alarmClock',
     },
   });
 }
@@ -198,6 +206,58 @@ export async function rearmAllUpcomingMedicineDoses(): Promise<void> {
   const res = await apiRequest<{ items: { medicine: any; upcomingDoses: any[] }[] }>('/medicines/upcoming-doses');
   for (const item of res.items || []) {
     await scheduleUpcomingMedicineDoses(item.medicine, item.upcomingDoses);
+  }
+}
+
+async function isDoseAlarmInTray(doseId: string): Promise<boolean> {
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync();
+    return shown.some((n) => n.request.identifier === `dose-${doseId}`);
+  } catch {
+    return false;
+  }
+}
+
+const EXACT_ALARM_ASKED_KEY = 'alphamom:exactAlarmAsked';
+let exactAlarmAskedThisSession = false;
+
+/**
+ * Android 14+ denies exact alarms to new installs, and without them dose alarms ring at an
+ * approximate time. Asks once (app-styled, then the system screen); when allowed, the alarms
+ * already set are set again so they ring on the minute too. `force` asks even if asked before.
+ */
+export async function ensureExactAlarmPermission(force = false): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    const current = await Notifications.getExactAlarmPermissionsAsync();
+    if (current.granted) return true;
+    if (!current.canAskAgain) return false;
+    if (!force && (exactAlarmAskedThisSession || (await AsyncStorage.getItem(EXACT_ALARM_ASKED_KEY)))) return false;
+    exactAlarmAskedThisSession = true;
+    await AsyncStorage.setItem(EXACT_ALARM_ASKED_KEY, '1');
+    const lang = await getStoredLanguage();
+    return await new Promise<boolean>((resolve) => {
+      showAppAlert({
+        title: t(lang, 'exactAlarmTitle'),
+        message: t(lang, 'exactAlarmMsg'),
+        buttons: [
+          {
+            label: t(lang, 'exactAlarmAllow'),
+            tone: 'teal',
+            onPress: () => {
+              void (async () => {
+                const res = await Notifications.requestExactAlarmPermissionsAsync().catch(() => null);
+                if (res?.granted) await rescheduleMedicineAlarmsForSoundChange().catch(() => {});
+                resolve(Boolean(res?.granted));
+              })();
+            },
+          },
+          { label: t(lang, 'notNow'), tone: 'cancel', onPress: () => resolve(false) },
+        ],
+      });
+    });
+  } catch {
+    return false;
   }
 }
 

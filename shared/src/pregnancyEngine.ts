@@ -179,8 +179,43 @@ export interface TimelineStep {
   detail?: string;
 }
 
+/** Result of an IVF Beta-hCG or IUI pregnancy test. Older records may hold free text. */
+export type TreatmentTestResult = 'positive' | 'negative' | '';
+
+export function isPositiveTestResult(result?: string | null): boolean {
+  return String(result || '').trim().toLowerCase() === 'positive';
+}
+
+/** Label for the timeline: Positive / Negative, or older free text as it was typed. */
+function testResultLabel(result?: string | null): string | undefined {
+  const r = String(result || '').trim();
+  if (!r) return undefined;
+  if (r.toLowerCase() === 'positive') return 'Positive';
+  if (r.toLowerCase() === 'negative') return 'Negative';
+  return r;
+}
+
+/**
+ * Estimated LMP for a pregnancy confirmed by a positive IVF or IUI test, so pregnancy weeks
+ * line up with the treatment: a Day 5 transfer is 2w5d, a Day 3 transfer 2w3d, an IUI 2w0d.
+ * Without those dates it falls back to 4 weeks before the test (or today).
+ */
+export function lmpFromPositiveTreatment(t: {
+  embryoTransferDate?: string | null;
+  embryoAge?: string | null;
+  iuiProcedureDate?: string | null;
+  testDate?: string | null;
+}): string {
+  if (t.embryoTransferDate) return addDays(t.embryoTransferDate, t.embryoAge === 'day3' ? -17 : -19);
+  if (t.iuiProcedureDate) return addDays(t.iuiProcedureDate, -14);
+  const today = getTodayIstDate();
+  const test = t.testDate && t.testDate <= today ? t.testDate : today;
+  return addDays(test, -28);
+}
+
 export function buildIvfTimeline(cycle: {
-  startDate: string;
+  /** null when only the transfer was logged and the cycle start is not known */
+  startDate?: string | null;
   stimulationStartDate?: string | null;
   eggRetrievalDate?: string | null;
   embryoTransferDate?: string | null;
@@ -198,11 +233,18 @@ export function buildIvfTimeline(cycle: {
     if (delta === 0) return 'current';
     return 'upcoming';
   };
+  // Once a transfer date is logged, earlier steps without a date are not "pending": they are
+  // unknown (e.g. a frozen transfer from an older cycle), so they are left out
+  const keepEarly = (d?: string | null) => Boolean(d) || !cycle.embryoTransferDate;
 
-  return [
-    { key: 'start', label: 'IVF Cycle Started', date: cycle.startDate, status: resolveStatus(cycle.startDate) },
-    { key: 'stim', label: 'Ovarian Stimulation', date: cycle.stimulationStartDate || null, status: resolveStatus(cycle.stimulationStartDate) },
-    { key: 'retrieval', label: 'Egg Retrieval', date: cycle.eggRetrievalDate || null, status: resolveStatus(cycle.eggRetrievalDate) },
+  const steps: Array<TimelineStep | null> = [
+    cycle.startDate ? { key: 'start', label: 'IVF Cycle Started', date: cycle.startDate, status: resolveStatus(cycle.startDate) } : null,
+    keepEarly(cycle.stimulationStartDate)
+      ? { key: 'stim', label: 'Ovarian Stimulation', date: cycle.stimulationStartDate || null, status: resolveStatus(cycle.stimulationStartDate) }
+      : null,
+    keepEarly(cycle.eggRetrievalDate)
+      ? { key: 'retrieval', label: 'Egg Retrieval', date: cycle.eggRetrievalDate || null, status: resolveStatus(cycle.eggRetrievalDate) }
+      : null,
     {
       key: 'transfer',
       label: `Embryo Transfer (${cycle.transferType === 'frozen' ? 'Frozen' : cycle.transferType === 'fresh' ? 'Fresh' : 'Planned'}${cycle.embryoAge === 'day3' ? ' - Day 3' : cycle.embryoAge === 'day5' ? ' - Day 5' : ''})`,
@@ -212,15 +254,16 @@ export function buildIvfTimeline(cycle: {
     {
       key: 'beta_hcg',
       label: 'Beta-hCG Blood Test',
-      date: cycle.betaHcgDate || (cycle.embryoTransferDate ? addDays(cycle.embryoTransferDate, cycle.embryoAge === 'day5' ? 11 : 13) : null),
-      status: resolveStatus(cycle.betaHcgDate, Boolean(cycle.betaHcgResult)),
-      detail: cycle.betaHcgResult || undefined,
+      date: cycle.betaHcgDate || (cycle.embryoTransferDate ? addDays(cycle.embryoTransferDate, cycle.embryoAge === 'day3' ? 13 : 11) : null),
+      status: resolveStatus(cycle.betaHcgDate, Boolean(String(cycle.betaHcgResult || '').trim())),
+      detail: testResultLabel(cycle.betaHcgResult),
     },
   ];
+  return steps.filter((s): s is TimelineStep => s !== null);
 }
 
 export function buildIuiTimeline(cycle: {
-  startDate: string;
+  startDate?: string | null;
   triggerInjectionDate?: string | null;
   iuiProcedureDate?: string | null;
   pregnancyTestDate?: string | null;
@@ -236,16 +279,17 @@ export function buildIuiTimeline(cycle: {
     return 'upcoming';
   };
 
-  return [
-    { key: 'start', label: 'IUI Cycle Started', date: cycle.startDate, status: resolveStatus(cycle.startDate) },
+  const steps: Array<TimelineStep | null> = [
+    cycle.startDate ? { key: 'start', label: 'IUI Cycle Started', date: cycle.startDate, status: resolveStatus(cycle.startDate) } : null,
     { key: 'trigger', label: 'Trigger Injection', date: cycle.triggerInjectionDate || null, status: resolveStatus(cycle.triggerInjectionDate) },
     { key: 'procedure', label: 'IUI Procedure', date: cycle.iuiProcedureDate || null, status: resolveStatus(cycle.iuiProcedureDate) },
     {
       key: 'test',
       label: 'Pregnancy Test Reminder',
       date: cycle.pregnancyTestDate || (cycle.iuiProcedureDate ? addDays(cycle.iuiProcedureDate, 14) : null),
-      status: resolveStatus(cycle.pregnancyTestDate, Boolean(cycle.pregnancyTestResult)),
-      detail: cycle.pregnancyTestResult || undefined,
+      status: resolveStatus(cycle.pregnancyTestDate, Boolean(String(cycle.pregnancyTestResult || '').trim())),
+      detail: testResultLabel(cycle.pregnancyTestResult),
     },
   ];
+  return steps.filter((s): s is TimelineStep => s !== null);
 }

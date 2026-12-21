@@ -885,6 +885,9 @@ export function MedicineDetailsEditor({
   showExtras?: boolean;
 }) {
   const courseDays = Math.max(1, diffDays(med.startDate, med.endDate) + 1);
+  // A route typed in her own words is shown under "Other way"
+  const route = med.routeOfAdministration || '';
+  const routeChoice = !route || (ALLOWED_ROUTES_OF_ADMINISTRATION as readonly string[]).includes(route) ? route : 'other';
   const chip = (active: boolean, label: string, onPress: () => void, key: string) => (
     <TouchableOpacity
       key={key}
@@ -935,9 +938,19 @@ export function MedicineDetailsEditor({
       <Text style={styles.detailLabel}>{t(lang, 'routeOfAdminLabel')}</Text>
       <View style={styles.timesWrap}>
         {ALLOWED_ROUTES_OF_ADMINISTRATION.map((r) =>
-          chip(med.routeOfAdministration === r, translateRouteOfAdmin(lang, r), () => onChange({ ...med, routeOfAdministration: r }), r)
+          chip(routeChoice === r, translateRouteOfAdmin(lang, r), () => onChange({ ...med, routeOfAdministration: r }), r)
         )}
       </View>
+      {/* "Other way": her own words are saved as the route, as in the medicine form */}
+      {routeChoice === 'other' ? (
+        <TextInput
+          value={med.routeOfAdministration === 'other' ? '' : med.routeOfAdministration}
+          onChangeText={(v) => onChange({ ...med, routeOfAdministration: v.slice(0, 80) || 'other' })}
+          placeholder={t(lang, 'routeOtherPlaceholder')}
+          accessibilityLabel={t(lang, 'routeOtherLabel')}
+          style={styles.input}
+        />
+      ) : null}
 
       <View style={[styles.inlineRow, { marginTop: 6 }]}>
         <View style={{ flex: 1 }}>

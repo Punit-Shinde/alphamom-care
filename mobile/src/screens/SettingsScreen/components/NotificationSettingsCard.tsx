@@ -9,7 +9,7 @@ import {
   type NotificationPrefs,
   type SnoozeMinutesPref,
 } from '../../../preferences/notificationPrefs';
-import { initializeNotifications } from '../../../services/localNotifications';
+import { ensureExactAlarmPermission, initializeNotifications } from '../../../services/localNotifications';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
@@ -117,6 +117,8 @@ export function NotificationSettingsCard({
           onPress={async () => {
             const ok = await initializeNotifications();
             setStatusMsg(ok ? t(lang, 'notifEnabledFeedback') : t(lang, 'notifBlockedFeedback'));
+            // Exact alarm time too: without it dose alarms can ring a few minutes off
+            if (ok) void ensureExactAlarmPermission(true);
           }}
           style={{ marginBottom: 0 }}
         />

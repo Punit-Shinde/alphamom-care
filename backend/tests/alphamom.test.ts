@@ -9,6 +9,7 @@ import {
   generateScheduledOccurrences,
 } from '../../shared/src/medicineSchedule.js';
 import { runNotificationTick } from '../src/services/notificationEngine.js';
+import { restorePortableBackup } from '../src/services/backupPortable.js';
 import { addDays, getTodayIstDate } from '../../shared/src/dateUtils.js';
 import {
   buildIuiTimeline,
@@ -829,5 +830,93 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     assert.equal(backup.data.careNotes.length, 1);
     assert.equal(backup.data.doctorContacts.length, 1);
     assert.equal(backup.data.familyCareProfiles.length, 1);
+  });
+
+  it('Transfer-only IVF has no made-up start date; a positive test turns on Pregnancy Mode', async () => {
+    const { token } = await registerUser(baseUrl, '9876500077', 'Transfer Only');
+    const created = await api(baseUrl, '/ivf', {
+      method: 'POST',
+      token,
+      body: { startDate: null, transferType: 'fresh', embryoAge: 'day5', embryoTransferDate: '2026-07-31' },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.cycle.startDate, null);
+    assert.ok(!created.data.cycle.timeline.some((s: any) => ['start', 'stim', 'retrieval'].includes(s.key)));
+    assert.equal(created.data.pregnancyActivated, false);
+
+    const positive = await api(baseUrl, `/ivf/${created.data.cycle.id}`, {
+      method: 'PUT',
+      token,
+      body: { startDate: null, betaHcgResult: 'positive' },
+    });
+    assert.equal(positive.status, 200);
+    assert.equal(positive.data.pregnancyActivated, true);
+    assert.equal(positive.data.cycle.status, 'completed');
+    assert.equal(positive.data.cycle.startDate, null);
+
+    const preg = await api(baseUrl, '/pregnancy', { token });
+    // Day 5 transfer = 2w5d, so LMP is 19 days before the transfer
+    assert.equal(preg.data.activePregnancy.lmpDate, '2026-07-12');
+    assert.equal(preg.data.activePregnancy.pregnancyStartDate, '2026-08-11');
+
+    // Saving the same positive result again does not start a second pregnancy
+    const again = await api(baseUrl, `/ivf/${created.data.cycle.id}`, { method: 'PUT', token, body: { betaHcgResult: 'positive' } });
+    assert.equal(again.data.pregnancyActivated, false);
+
+    const iui = await api(baseUrl, '/iui', {
+      method: 'POST',
+      token,
+      body: { startDate: '2026-11-01', iuiProcedureDate: '2026-11-15', pregnancyTestResult: 'positive' },
+    });
+    assert.equal(iui.status, 201);
+    assert.equal(iui.data.pregnancyActivated, false); // a pregnancy is already active
+  });
+  it('One active pregnancy: a new one closes the old with an outcome; restart and edit dates', async () => {
+    const { token } = await registerUser(baseUrl, '9876500078', 'Two Pregnancies');
+    const a = await api(baseUrl, '/pregnancy', { method: 'POST', token, body: { lmpDate: '2026-07-01' } });
+    const b = await api(baseUrl, '/pregnancy', { method: 'POST', token, body: { lmpDate: '2026-10-01', previousOutcome: 'delivered' } });
+    assert.equal(b.status, 201);
+    let list = await api(baseUrl, '/pregnancy', { token });
+    const oldA = list.data.history.find((p: any) => p.id === a.data.pregnancy.id);
+    assert.equal(oldA.isActive, false);
+    assert.equal(oldA.status, 'delivered');
+    assert.ok(oldA.endedAt);
+    assert.equal(list.data.history.filter((p: any) => p.status === 'active').length, 1);
+
+    // Restart the first one: the running one is closed, never two active
+    const re = await api(baseUrl, `/pregnancy/${a.data.pregnancy.id}`, { method: 'PUT', token, body: { isActive: true } });
+    assert.equal(re.data.pregnancy.status, 'active');
+    assert.equal(re.data.pregnancy.endedAt, null);
+    list = await api(baseUrl, '/pregnancy', { token });
+    assert.equal(list.data.activePregnancy.id, a.data.pregnancy.id);
+    assert.equal(list.data.history.find((p: any) => p.id === b.data.pregnancy.id).status, 'ended');
+    assert.equal(list.data.history.filter((p: any) => p.isActive).length, 1);
+
+    // Edit dates: a new LMP moves the due date with it
+    const ed = await api(baseUrl, `/pregnancy/${a.data.pregnancy.id}`, { method: 'PUT', token, body: { lmpDate: '2026-07-10', pregnancyStartDate: '2026-08-15' } });
+    assert.equal(ed.data.pregnancy.eddDate, '2027-04-16');
+    assert.equal(ed.data.pregnancy.status, 'active');
+  });
+
+  it('Backups keep a missing IVF / IUI start date missing, both ways', async () => {
+    const { token } = await registerUser(baseUrl, '9876500078', 'Backup Start');
+    await api(baseUrl, '/ivf', { method: 'POST', token, body: { startDate: null, embryoAge: 'day5', embryoTransferDate: '2026-07-31' } });
+    const backup = await api(baseUrl, '/account/backup', { token });
+    assert.equal(backup.data.ivfCycles[0].startDate, null);
+    assert.equal(backup.data.ivfCycles[0].startDateKnown, undefined);
+
+    // A phone backup (offline mode) with no start date restores instead of being skipped
+    const other = await registerUser(baseUrl, '9876500079', 'Phone Restore');
+    // Called directly: the restore route is rate limited and the suite already uses it
+    const counts = restorePortableBackup(db, other.user.id, {
+      ivfCycles: [{ id: 'ivf-ph-1', startDate: null, embryoAge: 'day3', embryoTransferDate: '2026-08-02' }],
+      iuiCycles: [{ id: 'iui-ph-1', iuiProcedureDate: '2026-06-10' }],
+    });
+    assert.equal(counts.ivfCycles, 1);
+    assert.equal(counts.iuiCycles, 1);
+    const ivf = await api(baseUrl, '/ivf', { token: other.token });
+    assert.equal(ivf.data.cycles[0].startDate, null);
+    const iui = await api(baseUrl, '/iui', { token: other.token });
+    assert.equal(iui.data.cycles[0].startDate, null);
   });
 });

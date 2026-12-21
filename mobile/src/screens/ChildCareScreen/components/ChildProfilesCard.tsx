@@ -8,7 +8,7 @@ import {
   ILLUSTRATIONS,
   SectionTitle,
 } from '../../../components/CommonUI';
-import { t, type Language } from '../../../i18n/translations';
+import { formatChildAge, t, type Language } from '../../../i18n/translations';
 import { styles } from '../styles';
 
 export function ChildProfilesCard({
@@ -62,6 +62,7 @@ export function ChildProfilesCard({
                   />
                   <Text style={[styles.childChipTxt, active && styles.childChipTxtActive]}>
                     {ch.name}
+                    {formatChildAge(lang, ch.dob) ? ` (${formatChildAge(lang, ch.dob)})` : ''}
                   </Text>
                 </View>
               </TouchableOpacity>

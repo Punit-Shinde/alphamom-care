@@ -121,7 +121,7 @@ export function createDashboardRouter(db: DatabaseSync) {
     let ivfSummary = null;
     if (activeJourney === 'ivf' || activeJourney === 'embryo_transfer') {
       const ivf = db
-        .prepare(`SELECT id, start_date, clinic_name, doctor_name, transfer_type, embryo_age, embryo_transfer_date, beta_hcg_date, status FROM ivf_cycles WHERE user_id = ? AND status = 'active' ORDER BY start_date DESC LIMIT 1`)
+        .prepare(`SELECT id, CASE WHEN start_date_known = 0 THEN NULL ELSE start_date END AS start_date, clinic_name, doctor_name, transfer_type, embryo_age, embryo_transfer_date, beta_hcg_date, status FROM ivf_cycles WHERE user_id = ? AND status = 'active' ORDER BY ivf_cycles.start_date DESC LIMIT 1`)
         .get(uid) as Record<string, unknown> | undefined;
       if (ivf) ivfSummary = ivf;
     }
@@ -129,7 +129,7 @@ export function createDashboardRouter(db: DatabaseSync) {
     let iuiSummary = null;
     if (activeJourney === 'iui') {
       const iui = db
-        .prepare(`SELECT id, start_date, clinic_name, doctor_name, trigger_injection_date, iui_procedure_date, pregnancy_test_date, status FROM iui_cycles WHERE user_id = ? AND status = 'active' ORDER BY start_date DESC LIMIT 1`)
+        .prepare(`SELECT id, CASE WHEN start_date_known = 0 THEN NULL ELSE start_date END AS start_date, clinic_name, doctor_name, trigger_injection_date, iui_procedure_date, pregnancy_test_date, status FROM iui_cycles WHERE user_id = ? AND status = 'active' ORDER BY iui_cycles.start_date DESC LIMIT 1`)
         .get(uid) as Record<string, unknown> | undefined;
       if (iui) iuiSummary = iui;
     }

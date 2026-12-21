@@ -387,6 +387,12 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
   try { db.exec("ALTER TABLE medicines ADD COLUMN skip_until_date TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE period_cycles ADD COLUMN flow_intensity TEXT NOT NULL DEFAULT ''"); } catch {}
   try { db.exec("ALTER TABLE period_cycles ADD COLUMN symptoms_json TEXT NOT NULL DEFAULT '[]'"); } catch {}
+  // 0 when only the transfer was logged: start_date then holds a stand-in date for sorting only
+  try { db.exec("ALTER TABLE ivf_cycles ADD COLUMN start_date_known INTEGER NOT NULL DEFAULT 1"); } catch {}
+  try { db.exec("ALTER TABLE iui_cycles ADD COLUMN start_date_known INTEGER NOT NULL DEFAULT 1"); } catch {}
+  try { db.exec("ALTER TABLE pregnancies ADD COLUMN ended_at TEXT"); } catch {}
+  // Older versions switched a pregnancy off without ending it, so history showed two "Active"
+  db.exec("UPDATE pregnancies SET status = 'ended' WHERE is_active = 0 AND status = 'active'");
 
   return db;
 }

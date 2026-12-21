@@ -28,6 +28,12 @@ const ONE_MEDICINE =
 /** Asking how things are, with no subject: "how am I doing?", "any update?". */
 const STATUS =
   /\b(?:how am i|how am i doing|how is everything|how's everything|how are things|any updates?|any news|what'?s new|status|overview|summary|report|update me)\b|कैसा चल|क्या हाल|सब ठीक|कसं चाललंय|काय चाललंय|सगळं ठीक|अपडेट|सारांश/i;
+/**
+ * Routine questions the app answers across every medicine at once (streak, today's doses, missed,
+ * the next dose, the list). "My medicine" there means all of them, so there is nothing to pick.
+ */
+const ALL_MEDS_ROUTINE =
+  /\b(?:streaks?|list|schedule|took|taken|miss|missed|skip|skipped|due|next dose|remind|reminders?|pending|left|today|tonight|yesterday)\b|स्ट्रीक|सिलसिला|सलग|सूची|यादी|शेड्यूल|ली\?|ली क्या|लिया|छूट|मिस|बाकी|आज|घेतल|चुकल|बुडाल/i;
 const ALL_WORDS = /\b(?:all|every|each|both|medicines|tablets|pills|kids|children)\b|सभी|सारी|सब|सगळ्या|सर्व|दोनों|दोन्ही/i;
 
 /**
@@ -46,7 +52,7 @@ export function clarifyQuestion(question: string, s: HealthSnapshot, lang: Langu
     const n = String(m.medicineName).toLowerCase();
     return low.includes(n) || low.includes(n.split(/[\s+]/)[0]);
   });
-  if (active.length > 1 && !namesOne && ONE_MEDICINE.test(low) && !ALL_WORDS.test(low) && !ASKS_OVER_TIME.test(low)) {
+  if (active.length > 1 && !namesOne && ONE_MEDICINE.test(low) && !ALL_MEDS_ROUTINE.test(low) && !ALL_WORDS.test(low) && !ASKS_OVER_TIME.test(low)) {
     const names = [...new Set(active.map((m) => String(m.medicineName).trim()))].slice(0, 5);
     if (names.length > 1) {
       return {

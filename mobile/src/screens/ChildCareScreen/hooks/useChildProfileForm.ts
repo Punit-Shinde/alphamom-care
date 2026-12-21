@@ -19,7 +19,8 @@ export function useChildProfileForm({
   const [childModalOpen, setChildModalOpen] = useState(false);
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
   const [cName, setCName] = useState('');
-  const [cDob, setCDob] = useState(getTodayIstDate());
+  // No made-up date: a DOB of "today" saved by mistake would put every vaccine on the wrong date
+  const [cDob, setCDob] = useState('');
   const [cGender, setCGender] = useState<'female' | 'male' | 'other' | ''>('');
   const [cWeight, setCWeight] = useState('');
   const [cHeight, setCHeight] = useState('');
@@ -36,7 +37,7 @@ export function useChildProfileForm({
   const openNewChild = () => {
     setEditingChildId(null);
     setCName('');
-    setCDob(getTodayIstDate());
+    setCDob('');
     setCGender('');
     setCWeight('');
     setCHeight('');

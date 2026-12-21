@@ -14,6 +14,8 @@ import {
   calculateLmpFromWeekDay,
   calculatePregnancyProgress,
   computeEffectiveCycleLength,
+  isPositiveTestResult,
+  lmpFromPositiveTreatment,
 } from '@shared/pregnancyEngine';
 import { classifyVaccineStatus, computeDueDateFromDob, DEVELOPMENTAL_MILESTONES_INFO, GOVERNMENT_SCHEDULE_METADATA, MOHFW_MAHARASHTRA_NIS_SCHEDULE, WHO_GROWTH_REFERENCE } from '@shared/vaccinationData';
 import {
@@ -202,7 +204,7 @@ const BACKUP_BOOLEAN_KEYS = new Set(['isIrregular', 'isActive', 'isJeEndemicDist
 function normalizeBackupRow(raw: any): any {
   if (!raw || typeof raw !== 'object') return null;
   const isSnake = Object.keys(raw).some((k) => k.includes('_'));
-  if (!isSnake) return raw;
+  if (!isSnake) return withoutStandInStart(raw);
   const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
   const out: any = {};
   for (const [k, v] of Object.entries(raw)) {
@@ -219,7 +221,17 @@ function normalizeBackupRow(raw: any): any {
     const key = toCamel(k);
     out[key] = BACKUP_BOOLEAN_KEYS.has(key) && typeof v === 'number' ? v === 1 : v;
   }
-  return out;
+  return withoutStandInStart(out);
+}
+
+/**
+ * Older server backups carry an IVF / IUI cycle's stand-in start date with startDateKnown 0.
+ * The app keeps "no start date" as null, so drop the stand-in instead of showing it.
+ */
+function withoutStandInStart(row: any): any {
+  if (!row || !('startDateKnown' in row)) return row;
+  const { startDateKnown, ...rest } = row;
+  return startDateKnown === 0 || startDateKnown === false || startDateKnown === '0' ? { ...rest, startDate: null } : rest;
 }
 
 /** Marks active medicines past their end date as completed; returns true if any changed. */
@@ -822,6 +834,60 @@ async function executeOfflineRequest<T = any>(
     return { ok: true } as T;
   }
 
+/**
+ * Same as the server: a test result that has just turned positive starts Pregnancy Mode
+ * (unless one is already active) and completes the treatment cycle.
+ */
+function startPregnancyFromPositiveTest(ud: OfflineUserData, cycle: any, lmpDate: string, testDate: string | null, now: string): boolean {
+  if (ud.pregnancies.some((p) => p.isActive)) return false;
+  const today = getTodayIstDate();
+  ud.pregnancies.unshift({
+    id: makeId(),
+    isActive: true,
+    lmpDate,
+    pregnancyStartDate: testDate && testDate <= today ? testDate : today,
+    eddDate: addDays(lmpDate, 280),
+    status: 'active',
+    motherHealthRecords: [],
+    ultrasoundRecords: [],
+    milestones: [],
+    notes: '',
+    createdAt: now,
+  });
+  ud.user.activeJourney = 'pregnancy';
+  if (cycle.status === 'active') {
+    cycle.status = 'completed';
+    cycle.closedAt = cycle.closedAt || today;
+  }
+  return true;
+}
+
+/**
+ * Closes the active pregnancy (except `exceptId`) with a real outcome. A pregnancy must never
+ * stay status 'active' once switched off, or history shows two "Active" pregnancies.
+ */
+function closeActivePregnanciesLocal(ud: OfflineUserData, outcome: 'delivered' | 'ended', now: string, exceptId = '') {
+  for (const p of ud.pregnancies) {
+    if (!p.isActive || p.id === exceptId) continue;
+    p.isActive = false;
+    p.status = outcome;
+    p.endedAt = p.endedAt || getTodayIstDate();
+    p.updatedAt = now;
+  }
+}
+
+/** Older versions switched pregnancies off without ending them: give those a real status. */
+function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
+  let changed = false;
+  for (const p of ud.pregnancies) {
+    if (!p.isActive && (!p.status || p.status === 'active')) {
+      p.status = 'ended';
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
   const ordered = [...cycles]
     .filter((c) => typeof c?.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.startDate))
@@ -963,7 +1029,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
       ...body,
       betaHcgDate:
         body.betaHcgDate ||
-        (body.embryoTransferDate ? addDays(body.embryoTransferDate, body.embryoAge === 'day5' ? 11 : 13) : null),
+        (body.embryoTransferDate ? addDays(body.embryoTransferDate, body.embryoAge === 'day3' ? 13 : 11) : null),
       status: body.status || 'active',
       createdAt: now,
       updatedAt: now,
@@ -972,14 +1038,24 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     if (!ud.pregnancies.some((p) => p.isActive)) {
       ud.user.activeJourney = body.embryoTransferDate ? 'embryo_transfer' : 'ivf';
     }
+    const pregnancyActivated =
+      isPositiveTestResult(cycle.betaHcgResult) &&
+      startPregnancyFromPositiveTest(
+        ud,
+        cycle,
+        lmpFromPositiveTreatment({ embryoTransferDate: cycle.embryoTransferDate, embryoAge: cycle.embryoAge, testDate: cycle.betaHcgDate }),
+        cycle.betaHcgDate,
+        now
+      );
     await saveDb(db);
-    return { cycle: { ...cycle, timeline: buildIvfTimeline(cycle) } } as T;
+    return { cycle: { ...cycle, timeline: buildIvfTimeline(cycle) }, pregnancyActivated } as T;
   }
   if (pathname.startsWith('/ivf/') && method === 'PUT') {
     const id = pathname.split('/')[2];
     const idx = ud.ivfCycles.findIndex((c) => c.id === id);
     if (idx === -1) throw new Error('IVF cycle not found');
     const wasActive = ud.ivfCycles[idx].status === 'active';
+    const wasPositive = isPositiveTestResult(ud.ivfCycles[idx].betaHcgResult);
     ud.ivfCycles[idx] = { ...ud.ivfCycles[idx], ...body, updatedAt: now };
     // Closing the cycle moves the picked journey on, so the app does not stay in IVF mode
     if (wasActive && ud.ivfCycles[idx].status !== 'active') {
@@ -988,8 +1064,19 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
         ud.user.activeJourney = journeyAfterClose(ud);
       }
     }
+    const ivfCycle = ud.ivfCycles[idx];
+    const pregnancyActivated =
+      !wasPositive &&
+      isPositiveTestResult(ivfCycle.betaHcgResult) &&
+      startPregnancyFromPositiveTest(
+        ud,
+        ivfCycle,
+        lmpFromPositiveTreatment({ embryoTransferDate: ivfCycle.embryoTransferDate, embryoAge: ivfCycle.embryoAge, testDate: ivfCycle.betaHcgDate }),
+        ivfCycle.betaHcgDate || null,
+        now
+      );
     await saveDb(db);
-    return { cycle: { ...ud.ivfCycles[idx], timeline: buildIvfTimeline(ud.ivfCycles[idx]) } } as T;
+    return { cycle: { ...ivfCycle, timeline: buildIvfTimeline(ivfCycle) }, pregnancyActivated } as T;
   }
 
   // IUI
@@ -1011,25 +1098,47 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     if (!ud.pregnancies.some((p) => p.isActive)) {
       ud.user.activeJourney = 'iui';
     }
+    const pregnancyActivated =
+      isPositiveTestResult(cycle.pregnancyTestResult) &&
+      startPregnancyFromPositiveTest(
+        ud,
+        cycle,
+        lmpFromPositiveTreatment({ iuiProcedureDate: cycle.iuiProcedureDate, testDate: cycle.pregnancyTestDate }),
+        cycle.pregnancyTestDate,
+        now
+      );
     await saveDb(db);
-    return { cycle: { ...cycle, timeline: buildIuiTimeline(cycle) } } as T;
+    return { cycle: { ...cycle, timeline: buildIuiTimeline(cycle) }, pregnancyActivated } as T;
   }
   if (pathname.startsWith('/iui/') && method === 'PUT') {
     const id = pathname.split('/')[2];
     const idx = ud.iuiCycles.findIndex((c) => c.id === id);
     if (idx === -1) throw new Error('IUI cycle not found');
     const wasActive = ud.iuiCycles[idx].status === 'active';
+    const wasPositive = isPositiveTestResult(ud.iuiCycles[idx].pregnancyTestResult);
     ud.iuiCycles[idx] = { ...ud.iuiCycles[idx], ...body, updatedAt: now };
     if (wasActive && ud.iuiCycles[idx].status !== 'active') {
       ud.iuiCycles[idx].closedAt = ud.iuiCycles[idx].closedAt || getTodayIstDate();
       if (ud.user.activeJourney === 'iui') ud.user.activeJourney = journeyAfterClose(ud);
     }
+    const iuiCycle = ud.iuiCycles[idx];
+    const pregnancyActivated =
+      !wasPositive &&
+      isPositiveTestResult(iuiCycle.pregnancyTestResult) &&
+      startPregnancyFromPositiveTest(
+        ud,
+        iuiCycle,
+        lmpFromPositiveTreatment({ iuiProcedureDate: iuiCycle.iuiProcedureDate, testDate: iuiCycle.pregnancyTestDate }),
+        iuiCycle.pregnancyTestDate || null,
+        now
+      );
     await saveDb(db);
-    return { cycle: { ...ud.iuiCycles[idx], timeline: buildIuiTimeline(ud.iuiCycles[idx]) } } as T;
+    return { cycle: { ...iuiCycle, timeline: buildIuiTimeline(iuiCycle) }, pregnancyActivated } as T;
   }
 
   // Pregnancy
   if (pathname === '/pregnancy' && method === 'GET') {
+    if (repairPregnancyStatusesLocal(ud)) await saveDb(db);
     const list = ud.pregnancies.map((p) => ({
       ...p,
       progress: calculatePregnancyProgress(p.lmpDate, p.pregnancyStartDate, p.eddDate),
@@ -1046,7 +1155,7 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
           ? calculateLmpFromEdd(body.eddDate)
           : null);
     if (!lmpDate) throw new Error('Provide LMP date, current week, or Expected Delivery Date.');
-    ud.pregnancies.forEach((p) => (p.isActive = false));
+    closeActivePregnanciesLocal(ud, body.previousOutcome === 'delivered' ? 'delivered' : 'ended', now);
     const preg = {
       id: makeId(),
       isActive: true,
@@ -1070,14 +1179,24 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
     const idx = ud.pregnancies.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error('Pregnancy record not found');
     const wasActive = Boolean(ud.pregnancies[idx].isActive);
-    ud.pregnancies[idx] = { ...ud.pregnancies[idx], ...body, updatedAt: now };
-    // Ending it (baby born or pregnancy ended) moves the picked journey on as well
-    if (wasActive && !ud.pregnancies[idx].isActive) {
-      const ended = ud.pregnancies[idx];
-      ended.status = ended.status && ended.status !== 'active' ? ended.status : 'ended';
-      ended.endedAt = ended.endedAt || getTodayIstDate();
+    // Same as the server: a new LMP without a new due date moves the due date with it
+    const eddPatch = body.lmpDate && !body.eddDate ? { eddDate: addDays(body.lmpDate, 280) } : {};
+    ud.pregnancies[idx] = { ...ud.pregnancies[idx], ...body, ...eddPatch, updatedAt: now };
+    const preg = ud.pregnancies[idx];
+    if (preg.isActive) {
+      // Restarted (or still running): active and status always agree
+      preg.status = 'active';
+      preg.endedAt = null;
+      if (!wasActive) {
+        closeActivePregnanciesLocal(ud, 'ended', now, preg.id);
+        ud.user.activeJourney = 'pregnancy';
+      }
+    } else if (wasActive) {
+      // Ending it (baby born or pregnancy ended) moves the picked journey on as well
+      preg.status = preg.status && preg.status !== 'active' ? preg.status : 'ended';
+      preg.endedAt = preg.endedAt || getTodayIstDate();
       if (ud.user.activeJourney === 'pregnancy') {
-        ud.user.activeJourney = journeyAfterClose(ud, ended.status === 'delivered');
+        ud.user.activeJourney = journeyAfterClose(ud, preg.status === 'delivered');
       }
     }
     await saveDb(db);
@@ -1144,9 +1263,14 @@ function computeAutoCycleLength(cycles: Array<{ startDate?: string }>): number {
           vaccineName: v.vaccineName,
           date: v.reminderDate || v.recommendedDate,
         })),
-      betaHcg: [...ud.ivfCycles, ...ud.iuiCycles]
-        .filter((c: any) => c.status !== 'completed' && c.status !== 'cancelled' && inRange(c.betaHcgDate))
-        .map((c: any) => ({ id: c.id, date: c.betaHcgDate })),
+      // IVF Beta-hCG and IUI pregnancy test (IUI keeps its date as pregnancyTestDate), only
+      // while the cycle is open and no result has been entered yet
+      betaHcg: [
+        ...ud.ivfCycles.map((c: any) => ({ c, date: c.betaHcgDate, result: c.betaHcgResult })),
+        ...ud.iuiCycles.map((c: any) => ({ c, date: c.pregnancyTestDate, result: c.pregnancyTestResult })),
+      ]
+        .filter(({ c, date, result }) => c.status !== 'completed' && c.status !== 'cancelled' && !String(result || '').trim() && inRange(date))
+        .map(({ c, date }) => ({ id: c.id, date })),
     } as T;
   }
 

@@ -149,6 +149,9 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: PALETTE.grey[200],
   },
+  cardBubble: {
+    width: "96%",
+  },
   errBubble: {
     borderColor: PALETTE.error.light,
     backgroundColor: PALETTE.error.lighter,

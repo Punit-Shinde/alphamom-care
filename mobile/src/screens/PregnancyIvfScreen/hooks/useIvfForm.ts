@@ -7,18 +7,21 @@ export function useIvfForm({
   ivfCycles,
   loadAll,
   setMsg,
+  onPregnancyActivated,
 }: {
   ivfCycles: any[];
   loadAll: () => Promise<void>;
   setMsg: (msg: string) => void;
+  /** A positive Beta-hCG result has started Pregnancy Mode */
+  onPregnancyActivated: () => void;
 }) {
   // Modals
   const [ivfModalOpen, setIvfModalOpen] = useState(false);
-  const [transferModalOpen, setTransferModalOpen] = useState(false);
 
   // IVF & Transfer state
   const [editingIvfId, setEditingIvfId] = useState<string | null>(null);
-  const [ivfStart, setIvfStart] = useState(getTodayIstDate());
+  // Empty until the user picks it: a made-up "today" start is wrong once only a transfer is logged
+  const [ivfStart, setIvfStart] = useState('');
   const [ivfClinic, setIvfClinic] = useState('');
   const [ivfDoctor, setIvfDoctor] = useState('');
   const [stimStart, setStimStart] = useState('');
@@ -40,7 +43,7 @@ export function useIvfForm({
 
   const resetIvfForm = () => {
     setEditingIvfId(null);
-    setIvfStart(getTodayIstDate());
+    setIvfStart('');
     setIvfClinic('');
     setIvfDoctor('');
     setStimStart('');
@@ -102,7 +105,7 @@ export function useIvfForm({
     ];
 
     const payload = {
-      startDate: ivfStart,
+      startDate: ivfStart || null,
       clinicName: ivfClinic,
       doctorName: ivfDoctor,
       stimulationStartDate: stimStart || null,
@@ -123,11 +126,12 @@ export function useIvfForm({
       betaHcgResult,
     };
 
+    let res: { pregnancyActivated?: boolean } | undefined;
     if (targetId) {
-      await apiRequest(`/ivf/${targetId}`, { method: 'PUT', body: payload });
+      res = await apiRequest(`/ivf/${targetId}`, { method: 'PUT', body: payload });
       setMsg('IVF / Embryo Transfer record updated.');
     } else {
-      await apiRequest('/ivf', { method: 'POST', body: payload });
+      res = await apiRequest('/ivf', { method: 'POST', body: payload });
       setMsg('IVF cycle saved.');
     }
     setFollicleNote('');
@@ -135,13 +139,12 @@ export function useIvfForm({
     setEmbryoDevNote('');
     setEditingIvfId(null);
     setIvfModalOpen(false);
-    setTransferModalOpen(false);
     await loadAll();
+    if (res?.pregnancyActivated) onPregnancyActivated();
   };
 
   return {
     ivfModalOpen, setIvfModalOpen,
-    transferModalOpen, setTransferModalOpen,
     editingIvfId,
     ivfStart, setIvfStart,
     ivfClinic, setIvfClinic,

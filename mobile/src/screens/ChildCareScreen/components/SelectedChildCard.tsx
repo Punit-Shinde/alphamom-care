@@ -7,7 +7,7 @@ import {
   ILLUSTRATIONS,
   SegmentedTabs,
 } from '../../../components/CommonUI';
-import { t, translateGenderLabel, type Language } from '../../../i18n/translations';
+import { formatChildAge, t, translateGenderLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { styles } from '../styles';
 import type { ChildSubTab } from '../utils';
@@ -36,7 +36,10 @@ export function SelectedChildCard({
           fallback={ILLUSTRATIONS.childCare}
         />
         <View style={{ flex: 1 }}>
-          <Text style={styles.bold}>{selectedChild.name}</Text>
+          <Text style={styles.bold}>
+            {selectedChild.name}
+            {formatChildAge(lang, selectedChild.dob) ? ` • ${formatChildAge(lang, selectedChild.dob)}` : ''}
+          </Text>
           <Text style={styles.meta}>
             {t(lang, 'dob')}: {formatDate(selectedChild.dob)}{selectedChild.gender ? ` • ${translateGenderLabel(lang, selectedChild.gender)}` : ''}{selectedChild.bloodGroup ? ` • ${selectedChild.bloodGroup}` : ''}
           </Text>

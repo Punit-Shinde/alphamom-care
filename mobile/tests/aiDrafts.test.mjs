@@ -291,6 +291,13 @@ test('unclear questions get choices, clear ones do not', async () => {
   assert.deepEqual(med.options.map((o) => o.label), ['Folvite', 'Iron', 'All medicines']);
   assert.match(med.options[1].question, /about Iron/);
   assert.equal(ask('when should I take Iron'), null);
+  // Routine questions cover every medicine at once: nothing to pick
+  for (const q of ['Check my medicine streak', 'Did I take my medicine today?', 'Did I miss my medicine yesterday?', 'Show my medicine list', 'When is my next dose?', 'मेरी दवा की स्ट्रीक']) {
+    assert.equal(ask(q), null, q);
+  }
+  assert.ok(ask('side effects of my medicine'));
+  assert.ok(ask('मेरी दवा किसके लिए है'));
+  assert.equal(ask('मेरी दवा आज ली?'), null);
 
   const kid = ask('which vaccines are due');
   assert.deepEqual(kid.options.map((o) => o.label), ['Aarav', 'Diya', 'All children']);

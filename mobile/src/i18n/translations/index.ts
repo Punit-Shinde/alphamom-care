@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from 'react';
+import { ageFromDob, getTodayIstDate } from '@shared/dateUtils';
 
 export type Language = 'en' | 'hi' | 'mr';
 
@@ -66,6 +67,19 @@ export function translateAppointmentType(lang: Language, apptType?: string | nul
   const key = `apptType_${raw.replace(/\s+/g, '_')}` as keyof typeof en;
   if (en[key]) return t(lang, key);
   return raw;
+}
+
+/** "12 days", "5 months", "2 years 3 months": days under a month, months under 2 years. */
+export function formatChildAge(lang: Language, dob?: string | null): string {
+  const age = dob ? ageFromDob(dob, getTodayIstDate()) : null;
+  if (!age) return '';
+  const unit = (n: number, one: keyof typeof en, many: keyof typeof en) => t(lang, n === 1 ? one : many).replace('{n}', String(n));
+  if (age.months < 1) return unit(age.totalDays, 'ageDay', 'ageDays');
+  if (age.months < 24) return unit(age.months, 'ageMonth', 'ageMonths');
+  const years = Math.floor(age.months / 12);
+  const months = age.months % 12;
+  const y = unit(years, 'ageYear', 'ageYears');
+  return months ? `${y} ${unit(months, 'ageMonth', 'ageMonths')}` : y;
 }
 
 export function translateRouteOfAdmin(lang: Language, route?: string | null): string {

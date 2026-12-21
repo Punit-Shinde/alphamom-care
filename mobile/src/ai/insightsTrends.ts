@@ -74,7 +74,8 @@ export function getVitalsTrends(s: HealthSnapshot, rangeFrom: string, today: str
     low: number;
     high: number;
     status: 'below' | 'within' | 'above';
-    points: { week: number; gain: number; low: number; high: number }[];
+    /** day: days since LMP, so points sit at their real place on the chart */
+    points: { week: number; day: number; date: string; gain: number; low: number; high: number }[];
   } = null;
   const preg = activePregnancy(s);
   if (preg) {
@@ -84,9 +85,10 @@ export function getVitalsTrends(s: HealthSnapshot, rangeFrom: string, today: str
     if (pregWeights.length >= 2) {
       const base = pregWeights[0].kg;
       const points = pregWeights.map((w) => {
-        const week = Math.max(1, Math.floor(diffDays(preg.lmpDate, w.date) / 7) + 1);
+        const day = Math.max(0, diffDays(preg.lmpDate, w.date));
+        const week = Math.max(1, Math.floor(day / 7) + 1);
         const band = expectedGainRange(week);
-        return { week, gain: round1(w.kg - base), low: band.low, high: band.high };
+        return { week, day, date: w.date, gain: round1(w.kg - base), low: band.low, high: band.high };
       });
       const last = points[points.length - 1];
       pregnancyGain = {

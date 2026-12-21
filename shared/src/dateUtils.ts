@@ -43,6 +43,19 @@ export function diffDays(fromDateStr: string, toDateStr: string): number {
   return Math.round((b - a) / 86_400_000);
 }
 
+/**
+ * Age from a date of birth in whole calendar months and leftover days (a birthday on the 31st
+ * counts a month on the last day of shorter months). null for a future or invalid date.
+ */
+export function ageFromDob(dob: string, today: string): { totalDays: number; months: number; days: number } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || dob > today) return null;
+  const birthDay = parseDateOnly(dob).getUTCDate();
+  let months = 0;
+  while (addMonthsClamped(dob, months + 1, birthDay) <= today) months++;
+  const days = diffDays(addMonthsClamped(dob, months, birthDay), today);
+  return { totalDays: diffDays(dob, today), months, days };
+}
+
 export function getDayOfWeek(dateStr: string): number {
   return parseDateOnly(dateStr).getUTCDay(); // 0 = Sunday .. 6 = Saturday
 }

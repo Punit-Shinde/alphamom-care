@@ -6,7 +6,7 @@ import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS } from '../../../theme';
 import type { IvfForm } from '../hooks/useIvfForm';
 import { styles } from '../styles';
-import type { SubPage } from '../utils';
+import { ivfCycleHeadingDate, type SubPage } from '../utils';
 
 export function IvfHistoryPage({
   lang,
@@ -51,7 +51,7 @@ export function IvfHistoryPage({
             <View key={c.id} style={styles.subPageItemCard}>
               <View style={styles.rowBetween}>
                 <Text style={[styles.bold, { flex: 1 }]}>
-                  {formatDate(c.startDate)} • {c.clinicName || '—'}
+                  {ivfCycleHeadingDate(lang, c, formatDate)} • {c.clinicName || '—'}
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
@@ -97,7 +97,7 @@ export function IvfHistoryPage({
                   <View key={step.key} style={styles.stepRow}>
                     <View style={[styles.stepDot, step.status === 'completed' && { backgroundColor: COLORS.success }]} />
                     <Text style={styles.stepLabel}>
-                      {step.label}: {step.date ? formatDate(step.date) : t(lang, 'pendingLabel')}
+                      {step.label}: {step.date ? formatDate(step.date) : t(lang, 'pendingLabel')} {step.detail ? `(${step.detail})` : ''}
                     </Text>
                   </View>
                 ))}

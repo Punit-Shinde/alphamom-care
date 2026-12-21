@@ -4,19 +4,33 @@ import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../../ai/i18n';
 import type { Insights } from '../../../ai/insights';
 import { CountBars, Legend, LineChart, PercentBar, TargetBars } from '../../../components/ai/charts';
+import { dayNumber, isoFromDay, shortDate } from '../../../components/ai/chartScale';
 import { Card, PillBadge, SectionTitle, SegmentedTabs } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../../theme';
 import { styles } from '../styles';
 
-const firstLast = (dates: string[], fmt: (d: string) => string): [string, string] | undefined =>
-  dates.length > 1 ? [fmt(dates[0]), fmt(dates[dates.length - 1])] : undefined;
+/** Date readings as chart points at their real day. */
+const byDay = (points: { date: string; value: number }[]) => points.map((p) => ({ x: dayNumber(p.date), y: p.value }));
+
+/** x-axis helpers for charts over dates: full date in the readout, "12 Dec" under the axis. */
+function useDateAxis(lang: Language) {
+  const { formatDate } = useDateTimePrefs();
+  return {
+    xKind: 'date' as const,
+    xTitle: ai(lang, 'axisDate'),
+    formatX: (x: number) => formatDate(isoFromDay(x)),
+    formatXTick: (x: number) => shortDate(isoFromDay(x), lang),
+    hint: ai(lang, 'chartHint'),
+  };
+}
 
 // 1. Weight, BP, sugar --------------------------------------------------------------------
 
 export function VitalsCard({ lang, data }: { lang: Language; data: Insights }) {
   const { formatDate } = useDateTimePrefs();
+  const dateAxis = useDateAxis(lang);
   const v = data.vitals;
   const g = v.pregnancyGain;
   return (
@@ -37,9 +51,17 @@ export function VitalsCard({ lang, data }: { lang: Language; data: Insights }) {
             {ai(lang, 'gainDetail', { g: `${g.gainKg > 0 ? '+' : ''}${g.gainKg}`, w: g.week, lo: g.low, hi: g.high })}
           </Text>
           <LineChart
-            series={[{ values: g.points.map((p) => p.gain), color: COLORS.pinkDeep }]}
-            band={{ low: g.points.map((p) => p.low), high: g.points.map((p) => p.high) }}
-            labels={g.points.length > 1 ? [`W${g.points[0].week}`, `W${g.points[g.points.length - 1].week}`] : undefined}
+            series={[{ name: ai(lang, 'gainedWord'), color: COLORS.pinkDeep, points: g.points.map((p) => ({ x: p.day / 7, y: p.gain })) }]}
+            band={{ name: ai(lang, 'expectedBand'), points: g.points.map((p) => ({ x: p.day / 7, low: p.low, high: p.high })) }}
+            yUnit="kg"
+            xKind="number"
+            xTitle={ai(lang, 'axisPregWeek')}
+            formatX={(x) => {
+              const p = g.points.find((q) => q.day / 7 === x);
+              return `${ai(lang, 'weekN', { n: Math.floor(x) + 1 })}${p ? ` • ${formatDate(p.date)}` : ''}`;
+            }}
+            formatXTick={(x) => ai(lang, 'weekN', { n: Math.round(x) + 1 })}
+            hint={ai(lang, 'chartHint')}
           />
           <Legend
             items={[
@@ -59,8 +81,9 @@ export function VitalsCard({ lang, data }: { lang: Language; data: Insights }) {
             </Text>
           </View>
           <LineChart
-            series={[{ values: v.weight.map((p) => p.value), color: COLORS.deepTeal }]}
-            labels={firstLast(v.weight.map((p) => p.date), formatDate)}
+            series={[{ name: ai(lang, 'weightWord'), color: COLORS.deepTeal, points: byDay(v.weight) }]}
+            yUnit="kg"
+            {...dateAxis}
           />
         </View>
       ) : null}
@@ -77,14 +100,16 @@ export function VitalsCard({ lang, data }: { lang: Language; data: Insights }) {
           </View>
           <LineChart
             series={[
-              { values: v.systolic.map((p) => p.value), color: COLORS.pinkDeep },
-              { values: v.diastolic.map((p) => p.value), color: COLORS.deepTeal },
+              { name: ai(lang, 'systolic'), color: COLORS.pinkDeep, points: byDay(v.systolic) },
+              { name: ai(lang, 'diastolic'), color: COLORS.deepTeal, points: byDay(v.diastolic) },
             ]}
             refLines={[
-              { y: 140, color: PALETTE.error.main },
-              { y: 90, color: PALETTE.warning.main },
+              { y: 140, color: PALETTE.error.main, label: ai(lang, 'highRef', { n: 140 }) },
+              { y: 90, color: PALETTE.warning.main, label: ai(lang, 'highRef', { n: 90 }) },
             ]}
-            labels={firstLast(v.systolic.map((p) => p.date), formatDate)}
+            yUnit="mmHg"
+            decimals={0}
+            {...dateAxis}
           />
           <Legend
             items={[
@@ -107,8 +132,10 @@ export function VitalsCard({ lang, data }: { lang: Language; data: Insights }) {
             </Text>
           </View>
           <LineChart
-            series={[{ values: v.sugar.map((p) => p.value), color: PALETTE.warning.main }]}
-            labels={firstLast(v.sugar.map((p) => p.date), formatDate)}
+            series={[{ name: ai(lang, 'sugarWord'), color: PALETTE.warning.main, points: byDay(v.sugar) }]}
+            yUnit="mg/dL"
+            decimals={0}
+            {...dateAxis}
           />
         </View>
       ) : null}
@@ -119,8 +146,27 @@ export function VitalsCard({ lang, data }: { lang: Language; data: Insights }) {
 // 2. Child growth ---------------------------------------------------------------------------
 
 export function GrowthCard({ lang, data }: { lang: Language; data: Insights }) {
+  const { formatDate } = useDateTimePrefs();
   if (data.growth.length === 0) return null;
-  const age = (a: number | null) => (a == null ? '' : ai(lang, 'ageMonthsShort', { n: Math.round(a) }));
+  // x = age in months; the readout adds the date the reading was taken
+  const growthChart = (points: { date: string; value: number; age: number | null }[], unit: string, name: string, color: string) => {
+    const pts = points.filter((p) => p.age != null);
+    return (
+      <LineChart
+        height={120}
+        series={[{ name, color, points: pts.map((p) => ({ x: p.age as number, y: p.value })) }]}
+        yUnit={unit}
+        xKind="number"
+        xTitle={ai(lang, 'axisAgeMonths')}
+        formatX={(x) => {
+          const p = pts.find((q) => q.age === x);
+          return `${ai(lang, 'ageMonthsLong', { n: Math.round(x * 10) / 10 })}${p ? ` • ${formatDate(p.date)}` : ''}`;
+        }}
+        formatXTick={(x) => ai(lang, 'ageMonthsShort', { n: x })}
+        hint={ai(lang, 'chartHint')}
+      />
+    );
+  };
   return (
     <Card>
       <SectionTitle title={ai(lang, 'growthCardTitle')} />
@@ -133,11 +179,7 @@ export function GrowthCard({ lang, data }: { lang: Language; data: Insights }) {
                 <Text style={styles.caption}>{ai(lang, 'weightWord')} (kg)</Text>
                 <Text style={styles.medPct}>{c.weight[c.weight.length - 1].value}</Text>
               </View>
-              <LineChart
-                height={90}
-                series={[{ values: c.weight.map((p) => p.value), color: COLORS.deepTeal }]}
-                labels={c.weight.length > 1 ? [age(c.weight[0].age), age(c.weight[c.weight.length - 1].age)] : undefined}
-              />
+              {growthChart(c.weight, 'kg', ai(lang, 'weightWord'), COLORS.deepTeal)}
             </>
           ) : null}
           {c.height.length > 0 ? (
@@ -146,11 +188,7 @@ export function GrowthCard({ lang, data }: { lang: Language; data: Insights }) {
                 <Text style={styles.caption}>{ai(lang, 'heightWord')} (cm)</Text>
                 <Text style={styles.medPct}>{c.height[c.height.length - 1].value}</Text>
               </View>
-              <LineChart
-                height={90}
-                series={[{ values: c.height.map((p) => p.value), color: COLORS.pinkDeep }]}
-                labels={c.height.length > 1 ? [age(c.height[0].age), age(c.height[c.height.length - 1].age)] : undefined}
-              />
+              {growthChart(c.height, 'cm', ai(lang, 'heightWord'), COLORS.pinkDeep)}
             </>
           ) : null}
         </View>
@@ -319,27 +357,31 @@ export function Next30Card({ lang, data }: { lang: Language; data: Insights }) {
 
 export function DailyLogCard({ lang, data }: { lang: Language; data: Insights }) {
   const { formatDate } = useDateTimePrefs();
+  const dateAxis = useDateAxis(lang);
   const d = data.dailyLog;
   const showKicks = data.pregnancyActive;
   const hasAny = d.sleep.length + d.water.length + (showKicks ? d.kicks.length : 0) > 0;
 
-  const trend = (points: { date: string; value: number }[], color: string, avg: number | null, title: string) =>
+  const trend = (points: { date: string; value: number }[], color: string, avg: number | null, title: string, name: string) =>
     points.length > 0 ? (
       <View style={styles.block}>
         <View style={styles.rowBetween}>
           <Text style={styles.caption}>{title}</Text>
           {avg != null ? <Text style={styles.medPct}>{ai(lang, 'avgWord', { v: avg })}</Text> : null}
         </View>
-        <LineChart
-          height={80}
-          series={[{ values: points.map((p) => p.value), color }]}
-          labels={points.length > 1 ? [formatDate(points[0].date), formatDate(points[points.length - 1].date)] : undefined}
-        />
+        <LineChart height={110} series={[{ name, color, points: byDay(points) }]} yUnit="" decimals={0} {...dateAxis} />
       </View>
     ) : null;
 
   // Sleep and water: soft bars against the 8 h / 8 glass target instead of a jagged line
-  const bars = (points: { date: string; value: number }[], color: string, avg: number | null, title: string, targetLabel: string) =>
+  const bars = (
+    points: { date: string; value: number }[],
+    color: string,
+    avg: number | null,
+    title: string,
+    targetLabel: string,
+    unit: string
+  ) =>
     points.length > 0 ? (
       <View style={styles.block}>
         <View style={styles.rowBetween}>
@@ -352,6 +394,8 @@ export function DailyLogCard({ lang, data }: { lang: Language; data: Insights })
           targetLabel={targetLabel}
           color={color}
           labels={points.length > 1 ? [formatDate(points[0].date), formatDate(points[points.length - 1].date)] : undefined}
+          xTitle={ai(lang, 'axisLoggedDays')}
+          describe={(i) => ai(lang, 'dayValue', { d: formatDate(points[i].date), v: `${points[i].value} ${unit}` })}
         />
       </View>
     ) : null;
@@ -360,9 +404,9 @@ export function DailyLogCard({ lang, data }: { lang: Language; data: Insights })
     <Card>
       <SectionTitle title={ai(lang, 'dailyCardTitle')} subtitle={ai(lang, 'dailySub')} />
       {!hasAny ? <Text style={styles.muted}>{ai(lang, 'dailyEmpty')}</Text> : null}
-      {bars(d.sleep, COLORS.deepTeal, d.avgSleep, ai(lang, 'sleepWord'), ai(lang, 'sleepTarget'))}
-      {bars(d.water, PALETTE.info.main, d.avgWater, ai(lang, 'waterWord'), ai(lang, 'waterTarget'))}
-      {showKicks ? trend(d.kicks, COLORS.pinkDeep, d.avgKicks, ai(lang, 'kicksWord')) : null}
+      {bars(d.sleep, COLORS.deepTeal, d.avgSleep, ai(lang, 'sleepWord'), ai(lang, 'sleepTarget'), 'h')}
+      {bars(d.water, PALETTE.info.main, d.avgWater, ai(lang, 'waterWord'), ai(lang, 'waterTarget'), '')}
+      {showKicks ? trend(d.kicks, COLORS.pinkDeep, d.avgKicks, ai(lang, 'kicksWord'), ai(lang, 'kicksShort')) : null}
     </Card>
   );
 }

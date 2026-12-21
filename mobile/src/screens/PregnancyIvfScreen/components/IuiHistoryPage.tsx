@@ -51,7 +51,12 @@ export function IuiHistoryPage({
             <View key={c.id} style={styles.subPageItemCard}>
               <View style={styles.rowBetween}>
                 <Text style={[styles.bold, { flex: 1 }]}>
-                  {formatDate(c.startDate)} • {c.clinicName || '—'}
+                  {c.startDate
+                    ? formatDate(c.startDate)
+                    : c.iuiProcedureDate
+                      ? `${t(lang, 'iuiProcedureDate')}: ${formatDate(c.iuiProcedureDate)}`
+                      : '—'}{' '}
+                  • {c.clinicName || '—'}
                 </Text>
                 <TouchableOpacity
                   onPress={() => {

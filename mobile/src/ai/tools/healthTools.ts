@@ -460,7 +460,12 @@ export function searchNotes(
 
 export function getTreatmentCycles(s: HealthSnapshot, args: { limit?: number }) {
   const limit = clampInt(args?.limit, 1, 5, 2);
-  const byStart = (a: any, b: any) => str(b.startDate).localeCompare(str(a.startDate));
+  // A cycle logged without a start date sorts by its first known step, so a new
+  // transfer-only cycle is not pushed behind older ones
+  const firstDate = (c: any) =>
+    [c.startDate, c.stimulationStartDate, c.triggerInjectionDate, c.eggRetrievalDate, c.embryoTransferDate, c.iuiProcedureDate]
+      .find(isIso) ?? str(c.createdAt).slice(0, 10);
+  const byStart = (a: any, b: any) => firstDate(b).localeCompare(firstDate(a));
   const date = (v: unknown) => (isIso(v) ? v : null);
   return {
     currentMode: snapshotMode(s),

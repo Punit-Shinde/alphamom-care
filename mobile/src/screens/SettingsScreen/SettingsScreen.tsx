@@ -4,6 +4,7 @@ import {
   cancelAllScheduledMedicineNotifications,
   rearmAllUpcomingMedicineDoses,
   rescheduleMedicineAlarmsForSoundChange,
+  ensureExactAlarmPermission,
   initializeNotifications,
 } from '../../services/localNotifications';
 import { loadDemoData } from '../../services/demoData';
@@ -150,6 +151,7 @@ export function SettingsScreen({
         await initializeNotifications().catch(() => {});
         // Switched back on: bring back the reminders that were cancelled when it was turned off
         await rearmAllUpcomingMedicineDoses().catch(() => {});
+        void ensureExactAlarmPermission(true);
       }
     }
     if (key === 'appointmentAlerts' || key === 'vaccinationAlerts') {

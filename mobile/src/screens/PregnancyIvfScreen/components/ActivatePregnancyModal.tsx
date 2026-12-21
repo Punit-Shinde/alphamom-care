@@ -1,7 +1,7 @@
 import { getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { View } from 'react-native';
-import { DialogHeader, FormModal, LabeledInput, PrimaryButton, SegmentedTabs } from '../../../components/CommonUI';
+import { DialogHeader, FormModal, LabeledInput, PrimaryButton, SegmentedTabs, SelectDropdown } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
@@ -20,18 +20,23 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
     setPregDay,
     pregEdd,
     setPregEdd,
+    pregTransferDate,
+    setPregTransferDate,
+    pregEmbryoAge,
+    setPregEmbryoAge,
   } = logs;
 
   return (
     <View>
       <SegmentedTabs
         value={pregStartMode}
-        onChange={(v) => setPregStartMode(v as 'lmp' | 'week' | 'edd')}
+        onChange={(v) => setPregStartMode(v as 'lmp' | 'week' | 'edd' | 'transfer')}
         style={{ marginBottom: 12 }}
         options={[
           { value: 'lmp', label: t(lang, 'pregStartByLmp') },
           { value: 'week', label: t(lang, 'pregStartByWeek') },
           { value: 'edd', label: t(lang, 'pregStartByEdd') },
+          { value: 'transfer', label: t(lang, 'pregStartByTransfer') },
         ]}
       />
       {pregStartMode === 'lmp' ? (
@@ -57,14 +62,32 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
             />
           </View>
         </View>
-      ) : (
+      ) : pregStartMode === 'edd' ? (
         <DatePickerField label={t(lang, 'eddLabel')} value={pregEdd} onChange={setPregEdd} />
+      ) : (
+        <>
+          <DatePickerField
+            label={t(lang, 'embryoTransferDate')}
+            value={pregTransferDate}
+            onChange={setPregTransferDate}
+            maxDate={getTodayIstDate()}
+          />
+          <SelectDropdown
+            label={t(lang, 'embryoAgeLabel')}
+            value={pregEmbryoAge}
+            options={[
+              { value: 'day3', label: t(lang, 'day3Embryo') },
+              { value: 'day5', label: t(lang, 'day5Embryo') },
+            ]}
+            onChange={(v) => setPregEmbryoAge(v as 'day3' | 'day5')}
+          />
+        </>
       )}
       <DatePickerField
         label={t(lang, 'pregConfirmStartDate')}
         value={pregStart}
-        initialFocusDate={pregStartMode === 'lmp' ? pregLmp : undefined}
-        minDate={pregStartMode === 'lmp' ? pregLmp || undefined : undefined}
+        initialFocusDate={pregStartMode === 'lmp' ? pregLmp : pregStartMode === 'transfer' ? pregTransferDate || undefined : undefined}
+        minDate={pregStartMode === 'lmp' ? pregLmp || undefined : pregStartMode === 'transfer' ? pregTransferDate || undefined : undefined}
         onChange={setPregStart}
       />
     </View>
@@ -72,16 +95,26 @@ export function StartPregnancyFields({ lang, logs }: { lang: Language; logs: Pre
 }
 
 export function ActivatePregnancyModal({ lang, logs }: { lang: Language; logs: PregnancyLogs }) {
-  const { activateModalOpen, setActivateModalOpen, activatePregnancyMode } = logs;
+  const { activateModalOpen, setActivateModalOpen, activatePregnancyMode, editingPregId } = logs;
   return (
     <FormModal
       visible={activateModalOpen}
       onRequestClose={() => setActivateModalOpen(false)}
-      header={<DialogHeader title={t(lang, 'startNewPregnancy')} subtitle={t(lang, 'activatePregSub')} />}
+      header={
+        editingPregId ? (
+          <DialogHeader title={t(lang, 'editPregnancyTitle')} subtitle={t(lang, 'editPregnancySub')} />
+        ) : (
+          <DialogHeader title={t(lang, 'startNewPregnancy')} subtitle={t(lang, 'activatePregSub')} />
+        )
+      }
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setActivateModalOpen(false)} style={{ flex: 1 }} />
-          <PrimaryButton label={t(lang, 'activatePregnancyMode')} onPress={activatePregnancyMode} style={{ flex: 1 }} />
+          <PrimaryButton
+            label={editingPregId ? t(lang, 'save') : t(lang, 'activatePregnancyMode')}
+            onPress={activatePregnancyMode}
+            style={{ flex: 1 }}
+          />
         </View>
       }
     >

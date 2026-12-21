@@ -1,24 +1,15 @@
 import React from 'react';
-import { View } from 'react-native';
-import { CollapsibleSection, DialogHeader, FormModal, LabeledInput, PrimaryButton, SelectDropdown } from '../../../components/CommonUI';
+import { Text } from 'react-native';
+import { LabeledInput, SelectDropdown } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import type { IvfForm } from '../hooks/useIvfForm';
+import { styles } from '../styles';
+import { testResultOptions } from '../utils';
 
-export function TransferModal({
-  lang,
-  ivf,
-  latestTransferCycle,
-}: {
-  lang: Language;
-  ivf: IvfForm;
-  latestTransferCycle: any;
-}) {
+/** Embryo transfer and Beta-hCG part of the IVF cycle form (there is no separate Transfer tab). */
+export function TransferFields({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
   const {
-    transferModalOpen,
-    setTransferModalOpen,
-    saveIvfCycle,
-    editingIvfId,
     transferType,
     setTransferType,
     embryoAge,
@@ -35,17 +26,8 @@ export function TransferModal({
     setBetaHcgResult,
   } = ivf;
   return (
-    <FormModal
-      visible={transferModalOpen}
-      onRequestClose={() => setTransferModalOpen(false)}
-      header={<DialogHeader title={t(lang, 'sub_transfer')} subtitle={t(lang, 'transferSub')} />}
-      footer={
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setTransferModalOpen(false)} style={{ flex: 1 }} />
-          <PrimaryButton label={t(lang, 'save')} onPress={() => saveIvfCycle(editingIvfId ?? latestTransferCycle?.id ?? null)} style={{ flex: 1 }} />
-        </View>
-      }
-    >
+    <>
+      <Text style={[styles.bold, { marginTop: 4, marginBottom: 8 }]}>{t(lang, 'sub_transfer')}</Text>
       <SelectDropdown
         label={t(lang, 'transferTypeLabel')}
         value={transferType}
@@ -66,15 +48,14 @@ export function TransferModal({
       />
       <DatePickerField label={t(lang, 'embryoTransferDate')} value={transferDate} initialFocusDate={eggRetrievalDate || ivfStart} onChange={setTransferDate} optional />
       <DatePickerField label={`${t(lang, 'betaHcgReminder')} (${t(lang, 'date')})`} value={betaHcgDate} initialFocusDate={transferDate || ivfStart} minDate={transferDate || undefined} onChange={setBetaHcgDate} optional />
-
-      <CollapsibleSection
-        title={t(lang, 'advTransferTitle')}
-        subtitle={t(lang, 'advTransferSub')}
-        badgeText={`${[transferDetails, betaHcgResult].filter((x) => x.trim()).length} ${t(lang, 'filledSuffix')}`}
-      >
-        <LabeledInput label={t(lang, 'embryoTransferDetails')} value={transferDetails} onChangeText={setTransferDetails} voice />
-        <LabeledInput label={t(lang, 'betaHcgResult')} value={betaHcgResult} onChangeText={setBetaHcgResult} voice />
-      </CollapsibleSection>
-    </FormModal>
+      <SelectDropdown
+        label={t(lang, 'betaHcgResult')}
+        value={betaHcgResult}
+        options={testResultOptions(lang, betaHcgResult)}
+        onChange={setBetaHcgResult}
+      />
+      <Text style={[styles.muted, { marginTop: -4, marginBottom: 12 }]}>{t(lang, 'testResultPositiveHint')}</Text>
+      <LabeledInput label={t(lang, 'embryoTransferDetails')} value={transferDetails} onChangeText={setTransferDetails} voice />
+    </>
   );
 }

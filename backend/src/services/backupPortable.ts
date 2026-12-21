@@ -195,6 +195,9 @@ function insertPortableRow(
     if (c.pk && c.name === 'id' && (v === undefined || v === null || v === '')) v = crypto.randomUUID();
     if (v === undefined) continue;
     if (v === null && c.notnull && c.dflt_value !== null) continue; // let the column default apply
+    // An empty value where the column's own default is empty means "none" (skip_until_date on a
+    // medicine that was never paused): keep the default instead of failing date checks
+    if (v === '' && c.dflt_value === "''") continue;
     row[c.name] = v;
   }
   validateRow(table, row);
@@ -268,13 +271,37 @@ function restoreTable(
   return count;
 }
 
+/**
+ * IVF / IUI cycles logged without a start date keep a stand-in date for ordering
+ * (start_date_known = 0). A backup carries startDate: null for them, as the app does.
+ */
+function portableStart(row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return row;
+  const { startDateKnown, ...rest } = row;
+  return startDateKnown === 0 || startDateKnown === '0' ? { ...rest, startDate: null } : rest;
+}
+
+/** On restore: a cycle with no start date gets the same stand-in the routes use, marked unknown. */
+function cycleStart(raw: Record<string, unknown>, fallbacks: string[]): Record<string, unknown> {
+  const get = (camel: string) => {
+    const snake = camel.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+    const v = raw[camel] !== undefined ? raw[camel] : raw[snake];
+    return typeof v === 'string' && isValidDate(v) ? v : '';
+  };
+  const known = raw.startDateKnown ?? raw.start_date_known;
+  const start = get('startDate');
+  if (start && known !== 0 && known !== false && known !== '0') return { start_date: start, start_date_known: 1 };
+  const standIn = start || fallbacks.map(get).find(Boolean) || new Date().toISOString().slice(0, 10);
+  return { start_date: standIn, start_date_known: 0 };
+}
+
 export function buildPortableBackup(db: DatabaseSync, uid: string) {
   const all = (sql: string) => (db.prepare(sql).all(uid) as Array<Record<string, unknown>>).map((r) => rowToPortable(r));
   return {
     fertilityProfile: rowToPortable(db.prepare('SELECT * FROM fertility_profiles WHERE user_id = ?').get(uid) as Record<string, unknown> | undefined),
     periodCycles: all('SELECT * FROM period_cycles WHERE user_id = ?'),
-    ivfCycles: all('SELECT * FROM ivf_cycles WHERE user_id = ?'),
-    iuiCycles: all('SELECT * FROM iui_cycles WHERE user_id = ?'),
+    ivfCycles: all('SELECT * FROM ivf_cycles WHERE user_id = ?').map(portableStart),
+    iuiCycles: all('SELECT * FROM iui_cycles WHERE user_id = ?').map(portableStart),
     pregnancies: all('SELECT * FROM pregnancies WHERE user_id = ?'),
     medicines: all('SELECT * FROM medicines WHERE user_id = ?'),
     medicineDoses: all('SELECT * FROM medicine_doses WHERE user_id = ?'),
@@ -330,8 +357,14 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
     }
     const userOnly = () => ({ user_id: uid });
     counts.periodCycles = restoreTable(db, uid, 'period_cycles', b.periodCycles, userOnly);
-    counts.ivfCycles = restoreTable(db, uid, 'ivf_cycles', b.ivfCycles, userOnly);
-    counts.iuiCycles = restoreTable(db, uid, 'iui_cycles', b.iuiCycles, userOnly);
+    counts.ivfCycles = restoreTable(db, uid, 'ivf_cycles', b.ivfCycles, (raw) => ({
+      user_id: uid,
+      ...cycleStart(raw, ['stimulationStartDate', 'eggRetrievalDate', 'embryoTransferDate']),
+    }));
+    counts.iuiCycles = restoreTable(db, uid, 'iui_cycles', b.iuiCycles, (raw) => ({
+      user_id: uid,
+      ...cycleStart(raw, ['triggerInjectionDate', 'iuiProcedureDate']),
+    }));
     // Only one pregnancy may be active: a restored one becomes history if the account already has one
     const hasActivePregnancy = () =>
       !!db.prepare('SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1').get(uid);

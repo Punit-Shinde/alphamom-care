@@ -24,8 +24,6 @@ import { PregHistoryPage } from './components/PregHistoryPage';
 import { PregLogModal } from './components/PregLogModal';
 import { PregnancyTrackerSection } from './components/PregnancyTrackerSection';
 import { ScansPage } from './components/ScansPage';
-import { TransferModal } from './components/TransferModal';
-import { TransferTimelinePage } from './components/TransferTimelinePage';
 import { WeekInfoModal } from './components/WeekInfoModal';
 import { useIuiForm } from './hooks/useIuiForm';
 import { useIvfForm } from './hooks/useIvfForm';
@@ -44,8 +42,11 @@ export function PregnancyIvfScreen({
   activeJourney?: string;
   onManageMedicines?: () => void;
 }) {
-  const [sub, setSub] = useSessionState<SubSection>('preg:sub', () => journeyToSub(activeJourney));
-  const [subPage, setSubPage] = useSessionState<SubPage>('preg:subPage', 'root');
+  const [rawSub, setSub] = useSessionState<SubSection>('preg:sub', () => journeyToSub(activeJourney));
+  const [rawSubPage, setSubPage] = useSessionState<SubPage>('preg:subPage', 'root');
+  // The Transfer tab and its page were merged into IVF: a value kept from before maps there
+  const sub: SubSection = (rawSub as string) === 'transfer' ? 'ivf' : rawSub;
+  const subPage: SubPage = (rawSubPage as string) === 'transferTimeline' ? 'ivfHistory' : rawSubPage;
   const [selectedWeekInfo, setSelectedWeekInfo] = useState<any | null>(null);
 
   useEffect(() => {
@@ -67,8 +68,13 @@ export function PregnancyIvfScreen({
 
   const [msg, setMsg] = useState('');
   const { ivfCycles, iuiCycles, pregData, globalHealthRecords, loading, medicines, loadAll } = usePregnancyData();
-  const ivf = useIvfForm({ ivfCycles, loadAll, setMsg });
-  const iui = useIuiForm({ iuiCycles, loadAll, setMsg });
+  // A positive IVF / IUI test turns Pregnancy Mode on (server side): show the pregnancy tab
+  const onPregnancyActivated = () => {
+    setSub('pregnancy');
+    setMsg(t(lang, 'msgPregAutoActivated'));
+  };
+  const ivf = useIvfForm({ ivfCycles, loadAll, setMsg, onPregnancyActivated });
+  const iui = useIuiForm({ iuiCycles, loadAll, setMsg, onPregnancyActivated });
   // "+ Log Cycle Event": events are fields of the cycle, so open the active cycle's form
   // (or a new cycle when none is active)
   const activeIvf = ivfCycles.find((c: any) => (c.status || 'active') === 'active');
@@ -78,18 +84,12 @@ export function PregnancyIvfScreen({
     else ivf.resetIvfForm();
     ivf.setIvfModalOpen(true);
   };
-  const logTransferEvent = () => {
-    if (latestTransferCycle) ivf.loadIvfForEdit(latestTransferCycle);
-    else ivf.resetIvfForm();
-    ivf.setTransferModalOpen(true);
-  };
   const logIuiEvent = () => {
     if (activeIui) iui.loadIuiForEdit(activeIui);
     else iui.resetIuiForm();
     iui.setIuiModalOpen(true);
   };
-  const logs = usePregnancyLogs({ pregData, loadAll, setMsg });
-  const { editingIvfId, loadIvfForEdit } = ivf;
+  const logs = usePregnancyLogs({ pregData, ivfCycles, loadAll, setMsg });
   // After ending a pregnancy or closing a cycle: back to the tab's page with the result shown
   const afterClose = (m: string) => {
     setMsg(m);
@@ -98,11 +98,8 @@ export function PregnancyIvfScreen({
   };
   const endPregnancy = (id: string) => askEndPregnancy(lang, id, afterClose);
 
-  const latestTransferCycle = ivfCycles.find((c) => c.embryoTransferDate || c.transferType !== 'none') || ivfCycles[0];
-
   const medContextConfig: Record<SubSection, { contexts: string[]; title: string }> = {
     ivf: { contexts: ['ivf', 'post_transfer'], title: t(lang, 'ivfMedsTitle') },
-    transfer: { contexts: ['post_transfer', 'ivf'], title: t(lang, 'postTransferMedsTitle') },
     iui: { contexts: ['iui'], title: t(lang, 'postIuiMedsTitle') },
     pregnancy: { contexts: ['pregnancy'], title: t(lang, 'pregMedRemindersTitle') },
   };
@@ -134,10 +131,6 @@ export function PregnancyIvfScreen({
       );
     }
 
-    if (subPage === 'transferTimeline') {
-      return <TransferTimelinePage lang={lang} latestTransferCycle={latestTransferCycle} ivf={ivf} setSubPage={setSubPage} />;
-    }
-
     if (subPage === 'iuiHistory') {
       return (
         <IuiHistoryPage
@@ -155,7 +148,7 @@ export function PregnancyIvfScreen({
         <PregHistoryPage
           lang={lang}
           pregData={pregData}
-          setActivateModalOpen={logs.setActivateModalOpen}
+          logs={logs}
           setSubPage={setSubPage}
           onEndPregnancy={endPregnancy}
         />
@@ -207,15 +200,11 @@ export function PregnancyIvfScreen({
         </View>
         <SegmentedTabs
           value={sub}
-          onChange={(v) => {
-            if (v === 'transfer' && latestTransferCycle && !editingIvfId) loadIvfForEdit(latestTransferCycle);
-            setSub(v as SubSection);
-          }}
+          onChange={(v) => setSub(v as SubSection)}
           style={{ marginTop: 12 }}
           options={[
             { value: 'pregnancy', label: t(lang, 'tab_pregnancy') },
             { value: 'ivf', label: 'IVF' },
-            { value: 'transfer', label: 'Transfer' },
             { value: 'iui', label: 'IUI' },
           ]}
         />
@@ -246,33 +235,6 @@ export function PregnancyIvfScreen({
             subtitle={activeIvf ? t(lang, 'logIvfEventSub') : t(lang, 'logCycleEventNewSub')}
             icon="add-circle-outline"
             onPress={logIvfEvent}
-          />
-        </>
-      ) : null}
-
-      {/* C. EMBRYO TRANSFER TRACKER (Summary link card; Timeline in SubPage) */}
-      {sub === 'transfer' ? (
-        <>
-          <SummaryLinkCard
-            title={t(lang, 'transferTimeline')}
-            subtitle={latestTransferCycle?.clinicName ? latestTransferCycle.clinicName : t(lang, 'transferSub')}
-            imageSource={ILLUSTRATIONS.ivfCare}
-            count={latestTransferCycle ? (latestTransferCycle.timeline || []).length : 0}
-            onPress={() => setSubPage('transferTimeline')}
-          />
-
-          <JourneyMedicinesCard
-            medicines={medicines}
-            contexts={['post_transfer', 'ivf']}
-            title={t(lang, 'postTransferMedsTitle')}
-            onPress={() => setSubPage('medicines')}
-          />
-
-          <SummaryLinkCard
-            title={`+ ${t(lang, 'logCycleEvent')}`}
-            subtitle={t(lang, 'logTransferEventSub')}
-            icon="add-circle-outline"
-            onPress={logTransferEvent}
           />
         </>
       ) : null}
@@ -328,9 +290,6 @@ export function PregnancyIvfScreen({
 
       {/* ADD / EDIT IVF CYCLE MODAL */}
       <IvfCycleModal lang={lang} ivf={ivf} />
-
-      {/* EDIT EMBRYO TRANSFER MODAL */}
-      <TransferModal lang={lang} ivf={ivf} latestTransferCycle={latestTransferCycle} />
 
       {/* ADD / EDIT IUI CYCLE MODAL */}
       <IuiCycleModal lang={lang} iui={iui} />

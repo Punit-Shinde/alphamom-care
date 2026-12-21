@@ -265,7 +265,7 @@ export function createModelManager(deps: {
 
   /** Starts downloading the chosen model (Lite or Full). Ignored while another download runs. */
   async function startDownload(modelId?: string): Promise<void> {
-    if (!engine || task) return;
+    if (!engine || task || resuming) return;
     if (state.status === 'paused') return resumeDownload();
     const chosen = MODELS.find((m) => m.id === (modelId ?? model?.id ?? state.suggestedId));
     if (!chosen || !fits.includes(chosen.id)) {
@@ -303,8 +303,24 @@ export function createModelManager(deps: {
     }
   }
 
+  /**
+   * Set synchronously on entry. The checks below await, so without it the automatic resume
+   * (app back on screen) and a Resume tap could both pass the "already downloading" check and
+   * run two downloads appending to the same file, corrupting it near the end.
+   */
+  let resuming = false;
+
   async function resumeDownload(): Promise<void> {
-    if (!engine || !model || state.status === 'downloading') return;
+    if (!engine || !model || state.status === 'downloading' || resuming) return;
+    resuming = true;
+    try {
+      await resumeLocked(model);
+    } finally {
+      resuming = false;
+    }
+  }
+
+  async function resumeLocked(model: ModelSpec): Promise<void> {
     autoResume = false;
     const saved = await load();
     const before = await partSize();

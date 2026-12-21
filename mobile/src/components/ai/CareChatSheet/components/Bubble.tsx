@@ -35,8 +35,11 @@ export function Bubble({
       </View>
     );
   }
+  // A bot bubble sizes to its content. Cards have no fixed width, so without this a card with
+  // no text above it collapses to a sliver (one letter per line).
+  const hasCard = Boolean(message.clarify) || (message.drafts?.length ?? 0) > 0;
   return (
-    <View style={[styles.bubble, mine ? styles.userBubble : styles.botBubble, message.error && styles.errBubble]}>
+    <View style={[styles.bubble, mine ? styles.userBubble : styles.botBubble, !mine && hasCard && styles.cardBubble, message.error && styles.errBubble]}>
       {mine ? <Text style={styles.userTxt}>{message.text}</Text> : message.text ? <SimpleMarkdown text={message.text} /> : null}
       {message.clarify ? <ClarifyCard message={message} lang={lang} onChoose={onClarify} /> : null}
       {stepper ? (

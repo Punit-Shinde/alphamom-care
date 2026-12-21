@@ -24,6 +24,7 @@ import {
   applyDoseActionToLocalNotification,
   scheduleMedicineLocalNotification,
   dismissStaleDoseNotifications,
+  ensureExactAlarmPermission,
   triggerWebOrFallbackToast,
 } from '../../services/localNotifications';
 import { InsightsHomeCard } from '../../components/ai/InsightsHomeCard';
@@ -110,6 +111,8 @@ export function DashboardScreen({
       for (const dose of dash.pendingMedicineDoses || []) {
         scheduleMedicineLocalNotification(dose).catch(() => {});
       }
+      // Has medicine alarms: make sure they may ring on the exact minute (asks once)
+      if ((dash.pendingMedicineDoses || []).length) void ensureExactAlarmPermission();
       // Reminders still in the tray for doses already taken, skipped or marked missed go away
       dismissStaleDoseNotifications((dash.pendingMedicineDoses || []).map((d: any) => d.id)).catch(() => {});
     } catch {

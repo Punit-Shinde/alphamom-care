@@ -4,22 +4,24 @@ import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../..
 import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { styles } from '../styles';
+import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
 import type { SubPage } from '../utils';
 
 export function PregHistoryPage({
   lang,
   pregData,
-  setActivateModalOpen,
+  logs,
   setSubPage,
   onEndPregnancy,
 }: {
   lang: Language;
   pregData: any;
-  setActivateModalOpen: (open: boolean) => void;
+  logs: PregnancyLogs;
   setSubPage: (page: SubPage) => void;
   /** Baby born or pregnancy ended: closes the active pregnancy. */
   onEndPregnancy: (id: string) => void;
 }) {
+  const { openStartPregnancy, openEditPregnancy, restartPregnancy } = logs;
   const { formatDate } = useDateTimePrefs();
   const historyList: any[] = pregData?.history || [];
   return (
@@ -33,7 +35,7 @@ export function PregHistoryPage({
         subtitle={t(lang, 'pregHistorySub')}
         fullWidthAction={
           pregData?.activePregnancy
-            ? { label: `+ ${t(lang, 'startNewPregnancy')}`, onPress: () => setActivateModalOpen(true) }
+            ? { label: `+ ${t(lang, 'startNewPregnancy')}`, onPress: openStartPregnancy }
             : undefined
         }
       />
@@ -58,15 +60,23 @@ export function PregHistoryPage({
                 {t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}
                 {hp.endedAt ? ` • ${t(lang, 'endedOnLabel')} ${formatDate(hp.endedAt)}` : ''}
               </Text>
-              {hp.isActive ? (
-                <TouchableOpacity
-                  onPress={() => onEndPregnancy(hp.id)}
-                  accessibilityRole="button"
-                  style={[styles.smallBtn, { alignSelf: 'flex-start', marginTop: 8 }]}
-                >
-                  <Text style={styles.smallBtnTxt}>{t(lang, 'endPregnancyBtn')}</Text>
-                </TouchableOpacity>
-              ) : null}
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {hp.isActive ? (
+                  <>
+                    <TouchableOpacity onPress={() => openEditPregnancy(hp)} accessibilityRole="button" style={styles.smallBtn}>
+                      <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => onEndPregnancy(hp.id)} accessibilityRole="button" style={styles.smallBtn}>
+                      <Text style={styles.smallBtnTxt}>{t(lang, 'endPregnancyBtn')}</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  // Closed by mistake: bring it back instead of deleting it
+                  <TouchableOpacity onPress={() => restartPregnancy(hp)} accessibilityRole="button" style={styles.smallBtn}>
+                    <Text style={styles.smallBtnTxt}>{t(lang, 'restartPregBtn')}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
           ))
         )}

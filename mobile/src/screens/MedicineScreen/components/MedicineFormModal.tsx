@@ -12,7 +12,7 @@ import {
   SelectDropdown,
 } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
-import { ALLOWED_ROUTES_OF_ADMINISTRATION } from '@shared/medicineSchedule';
+import { ALLOWED_ROUTES_OF_ADMINISTRATION, LEGACY_ROUTES_OF_ADMINISTRATION } from '@shared/medicineSchedule';
 import { t, translateRouteOfAdmin, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import { FREQUENCY_OPTIONS, MEDICINE_FORMS, OTHER_UNITS, TABLET_QUANTITIES, WEEKDAYS } from '../utils';
@@ -104,6 +104,12 @@ export function MedicineFormModal({
     onSelectFrequency,
     saveMedicine,
   } = medForm;
+  // A saved route is one of the choices, an old choice, or the text typed for "Other way"
+  const isLegacyRoute = (LEGACY_ROUTES_OF_ADMINISTRATION as readonly string[]).includes(routeOfAdministration);
+  const routeChoice =
+    !routeOfAdministration || isLegacyRoute || (ALLOWED_ROUTES_OF_ADMINISTRATION as readonly string[]).includes(routeOfAdministration)
+      ? routeOfAdministration
+      : 'other';
 
   const personOptions =
     forMemberType === 'child'
@@ -519,16 +525,27 @@ export function MedicineFormModal({
       >
         <SelectDropdown
           label={t(lang, 'routeOfAdminLabel')}
-          value={routeOfAdministration}
+          value={routeChoice}
           options={[
             { value: '', label: t(lang, 'optional') },
             ...ALLOWED_ROUTES_OF_ADMINISTRATION.map((r) => ({
               value: r,
               label: translateRouteOfAdmin(lang, r),
             })),
+            // An older record keeps its old choice visible
+            ...(isLegacyRoute ? [{ value: routeOfAdministration, label: translateRouteOfAdmin(lang, routeOfAdministration) }] : []),
           ]}
           onChange={setRouteOfAdministration}
         />
+        {/* "Other way": the typed text is what gets saved and shown */}
+        {routeChoice === 'other' ? (
+          <LabeledInput
+            label={t(lang, 'routeOtherLabel')}
+            value={routeOfAdministration === 'other' ? '' : routeOfAdministration}
+            onChangeText={(v) => setRouteOfAdministration(v.trim() ? v.slice(0, 80) : 'other')}
+            placeholder={t(lang, 'routeOtherPlaceholder')}
+          />
+        ) : null}
         <LabeledInput label={`${t(lang, 'brandName')}`} value={brandName} onChangeText={setBrandName} placeholder={t(lang, 'optional')} />
         <LabeledInput label={`${t(lang, 'medicineCategory')}`} value={category} onChangeText={setCategory} />
         <LabeledInput label={`${t(lang, 'doctorName')} (${t(lang, 'optional')})`} value={doctorName} onChangeText={setDoctorName} />

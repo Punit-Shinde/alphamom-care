@@ -4,6 +4,7 @@ import { CollapsibleSection, DialogHeader, FormModal, LabeledInput, PrimaryButto
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import type { IvfForm } from '../hooks/useIvfForm';
+import { TransferFields } from './TransferFields';
 
 export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
   const {
@@ -55,10 +56,11 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
         </View>
       }
     >
-      <DatePickerField label={t(lang, 'ivfStartDate')} value={ivfStart} onChange={setIvfStart} />
+      <DatePickerField label={t(lang, 'ivfStartDate')} value={ivfStart} onChange={setIvfStart} optional />
       <LabeledInput label={t(lang, 'fertilityClinicDetails')} value={ivfClinic} onChangeText={setIvfClinic} placeholder={t(lang, 'clinicName')} />
       <LabeledInput label={t(lang, 'doctorName')} value={ivfDoctor} onChangeText={setIvfDoctor} />
       <DatePickerField label={t(lang, 'eggRetrievalDate')} value={eggRetrievalDate} initialFocusDate={stimStart || ivfStart} minDate={ivfStart || undefined} onChange={setEggRetrievalDate} optional />
+      <TransferFields lang={lang} ivf={ivf} />
 
       <CollapsibleSection
         title={t(lang, 'advIvfTitle')}

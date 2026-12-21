@@ -7,16 +7,20 @@ export function useIuiForm({
   iuiCycles,
   loadAll,
   setMsg,
+  onPregnancyActivated,
 }: {
   iuiCycles: any[];
   loadAll: () => Promise<void>;
   setMsg: (msg: string) => void;
+  /** A positive pregnancy test result has started Pregnancy Mode */
+  onPregnancyActivated: () => void;
 }) {
   const [iuiModalOpen, setIuiModalOpen] = useState(false);
 
   // IUI state
   const [editingIuiId, setEditingIuiId] = useState<string | null>(null);
-  const [iuiStart, setIuiStart] = useState(getTodayIstDate());
+  // Empty until picked: a made-up "today" start is wrong information later on
+  const [iuiStart, setIuiStart] = useState('');
   const [iuiClinic, setIuiClinic] = useState('');
   const [iuiDoctor, setIuiDoctor] = useState('');
   const [iuiFollicle, setIuiFollicle] = useState('');
@@ -29,7 +33,7 @@ export function useIuiForm({
 
   const resetIuiForm = () => {
     setEditingIuiId(null);
-    setIuiStart(getTodayIstDate());
+    setIuiStart('');
     setIuiClinic('');
     setIuiDoctor('');
     setIuiFollicle('');
@@ -58,7 +62,7 @@ export function useIuiForm({
     const existing = editingIuiId ? iuiCycles.find((c) => c.id === editingIuiId) : null;
     const todayStr = getTodayIstDate();
     const payload = {
-      startDate: iuiStart,
+      startDate: iuiStart || null,
       clinicName: iuiClinic,
       doctorName: iuiDoctor,
       follicleMonitoring: [
@@ -76,11 +80,12 @@ export function useIuiForm({
       pregnancyTestResult: iuiTestResult,
     };
 
+    let res: { pregnancyActivated?: boolean } | undefined;
     if (editingIuiId) {
-      await apiRequest(`/iui/${editingIuiId}`, { method: 'PUT', body: payload });
+      res = await apiRequest(`/iui/${editingIuiId}`, { method: 'PUT', body: payload });
       setMsg('IUI cycle updated.');
     } else {
-      await apiRequest('/iui', { method: 'POST', body: payload });
+      res = await apiRequest('/iui', { method: 'POST', body: payload });
       setMsg('IUI cycle saved.');
     }
     setEditingIuiId(null);
@@ -88,6 +93,7 @@ export function useIuiForm({
     setIuiOvulation('');
     setIuiModalOpen(false);
     await loadAll();
+    if (res?.pregnancyActivated) onPregnancyActivated();
   };
 
   return {

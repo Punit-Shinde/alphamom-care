@@ -1,38 +1,57 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { DayDoseCell } from '../../ai/tools/healthTools';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 
-/** Vertical bars with the value on top. Used for cycle lengths. */
+/** Readout line above a bar chart: the tapped bar, or the latest one. */
+function BarReadout({ text }: { text: string }) {
+  return <Text style={styles.barReadout}>{text}</Text>;
+}
+
+/**
+ * Vertical bars with the value on top. Used for cycle lengths. Tapping a bar shows what it is
+ * (`describe`, e.g. "Cycle from 12 Dec: 29 days").
+ */
 export function BarSparkline({
   values,
   height = 56,
   color = COLORS.pinkDeep,
   showValues = true,
+  describe,
 }: {
   values: number[];
   height?: number;
   color?: string;
   showValues?: boolean;
+  describe?: (index: number) => string;
 }) {
+  const [selected, setSelected] = useState<number | null>(null);
   if (values.length === 0) return null;
   const max = Math.max(...values);
   const min = Math.min(...values);
   // Start bars a bit below the minimum so differences are visible.
   const floor = Math.max(0, min - (max - min || 4) * 1.2);
+  const active = selected != null && selected < values.length ? selected : values.length - 1;
   return (
-    <View style={[styles.sparkRow, { height: height + (showValues ? 16 : 0) }]} accessibilityElementsHidden>
-      {values.map((v, i) => {
-        const h = Math.max(4, ((v - floor) / (max - floor || 1)) * height);
-        const last = i === values.length - 1;
-        return (
-          <View key={i} style={styles.sparkCol}>
-            {showValues ? <Text style={styles.sparkVal}>{v}</Text> : null}
-            <View style={{ height: h, width: '70%', borderRadius: 4, backgroundColor: color, opacity: last ? 1 : 0.45 }} />
-          </View>
-        );
-      })}
+    <View>
+      {describe ? <BarReadout text={describe(active)} /> : null}
+      <View style={[styles.sparkRow, { height: height + (showValues ? 16 : 0) }]}>
+        {values.map((v, i) => {
+          const h = Math.max(4, ((v - floor) / (max - floor || 1)) * height);
+          return (
+            <Pressable
+              key={i}
+              style={styles.sparkCol}
+              onPress={() => setSelected(i)}
+              accessibilityRole="button"
+              accessibilityLabel={describe ? describe(i) : String(v)}
+            >
+              {showValues ? <Text style={styles.sparkVal}>{v}</Text> : null}
+              <View style={{ height: h, width: '70%', borderRadius: 4, backgroundColor: color, opacity: i === active ? 1 : 0.45 }} />
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -58,6 +77,7 @@ export function PercentBar({ percent, color, emptyLabel }: { percent: number | n
 /**
  * Soft daily bars against a dashed target line (sleep 8 h, water 8 glasses). Bars that reach the
  * target are full colour, the rest lighter, so short days stand out without a jagged line.
+ * Tapping a bar shows its day and value (`describe`).
  */
 export function TargetBars({
   values,
@@ -66,6 +86,8 @@ export function TargetBars({
   color = COLORS.deepTeal,
   height = 72,
   labels,
+  describe,
+  xTitle,
 }: {
   values: number[];
   target: number;
@@ -73,32 +95,44 @@ export function TargetBars({
   color?: string;
   height?: number;
   labels?: [string, string];
+  describe?: (index: number) => string;
+  xTitle?: string;
 }) {
+  const [selected, setSelected] = useState<number | null>(null);
   if (values.length === 0) return null;
   const top = Math.max(target * 1.2, ...values);
   const targetY = (target / top) * height;
+  const active = selected != null && selected < values.length ? selected : values.length - 1;
   return (
-    <View accessibilityElementsHidden>
+    <View>
+      {describe ? <BarReadout text={describe(active)} /> : null}
       <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: 3 }}>
         {values.map((v, i) => (
-          <View
+          <Pressable
             key={i}
-            style={{
-              flex: 1,
-              height: Math.max(2, (v / top) * height),
-              borderTopLeftRadius: 3,
-              borderTopRightRadius: 3,
-              backgroundColor: color,
-              opacity: v >= target ? 0.9 : 0.4,
-            }}
-          />
+            onPress={() => setSelected(i)}
+            accessibilityRole="button"
+            accessibilityLabel={describe ? describe(i) : String(v)}
+            style={{ flex: 1, height: '100%', justifyContent: 'flex-end' }}
+          >
+            <View
+              style={{
+                height: Math.max(2, (v / top) * height),
+                borderTopLeftRadius: 3,
+                borderTopRightRadius: 3,
+                backgroundColor: color,
+                opacity: i === active ? 1 : v >= target ? 0.75 : 0.35,
+              }}
+            />
+          </Pressable>
         ))}
-        <View style={[styles.targetLine, { bottom: targetY }]} />
-        <Text style={[styles.targetTxt, { bottom: targetY + 2 }]}>{targetLabel}</Text>
+        <View pointerEvents="none" style={[styles.targetLine, { bottom: targetY }]} />
+        <Text pointerEvents="none" style={[styles.targetTxt, { bottom: targetY + 2 }]}>{targetLabel}</Text>
       </View>
       {labels ? (
         <View style={styles.axisRow}>
           <Text style={styles.axisTxt}>{labels[0]}</Text>
+          {xTitle ? <Text style={styles.axisTitle}>{xTitle}</Text> : null}
           <Text style={styles.axisTxt}>{labels[1]}</Text>
         </View>
       ) : null}
@@ -146,86 +180,7 @@ export function DoseHeatmap({ cells }: { cells: DayDoseCell[] }) {
   );
 }
 
-/**
- * Small line chart for trends (weight, BP, sugar, growth, sleep). Several series share one scale.
- * `band` shades an expected range under the lines; `refLines` draws dashed limits (e.g. BP 140).
- */
-export function LineChart({
-  series,
-  band,
-  refLines = [],
-  height = 120,
-  labels,
-}: {
-  series: { values: number[]; color: string }[];
-  band?: { low: number[]; high: number[]; color?: string };
-  refLines?: { y: number; color: string }[];
-  height?: number;
-  /** First and last x labels, shown under the chart. */
-  labels?: [string, string];
-}) {
-  const [width, setWidth] = useState(0);
-  const count = Math.max(0, ...series.map((s) => s.values.length), band ? band.low.length : 0);
-  if (count === 0) return null;
-  const all = [
-    ...series.flatMap((s) => s.values),
-    ...(band ? [...band.low, ...band.high] : []),
-    ...refLines.map((r) => r.y),
-  ].filter((v) => Number.isFinite(v));
-  let min = Math.min(...all);
-  let max = Math.max(...all);
-  if (max === min) {
-    max += 1;
-    min -= 1;
-  }
-  const pad = (max - min) * 0.12;
-  min -= pad;
-  max += pad;
-  const padX = 8;
-  const x = (i: number) => (count === 1 ? width / 2 : padX + (i / (count - 1)) * (width - padX * 2));
-  const y = (v: number) => height - ((v - min) / (max - min)) * height;
-
-  return (
-    <View accessibilityElementsHidden>
-      <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {width > 0 ? (
-          <Svg width={width} height={height}>
-            {band && band.low.length > 1 ? (
-              <Polygon
-                points={[
-                  ...band.high.map((v, i) => `${x(i)},${y(v)}`),
-                  ...band.low.map((v, i) => `${x(i)},${y(v)}`).reverse(),
-                ].join(' ')}
-                fill={band.color ?? PALETTE.success.lighter}
-                opacity={0.6}
-              />
-            ) : null}
-            {refLines.map((r) => (
-              <Line key={r.y} x1={0} x2={width} y1={y(r.y)} y2={y(r.y)} stroke={r.color} strokeWidth={1} strokeDasharray="4 4" />
-            ))}
-            {series.map((s, si) => {
-              const d = s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(v)}`).join(' ');
-              return (
-                <React.Fragment key={si}>
-                  {s.values.length > 1 ? <Path d={d} stroke={s.color} strokeWidth={2} fill="none" /> : null}
-                  {s.values.map((v, i) => (
-                    <Circle key={i} cx={x(i)} cy={y(v)} r={i === s.values.length - 1 ? 4 : 2.5} fill={s.color} />
-                  ))}
-                </React.Fragment>
-              );
-            })}
-          </Svg>
-        ) : null}
-      </View>
-      {labels ? (
-        <View style={styles.axisRow}>
-          <Text style={styles.axisTxt}>{labels[0]}</Text>
-          <Text style={styles.axisTxt}>{labels[1]}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
+export { LineChart, type ChartSeries, type ChartBand } from './LineChart';
 
 /** Horizontal count bars with a label on the left: mood tags, symptoms. */
 export function CountBars({ items, color = COLORS.deepTeal }: { items: { label: string; count: number }[]; color?: string }) {
@@ -281,6 +236,8 @@ const styles = StyleSheet.create({
   legendDot: { width: 9, height: 9, borderRadius: 3 },
   legendTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700] },
   axisRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  axisTitle: { fontFamily: FONT_FAMILY.semiBold, fontSize: 10.5, color: PALETTE.grey[600] },
+  barReadout: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.ink, marginBottom: 4 },
   axisTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 10.5, color: PALETTE.grey[600] },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   countLbl: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.ink, width: 96 },

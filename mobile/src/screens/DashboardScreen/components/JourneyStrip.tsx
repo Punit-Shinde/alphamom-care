@@ -53,7 +53,9 @@ export function JourneyStrip({
             {t(lang, 'sub_ivf')} • {data.ivfSummary.clinic_name || t(lang, 'pendingLabel')}
           </Text>
           <Text style={styles.journeySub}>
-            {t(lang, 'startDate')}: {formatDate(data.ivfSummary.start_date)}
+            {data.ivfSummary.start_date
+              ? `${t(lang, 'startDate')}: ${formatDate(data.ivfSummary.start_date)}`
+              : `${t(lang, 'embryoTransferDate')}: ${formatDate(data.ivfSummary.embryo_transfer_date)}`}
             {data.ivfSummary.beta_hcg_date
               ? ` • ${t(lang, 'betaHcgReminder')}: ${formatDate(data.ivfSummary.beta_hcg_date)}`
               : ''}
@@ -74,7 +76,10 @@ export function JourneyStrip({
       >
         <View style={{ flex: 1 }}>
           <Text style={styles.journeyTitle}>
-            {t(lang, 'sub_iui')} • {t(lang, 'startDate')}: {formatDate(data.iuiSummary.start_date)}
+            {t(lang, 'sub_iui')} •{' '}
+            {data.iuiSummary.start_date
+              ? `${t(lang, 'startDate')}: ${formatDate(data.iuiSummary.start_date)}`
+              : `${t(lang, 'iuiProcedureDate')}: ${formatDate(data.iuiSummary.iui_procedure_date)}`}
           </Text>
           <Text style={styles.journeySub}>
             {t(lang, 'iuiProcedureDate')}: {data.iuiSummary.iui_procedure_date ? formatDate(data.iuiSummary.iui_procedure_date) : t(lang, 'pendingLabel')}

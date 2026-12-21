@@ -47,9 +47,16 @@ export const ALLOWED_ROUTES_OF_ADMINISTRATION = [
   'skin_apply',
   'eye_ear_nose_drops',
   'inhaler_spray',
-  'internal_insert',
+  'vaginal',
+  'rectal',
   'other',
 ] as const;
+
+/**
+ * Older records may hold 'internal_insert' (vaginal and rectal were one choice) or, for
+ * "Other way", the text the user typed. Both still display; neither is offered as a new choice.
+ */
+export const LEGACY_ROUTES_OF_ADMINISTRATION = ['internal_insert'] as const;
 
 export type RouteOfAdministration = (typeof ALLOWED_ROUTES_OF_ADMINISTRATION)[number];
 

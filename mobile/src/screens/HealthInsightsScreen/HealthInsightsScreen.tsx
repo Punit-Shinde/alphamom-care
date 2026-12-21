@@ -115,7 +115,10 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
                   tone={cycle.regularity === 'regular' ? 'success' : 'warning'}
                 />
               </View>
-              <BarSparkline values={data.cycleSeries.map((c) => c.length)} />
+              <BarSparkline
+                values={data.cycleSeries.map((c) => c.length)}
+                describe={(i) => ai(lang, 'cycleBarDetail', { d: formatDate(data.cycleSeries[i].start), n: data.cycleSeries[i].length })}
+              />
             </>
           ) : (
             <Text style={styles.muted}>{ai(lang, 'notEnoughCycles')}</Text>

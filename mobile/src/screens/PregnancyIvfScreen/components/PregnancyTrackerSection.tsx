@@ -41,7 +41,7 @@ export function PregnancyTrackerSection({
   onEndPregnancy: (id: string) => void;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const { activatePregnancyMode } = logs;
+  const { activatePregnancyMode, openEditPregnancy } = logs;
   const totalHealthCount =
     globalHealthRecords.length + (pregData?.activePregnancy?.motherHealthRecords || []).length;
   // The weekly timeline opens at the current week instead of week 1
@@ -72,6 +72,13 @@ export function PregnancyTrackerSection({
             <Text style={styles.bigPregTitle}>
               {t(lang, 'weekLabel')} {pregData.activePregnancy.progress.gestationalWeek}, {t(lang, 'dayLabel')} {pregData.activePregnancy.progress.gestationalDay}
             </Text>
+            <TouchableOpacity
+              onPress={() => openEditPregnancy(pregData.activePregnancy)}
+              accessibilityRole="button"
+              style={[styles.smallBtn, { alignSelf: 'flex-start', marginBottom: 8 }]}
+            >
+              <Text style={styles.smallBtnTxt}>{t(lang, 'editPregnancyTitle')}</Text>
+            </TouchableOpacity>
             <View style={styles.progressTrack}>
               <View style={[styles.progressFill, { width: `${pregData.activePregnancy.progress.progressPercent}%` }]} />
             </View>

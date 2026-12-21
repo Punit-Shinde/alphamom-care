@@ -61,7 +61,12 @@ async function handleAlarmResponse(response: Notifications.NotificationResponse)
   }
 
   const snoozeMins = (await getNotificationPrefs()).snoozeMinutes;
-  if (action === 'taken') markDoseHandled(data.doseId);
+  if (action === 'taken') {
+    markDoseHandled(data.doseId);
+    // This press may run in the background task, whose "handled" list the app does not share:
+    // also take off any copy of this alarm the app re-armed, so it cannot ring again
+    await Notifications.cancelScheduledNotificationAsync(request.identifier).catch(() => {});
+  }
   if (action === 'snooze') {
     await scheduleMedicineAlarm(
       request.identifier,
