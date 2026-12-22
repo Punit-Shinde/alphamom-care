@@ -19,6 +19,7 @@ import { AlphaMomLoader, AppAlertHost } from './src/components/CommonUI';
 import { LanguageContext } from './src/i18n/translations';
 import { DateTimePrefsProvider } from './src/preferences/dateTimePrefs';
 import { AuthScreen } from './src/screens/AuthScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { MainAppShell } from './src/shell/MainAppShell';
 import { useAppBootstrap } from './src/shell/useAppBootstrap';
 import { COLORS, PAPER_THEME } from './src/theme';
@@ -84,6 +85,17 @@ export default function App() {
                 }}
               />
             </>
+          ) : user.onboardingCompleted === false ? (
+            // New account (or one whose onboarding is not done): stage, setup, child, then the app.
+            // Gated on the saved user, never on the /active-mode fallback (which reports done).
+            <OnboardingScreen
+              lang={lang}
+              user={user}
+              onDone={(u) => {
+                setUser(u);
+                setActiveTab('home');
+              }}
+            />
           ) : (
             <MainAppShell
               lang={lang}

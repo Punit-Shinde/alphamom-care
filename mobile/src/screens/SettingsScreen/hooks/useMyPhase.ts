@@ -1,0 +1,196 @@
+import { useEffect, useState } from 'react';
+import { profileToUserFields, type ConceptionMethod, type PhaseChoice, type Stage } from '@shared/phaseProfile';
+import { apiRequest } from '../../../api/client';
+import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
+import { t, useLanguage } from '../../../i18n/translations';
+import { usePhaseProfile } from '../../../state/useActiveMode';
+import { phaseLabel, stageHasMethod } from '../../OnboardingScreen';
+import { askCloseCycle } from '../../PregnancyIvfScreen/closeRecords';
+
+interface Records {
+  activePregnancy: any | null;
+  openIvf: any | null;
+  openIui: any | null;
+  childCount: number;
+}
+
+const EMPTY: Records = { activePregnancy: null, openIvf: null, openIui: null, childCount: 0 };
+const isOpen = (c: any) => c && c.status === 'active';
+
+/** Her running pregnancy, open IVF / IUI cycles and how many children are saved. */
+async function fetchRecords(): Promise<Records> {
+  const [p, ivf, iui, ch] = await Promise.all([
+    apiRequest<any>('/pregnancy'),
+    apiRequest<{ cycles: any[] }>('/ivf'),
+    apiRequest<{ cycles: any[] }>('/iui'),
+    apiRequest<{ children: any[] }>('/children'),
+  ]);
+  return {
+    activePregnancy: p?.activePregnancy ?? null,
+    openIvf: (ivf.cycles || []).find(isOpen) ?? null,
+    openIui: (iui.cycles || []).find(isOpen) ?? null,
+    childCount: (ch.children || []).length,
+  };
+}
+
+/** What stands in the way of a choice: records win over the stage she picks (getPhaseProfile). */
+export type PhaseConflict =
+  | { kind: 'pregnancy'; id: string }
+  | { kind: 'ivf' | 'iui'; id: string }
+  | null;
+
+export function conflictFor(records: Records, choice: { stage: Stage; method: ConceptionMethod }): PhaseConflict {
+  if (records.activePregnancy && choice.stage !== 'pregnancy') return { kind: 'pregnancy', id: records.activePregnancy.id };
+  const wantsTreatment = (m: ConceptionMethod) => choice.stage === 'trying' && choice.method === m;
+  if (records.openIvf && !wantsTreatment('ivf')) return { kind: 'ivf', id: records.openIvf.id };
+  if (records.openIui && !wantsTreatment('iui')) return { kind: 'iui', id: records.openIui.id };
+  return null;
+}
+
+/**
+ * Account > My Phase & Modules: the stage, method and child switch she picks, saved on the user.
+ * Only changes what is shown; an active pregnancy or open treatment cycle is ended or closed
+ * first (her choice), never deleted.
+ */
+export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: any) => void; onAddChild: () => void }) {
+  const lang = useLanguage();
+  const profile = usePhaseProfile();
+  const [records, setRecords] = useState<Records>(EMPTY);
+  /** Her unsaved change; null shows the saved profile */
+  const [draft, setDraft] = useState<{ stage: Stage; method: ConceptionMethod; hasChildren: boolean } | null>(null);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const shown = draft ?? { stage: profile.stage, method: profile.method ?? 'natural', hasChildren: profile.hasChildren };
+  const { stage, method } = shown;
+
+  const loadRecords = async (): Promise<Records> => {
+    try {
+      const next = await fetchRecords();
+      setRecords(next);
+      return next;
+    } catch {
+      return records;
+    }
+  };
+
+  useEffect(() => {
+    let live = true;
+    fetchRecords()
+      .then((r) => {
+        if (live) setRecords(r);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const change = (patch: Partial<typeof shown>) => {
+    setMsg('');
+    setError('');
+    setDraft({ ...shown, ...patch });
+  };
+  const setStage = (s: Stage) => change(s === 'child_only' ? { stage: s, hasChildren: true } : { stage: s });
+  const setMethod = (m: ConceptionMethod) => change({ method: m });
+  const setHasChildren = (v: boolean) => change({ hasChildren: v });
+
+  const choice: PhaseChoice & { method: ConceptionMethod } = {
+    stage,
+    method,
+    hasChildren: stage === 'child_only' ? true : shown.hasChildren,
+  };
+  const conflict = conflictFor(records, choice);
+  const unchanged =
+    stage === profile.stage &&
+    (!stageHasMethod(stage) || method === (profile.method ?? 'natural')) &&
+    choice.hasChildren === profile.hasChildren;
+
+  /** Saves the choice on the user (and the method on her running pregnancy). */
+  const saveChoice = async (c: PhaseChoice & { method: ConceptionMethod }, recs: Records) => {
+    try {
+      if (c.stage === 'pregnancy' && recs.activePregnancy && recs.activePregnancy.conceptionMethod !== c.method) {
+        await apiRequest(`/pregnancy/${recs.activePregnancy.id}`, { method: 'PUT', body: { conceptionMethod: c.method } });
+      }
+      const res = await apiRequest<{ user: any }>('/account/profile', {
+        method: 'PUT',
+        body: profileToUserFields({ ...c, method: stageHasMethod(c.stage) ? c.method : null }),
+      });
+      onUserUpdated(res.user);
+      setDraft(null);
+      setMsg(t(lang, 'myPhaseSaved'));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t(lang, 'errSaveEntry'));
+      return;
+    }
+    // The Child tab with no child in it: offer to add one
+    if (c.hasChildren && !profile.hasChildren && recs.childCount === 0) {
+      showAppAlert({
+        title: t(lang, 'myPhaseAddChildTitle'),
+        message: t(lang, 'myPhaseAddChildMsg'),
+        buttons: [
+          { label: t(lang, 'myPhaseAddChildBtn'), tone: 'teal', onPress: onAddChild },
+          { label: t(lang, 'myPhaseLater'), tone: 'cancel' },
+        ],
+      });
+    }
+  };
+
+  const save = async () => {
+    setMsg('');
+    setError('');
+    const recs = await loadRecords();
+    const c = choice;
+    const blocking = conflictFor(recs, c);
+    if (!blocking) return saveChoice(c, recs);
+    const target = phaseLabel(lang, c.stage, stageHasMethod(c.stage) ? c.method : null);
+    if (blocking.kind === 'pregnancy') {
+      // Neutral: how it ended is hers to say; a live birth turns the Child tab on
+      const end = async (outcome: 'live_birth' | 'ended') => {
+        try {
+          await apiRequest(`/pregnancy/${blocking.id}`, { method: 'PUT', body: { outcome } });
+        } catch (e) {
+          setError(e instanceof Error ? e.message : t(lang, 'errSaveEntry'));
+          return;
+        }
+        const after = await loadRecords();
+        await saveChoice(outcome === 'live_birth' ? { ...c, hasChildren: true } : c, after);
+      };
+      showAppAlert({
+        title: t(lang, 'myPhasePregActiveTitle'),
+        message: t(lang, 'myPhasePregActiveMsg').replace('{v}', target),
+        buttons: [
+          { label: t(lang, 'myPhaseLiveBirth'), tone: 'teal', onPress: () => void end('live_birth') },
+          { label: t(lang, 'myPhaseEnded'), tone: 'teal', onPress: () => void end('ended') },
+          { label: t(lang, 'cancel'), tone: 'cancel' },
+        ],
+      });
+      return;
+    }
+    // An open IVF / IUI cycle: the Pregnancy page's own close-cycle question, then the choice
+    askCloseCycle(lang, blocking.kind, blocking.id, async (closeMsg) => {
+      const after = await loadRecords();
+      if (conflictFor(after, c)) {
+        setError(closeMsg);
+        return;
+      }
+      await saveChoice(c, after);
+    });
+  };
+
+  return {
+    profile,
+    records,
+    reloadRecords: loadRecords,
+    stage,
+    setStage,
+    method,
+    setMethod,
+    hasChildren: choice.hasChildren === true,
+    setHasChildren,
+    conflict,
+    unchanged,
+    msg,
+    error,
+    save,
+  };
+}

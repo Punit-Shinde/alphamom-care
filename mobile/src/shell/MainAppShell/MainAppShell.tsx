@@ -17,6 +17,7 @@ import {
   playTours,
   resetTourSession,
   setTourPlayer,
+  setTourTabFilter,
   startTour,
   TOUR_ORDER,
   TOURS,
@@ -52,6 +53,8 @@ import { LiveAlertBanner } from './components/LiveAlertBanner';
 import { MarkAllReadDialog } from './components/MarkAllReadDialog';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { useDrawerAnimation } from './hooks/useDrawerAnimation';
+import { isNotificationShown } from './utils';
+import { isTabVisible } from '../tabLabels';
 import { styles } from './styles';
 import { COLORS } from '../../theme';
 import { clearActiveMode, useActiveMode } from '../../state/useActiveMode';
@@ -91,14 +94,19 @@ export function MainAppShell({
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 8;
-  const unreadCount = notifications.filter((n) => n.status !== 'read').length;
+  // One active mode for the whole app (pregnancy, transfer, IVF, IUI, period), from the records
+  const activeModeState = useActiveMode(user?.activeJourney);
+  // Her phase decides which tabs show; a hidden module's notifications and links never show
+  const profile = activeModeState.profile;
+  const tabShown = (tab: MainTab) => isTabVisible(profile, tab);
+  const shownNotifications = notifications.filter((n) => isNotificationShown(n, profile));
+  const liveAlertShown = liveAlert && isNotificationShown(liveAlert, profile) ? liveAlert : null;
+  const unreadCount = shownNotifications.filter((n) => n.status !== 'read').length;
   const [pharmacyOpen, setPharmacyOpen] = useState(false);
   const [doctorsOpen, setDoctorsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
   const [notifSkipTarget, setNotifSkipTarget] = useState<any | null>(null);
-  // One active mode for the whole app (pregnancy, transfer, IVF, IUI, period), from the records
-  const activeModeState = useActiveMode(user?.activeJourney);
   const insightsOpen = useAiState((s) => s.insightsOpen);
   const playgroundOpen = useAiState((s) => s.playgroundOpen);
   useEffect(() => {
@@ -128,6 +136,13 @@ export function MainAppShell({
     });
     return () => sub.remove();
   }, []);
+
+  // Her stage changed while she was on a tab it hides (e.g. Pregnancy after the pregnancy ended,
+  // Child after turning it off): go Home
+  const activeTabHidden = !tabShown(activeTab);
+  useEffect(() => {
+    if (activeTabHidden) setActiveTab('home');
+  }, [activeTabHidden, setActiveTab]);
 
   // When Skip is tapped on a medicine notification, open the app and show the Skip Reason + Up-To modal
   useEffect(() => {
@@ -188,6 +203,8 @@ export function MainAppShell({
       else if (page === 'insights') setAiState({ insightsOpen: true });
       else {
         const tab = page as MainTab;
+        // A hidden module's page never opens (Alphi offers none; this catches any left)
+        if (!tabShown(tab)) return;
         resetTabPages(tab);
         setActiveTab(tab);
       }
@@ -209,6 +226,10 @@ export function MainAppShell({
   useEffect(() => {
     void initTours(user?.id);
   }, [user?.id]);
+  // Tours and tour steps of hidden tabs are skipped
+  useEffect(() => {
+    setTourTabFilter((tab) => isTabVisible(profile, tab));
+  }, [profile]);
   useFirstVisitTour(pharmacyOpen || insightsOpen ? null : activeTab);
   /** Replays a tour from Get help: open its page first so the tour points at the right things. */
   const playTour = (id: TourId) => {
@@ -216,6 +237,7 @@ export function MainAppShell({
     setAiState({ chatOpen: false, playgroundOpen: false });
     if (drawerOpen) closeDrawer();
     const tab = TOURS[id].tab;
+    if (tab && !tabShown(tab)) return;
     if (tab) {
       resetTabPages(tab);
       setActiveTab(tab);
@@ -237,6 +259,7 @@ export function MainAppShell({
   };
   const goToNotificationTarget = (target: NotificationTarget) => {
     setOpenNotif(null);
+    if (!tabShown(target.tab)) return;
     if (drawerOpen) closeDrawer();
     closeOverlays();
     if (target.tab === 'medicines') {
@@ -285,7 +308,7 @@ export function MainAppShell({
   };
 
   const markAllRead = async () => {
-    const unread = notifications.filter((n) => n.status !== 'read');
+    const unread = shownNotifications.filter((n) => n.status !== 'read');
     for (const n of unread) {
       try {
         await apiRequest(`/notifications/${n.id}/read`, { method: 'POST' });
@@ -322,10 +345,10 @@ export function MainAppShell({
       />
 
       {/* Dose alerts belong to Home and Meds & Care; elsewhere they stay in the bell */}
-      {liveAlert && (liveAlert.category !== 'medicine' || (!overlayOpen && (activeTab === 'home' || activeTab === 'medicines'))) ? (
+      {liveAlertShown && (liveAlertShown.category !== 'medicine' || (!overlayOpen && (activeTab === 'home' || activeTab === 'medicines'))) ? (
         <LiveAlertBanner
           lang={lang}
-          liveAlert={liveAlert}
+          liveAlert={liveAlertShown}
           openNotification={openNotification}
           setLiveAlert={setLiveAlert}
         />
@@ -378,6 +401,7 @@ export function MainAppShell({
             lang={lang}
             user={user}
             onNavigateTab={(tab) => {
+              if (!tabShown(tab)) return;
               closeOverlays();
               // Home's links open a tab's main page; Meds & Care pages come from their own shortcut
               if (tab !== 'medicines') resetTabPages(tab);
@@ -455,7 +479,7 @@ export function MainAppShell({
               setUser(null);
             }}
             onStartTour={playTour}
-            onReplayAllTours={() => playTours(TOUR_ORDER)}
+            onReplayAllTours={() => playTours(TOUR_ORDER.filter((id) => !TOURS[id].tab || tabShown(TOURS[id].tab!)))}
           />
         )}
       </View>
@@ -488,7 +512,7 @@ export function MainAppShell({
         slideAnim={slideAnim}
         topInset={topInset}
         bottomInset={bottomInset}
-        notifications={notifications}
+        notifications={shownNotifications}
         unreadCount={unreadCount}
         openNotification={openNotification}
         setConfirmMarkAll={setConfirmMarkAll}
@@ -506,7 +530,7 @@ export function MainAppShell({
 
       <NotificationDetailDialog
         lang={lang}
-        notification={openNotif}
+        notification={openNotif && isNotificationShown(openNotif, profile) ? openNotif : null}
         onClose={() => setOpenNotif(null)}
         onOpen={goToNotificationTarget}
         onChanged={refreshNotifications}

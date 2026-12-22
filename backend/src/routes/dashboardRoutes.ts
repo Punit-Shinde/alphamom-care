@@ -11,7 +11,8 @@ import { runNotificationTick } from '../services/notificationEngine.js';
 import { calculateFertilityEstimates, calculatePregnancyProgress } from '../../../shared/src/pregnancyEngine.js';
 import { classifyVaccineStatus } from '../../../shared/src/vaccinationData.js';
 import { formatAppointmentRow } from './appointmentRoutes.js';
-import { activeModeFor } from '../services/activeMode.js';
+import { activeModeFor, phaseProfileFor } from '../services/activeMode.js';
+import { isModuleVisible } from '../../../shared/src/phaseProfile.js';
 
 export function createDashboardRouter(db: DatabaseSync) {
   const router = Router();
@@ -31,6 +32,7 @@ export function createDashboardRouter(db: DatabaseSync) {
       pregnancyWeek: preg
         ? calculatePregnancyProgress(String(preg.lmp_date), String(preg.pregnancy_start_date), String(preg.edd_date)).gestationalWeek
         : null,
+      profile: phaseProfileFor(db, uid),
     });
   });
 
@@ -211,8 +213,10 @@ export function createDashboardRouter(db: DatabaseSync) {
   router.get('/notifications', (req: AuthenticatedRequest, res) => {
     const rows = db
       .prepare('SELECT * FROM notification_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60')
-      .all(req.userId!);
-    return res.json({ notifications: rows });
+      .all(req.userId!) as Array<Record<string, unknown>>;
+    // Cards of a hidden module are left out (nothing is deleted): vaccines need the Child module
+    const childrenOn = isModuleVisible(phaseProfileFor(db, req.userId!), 'children');
+    return res.json({ notifications: rows.filter((n) => childrenOn || n.category !== 'vaccination') });
   });
 
   router.post('/notifications/:id/read', (req: AuthenticatedRequest, res) => {

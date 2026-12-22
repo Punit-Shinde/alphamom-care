@@ -31,7 +31,10 @@ import { usePregnancyData } from './hooks/usePregnancyData';
 import { usePregnancyLogs } from './hooks/usePregnancyLogs';
 import { styles } from './styles';
 import { askCloseCycle, askEndPregnancy } from './closeRecords';
+import { OPEN_PREGNANCY_SETUP_KEY } from '../../components/DailyLog';
 import { journeyToSub, type SubPage, type SubSection } from './utils';
+import { usePhaseProfile } from '../../state/useActiveMode';
+import { tabLabel } from '../../shell/tabLabels';
 
 export function PregnancyIvfScreen({
   lang,
@@ -45,7 +48,39 @@ export function PregnancyIvfScreen({
   const [rawSub, setSub] = useSessionState<SubSection>('preg:sub', () => journeyToSub(activeJourney));
   const [rawSubPage, setSubPage] = useSessionState<SubPage>('preg:subPage', 'root');
   // The Transfer tab and its page were merged into IVF: a value kept from before maps there
-  const sub: SubSection = (rawSub as string) === 'transfer' ? 'ivf' : rawSub;
+  const storedSub: SubSection = (rawSub as string) === 'transfer' ? 'ivf' : rawSub;
+  // Her phase limits the page: trying with IVF / IUI shows only IVF and IUI; pregnant shows only
+  // the pregnancy (her past IVF / IUI history stays reachable from it)
+  const profile = usePhaseProfile();
+  const view = profile.middleView;
+  const sub: SubSection =
+    view === 'pregnancy'
+      ? 'pregnancy'
+      : view === 'treatment' && storedSub === 'pregnancy'
+        ? profile.method === 'iui'
+          ? 'iui'
+          : 'ivf'
+        : storedSub;
+  const subOptions =
+    view === 'treatment'
+      ? [
+          { value: 'ivf', label: 'IVF' },
+          { value: 'iui', label: 'IUI' },
+        ]
+      : view === 'pregnancy'
+        ? []
+        : [
+            { value: 'pregnancy', label: t(lang, 'tab_pregnancy') },
+            { value: 'ivf', label: 'IVF' },
+            { value: 'iui', label: 'IUI' },
+          ];
+  // Natural pregnancy has no IVF part, so the title leaves IVF out
+  const pageTitle =
+    view === 'treatment'
+      ? t(lang, 'tab_treatment')
+      : view === 'pregnancy' && profile.method === 'natural'
+        ? t(lang, 'tab_pregnancyTrackerTitle' as any)
+        : t(lang, 'mod_pregnancy');
   const subPage: SubPage = (rawSubPage as string) === 'transferTimeline' ? 'ivfHistory' : rawSubPage;
   const [selectedWeekInfo, setSelectedWeekInfo] = useState<any | null>(null);
 
@@ -104,6 +139,15 @@ export function PregnancyIvfScreen({
     void loadAll();
   };
   const endPregnancy = (id: string) => askEndPregnancy(lang, id, afterClose);
+  // A positive test in + Log switched her to Pregnancy mode: open the pregnancy setup
+  const [openSetup, setOpenSetup] = useSessionState<boolean>(OPEN_PREGNANCY_SETUP_KEY, false);
+  useEffect(() => {
+    if (!openSetup || loading) return;
+    setOpenSetup(false);
+    setSub('pregnancy');
+    setSubPage('root');
+    if (!pregData?.activePregnancy) logs.openStartPregnancy();
+  }, [openSetup, loading]);
 
   const medContextConfig: Record<SubSection, { contexts: string[]; title: string }> = {
     ivf: { contexts: ['ivf', 'post_transfer'], title: t(lang, 'ivfMedsTitle') },
@@ -119,7 +163,7 @@ export function PregnancyIvfScreen({
           title={t(lang, 'bcMedicines')}
           medicines={medicines}
           contexts={cfg.contexts}
-          parentBreadcrumb={t(lang, 'tab_pregnancy')}
+          parentBreadcrumb={tabLabel(lang, 'pregnancy', profile)}
           onBack={() => setSubPage('root')}
           onManage={onManageMedicines}
         />
@@ -189,7 +233,7 @@ export function PregnancyIvfScreen({
   if (loading && !pregData) {
     return (
       <View style={styles.loaderCenter}>
-        <AlphaMomLoader label={t(lang, 'mod_pregnancy')} subtitle={t(lang, 'loading')} />
+        <AlphaMomLoader label={pageTitle} subtitle={t(lang, 'loading')} />
       </View>
     );
   }
@@ -205,20 +249,13 @@ export function PregnancyIvfScreen({
         <View style={styles.heroRow}>
           <Image source={ILLUSTRATIONS.pregnancy} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>{t(lang, 'mod_pregnancy')}</Text>
+            <Text style={styles.heroTitle}>{pageTitle}</Text>
             <Text style={styles.muted}>{t(lang, 'pregHeaderSub')}</Text>
           </View>
         </View>
-        <SegmentedTabs
-          value={sub}
-          onChange={(v) => setSub(v as SubSection)}
-          style={{ marginTop: 12 }}
-          options={[
-            { value: 'pregnancy', label: t(lang, 'tab_pregnancy') },
-            { value: 'ivf', label: 'IVF' },
-            { value: 'iui', label: 'IUI' },
-          ]}
-        />
+        {subOptions.length > 0 ? (
+          <SegmentedTabs value={sub} onChange={(v) => setSub(v as SubSection)} style={{ marginTop: 12 }} options={subOptions} />
+        ) : null}
       </Card>
 
       {msg ? <InfoNotice text={msg} tone="success" /> : null}
@@ -288,6 +325,26 @@ export function PregnancyIvfScreen({
           setSelectedWeekInfo={setSelectedWeekInfo}
           setSubPage={openSubPage}
           onEndPregnancy={endPregnancy}
+        />
+      ) : null}
+
+      {/* Pregnant: her past IVF / IUI treatment stays reachable here */}
+      {view === 'pregnancy' && ivfCycles.length > 0 ? (
+        <SummaryLinkCard
+          title={t(lang, 'ivfHistoryTitle')}
+          subtitle={t(lang, 'ivfHistorySub')}
+          imageSource={ILLUSTRATIONS.ivfCare}
+          count={ivfCycles.length}
+          onPress={() => openSubPage('ivfHistory')}
+        />
+      ) : null}
+      {view === 'pregnancy' && iuiCycles.length > 0 ? (
+        <SummaryLinkCard
+          title={t(lang, 'iuiHistoryTitle')}
+          subtitle={t(lang, 'iuiHistorySub')}
+          imageSource={ILLUSTRATIONS.iuiCare}
+          count={iuiCycles.length}
+          onPress={() => openSubPage('iuiHistory')}
         />
       ) : null}
     </KeyboardAwareScrollView>

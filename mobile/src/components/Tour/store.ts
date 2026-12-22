@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTourPageEmpty } from './emptyChecks';
-import { TOURS, type TourId } from './tours';
+import { TOURS, type TourId, type TourStep } from './tours';
+import type { MainTab } from '../../screens/DashboardScreen';
 
 /**
  * The tour showing now, and which tours this user has seen.
@@ -27,6 +28,23 @@ const playedThisSession = new Set<TourId>();
 let queue: TourId[] = [];
 /** Opens a tour's page and starts it; set by the app shell, which owns navigation. */
 let player: ((id: TourId) => void) | null = null;
+/** Whether a tab shows in her phase; set by the app shell. Tours and steps of hidden tabs are skipped. */
+let tabShown: (tab: MainTab) => boolean = () => true;
+
+export function setTourTabFilter(fn: (tab: MainTab) => boolean) {
+  tabShown = fn;
+}
+
+/** A tour plays only when its page shows in her phase (Alphi's and Account's always do). */
+export function isTourShown(id: TourId): boolean {
+  const tab = TOURS[id].tab;
+  return !tab || tabShown(tab);
+}
+
+/** The tour's steps without those pointing at a hidden tab. */
+export function tourSteps(id: TourId): TourStep[] {
+  return TOURS[id].steps.filter((s) => !s.target?.startsWith('nav.') || tabShown(s.target.slice(4) as MainTab));
+}
 
 function set(next: Partial<TourState>) {
   state = { ...state, ...next };
@@ -73,13 +91,14 @@ export function setTourPlayer(fn: ((id: TourId) => void) | null) {
 }
 
 export function startTour(id: TourId) {
+  if (!isTourShown(id)) return;
   playedThisSession.add(id);
   set({ active: { id, step: 0 } });
 }
 
 /** Plays a page's tour if this user has not seen it and the page is still empty. */
 export async function startTourIfEmpty(id: TourId): Promise<void> {
-  if (!state.ready || state.active || seen.has(id) || playedThisSession.has(id)) return;
+  if (!state.ready || state.active || seen.has(id) || playedThisSession.has(id) || !isTourShown(id)) return;
   playedThisSession.add(id);
   const empty = await isTourPageEmpty(id);
   if (empty && !state.active) set({ active: { id, step: 0 } });
@@ -87,7 +106,7 @@ export async function startTourIfEmpty(id: TourId): Promise<void> {
 
 /** Plays tours one after another, opening each one's page ("Replay all"). */
 export function playTours(ids: TourId[]) {
-  const [first, ...rest] = ids;
+  const [first, ...rest] = ids.filter(isTourShown);
   if (!first || !player) return;
   queue = rest;
   player(first);
@@ -96,7 +115,7 @@ export function playTours(ids: TourId[]) {
 export function nextTourStep() {
   const a = state.active;
   if (!a) return;
-  if (a.step + 1 < TOURS[a.id].steps.length) set({ active: { ...a, step: a.step + 1 } });
+  if (a.step + 1 < tourSteps(a.id).length) set({ active: { ...a, step: a.step + 1 } });
   else endTour(true);
 }
 
@@ -118,7 +137,8 @@ export function endTour(finished = false) {
     queue = [];
     return;
   }
-  const next = queue.shift();
+  let next = queue.shift();
+  while (next && !isTourShown(next)) next = queue.shift();
   if (next) {
     player?.(next);
     return;

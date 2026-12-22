@@ -10,7 +10,16 @@ import { Card } from '../CommonUI';
 import { BarSparkline, PercentBar } from './charts';
 
 /** Home summary: cycle sparkline + 30-day adherence, with links to Insights and the chat. */
-export function InsightsHomeCard({ lang, refreshKey }: { lang: Language; refreshKey?: unknown }) {
+export function InsightsHomeCard({
+  lang,
+  refreshKey,
+  showCycle = true,
+}: {
+  lang: Language;
+  refreshKey?: unknown;
+  /** Avg cycle shows only on the Periods stages (period, trying naturally). */
+  showCycle?: boolean;
+}) {
   const { data } = useInsights(refreshKey);
   const cycleValues = (data?.cycleSeries ?? []).map((c) => c.length);
   const adherence = data?.adherence30.overall.adherencePercent ?? null;
@@ -33,13 +42,15 @@ export function InsightsHomeCard({ lang, refreshKey }: { lang: Language; refresh
       </View>
 
       <View style={styles.statsRow}>
-        <View style={styles.statBox}>
-          <Text style={styles.statLbl}>{ai(lang, 'avgCycle')}</Text>
-          <Text style={styles.statVal}>
-            {data?.cycle.cycleLengthDays ? `${Math.round(data.cycle.cycleLengthDays.avg)} ${ai(lang, 'daysUnit')}` : '—'}
-          </Text>
-          {cycleValues.length >= 2 ? <BarSparkline values={cycleValues} height={26} showValues={false} /> : null}
-        </View>
+        {showCycle ? (
+          <View style={styles.statBox}>
+            <Text style={styles.statLbl}>{ai(lang, 'avgCycle')}</Text>
+            <Text style={styles.statVal}>
+              {data?.cycle.cycleLengthDays ? `${Math.round(data.cycle.cycleLengthDays.avg)} ${ai(lang, 'daysUnit')}` : '—'}
+            </Text>
+            {cycleValues.length >= 2 ? <BarSparkline values={cycleValues} height={26} showValues={false} /> : null}
+          </View>
+        ) : null}
         <View style={styles.statBox}>
           <Text style={styles.statLbl}>
             {ai(lang, 'medsCardTitle')} · {ai(lang, 'last30')}

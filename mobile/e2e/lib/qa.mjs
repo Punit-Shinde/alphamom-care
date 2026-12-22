@@ -312,8 +312,16 @@ export async function pickTimeInOpenClock(page, hhmm) {
   await tap(page, 'Save');
 }
 
-/** Fresh account: fills the register form and accepts the terms. */
-export async function register(page, { name = 'Asha Test', mobile = '9876543210', dob = '' } = {}) {
+/**
+ * Fresh account: fills the register form, accepts the terms and completes onboarding with
+ * `phase` ({ stage: 'period' | 'trying' | 'pregnancy' | 'child_only', method?: 'natural' | 'ivf' | 'iui',
+ * hasChildren?: boolean }), skipping the quick setup so the account starts empty. The default keeps
+ * the Period and Child Care tabs, like accounts before onboarding. `phase: null` stops on onboarding.
+ */
+export async function register(
+  page,
+  { name = 'Asha Test', mobile = '9876543210', dob = '', phase = { stage: 'period', hasChildren: true } } = {}
+) {
   await page.goto(BASE_URL);
   await page.getByPlaceholder('Full Name').or(page.getByText('Full Name', { exact: true })).first().waitFor({ timeout: 180_000 });
   await settle(page, 800);
@@ -323,9 +331,62 @@ export async function register(page, { name = 'Asha Test', mobile = '9876543210'
   await tap(page, 'Continue');
   // Terms dialog: both consents, then accept
   await acceptTerms(page);
+  await page.getByText(ONB.stageTitle).first().waitFor({ timeout: 30_000 });
+  if (phase === null) return;
+  await completeOnboarding(page, phase);
+}
+
+/** English labels of the onboarding and My Phase & Modules pages. */
+export const ONB = {
+  stageTitle: 'Where are you in your journey?',
+  stages: { period: 'Track my periods', trying: 'Trying to conceive', pregnancy: "I'm pregnant", child_only: 'Just my child / family meds' },
+  methods: { natural: 'Natural', ivf: 'IVF', iui: 'IUI' },
+  childTitle: 'Do you already have a child whose records you want to track?',
+  myPhase: 'My Phase & Modules',
+  childSwitch: 'I have a child to track',
+};
+
+/** Onboarding through the UI: the stage, the method (setup skipped), the child answer, Finish. */
+export async function completeOnboarding(page, { stage = 'period', method = 'natural', hasChildren = false } = {}) {
+  await tap(page, ONB.stages[stage]);
+  if (stage === 'child_only') {
+    await tap(page, 'Finish');
+  } else {
+    await tap(page, 'Continue');
+    if (stage === 'trying' || stage === 'pregnancy') await tap(page, ONB.methods[method]);
+    await tap(page, 'Skip');
+    await page.getByText(ONB.childTitle).first().waitFor({ timeout: 10_000 });
+    await tap(page, hasChildren ? 'Yes' : 'No');
+    await tap(page, 'Finish');
+  }
   await page.getByLabel('Notifications', { exact: false }).first().waitFor({ timeout: 30_000 });
   await settle(page, 1200);
   await dismissTour(page);
+}
+
+/**
+ * Account > My Phase & Modules: picks the stage, method and child switch, then Save changes.
+ * Does not answer a conflict dialog (an active pregnancy / open cycle): the caller does.
+ * Returns false when nothing needed saving.
+ */
+export async function setPhase(page, { stage, method = 'natural', hasChildren } = {}) {
+  await goTab(page, 'Account');
+  await tap(page, ONB.myPhase);
+  await page.getByText(ONB.stages.period).first().waitFor({ timeout: 10_000 });
+  if (stage) await tap(page, ONB.stages[stage]);
+  if (stage === 'trying' || stage === 'pregnancy') await tap(page, ONB.methods[method]);
+  if (hasChildren !== undefined && stage !== 'child_only') {
+    const sw = page.getByRole('switch', { name: ONB.childSwitch }).last();
+    if ((await sw.isChecked()) !== hasChildren) {
+      await sw.click();
+      await settle(page, 300);
+    }
+  }
+  const save = page.getByText('Save changes', { exact: true }).filter({ visible: true }).last();
+  if (await save.evaluate((el) => !!el.closest('[aria-disabled="true"]'))) return false;
+  await clickLikeFinger(save);
+  await settle(page, 800);
+  return true;
 }
 
 export async function acceptTerms(page) {

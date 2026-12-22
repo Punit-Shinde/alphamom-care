@@ -7,6 +7,7 @@ import {
   type FoodInstruction,
 } from '../../../shared/src/medicineSchedule.js';
 import { topUpMedicineDoses } from './medicineScheduler.js';
+import { moduleVisibleFor } from './activeMode.js';
 
 export interface NotificationTickResult {
   queuedMedicines: number;
@@ -237,7 +238,15 @@ export function runNotificationTick(
     )
     .all() as Array<Record<string, unknown>>;
 
+  // No vaccine reminders while her Child module is hidden; they come back when it is turned on
+  const childModuleOn = new Map<string, boolean>();
+  const childModuleVisible = (uid: string) => {
+    if (!childModuleOn.has(uid)) childModuleOn.set(uid, moduleVisibleFor(db, uid, 'children'));
+    return childModuleOn.get(uid)!;
+  };
+
   eachSafely(vaccines, 'vaccination', (v) => {
+    if (!childModuleVisible(String(v.user_id))) return;
     const targetDate = String(v.reminder_date || v.recommended_date);
     const daysUntil = diffDays(nowDate, targetDate);
     let kind: string | null = null;

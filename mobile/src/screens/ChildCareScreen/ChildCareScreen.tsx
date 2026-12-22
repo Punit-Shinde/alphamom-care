@@ -73,6 +73,14 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const selectedChild = children.find((c) => c.id === selectedChildId) || null;
 
   const childForm = useChildProfileForm({ setSelectedChildId, loadChildren, loadChildDetails });
+  // "Add baby" after a live birth (PregnancyIvfScreen/closeRecords.ts) opens the Add Child form
+  const [openNewChild, setOpenNewChild] = useSessionState<boolean>('child:openNew', false);
+  useEffect(() => {
+    if (!openNewChild) return;
+    setOpenNewChild(false);
+    setSubPage('root');
+    childForm.openNewChild();
+  }, [openNewChild]);
   const vaxForm = useCustomVaccineForm({ selectedChildId, selectedChild, loadChildDetails });
   const childDob: string | null = selectedChild?.dob || null;
   const completeForm = useCompleteVaccineForm({ lang, selectedChildId, childDob, loadChildDetails });

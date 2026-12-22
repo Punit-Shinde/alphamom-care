@@ -43,7 +43,7 @@ export interface TurnResult {
   error: string | null;
 }
 
-export function buildSystemPrompt(today: string, replyLanguage: string, routed: boolean): string {
+export function buildSystemPrompt(today: string, replyLanguage: string, routed: boolean, phaseLine = ''): string {
   return [
     'You are Alphi, a friendly care assistant inside the AlphaMom Care app. You run offline on the user\'s phone and help mothers understand their own health logs.',
     `Today's date is ${today}. That is a calendar date, not anyone's age or name.`,
@@ -59,6 +59,8 @@ export function buildSystemPrompt(today: string, replyLanguage: string, routed: 
     '6. You cannot save, change or delete anything yourself. To add, log or change something, tell the user to say it starting with "add", "log" or "change" (for example "add iron tablet after dinner", "log 8 glasses of water", "change iron time to 9 pm", "Aarav got BCG today"); a card will ask them to confirm. For deleting, stopping or pausing a medicine, cancelling an appointment, or setting up a child, pregnancy or IVF cycle, tell them which page of the app does it (Meds & Care, Children, Pregnancy, Period, Account). Never say something was saved.',
     '7. Say each thing once. Never repeat a sentence.',
     `8. ${replyLanguage}`,
+    // Her stage and the parts of the app that are off for it (phaseGate.ts)
+    ...(phaseLine ? [phaseLine] : []),
   ].join('\n');
 }
 
@@ -173,6 +175,8 @@ export class CareChatSession {
     private opts: {
       toolMode: 'native' | 'routed';
       replyLanguage: string;
+      /** Her stage and hidden modules, for the system prompt (phaseGate.ts phasePromptLine). */
+      phaseLine?: string;
       loadSnapshot: () => Promise<HealthSnapshot>;
       today?: () => string;
     }
@@ -194,7 +198,7 @@ export class CareChatSession {
     }
     const routed = this.opts.toolMode === 'routed';
     this.sessionId = await this.engine.createSession({
-      systemPrompt: buildSystemPrompt(this.today(), this.opts.replyLanguage, routed),
+      systemPrompt: buildSystemPrompt(this.today(), this.opts.replyLanguage, routed, this.opts.phaseLine),
       toolsJson: routed ? '[]' : JSON.stringify(HEALTH_TOOL_SCHEMAS),
       temperature: 0.2,
       topK: 40,

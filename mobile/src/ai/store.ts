@@ -71,6 +71,11 @@ export interface AiState {
   nowMinutes: number;
   /** The bot waves until this time (ms), e.g. right after the app opens. */
   greetUntil: number;
+  /**
+   * Her stage, for the poses: the milestone face only in pregnancy, vaccine alerts only with the
+   * Child module on. Kept in step with the phase profile by the header bot.
+   */
+  phase: { pregnancy: boolean; hasChildren: boolean };
 }
 
 export function istMinutesNow(): number {
@@ -91,6 +96,7 @@ let state: AiState = {
   unreadAlerts: 0,
   nowMinutes: istMinutesNow(),
   greetUntil: 0,
+  phase: { pregnancy: true, hasChildren: true },
 };
 const listeners = new Set<() => void>();
 
@@ -140,7 +146,7 @@ const NIGHT_END = 6 * 60;
  * 2. model download or loading (thinking),
  * 3. greeting right after opening or returning to the app (waving, a few seconds),
  * 4. health alerts: a dose due within 30 min (medReminder), missed doses or overdue vaccines (alert),
- * 5. good news: a new pregnancy week today (milestone),
+ * 5. good news: a new pregnancy week today (milestone, only while she is pregnant),
  * 6. night 10 pm to 6 am IST (sleeping),
  * 7. otherwise idle.
  */
@@ -151,7 +157,7 @@ export function deriveBotMood(s: AiState): BotMood {
   if (Date.now() < s.greetUntil) return 'waving';
   if (s.flags.pendingDoseMinutes.some((m) => m - s.nowMinutes >= -15 && m - s.nowMinutes <= 30)) return 'medReminder';
   if (s.unreadAlerts > 0) return 'alert';
-  if (s.flags.milestoneToday) return 'milestone';
+  if (s.flags.milestoneToday && s.phase.pregnancy) return 'milestone';
   if (s.nowMinutes >= NIGHT_START || s.nowMinutes < NIGHT_END) return 'sleeping';
   return 'idle';
 }

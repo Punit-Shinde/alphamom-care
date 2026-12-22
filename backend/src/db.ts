@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
+import { backfillPhaseFields } from '../../shared/src/phaseProfile.js';
 
 export function createDatabase(dbPath = config.dbPath): DatabaseSync {
   if (dbPath !== ':memory:') {
@@ -393,6 +394,39 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
   try { db.exec("ALTER TABLE pregnancies ADD COLUMN ended_at TEXT"); } catch {}
   // Older versions switched a pregnancy off without ending it, so history showed two "Active"
   db.exec("UPDATE pregnancies SET status = 'ended' WHERE is_active = 0 AND status = 'active'");
+  // Phase profile (mobile/e2e/PHASES-BRIEF.md). onboarding_completed NULL = an account from before
+  // onboarding existed; new accounts are inserted with 0.
+  try { db.exec('ALTER TABLE users ADD COLUMN onboarding_completed INTEGER'); } catch {}
+  try { db.exec('ALTER TABLE users ADD COLUMN has_children INTEGER NOT NULL DEFAULT 0'); } catch {}
+  try { db.exec('ALTER TABLE users ADD COLUMN trying_to_conceive INTEGER NOT NULL DEFAULT 0'); } catch {}
+  try { db.exec('ALTER TABLE users ADD COLUMN conception_method TEXT'); } catch {}
+  // How a pregnancy was conceived (natural / ivf / iui), and the IVF / IUI cycle it came from
+  try { db.exec('ALTER TABLE pregnancies ADD COLUMN conception_method TEXT'); } catch {}
+  try { db.exec('ALTER TABLE pregnancies ADD COLUMN source_cycle_id TEXT'); } catch {}
+  backfillPhaseProfiles(db);
 
   return db;
+}
+
+/** Accounts from before onboarding skip it, with a profile taken from their data. */
+export function backfillPhaseProfiles(db: DatabaseSync) {
+  const users = db.prepare('SELECT id, active_journey FROM users WHERE onboarding_completed IS NULL').all() as Array<Record<string, unknown>>;
+  const update = db.prepare(
+    'UPDATE users SET onboarding_completed = 1, has_children = ?, trying_to_conceive = ?, conception_method = ? WHERE id = ?'
+  );
+  for (const u of users) {
+    const uid = String(u.id);
+    const records = {
+      pregnancies: (db.prepare('SELECT conception_method FROM pregnancies WHERE user_id = ? AND is_active = 1').all(uid) as Array<Record<string, unknown>>).map(
+        (r) => ({ isActive: true, conceptionMethod: r.conception_method })
+      ),
+      ivfCycles: (db.prepare(`SELECT embryo_transfer_date FROM ivf_cycles WHERE user_id = ? AND status = 'active'`).all(uid) as Array<Record<string, unknown>>).map(
+        (r) => ({ status: 'active', embryoTransferDate: r.embryo_transfer_date })
+      ),
+      iuiCycles: (db.prepare(`SELECT id FROM iui_cycles WHERE user_id = ? AND status = 'active'`).all(uid) as unknown[]).map(() => ({ status: 'active' })),
+      children: db.prepare('SELECT id FROM children WHERE user_id = ?').all(uid) as unknown[],
+    };
+    const f = backfillPhaseFields({ activeJourney: String(u.active_journey || 'planning') }, records);
+    update.run(f.hasChildren ? 1 : 0, f.tryingToConceive ? 1 : 0, f.conceptionMethod, uid);
+  }
 }

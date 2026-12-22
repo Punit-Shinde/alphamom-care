@@ -18,6 +18,8 @@ import { useCalendarData } from './useCalendarData';
 import { useCalendarIndexes } from './useCalendarIndexes';
 import { usePeriodModal } from './usePeriodModal';
 import { showAppAlert } from '../../CommonUI';
+import { usePhaseProfile } from '../../../state/useActiveMode';
+import { getVisibleCalendarLegend, isModuleVisible } from '@shared/phaseProfile';
 
 export function useHomeCareCalendar({
   lang,
@@ -42,23 +44,36 @@ export function useHomeCareCalendar({
     return { year, month: month - 1 };
   });
   const [selectedDate, setSelectedDate] = useSessionState<string>('homeCal:selectedDate', today);
-  const [activeFilters, setActiveFilters] = useSessionState<LegendFilterKey[]>('homeCal:filters', []);
+  const [storedFilters, setActiveFilters] = useSessionState<LegendFilterKey[]>('homeCal:filters', []);
+  // Her phase decides the legend chips and the dots (PHASES-BRIEF.md); a filter kept from
+  // another phase for a chip no longer shown is ignored
+  const profile = usePhaseProfile();
+  const legendKeys = useMemo(() => getVisibleCalendarLegend(profile) as LegendFilterKey[], [profile]);
+  const legendOn = (key: LegendFilterKey) => legendKeys.includes(key);
+  const activeFilters = storedFilters.filter(legendOn);
   const [skipTarget, setSkipTarget] = useState<any | null>(null);
   const [snoozeTarget, setSnoozeTarget] = useState<any | null>(null);
 
   const {
     fertility,
     appointments,
-    childrenList,
-    vaccines,
+    childrenList: allChildren,
+    vaccines: allVaccines,
     activeMedicines,
     selectedDateDoses,
-    milestones,
+    milestones: allMilestones,
     dailyLogs,
     loaded,
     loadCalendarData,
     loadSelectedDateDoses,
   } = useCalendarData({ lang, refreshTrigger, selectedDate });
+  // Records of a hidden module are not drawn (nothing is deleted)
+  const childrenList = isModuleVisible(profile, 'children') ? allChildren : [];
+  const vaccines = legendOn('vaccination') ? allVaccines : [];
+  const milestones = useMemo(
+    () => allMilestones.filter((m) => !m.module || isModuleVisible(profile, m.module)),
+    [allMilestones, profile]
+  );
 
   // "+ Log" chooser modal
   const [logMenuOpen, setLogMenuOpen] = useState(false);
@@ -118,6 +133,8 @@ export function useHomeCareCalendar({
     activeMedicines,
     selectedDateDoses,
     milestones,
+    // Period predictions, fertile window and ovulation only where their chips show
+    predictions: legendOn('fertile'),
   });
 
   const confirmDeleteAppt = async () => {
@@ -204,7 +221,7 @@ export function useHomeCareCalendar({
   };
 
   // Selected day items
-  const selLoggedCycle = cycleOverlay.findLoggedCycleForDay(selectedDate);
+  const selLoggedCycle = legendOn('period') ? cycleOverlay.findLoggedCycleForDay(selectedDate) : undefined;
   const selPredictedPeriod = !selLoggedCycle && cycleOverlay.isPredictedPeriod(selectedDate);
   const selOvulation = cycleOverlay.isOvulationDay(selectedDate);
   const selFertile = cycleOverlay.isFertileDay(selectedDate);
@@ -217,19 +234,21 @@ export function useHomeCareCalendar({
     setActiveFilters((prev) => {
       const next = prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key];
       // Every filter picked is the same as none
-      return next.length === 8 ? [] : next;
+      const shown = next.filter(legendOn);
+      return shown.length === legendKeys.length ? [] : shown;
     });
   };
 
   const hasActiveFilter = activeFilters.length > 0;
-  const showPeriod = !hasActiveFilter || activeFilters.includes('period');
-  const showFertile = !hasActiveFilter || activeFilters.includes('fertile');
-  const showOvulation = !hasActiveFilter || activeFilters.includes('ovulation');
-  const showAppointment = !hasActiveFilter || activeFilters.includes('appointment');
-  const showVaccination = !hasActiveFilter || activeFilters.includes('vaccination');
-  const showMedicine = !hasActiveFilter || activeFilters.includes('medicine');
-  const showMilestone = !hasActiveFilter || activeFilters.includes('milestone');
-  const showDailyLog = !hasActiveFilter || activeFilters.includes('dailyLog');
+  const shown = (key: LegendFilterKey) => legendOn(key) && (!hasActiveFilter || activeFilters.includes(key));
+  const showPeriod = shown('period');
+  const showFertile = shown('fertile');
+  const showOvulation = shown('ovulation');
+  const showAppointment = shown('appointment');
+  const showVaccination = shown('vaccination');
+  const showMedicine = shown('medicine');
+  const showMilestone = shown('milestone');
+  const showDailyLog = shown('dailyLog');
 
   const visLoggedCycle = showPeriod ? selLoggedCycle : null;
   const visPredictedPeriod = showPeriod && selPredictedPeriod;
@@ -335,6 +354,7 @@ export function useHomeCareCalendar({
     activeFilters,
     setActiveFilters,
     hasActiveFilter,
+    legendKeys,
     toggleLegendFilter,
     clearFilters,
     skipTarget,

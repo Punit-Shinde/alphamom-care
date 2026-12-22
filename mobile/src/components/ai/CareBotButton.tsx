@@ -4,6 +4,8 @@ import { deriveBotMood, istMinutesNow, openCareChat, setAiState, useAiState } fr
 import { ai } from '../../ai/i18n';
 import type { Language } from '../../i18n/translations';
 import { CareBotVector } from './CareBotVector';
+import { usePhaseProfile } from '../../state/useActiveMode';
+import { recountUnreadAlerts } from '../../ai/botFlags';
 
 const GREET_MS = 4000;
 
@@ -16,6 +18,14 @@ const GREET_MS = 4000;
 export function CareBotButton({ lang }: { lang: Language }) {
   const mood = useAiState(deriveBotMood);
   const chatOpen = useAiState((s) => s.chatOpen);
+
+  // Poses follow her stage: milestone only in pregnancy, vaccine alerts only with a child
+  const profile = usePhaseProfile();
+  const pregnancy = profile.stage === 'pregnancy';
+  const hasChildren = profile.hasChildren;
+  useEffect(() => {
+    setAiState({ phase: { pregnancy, hasChildren }, unreadAlerts: recountUnreadAlerts(hasChildren) });
+  }, [pregnancy, hasChildren]);
 
   useEffect(() => {
     let greetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -50,6 +60,8 @@ export function CareBotButton({ lang }: { lang: Language }) {
       delayLongPress={450}
       accessibilityRole="button"
       accessibilityLabel={ai(lang, 'botLabel')}
+      // The face it shows, for tests (web: data-testid)
+      testID={`alphi-mood-${mood}`}
       style={styles.btn}
     >
       <CareBotVector mood={mood} size={36} />

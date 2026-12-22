@@ -21,6 +21,8 @@ import {
 } from '../../../../services/localNotifications';
 import { editFieldLabel, relationLabel } from '../../../../ai/actions/draftQuestions';
 import { ai } from '../../../../ai/i18n';
+import { hiddenModuleFor, moduleOffReply } from '../../../../ai/chat/phaseGate';
+import { usePhaseProfile } from '../../../../state/useActiveMode';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
 import { useVoiceDictation, VoiceMicButton } from '../../../CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
@@ -59,6 +61,7 @@ export function ActionPreviewCard({
   onUpdate: (next: PendingDraft) => void;
 }) {
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
+  const profile = usePhaseProfile();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   /** Set at once on the first tap: state only changes on the next render, so two quick taps would both save. */
@@ -128,6 +131,12 @@ export function ActionPreviewCard({
     let saved = false;
 
     try {
+      // A card from an older chat for a module that is now off: nothing is saved
+      const offModule = hiddenModuleFor([draft], profile);
+      if (offModule) {
+        setErr(moduleOffReply(lang, offModule));
+        return;
+      }
       // A misread scan must be checked by the user first: never saved as it was read
       if (draft.warnings?.includes('low_ocr')) {
         setEditing(true);

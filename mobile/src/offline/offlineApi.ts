@@ -45,6 +45,39 @@ import {
 } from '@shared/inputRules';
 import { loadDb, saveDb, type OfflineUserData } from './storage';
 import { deriveActiveMode, journeyAfterClose, modeToJourney, predictionsPausedFor } from '../state/activeMode';
+import { backfillPhaseFields, checkPregnancyTestValue, getPhaseProfile, isConceptionMethod, isModuleVisible, type ConceptionMethod } from '@shared/phaseProfile';
+
+/** Phase fields a new account starts with: onboarding still to do, nothing chosen yet. */
+const NEW_ACCOUNT_PHASE_FIELDS = { onboardingCompleted: false, hasChildren: false, tryingToConceive: false, conceptionMethod: null };
+
+/**
+ * An account from before onboarding existed has no onboardingCompleted: it skips onboarding and
+ * gets a profile taken from its data (same rule as the server's start-up backfill).
+ */
+function ensurePhaseFieldsLocal(ud: OfflineUserData): boolean {
+  if (!ud?.user || typeof ud.user.onboardingCompleted === 'boolean') return false;
+  ud.user = { ...ud.user, ...backfillPhaseFields(ud.user, ud) };
+  return true;
+}
+
+const phaseProfileLocal = (ud: OfflineUserData) => getPhaseProfile(ud.user, ud);
+
+/** How an activated pregnancy was conceived: as asked, else from the open treatment, else natural. */
+function conceptionMethodFor(ud: OfflineUserData, body: any): ConceptionMethod {
+  if (isConceptionMethod(body?.conceptionMethod)) return body.conceptionMethod;
+  if (body?.embryoTransferDate) return 'ivf';
+  const mode = deriveActiveMode(ud, ud.user?.activeJourney);
+  if (mode === 'ivf' || mode === 'transfer') return 'ivf';
+  if (mode === 'iui') return 'iui';
+  return 'natural';
+}
+
+/** An optional boolean field of a profile update; anything but true / false is refused. */
+function optionalBool(body: any, key: string): boolean | undefined {
+  if (body[key] === undefined) return undefined;
+  if (typeof body[key] !== 'boolean') throw new Error(`Invalid ${key}.`);
+  return body[key];
+}
 
 /** A date of birth the app accepts: YYYY-MM-DD, not in the future, not before 1900. '' clears it. */
 function cleanDateOfBirth(v: unknown): string | undefined {
@@ -351,6 +384,12 @@ function tidyNotificationsLocal(ud: OfflineUserData) {
   ud.notifications = keep;
 }
 
+/** In-app cards of a hidden module are not listed (vaccines need the Child module). */
+function isNotificationVisible(n: any, profile: ReturnType<typeof getPhaseProfile>): boolean {
+  if (n?.category === 'vaccination' || n?.meta?.kind === 'vaccination') return isModuleVisible(profile, 'children');
+  return true;
+}
+
 function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate(), nowTime = getNowIstTime()) {
   completeEndedMedicines(ud);
   const nowIso = new Date().toISOString();
@@ -510,8 +549,9 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   }
 
   const childNames = new Map(ud.children.map((c) => [c.id, c.name]));
+  const vaccinesVisible = isModuleVisible(phaseProfileLocal(ud), 'children');
   for (const v of ud.vaccineRecords) {
-    if (!notifPrefs.vaccinationAlerts) break;
+    if (!notifPrefs.vaccinationAlerts || !vaccinesVisible) break;
     if (v.actualDate) continue;
     const target = v.reminderDate || v.recommendedDate;
     const daysUntil = diffDays(nowDate, target);
@@ -674,6 +714,7 @@ async function executeOfflineRequest<T = any>(
         email: '',
         language: body.language || 'en',
         activeJourney: body.activeJourney || 'planning',
+        ...NEW_ACCOUNT_PHASE_FIELDS,
         dpdpConsentAt: now,
         disclaimerAcceptedAt: now,
         privacySettings: { allowFamilyAlerts: true, hideSensitiveConditionsInDashboard: false },
@@ -682,6 +723,7 @@ async function executeOfflineRequest<T = any>(
       db.usersByMobile[mobile] = userId;
       db.userData[userId] = createEmptyUserData(user);
     }
+    ensurePhaseFieldsLocal(db.userData[userId]);
     const token = `offline_${makeId()}`;
     db.tokens[token] = userId;
     await saveDb(db);
@@ -712,6 +754,7 @@ async function executeOfflineRequest<T = any>(
         email: '',
         language: body.language || 'en',
         activeJourney: body.activeJourney || 'planning',
+        ...NEW_ACCOUNT_PHASE_FIELDS,
         dpdpConsentAt: now,
         disclaimerAcceptedAt: now,
         privacySettings: { allowFamilyAlerts: true, hideSensitiveConditionsInDashboard: false },
@@ -721,6 +764,7 @@ async function executeOfflineRequest<T = any>(
       db.userData[userId] = createEmptyUserData(user);
     }
 
+    ensurePhaseFieldsLocal(db.userData[userId]);
     const token = `offline_${makeId()}`;
     db.tokens[token] = userId;
     await saveDb(db);
@@ -735,6 +779,7 @@ async function executeOfflineRequest<T = any>(
   const userId = db.tokens[token];
   const ud = db.userData[userId];
   const now = new Date().toISOString();
+  if (ensurePhaseFieldsLocal(ud)) await saveDb(db);
 
   if (pathname === '/auth/logout' && method === 'POST') {
     delete db.tokens[token];
@@ -747,6 +792,17 @@ async function executeOfflineRequest<T = any>(
     if (method === 'PUT') {
       const dateOfBirth = cleanDateOfBirth(body.dateOfBirth);
       const fullName = body.fullName !== undefined ? checkPersonName(body.fullName) : undefined;
+      const JOURNEYS = ['planning', 'ivf', 'iui', 'embryo_transfer', 'pregnancy', 'child_care'];
+      if (body.activeJourney !== undefined && !JOURNEYS.includes(body.activeJourney)) throw new Error('Invalid activeJourney.');
+      if (body.conceptionMethod !== undefined && body.conceptionMethod !== null && !isConceptionMethod(body.conceptionMethod)) {
+        throw new Error('Invalid conceptionMethod.');
+      }
+      const phaseFields: Record<string, unknown> = {};
+      for (const k of ['onboardingCompleted', 'hasChildren', 'tryingToConceive'] as const) {
+        const v = optionalBool(body, k);
+        if (v !== undefined) phaseFields[k] = v;
+      }
+      if (body.conceptionMethod !== undefined) phaseFields.conceptionMethod = body.conceptionMethod;
       ud.user = {
         ...ud.user,
         ...(dateOfBirth !== undefined ? { dateOfBirth } : {}),
@@ -755,6 +811,7 @@ async function executeOfflineRequest<T = any>(
         ...(body.language !== undefined ? { language: body.language } : {}),
         ...(body.activeJourney !== undefined ? { activeJourney: body.activeJourney } : {}),
         ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
+        ...phaseFields,
       };
       await saveDb(db);
       return { user: ud.user } as T;
@@ -863,7 +920,11 @@ async function executeOfflineRequest<T = any>(
       if (!ud.user.dateOfBirth && typeof bu.dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bu.dateOfBirth)) {
         ud.user.dateOfBirth = bu.dateOfBirth;
       }
+      // A finished onboarding stays finished; her stage on this phone is kept
+      if (bu.onboardingCompleted === true) ud.user.onboardingCompleted = true;
     }
+    // Restored children are children added: the Child tab turns on
+    if (restoredCounts.children > 0) ud.user.hasChildren = true;
     // Restored medicines need their doses generated (today's earlier ones too), or they never remind
     for (const m of restoredMedicines) {
       try {
@@ -891,7 +952,14 @@ async function executeOfflineRequest<T = any>(
  * Same as the server: a test result that has just turned positive starts Pregnancy Mode
  * (unless one is already active) and completes the treatment cycle.
  */
-function startPregnancyFromPositiveTest(ud: OfflineUserData, cycle: any, lmpDate: string, testDate: string | null, now: string): boolean {
+function startPregnancyFromPositiveTest(
+  ud: OfflineUserData,
+  cycle: any,
+  lmpDate: string,
+  testDate: string | null,
+  now: string,
+  method: 'ivf' | 'iui'
+): boolean {
   if (ud.pregnancies.some((p) => p.isActive)) return false;
   const today = getTodayIstDate();
   ud.pregnancies.unshift({
@@ -905,9 +973,14 @@ function startPregnancyFromPositiveTest(ud: OfflineUserData, cycle: any, lmpDate
     ultrasoundRecords: [],
     milestones: [],
     notes: '',
+    // How she conceived carries into the pregnancy, linked to its cycle
+    conceptionMethod: method,
+    sourceCycleId: cycle.id,
     createdAt: now,
   });
   ud.user.activeJourney = 'pregnancy';
+  ud.user.conceptionMethod = method;
+  ud.user.tryingToConceive = false;
   if (cycle.status === 'active') {
     cycle.status = 'completed';
     cycle.closedAt = cycle.closedAt || today;
@@ -1110,7 +1183,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
         cycle,
         lmpFromPositiveTreatment({ embryoTransferDate: cycle.embryoTransferDate, embryoAge: cycle.embryoAge, testDate: cycle.betaHcgDate }),
         cycle.betaHcgDate,
-        now
+        now,
+        'ivf'
       );
     await saveDb(db);
     return { cycle: { ...cycle, timeline: buildIvfTimeline(cycle) }, pregnancyActivated } as T;
@@ -1142,7 +1216,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
         ivfCycle,
         lmpFromPositiveTreatment({ embryoTransferDate: ivfCycle.embryoTransferDate, embryoAge: ivfCycle.embryoAge, testDate: ivfCycle.betaHcgDate }),
         ivfCycle.betaHcgDate || null,
-        now
+        now,
+        'ivf'
       );
     await saveDb(db);
     return { cycle: { ...ivfCycle, timeline: buildIvfTimeline(ivfCycle) }, pregnancyActivated } as T;
@@ -1190,7 +1265,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
         cycle,
         lmpFromPositiveTreatment({ iuiProcedureDate: cycle.iuiProcedureDate, testDate: cycle.pregnancyTestDate }),
         cycle.pregnancyTestDate,
-        now
+        now,
+        'iui'
       );
     await saveDb(db);
     return { cycle: { ...cycle, timeline: buildIuiTimeline(cycle) }, pregnancyActivated } as T;
@@ -1216,7 +1292,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
         iuiCycle,
         lmpFromPositiveTreatment({ iuiProcedureDate: iuiCycle.iuiProcedureDate, testDate: iuiCycle.pregnancyTestDate }),
         iuiCycle.pregnancyTestDate || null,
-        now
+        now,
+        'iui'
       );
     await saveDb(db);
     return { cycle: { ...iuiCycle, timeline: buildIuiTimeline(iuiCycle) }, pregnancyActivated } as T;
@@ -1243,7 +1320,10 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
           : null);
     if (!lmpDate) throw new Error('Provide LMP date, current week, or Expected Delivery Date.');
     checkPregnancyDates({ lmpDate, eddDate: body.eddDate || null }, today);
+    const conceptionMethod = conceptionMethodFor(ud, body);
+    const hadActive = ud.pregnancies.some((p) => p.isActive);
     closeActivePregnanciesLocal(ud, body.previousOutcome === 'delivered' ? 'delivered' : 'ended', now);
+    if (hadActive && body.previousOutcome === 'delivered') ud.user.hasChildren = true;
     const preg = {
       id: makeId(),
       isActive: true,
@@ -1255,10 +1335,13 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
       ultrasoundRecords: [],
       milestones: [],
       notes: body.notes || '',
+      conceptionMethod,
       createdAt: now,
     };
     ud.pregnancies.unshift(preg);
     ud.user.activeJourney = 'pregnancy';
+    ud.user.conceptionMethod = conceptionMethod;
+    ud.user.tryingToConceive = false;
     await saveDb(db);
     return { pregnancy: { ...preg, progress: calculatePregnancyProgress(preg.lmpDate, preg.pregnancyStartDate, preg.eddDate) } } as T;
   }
@@ -1296,14 +1379,20 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     const idx = ud.pregnancies.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error('Pregnancy record not found');
     const wasActive = Boolean(ud.pregnancies[idx].isActive);
+    // Ending it: outcome 'live_birth' | 'ended' (older callers send isActive false + a status)
+    const { outcome, ...rest } = body;
+    if (outcome !== undefined && outcome !== 'live_birth' && outcome !== 'ended') throw new Error('Invalid outcome.');
+    const patch = outcome
+      ? { ...rest, isActive: false, status: outcome === 'live_birth' ? 'delivered' : 'ended', endedAt: rest.endedAt || getTodayIstDate() }
+      : rest;
     // New dates for a running pregnancy must make sense (history can keep its old dates)
-    const staysActive = body.isActive !== undefined ? Boolean(body.isActive) : wasActive;
-    if (staysActive && (body.lmpDate || body.eddDate)) {
-      checkPregnancyDates({ lmpDate: body.lmpDate || (body.eddDate ? calculateLmpFromEdd(body.eddDate) : null), eddDate: body.eddDate || null });
+    const staysActive = patch.isActive !== undefined ? Boolean(patch.isActive) : wasActive;
+    if (staysActive && (patch.lmpDate || patch.eddDate)) {
+      checkPregnancyDates({ lmpDate: patch.lmpDate || (patch.eddDate ? calculateLmpFromEdd(patch.eddDate) : null), eddDate: patch.eddDate || null });
     }
     // Same as the server: a new LMP without a new due date moves the due date with it
-    const eddPatch = body.lmpDate && !body.eddDate ? { eddDate: addDays(body.lmpDate, 280) } : {};
-    ud.pregnancies[idx] = { ...ud.pregnancies[idx], ...body, ...eddPatch, updatedAt: now };
+    const eddPatch = patch.lmpDate && !patch.eddDate ? { eddDate: addDays(patch.lmpDate, 280) } : {};
+    ud.pregnancies[idx] = { ...ud.pregnancies[idx], ...patch, ...eddPatch, updatedAt: now };
     giveLogItemsIds(ud);
     const preg = ud.pregnancies[idx];
     if (preg.isActive) {
@@ -1319,8 +1408,11 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
       preg.status = preg.status && preg.status !== 'active' ? preg.status : 'ended';
       preg.endedAt = preg.endedAt || getTodayIstDate();
       if (ud.user.activeJourney === 'pregnancy') {
-        ud.user.activeJourney = journeyAfterClose(ud, preg.status === 'delivered');
+        ud.user.activeJourney = journeyAfterClose(ud);
       }
+      // Back to period tracking; the method stays as history. A live birth turns the Child tab on.
+      ud.user.tryingToConceive = false;
+      if (preg.status === 'delivered') ud.user.hasChildren = true;
     }
     await saveDb(db);
     const p = ud.pregnancies[idx];
@@ -1367,6 +1459,12 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     const until = addDays(today, 60);
     const inRange = (d?: string | null) => typeof d === 'string' && d >= today && d <= until;
     const childNames = new Map(ud.children.map((c) => [c.id, c.name]));
+    // Hidden modules get no phone reminders; turning one on re-arms them (careReminders rebuilds
+    // after every write, the profile update included)
+    const profile = phaseProfileLocal(ud);
+    const showVaccines = isModuleVisible(profile, 'children');
+    const showIvf = isModuleVisible(profile, 'ivf');
+    const showIui = isModuleVisible(profile, 'iui');
     return {
       appointments: ud.appointments
         .filter((a) => a.status === 'scheduled' && inRange(a.appointmentDate))
@@ -1378,7 +1476,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
           appointmentType: a.appointmentType || '',
         })),
       vaccines: ud.vaccineRecords
-        .filter((v) => !v.actualDate && inRange(v.reminderDate || v.recommendedDate))
+        .filter((v) => showVaccines && !v.actualDate && inRange(v.reminderDate || v.recommendedDate))
         .map((v) => ({
           id: v.id,
           childId: v.childId,
@@ -1389,8 +1487,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
       // IVF Beta-hCG and IUI pregnancy test (IUI keeps its date as pregnancyTestDate), only
       // while the cycle is open and no result has been entered yet
       betaHcg: [
-        ...ud.ivfCycles.map((c: any) => ({ c, date: c.betaHcgDate, result: c.betaHcgResult })),
-        ...ud.iuiCycles.map((c: any) => ({ c, date: c.pregnancyTestDate, result: c.pregnancyTestResult })),
+        ...(showIvf ? ud.ivfCycles : []).map((c: any) => ({ c, date: c.betaHcgDate, result: c.betaHcgResult })),
+        ...(showIui ? ud.iuiCycles : []).map((c: any) => ({ c, date: c.pregnancyTestDate, result: c.pregnancyTestResult })),
       ]
         .filter(({ c, date, result }) => c.status !== 'completed' && c.status !== 'cancelled' && !String(result || '').trim() && inRange(date))
         .map(({ c, date }) => ({ id: c.id, date })),
@@ -1658,9 +1756,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
         notes: 'Recorded at birth',
       });
     }
-    if (!ud.pregnancies.some((p) => p.isActive)) {
-      ud.user.activeJourney = 'child_care';
-    }
+    // A child turns the Child tab on; her stage (periods, trying, pregnant) stays as it is
+    ud.user.hasChildren = true;
     await saveDb(db);
     return { child } as T;
   }
@@ -1926,7 +2023,9 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
   // Notifications & Dashboard
   if (pathname === '/notifications' && method === 'GET') {
     tidyNotificationsLocal(ud);
-    return { notifications: ud.notifications } as T;
+    // Nothing is deleted when a module is hidden: its cards are only left out of the list
+    const profile = phaseProfileLocal(ud);
+    return { notifications: ud.notifications.filter((n) => isNotificationVisible(n, profile)) } as T;
   }
   if (pathname.startsWith('/notifications/') && pathname.endsWith('/read') && method === 'POST') {
     const id = pathname.split('/')[2];
@@ -1949,6 +2048,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
       activeJourney: modeToJourney(activeMode, ud.user.activeJourney),
       storedJourney: ud.user.activeJourney || 'planning',
       pregnancyWeek: preg ? calculatePregnancyProgress(preg.lmpDate, preg.pregnancyStartDate, preg.eddDate).gestationalWeek : null,
+      profile: phaseProfileLocal(ud),
     } as T;
   }
 
@@ -2119,12 +2219,14 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     for (const k of ['sleepHours', 'waterGlasses', 'kickCount'] as const) {
       if (k in body) values[k] = checkDailyLogValue(k, body[k]);
     }
+    const pregnancyTest = 'pregnancyTest' in body ? checkPregnancyTestValue(body.pregnancyTest) : undefined;
     let row = list.find((l) => l.date === date);
     if (!row) {
       row = { id: makeId(), date, createdAt: now };
       list.push(row);
     }
     Object.assign(row, values);
+    if (pregnancyTest !== undefined) row.pregnancyTest = pregnancyTest;
     row.updatedAt = now;
     await saveDb(db);
     return { log: row } as T;

@@ -30,6 +30,7 @@ export function AttentionSubPage({
   missedDoses,
   missedCount,
   upcomingVaccinations,
+  showVaccines,
   expandedAttention,
   attentionScrollRef,
   skipTarget,
@@ -50,6 +51,8 @@ export function AttentionSubPage({
   missedDoses: any[];
   missedCount: number;
   upcomingVaccinations: any[];
+  /** Vaccines Due and the Child Care link show only with the Child module on. */
+  showVaccines: boolean;
   expandedAttention: AttentionSection | null;
   attentionScrollRef: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
   skipTarget: any;
@@ -169,11 +172,16 @@ export function AttentionSubPage({
     pendingNodes
   );
 
-  // 2. Missed Doses (only shown if any missed data is available)
-  if (missedCount > 0) {
-    const missedNodes: React.ReactNode[] = [
-      <InfoNotice key="att-miss-warn" text={t(lang, 'neverDoubleDose')} tone="warning" />,
-    ];
+  // 2. Missed Doses (in every phase, like Pending)
+  {
+    const missedNodes: React.ReactNode[] =
+      missedCount > 0
+        ? [<InfoNotice key="att-miss-warn" text={t(lang, 'neverDoubleDose')} tone="warning" />]
+        : [
+            <Card key="att-miss-empty" style={styles.subPageEmptyCard}>
+              <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'allCaughtUpToday')} compact />
+            </Card>,
+          ];
     for (const d of missedDoses) {
       missedNodes.push(
         <View key={`att-miss-${d.id}`} style={styles.subPageItemCard}>
@@ -219,56 +227,58 @@ export function AttentionSubPage({
     );
   }
 
-  // 3. Vaccines Due
+  // 3. Vaccines Due (with a child only)
   const vaxNodes: React.ReactNode[] = [];
-  if (upcomingVaccinations.length === 0) {
-    vaxNodes.push(
-      <Card key="att-vax-empty" style={styles.subPageEmptyCard}>
-        <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
-      </Card>
-    );
-  } else {
-    for (const v of upcomingVaccinations) {
+  if (showVaccines) {
+    if (upcomingVaccinations.length === 0) {
       vaxNodes.push(
-        <TouchableOpacity
-          key={`att-vax-${v.id}`}
-          activeOpacity={0.8}
-          onPress={() => {
-            // Open the Children tab on this vaccine's child, not whichever child was picked last
-            if (v.childId) {
-              setTabSessionValue('child:selectedId', v.childId);
-              setTabSessionValue('child:subTab', 'vaccines');
-            }
-            setSubPage('home');
-            onNavigateTab('children');
-          }}
-          accessibilityRole="button"
-          style={styles.subPageItemCard}
-        >
-          <View style={styles.vaxRowTop}>
-            <Text style={[styles.doseTitle, { flex: 1 }]}>
-              {v.vaccineName} ({v.childName})
-            </Text>
-            <PillBadge
-              label={translateStatusLabel(lang, v.status)}
-              tone={v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
-            />
-          </View>
-          <Text style={styles.doseMeta}>
-            {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel}) •{' '}
-            {v.sourceType === 'government' ? t(lang, 'badgeGovNis') : t(lang, 'badgeCustom')}
-          </Text>
-        </TouchableOpacity>
+        <Card key="att-vax-empty" style={styles.subPageEmptyCard}>
+          <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+        </Card>
       );
+    } else {
+      for (const v of upcomingVaccinations) {
+        vaxNodes.push(
+          <TouchableOpacity
+            key={`att-vax-${v.id}`}
+            activeOpacity={0.8}
+            onPress={() => {
+              // Open the Children tab on this vaccine's child, not whichever child was picked last
+              if (v.childId) {
+                setTabSessionValue('child:selectedId', v.childId);
+                setTabSessionValue('child:subTab', 'vaccines');
+              }
+              setSubPage('home');
+              onNavigateTab('children');
+            }}
+            accessibilityRole="button"
+            style={styles.subPageItemCard}
+          >
+            <View style={styles.vaxRowTop}>
+              <Text style={[styles.doseTitle, { flex: 1 }]}>
+                {v.vaccineName} ({v.childName})
+              </Text>
+              <PillBadge
+                label={translateStatusLabel(lang, v.status)}
+                tone={v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
+              />
+            </View>
+            <Text style={styles.doseMeta}>
+              {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel}) •{' '}
+              {v.sourceType === 'government' ? t(lang, 'badgeGovNis') : t(lang, 'badgeCustom')}
+            </Text>
+          </TouchableOpacity>
+        );
+      }
     }
+    pushAttentionSection(
+      'vaccines',
+      t(lang, 'vaccineDueLabel'),
+      upcomingVaccinations.length,
+      COLORS.deepTeal,
+      vaxNodes
+    );
   }
-  pushAttentionSection(
-    'vaccines',
-    t(lang, 'vaccineDueLabel'),
-    upcomingVaccinations.length,
-    COLORS.deepTeal,
-    vaxNodes
-  );
 
   return (
     <View style={styles.container}>
@@ -298,14 +308,16 @@ export function AttentionSubPage({
               onNavigateTab('medicines');
             }}
           />
-          <PrimaryButton
-            tone="outline"
-            label={t(lang, 'openChildCareTab')}
-            onPress={() => {
-              setSubPage('home');
-              onNavigateTab('children');
-            }}
-          />
+          {showVaccines ? (
+            <PrimaryButton
+              tone="outline"
+              label={t(lang, 'openChildCareTab')}
+              onPress={() => {
+                setSubPage('home');
+                onNavigateTab('children');
+              }}
+            />
+          ) : null}
         </View>
       </ScrollView>
       <HomeCalendarModals cal={cal} />

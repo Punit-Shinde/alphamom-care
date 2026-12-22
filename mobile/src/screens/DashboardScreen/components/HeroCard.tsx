@@ -8,12 +8,22 @@ import { COLORS } from '../../../theme';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
 import { JourneyStrip } from './JourneyStrip';
+import type { PhaseProfile } from '@shared/phaseProfile';
+
+/** No photo of her own: a picture of her stage. A baby only when she has a child to track. */
+function heroImage(profile: PhaseProfile) {
+  if (profile.hasChildren) return ILLUSTRATIONS.heroMotherBaby;
+  if (profile.stage === 'pregnancy') return ILLUSTRATIONS.pregnancy;
+  if (profile.middleView === 'treatment') return profile.method === 'iui' ? ILLUSTRATIONS.iuiCare : ILLUSTRATIONS.ivfCare;
+  return ILLUSTRATIONS.period;
+}
 
 export function HeroCard({
   lang,
   data,
   user,
   journeyLabel,
+  profile,
   formatDate,
   onNavigateTab,
 }: {
@@ -21,6 +31,7 @@ export function HeroCard({
   data: any;
   user: any;
   journeyLabel: string;
+  profile: PhaseProfile;
   formatDate: (value: string | null | undefined) => string;
   onNavigateTab: (tab: MainTab) => void;
 }) {
@@ -31,7 +42,7 @@ export function HeroCard({
           value={user?.avatarUrl}
           size={80}
           borderRadius={20}
-          fallback={ILLUSTRATIONS.heroMotherBaby}
+          fallback={heroImage(profile)}
         />
         <View style={{ flex: 1 }}>
           <Text style={styles.greeting} numberOfLines={2}>
@@ -52,6 +63,7 @@ export function HeroCard({
         lang={lang}
         data={data}
         user={user}
+        profile={profile}
         formatDate={formatDate}
         onNavigateTab={onNavigateTab}
       />

@@ -4,11 +4,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { forgetScroll } from '../../../components/CommonUI';
 import { TourTarget } from '../../../components/Tour';
 import { resetTabPages } from '../../../preferences/tabSessionState';
-import { t, type Language } from '../../../i18n/translations';
+import type { Language } from '../../../i18n/translations';
 import type { MainTab } from '../../../screens/DashboardScreen';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { navItems } from '../utils';
+import { usePhaseProfile } from '../../../state/useActiveMode';
+import { getVisibleTabs } from '@shared/phaseProfile';
+import { tabLabel } from '../../tabLabels';
 
 /** The floating bottom tab bar. */
 export function BottomNav({
@@ -29,11 +32,16 @@ export function BottomNav({
   closeOverlays: () => void;
   setActiveTab: (t: MainTab) => void;
 }) {
+  // Home, the middle tab of her phase (Periods / IVF / IUI / Pregnancy), Child with a child, Medicines
+  const profile = usePhaseProfile();
+  const visible = getVisibleTabs(profile) as MainTab[];
+  const items = navItems.filter((item) => visible.includes(item.key));
   return (
     <View style={[styles.bottomDock, hideDock && { display: 'none' }]} pointerEvents="box-none">
       <TourTarget id="nav" style={[styles.bottomNav, { marginBottom: bottomInset }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bottomNavContent}>
-          {navItems.map((item) => {
+          {items.map((item) => {
+            const label = tabLabel(lang, item.key, profile);
             const active = !overlayOpen && activeTab === item.key;
             return (
               <TourTarget key={item.key} id={`nav.${item.key}` as const} style={styles.navTarget}>
@@ -50,7 +58,7 @@ export function BottomNav({
                   }}
                   style={styles.navBtn}
                   accessibilityRole="button"
-                  accessibilityLabel={t(lang, item.labelKey)}
+                  accessibilityLabel={label}
                   accessibilityState={{ selected: active }}
                 >
                   <View style={[styles.navIconWrap, active && styles.navIconActive]}>
@@ -61,7 +69,7 @@ export function BottomNav({
                     />
                   </View>
                   <Text style={[styles.navText, active && styles.navTextActive]} numberOfLines={1}>
-                    {t(lang, item.labelKey)}
+                    {label}
                   </Text>
                 </TouchableOpacity>
               </TourTarget>

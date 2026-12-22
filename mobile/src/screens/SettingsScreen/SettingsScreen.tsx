@@ -29,6 +29,8 @@ import { useModelState } from '../../ai/model/modelRuntime';
 import { AboutScreen } from '../AboutScreen';
 import { AboutCard } from './components/AboutCard';
 import { HelpCard } from './components/HelpCard';
+import { MyPhaseCard } from './components/MyPhaseCard';
+import { MyPhasePage } from './components/MyPhasePage';
 import { HelpScreen } from '../HelpScreen';
 import type { TourId } from '../../components/Tour';
 import { BackupExportModal } from './components/BackupExportModal';
@@ -65,7 +67,6 @@ export function SettingsScreen({
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth || '');
   const [email, setEmail] = useState(user?.email || '');
-  const [activeJourney, setActiveJourney] = useState(user?.activeJourney || 'planning');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || 'preset:mom_hero');
   const [statusMsg, setStatusMsg] = useState('');
   const [disclaimerOpen, setDisclaimerOpen] = useState(false);
@@ -98,16 +99,15 @@ export function SettingsScreen({
   // Kept per session like other tabs' sub pages, so the header and nav can close them (resetTabPages)
   const [aboutOpen, setAboutOpen] = useSessionState('settings:aboutOpen', false);
   const [helpOpen, setHelpOpen] = useSessionState('settings:helpOpen', false);
+  const [phaseOpen, setPhaseOpen] = useSessionState('settings:phaseOpen', false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [demoStep, setDemoStep] = useState<string | null>(null);
   const [demoMsg, setDemoMsg] = useState('');
   const [profileModalOpen, setProfileModalOpenRaw] = useState(false);
-  // Opening the editor starts from the journey she picked (as stored), never from the mode
   const setProfileModalOpen: React.Dispatch<React.SetStateAction<boolean>> = (next) => {
     const open = typeof next === 'function' ? next(profileModalOpen) : next;
     if (open) {
       // Start from what is saved, so a cancelled edit doesn't linger
-      setActiveJourney(user?.activeJourney || 'planning');
       setFullName(user?.fullName || '');
       setDateOfBirth(user?.dateOfBirth || '');
       setNameError('');
@@ -173,7 +173,7 @@ export function SettingsScreen({
     try {
       const res = await apiRequest<{ user: any }>('/account/profile', {
         method: 'PUT',
-        body: { fullName, dateOfBirth, email, language: lang, activeJourney, avatarUrl },
+        body: { fullName, dateOfBirth, email, language: lang, avatarUrl },
       });
       onUserUpdated(res.user);
       setProfileModalOpen(false);
@@ -241,6 +241,10 @@ export function SettingsScreen({
     );
   }
 
+  if (phaseOpen) {
+    return <MyPhasePage lang={lang} onBack={() => setPhaseOpen(false)} onUserUpdated={onUserUpdated} />;
+  }
+
   if (aboutOpen) {
     return <AboutScreen lang={lang} onBack={() => setAboutOpen(false)} />;
   }
@@ -266,6 +270,9 @@ export function SettingsScreen({
         formatTime={formatTime}
         setStatusMsg={setStatusMsg}
       />
+
+      {/* My Phase & Modules: stage, method and the Child tab */}
+      <MyPhaseCard lang={lang} onOpen={() => setPhaseOpen(true)} />
 
       {/* 2. NOTIFICATION SETTINGS CARD */}
       <NotificationSettingsCard
@@ -326,8 +333,6 @@ export function SettingsScreen({
         setDateOfBirth={setDateOfBirth}
         email={email}
         setEmail={setEmail}
-        activeJourney={activeJourney}
-        setActiveJourney={setActiveJourney}
         handleDeleteAccount={handleDeleteAccount}
       />
 

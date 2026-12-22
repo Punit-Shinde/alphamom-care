@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, onApiMutation } from '../../../api/client';
 import type { AppointmentItem } from '../../AppointmentsModal';
 import { t, type Language } from '../../../i18n/translations';
-import type { MainTab } from '../../../screens/DashboardScreen';
 import { ISO_DATE_RE, type CareMilestone } from '../utils';
 
 /** Saves under these paths change what the calendar shows. */
@@ -103,11 +102,12 @@ export function useCalendarData({
       date: string | null | undefined,
       title: string,
       badge: string,
-      tab: MainTab,
+      module: 'pregnancy' | 'ivf' | 'iui',
       subtitle?: string
     ) => {
       if (typeof date === 'string' && ISO_DATE_RE.test(date)) {
-        collectedMilestones.push({ date, title, badge, tab, subtitle });
+        // Pregnancy, IVF and IUI all live on the Pregnancy tab; each is hidden with its module
+        collectedMilestones.push({ date, title, badge, tab: 'pregnancy', subtitle, module });
       }
     };
 
@@ -131,11 +131,11 @@ export function useCalendarData({
       const ivfBadge = t(lang, 'sub_ivf');
       for (const c of ivfRes.value.cycles || []) {
         const clinicSub = c.clinicName || undefined;
-        pushMilestone(c.startDate, t(lang, 'ivfStartDate'), ivfBadge, 'pregnancy', clinicSub);
-        pushMilestone(c.stimulationStartDate, t(lang, 'stimStartDate'), ivfBadge, 'pregnancy', clinicSub);
-        pushMilestone(c.eggRetrievalDate, t(lang, 'eggRetrievalDate'), ivfBadge, 'pregnancy', clinicSub);
-        pushMilestone(c.embryoTransferDate, t(lang, 'embryoTransferDate'), ivfBadge, 'pregnancy', clinicSub);
-        pushMilestone(c.betaHcgDate, t(lang, 'betaHcgReminder'), ivfBadge, 'pregnancy', c.betaHcgResult || clinicSub);
+        pushMilestone(c.startDate, t(lang, 'ivfStartDate'), ivfBadge, 'ivf', clinicSub);
+        pushMilestone(c.stimulationStartDate, t(lang, 'stimStartDate'), ivfBadge, 'ivf', clinicSub);
+        pushMilestone(c.eggRetrievalDate, t(lang, 'eggRetrievalDate'), ivfBadge, 'ivf', clinicSub);
+        pushMilestone(c.embryoTransferDate, t(lang, 'embryoTransferDate'), ivfBadge, 'ivf', clinicSub);
+        pushMilestone(c.betaHcgDate, t(lang, 'betaHcgReminder'), ivfBadge, 'ivf', c.betaHcgResult || clinicSub);
       }
     }
 
@@ -143,10 +143,10 @@ export function useCalendarData({
       const iuiBadge = t(lang, 'sub_iui');
       for (const c of iuiRes.value.cycles || []) {
         const clinicSub = c.clinicName || undefined;
-        pushMilestone(c.startDate, t(lang, 'iuiStartDate'), iuiBadge, 'pregnancy', clinicSub);
-        pushMilestone(c.triggerInjectionDate, t(lang, 'triggerInjectionDate'), iuiBadge, 'pregnancy', c.triggerInjectionTime || clinicSub);
-        pushMilestone(c.iuiProcedureDate, t(lang, 'iuiProcedureDate'), iuiBadge, 'pregnancy', clinicSub);
-        pushMilestone(c.pregnancyTestDate, t(lang, 'pregTestRemDate'), iuiBadge, 'pregnancy', c.pregnancyTestResult || clinicSub);
+        pushMilestone(c.startDate, t(lang, 'iuiStartDate'), iuiBadge, 'iui', clinicSub);
+        pushMilestone(c.triggerInjectionDate, t(lang, 'triggerInjectionDate'), iuiBadge, 'iui', c.triggerInjectionTime || clinicSub);
+        pushMilestone(c.iuiProcedureDate, t(lang, 'iuiProcedureDate'), iuiBadge, 'iui', clinicSub);
+        pushMilestone(c.pregnancyTestDate, t(lang, 'pregTestRemDate'), iuiBadge, 'iui', c.pregnancyTestResult || clinicSub);
       }
     }
 

@@ -6,7 +6,8 @@ import { t } from '../../i18n/translations';
 import { COLORS } from '../../theme';
 import type { HomeCalendarController } from './hooks/useHomeCareCalendar';
 import { styles } from './styles';
-import { CALENDAR_COLORS, type LegendFilterKey } from './utils';
+import { type LegendFilterKey } from './utils';
+import { legendItems } from './legendItems';
 
 /**
  * Full sub-page listing all calendar items on `cal.selectedDate`, grouped by legend
@@ -35,6 +36,7 @@ export function CalendarDaySubPage({
     selectedDayTotalAll,
     getDaySubPageContent,
     setLogMenuOpen,
+    legendKeys,
   } = cal;
 
   const [expandedLegend, setExpandedLegend] = useState<LegendFilterKey | null>(
@@ -65,74 +67,8 @@ export function CalendarDaySubPage({
     }
   })();
 
-  const filterLegendItems: Array<{
-    key: LegendFilterKey;
-    label: string;
-    indicator: React.ReactNode;
-  }> = [
-    {
-      key: 'period',
-      label: t(lang, 'legendPeriodEst'),
-      indicator: (
-        <View
-          style={[
-            styles.legendSwatch,
-            {
-              backgroundColor: CALENDAR_COLORS.periodBg,
-              borderWidth: 1,
-              borderColor: CALENDAR_COLORS.periodBorder,
-            },
-          ]}
-        />
-      ),
-    },
-    {
-      key: 'fertile',
-      label: t(lang, 'legendFertileEst'),
-      indicator: (
-        <View
-          style={[
-            styles.legendSwatch,
-            {
-              backgroundColor: CALENDAR_COLORS.fertileBg,
-              borderWidth: 1,
-              borderColor: CALENDAR_COLORS.fertileBorder,
-            },
-          ]}
-        />
-      ),
-    },
-    {
-      key: 'ovulation',
-      label: t(lang, 'legendOvulationEst'),
-      indicator: <View style={[styles.legendSwatch, { backgroundColor: CALENDAR_COLORS.ovulationBg }]} />,
-    },
-    {
-      key: 'appointment',
-      label: t(lang, 'legendAppointment'),
-      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} />,
-    },
-    {
-      key: 'vaccination',
-      label: t(lang, 'legendVaccination'),
-      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} />,
-    },
-    {
-      key: 'medicine',
-      label: t(lang, 'legendMedicine'),
-      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} />,
-    },
-    {
-      key: 'milestone',
-      label: t(lang, 'legendMilestone'),
-      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} />,
-    },
-    {
-      key: 'dailyLog',
-      label: t(lang, 'legendDailyLog'),
-      indicator: <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} />,
-    },
-  ];
+  // Her phase's legend chips only (getVisibleCalendarLegend)
+  const filterLegendItems = legendItems(lang, legendKeys);
 
   const activeFilterSummary = !hasActiveFilter
     ? t(lang, 'filterAllOption')

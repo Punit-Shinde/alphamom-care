@@ -24,6 +24,7 @@ const TAB_PAGE_KEYS: Record<string, [string, unknown][]> = {
   settings: [
     ['settings:helpOpen', false],
     ['settings:aboutOpen', false],
+    ['settings:phaseOpen', false],
   ],
 };
 

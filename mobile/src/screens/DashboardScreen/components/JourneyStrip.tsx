@@ -6,21 +6,35 @@ import { t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
+import type { PhaseProfile } from '@shared/phaseProfile';
+
+type StripKind = 'pregnancy' | 'ivf' | 'iui' | 'periods' | 'child';
+
+/** The strip of her stage: pregnancy, her IVF / IUI treatment, her periods, or her child. */
+function stripKind(profile: PhaseProfile): StripKind {
+  if (profile.stage === 'pregnancy') return 'pregnancy';
+  if (profile.middleView === 'treatment') return profile.method === 'iui' ? 'iui' : 'ivf';
+  if (profile.middleView === 'periods') return 'periods';
+  return 'child';
+}
 
 export function JourneyStrip({
   lang,
   data,
   user,
+  profile,
   formatDate,
   onNavigateTab,
 }: {
   lang: Language;
   data: any;
   user: any;
+  profile: PhaseProfile;
   formatDate: (value: string | null | undefined) => string;
   onNavigateTab: (tab: MainTab) => void;
 }) {
-  if (data?.pregnancySummary) {
+  const kind = stripKind(profile);
+  if (kind === 'pregnancy' && data?.pregnancySummary) {
     return (
       <TouchableOpacity
         activeOpacity={0.8}
@@ -45,7 +59,7 @@ export function JourneyStrip({
     );
   }
 
-  if (data?.ivfSummary) {
+  if (kind === 'ivf' && data?.ivfSummary) {
     return (
       <TouchableOpacity
         activeOpacity={0.8}
@@ -76,7 +90,7 @@ export function JourneyStrip({
     );
   }
 
-  if (data?.iuiSummary) {
+  if (kind === 'iui' && data?.iuiSummary) {
     return (
       <TouchableOpacity
         activeOpacity={0.8}
@@ -100,7 +114,7 @@ export function JourneyStrip({
     );
   }
 
-  if (data?.childSummary) {
+  if (kind === 'child' && data?.childSummary) {
     const cs = data.childSummary;
     const hasChildren = Number(cs.childrenCount || 0) > 0;
     const titleText = hasChildren
@@ -127,7 +141,7 @@ export function JourneyStrip({
     );
   }
 
-  if (data?.fertilitySummary) {
+  if (kind === 'periods' && data?.fertilitySummary) {
     return (
       <TouchableOpacity
         activeOpacity={0.8}
@@ -152,7 +166,19 @@ export function JourneyStrip({
   }
 
   if (data) {
-    const stage = data.activeJourney || user?.activeJourney || 'planning';
+    const journey = data.activeJourney || user?.activeJourney;
+    const stage =
+      kind === 'pregnancy'
+        ? 'pregnancy'
+        : kind === 'ivf'
+          ? journey === 'embryo_transfer'
+            ? 'embryo_transfer'
+            : 'ivf'
+          : kind === 'iui'
+            ? 'iui'
+            : kind === 'periods'
+              ? 'planning'
+              : 'child_care';
     const emptyPromptMap: Record<string, { titleKey: any; subKey: any; tab: MainTab }> = {
       ivf: { titleKey: 'sub_ivf', subKey: 'addIvfStripHint', tab: 'pregnancy' },
       embryo_transfer: { titleKey: 'sub_transfer', subKey: 'addIvfStripHint', tab: 'pregnancy' },

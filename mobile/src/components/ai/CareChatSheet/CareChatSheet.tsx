@@ -28,8 +28,8 @@ import { ChatHistoryList } from './components/ChatHistoryList';
 import { SetupPanel } from './components/SetupPanel';
 import { StatusPanel } from './components/StatusPanel';
 import { styles } from './styles';
-
-const QUICK_PROMPTS: AiKey[] = ['qp_cycles', 'qp_meds', 'qp_visit', 'qp_child'];
+import { quickPromptKeys } from '../../../ai/chat/phaseGate';
+import { usePhaseProfile } from '../../../state/useActiveMode';
 
 export function CareChatSheet({ lang }: { lang: Language }) {
   const open = useAiState((s) => s.chatOpen);
@@ -40,6 +40,9 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const kbHeight = useKeyboardHeight();
   const androidKb = Platform.OS === 'android' ? kbHeight : 0;
   const chat = useCareChat(lang);
+  // Suggestion chips never point at a module that is off for her stage
+  const phase = usePhaseProfile();
+  const quickPrompts = quickPromptKeys(phase).map((k) => (k.startsWith('tr_') ? t(lang, k as any) : ai(lang, k as AiKey)));
   const [input, setInput] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -259,9 +262,9 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   <>
                     <Bubble message={{ id: 'hello', role: 'assistant', text: ai(lang, 'chatHello') }} lang={lang} />
                     <View style={styles.chips}>
-                      {QUICK_PROMPTS.map((k) => (
-                        <TouchableOpacity key={k} onPress={() => void chat.send(ai(lang, k))} accessibilityRole="button" style={styles.chip}>
-                          <Text style={styles.chipTxt}>{ai(lang, k)}</Text>
+                      {quickPrompts.map((label) => (
+                        <TouchableOpacity key={label} onPress={() => void chat.send(label)} accessibilityRole="button" style={styles.chip}>
+                          <Text style={styles.chipTxt}>{label}</Text>
                         </TouchableOpacity>
                       ))}
                     </View>

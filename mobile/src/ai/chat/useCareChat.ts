@@ -13,6 +13,8 @@ import { createDevMockEngine, createNativeEngine, isMockAiEnabled } from './engi
 import { clarifyQuestion, type Clarification } from './clarify';
 import { CareChatSession } from './orchestrator';
 import { deleteChat, listChats, loadChat, newChatId, renameChat as renameSavedChat, saveChat, type ChatSummary } from './history';
+import { hiddenModuleFor, moduleOffReply, phasePromptLine } from './phaseGate';
+import { usePhaseProfile } from '../../state/useActiveMode';
 
 export interface ChatMessage {
   id: string;
@@ -33,6 +35,10 @@ const nextId = () => `m${Date.now().toString(36)}-${++seq}`;
 export function useCareChat(lang: Language) {
   // Choice labels built from her records use her date and time formats
   const { formatDate, formatTime } = useDateTimePrefs();
+  /** Her stage: hidden modules get no drafts, links or chips, and the model is told about it */
+  const profile = usePhaseProfile();
+  const phaseLine = phasePromptLine(profile);
+  const phaseRef = useRef(phaseLine);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [chatId, setChatId] = useState(newChatId);
@@ -74,21 +80,23 @@ export function useCareChat(lang: Language) {
   }, [messages, busy, chatId, refreshChats]);
 
   const getSession = useCallback((): CareChatSession | null => {
-    if (sessionRef.current && langRef.current === lang) return sessionRef.current;
-    // Language is part of the system prompt, so a language change starts a new session.
+    if (sessionRef.current && langRef.current === lang && phaseRef.current === phaseLine) return sessionRef.current;
+    // Language and stage are part of the system prompt, so a change starts a new session.
     void sessionRef.current?.dispose();
     sessionRef.current = null;
     langRef.current = lang;
+    phaseRef.current = phaseLine;
     const engine = mock ? createDevMockEngine() : createNativeEngine();
     const model = modelManager.getState().model;
     if (!engine || (!mock && !model)) return null;
     sessionRef.current = new CareChatSession(engine, {
       toolMode: mock ? 'native' : model!.toolMode,
       replyLanguage: ai(lang, 'replyLanguage'),
+      phaseLine,
       loadSnapshot: () => loadHealthSnapshot(),
     });
     return sessionRef.current;
-  }, [lang, mock]);
+  }, [lang, mock, phaseLine]);
 
   useEffect(
     () => () => {
@@ -107,6 +115,17 @@ export function useCareChat(lang: Language) {
       // Check if the user is asking Alphi to add/log a medicine, note, period, health record, or appointment.
       // Never auto-save: show a structured verification preview card first!
       let parsedDrafts = parseTextToDrafts(q, source);
+      // Saving into (or opening) a module that is off for her stage: say so, save nothing
+      const offModule = hiddenModuleFor(parsedDrafts, profile, q);
+      if (offModule) {
+        dirtyRef.current = true;
+        setMessages((m) => [
+          ...m,
+          { id: nextId(), role: 'user', text: q },
+          { id: nextId(), role: 'assistant', text: moduleOffReply(lang, offModule) },
+        ]);
+        return;
+      }
       if (parsedDrafts.length > 0) {
         // Choices from the user's records (saved doctors, today's doses); questions are asked, not guessed
         parsedDrafts = await enrichDrafts(parsedDrafts, q, { formatDate, formatTime }).catch(() => parsedDrafts);
@@ -131,7 +150,7 @@ export function useCareChat(lang: Language) {
       // An unclear question gets choices first, so Alphi answers what was meant instead of guessing
       if (!opts.skipClarify) {
         const snapshot = await loadHealthSnapshot().catch(() => null);
-        const clarify = snapshot ? clarifyQuestion(q, snapshot, lang) : null;
+        const clarify = snapshot ? clarifyQuestion(q, snapshot, lang, undefined, profile) : null;
         if (clarify) {
           dirtyRef.current = true;
           setMessages((m) => [
@@ -166,7 +185,7 @@ export function useCareChat(lang: Language) {
       dirtyRef.current = true;
       setBusy(false);
     },
-    [busy, getSession, lang, mock, formatDate, formatTime]
+    [busy, getSession, lang, mock, formatDate, formatTime, profile]
   );
 
   const proposeScanDrafts = useCallback(

@@ -17,6 +17,7 @@ export function useCalendarIndexes({
   activeMedicines,
   selectedDateDoses,
   milestones,
+  predictions,
 }: {
   lang: Language;
   calMonth: { year: number; month: number };
@@ -28,12 +29,14 @@ export function useCalendarIndexes({
   activeMedicines: any[];
   selectedDateDoses: any[];
   milestones: CareMilestone[];
+  /** Period predictions, fertile window and ovulation: only on the Periods stages. */
+  predictions: boolean;
 }) {
   const periodHistory: any[] = useMemo(() => fertility?.periodHistory || [], [fertility]);
 
   const cycleOverlay = useMemo(() => {
     // Paused during a pregnancy and during IVF, Transfer and IUI (server sends only the first)
-    const hasActivePregnancy = Boolean(fertility?.predictionsPausedFor || fertility?.hasActivePregnancy);
+    const hasActivePregnancy = !predictions || Boolean(fertility?.predictionsPausedFor || fertility?.hasActivePregnancy);
     const est = fertility?.estimates;
     const avgLen = Math.min(
       45,
@@ -95,7 +98,7 @@ export function useCalendarIndexes({
       windows.some((w) => ds >= w.fertileStart && ds <= w.fertileEnd);
 
     return { findLoggedCycleForDay, isPredictedPeriod, isPeriodDay, isOvulationDay, isFertileDay };
-  }, [fertility, periodHistory]);
+  }, [fertility, periodHistory, predictions]);
 
   const apptByDate = useMemo(() => {
     const map = new Map<string, AppointmentItem[]>();
@@ -152,6 +155,7 @@ export function useCalendarIndexes({
         subtitle: birthStats || undefined,
         badge: childBadge,
         tab: 'children',
+        module: 'children',
       });
 
       for (const yr of years) {
@@ -164,6 +168,7 @@ export function useCalendarIndexes({
           subtitle: `${age} ${age === 1 ? t(lang, 'yearOldOne') : t(lang, 'yearsOldMany')}`,
           badge: childBadge,
           tab: 'children',
+          module: 'children',
         });
       }
     }

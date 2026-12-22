@@ -942,4 +942,59 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     const after = await list();
     assert.equal(after.length, before.length + 1);
   });
+
+  it('Phase profile: new accounts onboard, older ones are backfilled, child and birth turn the Child tab on', async () => {
+    // Signed in directly: the OTP route's rate limit is used up by the tests above
+    const { signAuthToken, hashTokenId, hashMobile, encryptText } = await import('../src/security.js');
+    const crypto = await import('node:crypto');
+    const now = new Date().toISOString();
+    const user = { id: crypto.randomUUID() };
+    db.prepare(
+      `INSERT INTO users (id, mobile_hash, mobile_encrypted, full_name, created_at, updated_at, onboarding_completed) VALUES (?, ?, ?, 'Phase', ?, ?, 0)`
+    ).run(user.id, hashMobile('+919876500081'), encryptText('+919876500081'), now, now);
+    const signed = signAuthToken(user.id);
+    db.prepare('INSERT INTO auth_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      crypto.randomUUID(), user.id, hashTokenId(signed.jti), signed.expiresAt, now
+    );
+    const token = signed.token;
+    assert.equal((await api(baseUrl, '/account/profile', { token })).data.user.onboardingCompleted, false);
+    let mode = await api(baseUrl, '/active-mode', { token });
+    assert.deepEqual([mode.data.profile.stage, mode.data.profile.onboardingCompleted], ['period', false]);
+    assert.equal((await api(baseUrl, '/account/profile', { method: 'PUT', token, body: { conceptionMethod: 'magic' } })).status, 400);
+    await api(baseUrl, '/account/profile', {
+      method: 'PUT',
+      token,
+      body: { activeJourney: 'iui', tryingToConceive: true, conceptionMethod: 'iui', onboardingCompleted: true },
+    });
+    mode = await api(baseUrl, '/active-mode', { token });
+    assert.deepEqual([mode.data.profile.stage, mode.data.profile.method, mode.data.profile.middleView], ['trying', 'iui', 'treatment']);
+
+    // A child: Child tab on, stage kept
+    await api(baseUrl, '/children', { method: 'POST', token, body: { name: 'Aarohi', dob: addDays(getTodayIstDate(), -40) } });
+    mode = await api(baseUrl, '/active-mode', { token });
+    assert.deepEqual([mode.data.profile.hasChildren, mode.data.storedJourney], [true, 'iui']);
+
+    // Pregnancy from the IUI plan keeps the method; a live birth goes back to periods
+    const preg = await api(baseUrl, '/pregnancy', { method: 'POST', token, body: { lmpDate: addDays(getTodayIstDate(), -250) } });
+    assert.equal(preg.data.pregnancy.conceptionMethod, 'iui');
+    const ended = await api(baseUrl, `/pregnancy/${preg.data.pregnancy.id}`, { method: 'PUT', token, body: { outcome: 'live_birth' } });
+    assert.equal(ended.data.pregnancy.status, 'delivered');
+    mode = await api(baseUrl, '/active-mode', { token });
+    assert.deepEqual([mode.data.profile.stage, mode.data.storedJourney], ['period', 'planning']);
+    const me = await api(baseUrl, '/account/profile', { token });
+    assert.deepEqual([me.data.user.tryingToConceive, me.data.user.conceptionMethod], [false, 'iui']);
+
+    // An account from before onboarding: marked completed with a profile from its data
+    db.prepare('UPDATE users SET onboarding_completed = NULL, has_children = 0 WHERE id = ?').run(String(user.id));
+    const { backfillPhaseProfiles } = await import('../src/db.js');
+    backfillPhaseProfiles(db);
+    const after = await api(baseUrl, '/account/profile', { token });
+    assert.deepEqual([after.data.user.onboardingCompleted, after.data.user.hasChildren], [true, true]);
+
+    // Child module off: vaccine cards are left out of the list
+    runNotificationTick(db);
+    await api(baseUrl, '/account/profile', { method: 'PUT', token, body: { hasChildren: false } });
+    const list = await api(baseUrl, '/notifications', { token });
+    assert.ok(!list.data.notifications.some((n: { category: string }) => n.category === 'vaccination'));
+  });
 });

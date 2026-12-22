@@ -6,7 +6,8 @@ import { patchOf } from '../validation.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
 import { addDays, getTodayIstDate } from '../../../shared/src/dateUtils.js';
-import { predictionsPausedForUser, settleJourneyAfterClose } from '../services/activeMode.js';
+import { activeModeFor, predictionsPausedForUser, settleJourneyAfterClose } from '../services/activeMode.js';
+import type { ConceptionMethod } from '../../../shared/src/phaseProfile.js';
 import { checkIuiCycle, checkIvfCycle, checkPeriodEntry, checkPregnancyDates } from '../../../shared/src/inputRules.js';
 import {
   buildIuiTimeline,
@@ -35,25 +36,35 @@ export function createPregnancyRouter(db: DatabaseSync) {
     ).run(outcome, getTodayIstDate(), new Date().toISOString(), uid, exceptId);
   };
 
-  /** Makes a new active pregnancy (closing any other) and switches the journey to it. */
+  /**
+   * Makes a new active pregnancy (closing any other) and switches the journey to it. How she
+   * conceived is kept on the pregnancy and the user (the stage's method); trying ends.
+   */
   const insertPregnancy = (
     uid: string,
     lmpDate: string,
     startDate: string,
     eddDate: string,
     notes: string,
-    previousOutcome: 'delivered' | 'ended' = 'ended'
+    previousOutcome: 'delivered' | 'ended' = 'ended',
+    conceptionMethod: ConceptionMethod = 'natural',
+    sourceCycleId: string | null = null
   ) => {
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
+    const hadActive = !!db.prepare(`SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`).get(uid);
     closeActivePregnancy(uid, previousOutcome);
     db.prepare(
       `INSERT INTO pregnancies (
         id, user_id, is_active, lmp_date, pregnancy_start_date, edd_date, status,
-        mother_health_records_encrypted, ultrasound_records_encrypted, milestones_encrypted, notes_encrypted, created_at, updated_at
-      ) VALUES (?, ?, 1, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`
-    ).run(id, uid, lmpDate, startDate, eddDate, encryptJson([]), encryptJson([]), encryptJson([]), encryptText(notes), now, now);
-    db.prepare(`UPDATE users SET active_journey = 'pregnancy', updated_at = ? WHERE id = ?`).run(now, uid);
+        mother_health_records_encrypted, ultrasound_records_encrypted, milestones_encrypted, notes_encrypted, created_at, updated_at,
+        conception_method, source_cycle_id
+      ) VALUES (?, ?, 1, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, uid, lmpDate, startDate, eddDate, encryptJson([]), encryptJson([]), encryptJson([]), encryptText(notes), now, now, conceptionMethod, sourceCycleId);
+    db.prepare(
+      `UPDATE users SET active_journey = 'pregnancy', conception_method = ?, trying_to_conceive = 0,
+       has_children = CASE WHEN ? = 1 THEN 1 ELSE has_children END, updated_at = ? WHERE id = ?`
+    ).run(conceptionMethod, hadActive && previousOutcome === 'delivered' ? 1 : 0, now, uid);
     return id;
   };
 
@@ -70,7 +81,8 @@ export function createPregnancyRouter(db: DatabaseSync) {
   ): boolean => {
     if (db.prepare(`SELECT id FROM pregnancies WHERE user_id = ? AND is_active = 1 LIMIT 1`).get(uid)) return false;
     const today = getTodayIstDate();
-    insertPregnancy(uid, lmpDate, testDate && testDate <= today ? testDate : today, addDays(lmpDate, 280), '');
+    const method = table === 'ivf_cycles' ? 'ivf' : 'iui';
+    insertPregnancy(uid, lmpDate, testDate && testDate <= today ? testDate : today, addDays(lmpDate, 280), '', 'ended', method, cycleId);
     db.prepare(`UPDATE ${table} SET status = 'completed', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'active'`).run(
       new Date().toISOString(),
       cycleId,
@@ -711,6 +723,8 @@ export function createPregnancyRouter(db: DatabaseSync) {
       notes: z.string().max(1500).optional(),
       /** How the pregnancy that is still active ended (the app asks before starting a new one) */
       previousOutcome: z.enum(['delivered', 'ended']).optional(),
+      /** How she conceived; without it: the open IVF / IUI cycle's method, else natural */
+      conceptionMethod: z.enum(['natural', 'ivf', 'iui']).optional(),
     });
     try {
       const p = schema.parse(req.body);
@@ -727,13 +741,17 @@ export function createPregnancyRouter(db: DatabaseSync) {
       }
       checkPregnancyDates({ lmpDate, eddDate: p.eddDate ?? null }, today);
       const eddDate = p.eddDate || addDays(lmpDate, 280);
+      const mode = activeModeFor(db, req.userId!).mode;
+      const conceptionMethod: ConceptionMethod =
+        p.conceptionMethod ?? (mode === 'ivf' || mode === 'transfer' ? 'ivf' : mode === 'iui' ? 'iui' : 'natural');
       const id = insertPregnancy(
         req.userId!,
         lmpDate,
         p.pregnancyStartDate || (p.currentWeek !== undefined || p.eddDate ? today : lmpDate),
         eddDate,
         p.notes || '',
-        p.previousOutcome ?? 'ended'
+        p.previousOutcome ?? 'ended',
+        conceptionMethod
       );
 
       const created = db.prepare('SELECT * FROM pregnancies WHERE id = ?').get(id) as Record<string, unknown>;
@@ -750,6 +768,9 @@ export function createPregnancyRouter(db: DatabaseSync) {
       eddDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       status: z.enum(['active', 'delivered', 'ended', 'archived']).optional(),
       isActive: z.boolean().optional(),
+      /** Ending it: a live birth or ended (older callers send isActive false + status) */
+      outcome: z.enum(['live_birth', 'ended']).optional(),
+      conceptionMethod: z.enum(['natural', 'ivf', 'iui']).optional(),
       endedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       motherHealthRecords: z
         .array(
@@ -777,6 +798,10 @@ export function createPregnancyRouter(db: DatabaseSync) {
       if (!existing) return res.status(404).json({ error: 'Pregnancy record not found' });
       const p = schema.parse(req.body);
       const now = new Date().toISOString();
+      if (p.outcome) {
+        p.isActive = false;
+        p.status = p.outcome === 'live_birth' ? 'delivered' : 'ended';
+      }
 
       const lmpDate = p.lmpDate ?? String(existing.lmp_date);
       const eddDate = p.eddDate ?? (p.lmpDate ? addDays(p.lmpDate, 280) : String(existing.edd_date));
@@ -804,7 +829,8 @@ export function createPregnancyRouter(db: DatabaseSync) {
       db.prepare(
         `UPDATE pregnancies SET
           is_active = ?, lmp_date = ?, pregnancy_start_date = ?, edd_date = ?, status = ?, ended_at = ?,
-          mother_health_records_encrypted = ?, ultrasound_records_encrypted = ?, milestones_encrypted = ?, notes_encrypted = ?, updated_at = ?
+          mother_health_records_encrypted = ?, ultrasound_records_encrypted = ?, milestones_encrypted = ?, notes_encrypted = ?, updated_at = ?,
+          conception_method = COALESCE(?, conception_method)
          WHERE id = ? AND user_id = ?`
       ).run(
         isActive ? 1 : 0,
@@ -818,12 +844,17 @@ export function createPregnancyRouter(db: DatabaseSync) {
         p.milestones !== undefined ? encryptJson(p.milestones) : (existing.milestones_encrypted as string | null),
         p.notes !== undefined ? encryptText(p.notes) : (existing.notes_encrypted as string | null),
         now,
+        p.conceptionMethod ?? null,
         String(req.params.id),
         req.userId!
       );
       const updated = db.prepare('SELECT * FROM pregnancies WHERE id = ?').get(String(req.params.id)) as Record<string, unknown>;
       if (wasActive && !isActive) {
-        settleJourneyAfterClose(db, req.userId!, ['pregnancy'], String(updated.status) === 'delivered');
+        settleJourneyAfterClose(db, req.userId!, ['pregnancy']);
+        // Back to period tracking; the method stays as history. A live birth turns the Child tab on.
+        db.prepare(
+          `UPDATE users SET trying_to_conceive = 0, has_children = CASE WHEN ? = 1 THEN 1 ELSE has_children END, updated_at = ? WHERE id = ?`
+        ).run(String(updated.status) === 'delivered' ? 1 : 0, now, req.userId!);
       }
       if (!wasActive && isActive) {
         db.prepare(`UPDATE users SET active_journey = 'pregnancy', updated_at = ? WHERE id = ?`).run(now, req.userId!);
@@ -971,6 +1002,8 @@ function formatPregnancyRow(row: Record<string, unknown>) {
     eddDate,
     status: String(row.status),
     endedAt: row.ended_at ? String(row.ended_at) : null,
+    conceptionMethod: row.conception_method ? String(row.conception_method) : null,
+    sourceCycleId: row.source_cycle_id ? String(row.source_cycle_id) : null,
     progress: calculatePregnancyProgress(lmpDate, pregnancyStartDate, eddDate),
     motherHealthRecords: decryptJson<Array<Record<string, string>>>(row.mother_health_records_encrypted as string | null, []),
     ultrasoundRecords: withItemIds(decryptJson<Array<Record<string, string>>>(row.ultrasound_records_encrypted as string | null, [])),

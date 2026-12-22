@@ -6,6 +6,9 @@ import { apiRequest } from '../../api/client';
 import { DialogHeader, FormModal, InfoNotice, PrimaryButton } from '../CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY } from '../../theme';
+import type { PregnancyTestResult } from '@shared/phaseProfile';
+import { usePhaseProfile } from '../../state/useActiveMode';
+import { askSwitchToPregnancy, pregnancyTestPlacement } from './pregnancyTest';
 
 type Vals = { sleepHours: number; waterGlasses: number; kickCount: number };
 const EMPTY: Vals = { sleepHours: 0, waterGlasses: 0, kickCount: 0 };
@@ -68,6 +71,12 @@ export function DailyLogModal({
   onSaved?: () => void;
 }) {
   const [vals, setVals] = useState<Vals>(EMPTY);
+  /** Home pregnancy test: prominent when trying naturally, under "More" when tracking periods */
+  const profile = usePhaseProfile();
+  const testPlacement = pregnancyTestPlacement(profile);
+  const [pregTest, setPregTest] = useState<PregnancyTestResult | null>(null);
+  const [savedTest, setSavedTest] = useState<PregnancyTestResult | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   /** The day's saved values are in. Save waits for this, so a failed load never saves zeros over them. */
@@ -90,7 +99,12 @@ export function DailyLogModal({
         if (!live) return;
         setError('');
         setLoadedDate(date);
+        const test = res.log?.pregnancyTest === 'positive' || res.log?.pregnancyTest === 'negative' ? res.log.pregnancyTest : null;
+        setSavedTest(test);
         if (touched.current) return;
+        setPregTest(test);
+        // A test already logged on this day is shown, not hidden under "More"
+        setMoreOpen(Boolean(test));
         setVals(
           res.log
             ? {
@@ -117,11 +131,18 @@ export function DailyLogModal({
     setSaving(true);
     setError('');
     try {
-      const body: Partial<Vals> = { sleepHours: vals.sleepHours, waterGlasses: vals.waterGlasses };
+      const body: Partial<Vals> & { pregnancyTest?: PregnancyTestResult | null } = {
+        sleepHours: vals.sleepHours,
+        waterGlasses: vals.waterGlasses,
+      };
       if (showKicks) body.kickCount = vals.kickCount;
+      // Only sent where the field shows, so a hidden one never clears what was logged
+      if (testPlacement !== 'hidden' && pregTest !== savedTest) body.pregnancyTest = pregTest;
       await apiRequest(`/daily-logs/${date}`, { method: 'PUT', body });
       onSaved?.();
       onClose();
+      // A new positive test: offer Pregnancy mode (No keeps just the log)
+      if (testPlacement !== 'hidden' && pregTest === 'positive' && savedTest !== 'positive') askSwitchToPregnancy(lang);
     } catch (e: any) {
       setError(e?.message || t(lang, 'errSaveEntry'));
     } finally {
@@ -142,6 +163,9 @@ export function DailyLogModal({
       }
     >
       {error ? <InfoNotice text={error} tone="error" /> : null}
+      {testPlacement === 'prominent' ? (
+        <PregnancyTestField lang={lang} value={pregTest} onChange={(v) => { touched.current = true; setPregTest(v); }} />
+      ) : null}
       <Stepper
         label={ai(lang, 'sleepWord')}
         value={vals.sleepHours}
@@ -156,6 +180,22 @@ export function DailyLogModal({
         max={40}
         onChange={(v) => change({ waterGlasses: v })}
       />
+      {testPlacement === 'more' ? (
+        <>
+          <TouchableOpacity
+            onPress={() => setMoreOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: moreOpen }}
+            style={styles.moreBtn}
+          >
+            <Ionicons name={moreOpen ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.deepTeal} />
+            <Text style={styles.moreTxt}>{t(lang, moreOpen ? 'tr_lessFields' : 'tr_moreFields')}</Text>
+          </TouchableOpacity>
+          {moreOpen ? (
+            <PregnancyTestField lang={lang} value={pregTest} onChange={(v) => { touched.current = true; setPregTest(v); }} />
+          ) : null}
+        </>
+      ) : null}
       {showKicks ? (
         <>
           <Stepper
@@ -169,6 +209,41 @@ export function DailyLogModal({
         </>
       ) : null}
     </FormModal>
+  );
+}
+
+/** "Pregnancy test: Positive / Negative"; tapping the chosen one again clears it. */
+function PregnancyTestField({
+  lang,
+  value,
+  onChange,
+}: {
+  lang: Language;
+  value: PregnancyTestResult | null;
+  onChange: (v: PregnancyTestResult | null) => void;
+}) {
+  const option = (v: PregnancyTestResult, key: 'tr_pregTestPositive' | 'tr_pregTestNegative') => {
+    const on = value === v;
+    return (
+      <TouchableOpacity
+        onPress={() => onChange(on ? null : v)}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: on }}
+        style={[styles.testChip, on && styles.testChipOn]}
+      >
+        <Text style={[styles.testChipTxt, on && styles.testChipTxtOn]}>{t(lang, key)}</Text>
+      </TouchableOpacity>
+    );
+  };
+  return (
+    <View style={styles.testBox}>
+      <Text style={styles.label}>{t(lang, 'tr_pregTestLabel')}</Text>
+      <Text style={styles.hint}>{t(lang, 'tr_pregTestHint')}</Text>
+      <View style={styles.testRow} accessibilityRole="radiogroup">
+        {option('positive', 'tr_pregTestPositive')}
+        {option('negative', 'tr_pregTestNegative')}
+      </View>
+    </View>
   );
 }
 
@@ -188,4 +263,20 @@ const styles = StyleSheet.create({
   },
   val: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17, color: COLORS.deepTeal, minWidth: 38, textAlign: 'center' },
   hint: { fontFamily: FONT_FAMILY.regular, fontSize: 12, color: COLORS.inkMuted, marginTop: 4 },
+  moreBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, alignSelf: 'flex-start' },
+  moreTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.deepTeal },
+  testBox: { paddingVertical: 8, gap: 2 },
+  testRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  testChip: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.aquaBorder,
+    backgroundColor: COLORS.softAqua,
+    alignItems: 'center',
+  },
+  testChipOn: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
+  testChipTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.deepTeal },
+  testChipTxtOn: { color: '#FFFFFF' },
 });

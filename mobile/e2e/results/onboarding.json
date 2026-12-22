@@ -1,0 +1,372 @@
+[
+  {
+    "id": "ONB-01",
+    "area": "onboarding",
+    "title": "Stage step after Accept & Continue",
+    "expected": "Step 1 of 3, four stages (child one smaller), Skip and Continue, nothing cut off at 412 px",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-01.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-02",
+    "area": "onboarding",
+    "title": "Continue without picking a stage",
+    "expected": "Defaults to Track my periods: the period setup opens (Step 2 of 3)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-02.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-03",
+    "area": "onboarding",
+    "title": "Continue with no period start date",
+    "expected": "Error asks for the date (or Skip); stays on step 2",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-03.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-04",
+    "area": "onboarding",
+    "title": "Custom cycle length out of range (50)",
+    "expected": "Error 20 to 45 days; nothing saved",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-04.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-05",
+    "area": "onboarding",
+    "title": "Save a period: start, end, 32 days",
+    "expected": "Moves to the child question (Step 3 of 3)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-05.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-06",
+    "area": "onboarding",
+    "title": "Back to step 2 and Continue again",
+    "expected": "Shows \"Period saved.\", Continue corrects it (no second period)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-06.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-07",
+    "area": "onboarding",
+    "title": "Answer No and Finish",
+    "expected": "App opens: Home, Period tab, Meds & Care; no Child tab",
+    "status": "Pass",
+    "actual": "Home, Periods, Meds & Care",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-07.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-08",
+    "area": "onboarding",
+    "title": "The saved period on the Period screen",
+    "expected": "One logged period with its start date; average cycle 32 days",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-08.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-09",
+    "area": "onboarding",
+    "title": "Reload after finishing",
+    "expected": "Onboarding is not shown again",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-09.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-10",
+    "area": "onboarding",
+    "title": "My Phase & Modules shows the stage",
+    "expected": "\"Now: Track my periods\", child switch off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-10.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-11",
+    "area": "onboarding",
+    "title": "Trying to conceive: method choice",
+    "expected": "Step 2 asks \"How are you trying?\" with Natural / IVF / IUI; Natural shows the period setup",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-11.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-12",
+    "area": "onboarding",
+    "title": "Skip the setup, Yes to a child, Finish",
+    "expected": "Tabs: Home, Period, Child, Meds & Care",
+    "status": "Pass",
+    "actual": "Home, Periods, Children, Meds & Care",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-12.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-13",
+    "area": "onboarding",
+    "title": "My Phase & Modules after trying naturally",
+    "expected": "\"Now: Trying to conceive · Natural\"; child switch on",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-13.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-14",
+    "area": "onboarding",
+    "title": "Skipped setup saved no period",
+    "expected": "Period screen has no logged period",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-14.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-15",
+    "area": "onboarding",
+    "title": "Trying with IVF",
+    "expected": "No period form; a note says the cycle is logged on the IVF/IUI tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-15.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-16",
+    "area": "onboarding",
+    "title": "Continue, No, Finish",
+    "expected": "Middle tab is the IVF / IUI one; no Period tab; \"Now: Trying to conceive · IVF\"",
+    "status": "Pass",
+    "actual": "Home, IVF, Meds & Care",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-16.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-17",
+    "area": "onboarding",
+    "title": "Pregnant with IVF",
+    "expected": "\"How did you conceive?\"; IVF opens the form on From Embryo Transfer",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-17.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-18",
+    "area": "onboarding",
+    "title": "Continue with no transfer date",
+    "expected": "Error from the pregnancy form; stays on step 2",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-18.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-19",
+    "area": "onboarding",
+    "title": "Transfer 20 days ago, Continue, Finish",
+    "expected": "Pregnancy saved; Pregnancy tab shows it; \"Now: I'm pregnant · IVF\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-19.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-20",
+    "area": "onboarding",
+    "title": "Pregnant, Natural, LMP 60 days ago",
+    "expected": "Saved; Pregnancy tab shows week 9; \"Now: I'm pregnant · Natural\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-20.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-21",
+    "area": "onboarding",
+    "title": "My Phase: pick Track my periods while pregnant",
+    "expected": "Warning on the page; Save asks Live birth / Ended / Cancel",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-21.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-22",
+    "area": "onboarding",
+    "title": "Cancel the prompt",
+    "expected": "Nothing changes: still pregnant",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-22.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-23",
+    "area": "onboarding",
+    "title": "Pick periods again and choose Ended",
+    "expected": "Pregnancy closed (kept in history), \"Now: Track my periods\", Period tab back",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-23.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-24",
+    "area": "onboarding",
+    "title": "Just my child / family meds",
+    "expected": "Finish right away; tabs Home, Child, Meds & Care; no Period / Pregnancy",
+    "status": "Pass",
+    "actual": "Home, Children, Meds & Care",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-24.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-25",
+    "area": "onboarding",
+    "title": "Child switch with Just my child",
+    "expected": "On and locked",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-25.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-26",
+    "area": "onboarding",
+    "title": "Skip on every step",
+    "expected": "Steps 1 > 2 > 3 then the app; Period tab, no Child tab, \"Now: Track my periods\"",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-26.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-27",
+    "area": "onboarding",
+    "title": "Period screen before switching",
+    "expected": "The onboarding period is shown",
+    "status": "Pass",
+    "actual": "1 logged, 1 listed",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-27.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-28",
+    "area": "onboarding",
+    "title": "Switch to Trying with IVF",
+    "expected": "Saved; Period tab replaced by the IVF / IUI tab",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-28.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-29",
+    "area": "onboarding",
+    "title": "Switch back to Track my periods",
+    "expected": "Period tab back with the same periods (nothing deleted)",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-29.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-30",
+    "area": "onboarding",
+    "title": "Turn the child switch on with no child",
+    "expected": "Saved; asks \"Add your child now?\" with Add child / Later",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-30.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-31",
+    "area": "onboarding",
+    "title": "Add child from the offer",
+    "expected": "Child form opens; saving shows the Child tab with the child",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-31.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-32",
+    "area": "onboarding",
+    "title": "Same choice again",
+    "expected": "Save changes is disabled when nothing changed",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-32.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-33",
+    "area": "onboarding",
+    "title": "Hindi: stage step",
+    "expected": "All in Hindi, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-33.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-34",
+    "area": "onboarding",
+    "title": "Hindi: trying, period setup",
+    "expected": "All in Hindi, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-34.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-35",
+    "area": "onboarding",
+    "title": "Hindi: pregnant, IVF form",
+    "expected": "All in Hindi, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-35.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-36",
+    "area": "onboarding",
+    "title": "Hindi: child step and finish",
+    "expected": "All in Hindi, nothing cut off; app opens",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-36.png",
+    "errors": []
+  },
+  {
+    "id": "ONB-37",
+    "area": "onboarding",
+    "title": "Hindi: My Phase & Modules",
+    "expected": "All in Hindi, nothing cut off",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/onboarding/ONB-37.png",
+    "errors": []
+  }
+]

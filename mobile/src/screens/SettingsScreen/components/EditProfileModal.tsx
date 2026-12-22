@@ -5,17 +5,13 @@ import {
   CollapsibleSection,
   DialogHeader,
   FormModal,
-  InfoNotice,
   LabeledInput,
   PrimaryButton,
-  SelectDropdown,
 } from '../../../components/CommonUI';
 import { INPUT_LIMITS } from '@shared/inputRules';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
-import { useActiveMode } from '../../../state/useActiveMode';
 import { latestUserDob } from '../../AuthScreen';
-import { JOURNEYS } from '../utils';
 
 export function EditProfileModal({
   lang,
@@ -31,8 +27,6 @@ export function EditProfileModal({
   setDateOfBirth,
   email,
   setEmail,
-  activeJourney,
-  setActiveJourney,
   handleDeleteAccount,
 }: {
   lang: Language;
@@ -48,11 +42,8 @@ export function EditProfileModal({
   setDateOfBirth: React.Dispatch<React.SetStateAction<string>>;
   email: string;
   setEmail: React.Dispatch<React.SetStateAction<string>>;
-  activeJourney: string;
-  setActiveJourney: React.Dispatch<React.SetStateAction<string>>;
   handleDeleteAccount: () => void;
 }) {
-  const mode = useActiveMode();
   return (
     <FormModal
       visible={profileModalOpen}
@@ -91,19 +82,7 @@ export function EditProfileModal({
       />
       {/* Email is hidden: nothing uses it yet (no email reminders or sign-in). The saved value is kept. */}
       {/* <LabeledInput label={t(lang, 'emailOptLabel')} value={email} onChangeText={setEmail} keyboardType="email-address" /> */}
-      <SelectDropdown
-        label={t(lang, 'selectJourney')}
-        value={activeJourney}
-        options={JOURNEYS.map((j) => ({ value: j, label: t(lang, (`journey_${j}`) as any) }))}
-        onChange={setActiveJourney}
-      />
-      {/* An active pregnancy, IVF or IUI record sets the mode, whatever is picked here */}
-      {mode.mode !== 'period' && mode.journey !== activeJourney ? (
-        <InfoNotice
-          text={t(lang, 'journeyOverrideHint').replace('{mode}', t(lang, (`journey_${mode.journey}`) as any))}
-          tone="info"
-        />
-      ) : null}
+      {/* Stage is set in Account > My Phase & Modules, not here */}
       <CollapsibleSection
         title={t(lang, 'advancedAccountTitle')}
         subtitle={t(lang, 'advancedAccountSub')}

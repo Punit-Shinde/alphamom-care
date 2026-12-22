@@ -1,4 +1,5 @@
 import type { MainTab } from '../../screens/DashboardScreen';
+import type { PhaseModule } from '@shared/phaseProfile';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -55,6 +56,8 @@ export interface CareMilestone {
   subtitle?: string;
   badge: string;
   tab: MainTab;
+  /** The module it belongs to; hidden with it (PHASES-BRIEF.md). */
+  module?: PhaseModule;
 }
 
 export function journeyToDefaultAppointmentType(activeJourney?: string): string {

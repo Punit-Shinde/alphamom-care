@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { openCareChat } from '../../ai/store';
 import { CareBotVector } from '../../components/ai/CareBotVector';
 import { Card, KeyboardAwareScrollView, PrimaryButton, SectionTitle, SubPageHeader } from '../../components/CommonUI';
-import { TOUR_NAMES, TOUR_ORDER, type TourId } from '../../components/Tour';
+import { TOUR_NAMES, TOUR_ORDER, isTourShown, type TourId } from '../../components/Tour';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS } from '../../theme';
 import { styles } from './styles';
@@ -39,6 +39,9 @@ export function HelpScreen({
     return () => sub.remove();
   }, [onBack]);
 
+  // Tours for tabs hidden in her phase are left out
+  const shownTours = TOUR_ORDER.filter(isTourShown);
+
   return (
     <View style={styles.container}>
       <SubPageHeader
@@ -50,13 +53,13 @@ export function HelpScreen({
         <Card>
           <SectionTitle title={t(lang, 'helpToursTitle')} />
           <Text style={styles.hint}>{t(lang, 'helpToursHint')}</Text>
-          {TOUR_ORDER.map((id, i) => (
+          {shownTours.map((id, i) => (
             <TouchableOpacity
               key={id}
               activeOpacity={0.78}
               onPress={() => onStartTour(id)}
               accessibilityRole="button"
-              style={[styles.row, i === TOUR_ORDER.length - 1 && styles.lastRow]}
+              style={[styles.row, i === shownTours.length - 1 && styles.lastRow]}
             >
               <View style={styles.iconBox}>
                 <Ionicons name={TOUR_ICONS[id]} size={18} color={COLORS.deepTeal} />

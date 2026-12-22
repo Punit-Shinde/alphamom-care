@@ -7,6 +7,7 @@ import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import type { HomeCalendarController } from './hooks/useHomeCareCalendar';
 import { styles } from './styles';
 import { CALENDAR_COLORS, type LegendFilterKey } from './utils';
+import { legendItems } from './legendItems';
 
 export function HomeCalendarCard({
   cal,
@@ -55,7 +56,12 @@ export function HomeCalendarCard({
     milestonesByDate,
     selectedDateEventCount,
     setLogMenuOpen,
+    legendKeys,
   } = cal;
+  // Chips of her phase only (getVisibleCalendarLegend); the left column takes the odd one
+  const legend = legendItems(lang, legendKeys);
+  const legendLeft = legend.slice(0, Math.ceil(legend.length / 2));
+  const legendRight = legend.slice(legendLeft.length);
 
   const renderLegendOption = (
     key: LegendFilterKey,
@@ -218,7 +224,7 @@ export function HomeCalendarCard({
 
       {/* Always-visible Interactive Calendar Legend (tap to filter calendar) */}
       <View style={styles.legendWrapper}>
-        {/* "All" on its own row, centred; the eight filters below, four a side */}
+        {/* "All" on its own row, centred; her phase's filters below, half a side */}
         <View style={styles.legendAllRow}>
           <TouchableOpacity
             activeOpacity={0.7}
@@ -243,67 +249,10 @@ export function HomeCalendarCard({
         </View>
         <View style={styles.legendContainer}>
           <View style={styles.legendColLeft}>
-            {renderLegendOption(
-              'period',
-              t(lang, 'legendPeriodEst'),
-              <View
-                style={[
-                  styles.legendSwatch,
-                  {
-                    backgroundColor: CALENDAR_COLORS.periodBg,
-                    borderWidth: 1,
-                    borderColor: CALENDAR_COLORS.periodBorder,
-                  },
-                ]}
-              />
-            )}
-            {renderLegendOption(
-              'fertile',
-              t(lang, 'legendFertileEst'),
-              <View
-                style={[
-                  styles.legendSwatch,
-                  {
-                    backgroundColor: CALENDAR_COLORS.fertileBg,
-                    borderWidth: 1,
-                    borderColor: CALENDAR_COLORS.fertileBorder,
-                  },
-                ]}
-              />
-            )}
-            {renderLegendOption(
-              'ovulation',
-              t(lang, 'legendOvulationEst'),
-              <View style={[styles.legendSwatch, { backgroundColor: CALENDAR_COLORS.ovulationBg }]} />
-            )}
-            {renderLegendOption(
-              'appointment',
-              t(lang, 'legendAppointment'),
-              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} />
-            )}
+            {legendLeft.map((item) => renderLegendOption(item.key, item.label, item.indicator))}
           </View>
-
           <View style={styles.legendColRight}>
-            {renderLegendOption(
-              'vaccination',
-              t(lang, 'legendVaccination'),
-              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} />
-            )}
-            {renderLegendOption(
-              'medicine',
-              t(lang, 'legendMedicine'),
-              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} />
-            )}
-            {renderLegendOption(
-              'milestone',
-              t(lang, 'legendMilestone'),
-              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} />
-            )}
-            {renderLegendOption(
-              'dailyLog',
-              t(lang, 'legendDailyLog'),
-              <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} />
-            )}
+            {legendRight.map((item) => renderLegendOption(item.key, item.label, item.indicator))}
           </View>
         </View>
       </View>

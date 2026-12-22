@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, onApiMutation } from '../api/client';
+import { getPhaseProfile, type PhaseProfile } from '@shared/phaseProfile';
 import { deriveActiveMode, modeToJourney, type ActiveMode } from './activeMode';
 
 export interface ActiveModeState {
@@ -7,10 +8,15 @@ export interface ActiveModeState {
   /** Journey key matching the mode (journey_* translation keys, Pregnancy tab, form defaults). */
   journey: string;
   pregnancyWeek: number | null;
+  /** Stage, method, child switch and middle tab (shared/src/phaseProfile.ts). */
+  profile: PhaseProfile;
 }
 
-/** Writes that can change the mode: pregnancy, IVF, IUI, profile journey, restore, account. */
-const MODE_WRITE = /^\/(pregnancy|ivf|iui|account|auth)/;
+/**
+ * Writes that can change the mode or the phase profile: pregnancy, IVF, IUI, profile journey and
+ * phase fields, restore, account, a child added, a daily log (pregnancy test).
+ */
+const MODE_WRITE = /^\/(pregnancy|ivf|iui|account|auth|children|daily-logs)/;
 
 let current: ActiveModeState | null = null;
 let fallbackJourney: string | undefined;
@@ -28,13 +34,18 @@ function publish(next: ActiveModeState | null) {
 
 export function refreshActiveMode(): Promise<void> {
   if (loading) return loading;
-  loading = apiRequest<{ activeMode: ActiveMode; activeJourney: string; pregnancyWeek: number | null }>('/active-mode')
-    .then((r) => publish({ mode: r.activeMode, journey: r.activeJourney, pregnancyWeek: r.pregnancyWeek ?? null }))
-    .catch(() => {
-      // Server mode or signed out: fall back to the journey she picked
-      const mode = deriveActiveMode({}, fallbackJourney);
-      publish({ mode, journey: modeToJourney(mode, fallbackJourney), pregnancyWeek: null });
-    })
+  loading = apiRequest<{ activeMode: ActiveMode; activeJourney: string; pregnancyWeek: number | null; profile?: PhaseProfile }>(
+    '/active-mode'
+  )
+    .then((r) =>
+      publish({
+        mode: r.activeMode,
+        journey: r.activeJourney,
+        pregnancyWeek: r.pregnancyWeek ?? null,
+        profile: r.profile ?? getPhaseProfile({ activeJourney: fallbackJourney }),
+      })
+    )
+    .catch(() => publish(fallbackState(fallbackJourney)))
     .finally(() => {
       loading = null;
     });
@@ -44,6 +55,12 @@ export function refreshActiveMode(): Promise<void> {
 onApiMutation((path) => {
   if (MODE_WRITE.test(path)) void refreshActiveMode();
 });
+
+/** Signed out or the request failed: the journey she picked, nothing else known. */
+function fallbackState(journey?: string): ActiveModeState {
+  const mode = deriveActiveMode({}, journey);
+  return { mode, journey: modeToJourney(mode, journey), pregnancyWeek: null, profile: getPhaseProfile({ activeJourney: journey }) };
+}
 
 /**
  * The app-wide active mode. Every screen reading it gets the same value and is updated when a
@@ -61,9 +78,16 @@ export function useActiveMode(userJourney?: string): ActiveModeState {
       listeners.delete(setState);
     };
   }, []);
-  if (state) return state;
-  const mode = deriveActiveMode({}, userJourney);
-  return { mode, journey: modeToJourney(mode, userJourney), pregnancyWeek: null };
+  return state ?? fallbackState(userJourney);
+}
+
+/**
+ * Her phase profile: which stage, method, whether the Child tab shows, the middle tab's view and
+ * whether onboarding is done. Same store as useActiveMode, refreshed on the same writes.
+ * Use getVisibleTabs / getVisibleCalendarLegend / isModuleVisible from '@shared/phaseProfile' on it.
+ */
+export function usePhaseProfile(): PhaseProfile {
+  return useActiveMode().profile;
 }
 
 /** Forgets the mode (sign out, delete account). */

@@ -6,6 +6,10 @@ import { homeStrings } from './home';
 import { medicinesStrings } from './medicines';
 import { periodStrings } from './period';
 import { pregnancyStrings } from './pregnancy';
+import { phaseStrings } from './phase';
+import { onboardingStrings } from './onboarding';
+import { tabsStrings } from './tabs';
+import { transitionsStrings } from './transitions';
 
 const groups = [
   accountStrings,
@@ -16,6 +20,10 @@ const groups = [
   medicinesStrings,
   periodStrings,
   pregnancyStrings,
+  phaseStrings,
+  onboardingStrings,
+  tabsStrings,
+  transitionsStrings,
 ] as const;
 
 type Merge<G> = G extends readonly [infer H, ...infer R]

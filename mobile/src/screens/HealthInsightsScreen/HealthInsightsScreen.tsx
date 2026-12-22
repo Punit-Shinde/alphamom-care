@@ -35,6 +35,8 @@ import {
 } from './components/TrendCards';
 import { buildDoctorSummary } from './doctorSummary';
 import { styles } from './styles';
+import { usePhaseProfile } from '../../state/useActiveMode';
+import { isModuleVisible } from '@shared/phaseProfile';
 
 export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack: () => void }) {
   // Remembered while moving around the app, like other page state
@@ -42,6 +44,12 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
   const { data, loading, error, reload } = useInsights(0, true, range);
   const { formatDate } = useDateTimePrefs();
   const days = ai(lang, 'daysUnit');
+  // Her phase: Avg cycle on the Periods stages only; logged periods also in IVF / IUI; no cycle
+  // card in pregnancy or child-only; children only with the Child module on
+  const profile = usePhaseProfile();
+  const showCycleStats = profile.middleView === 'periods';
+  const showCycleCard = profile.middleView === 'periods' || profile.middleView === 'treatment';
+  const showChildren = isModuleVisible(profile, 'children');
 
   const Stat = ({ label, value }: { label: string; value: string }) => (
     <View style={styles.stat}>
@@ -99,39 +107,41 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
         <Next30Card lang={lang} data={data} />
 
         {/* Cycle */}
-        <Card>
-          <SectionTitle title={ai(lang, 'cycleCardTitle')} right={<AskLink section="cycle" />} />
-          {cycle.cycleLengthDays ? (
-            <>
-              <View style={styles.statRow}>
-                <Stat label={ai(lang, 'avgCycle')} value={`${cycle.cycleLengthDays.avg} ${days}`} />
-                <Stat label={ai(lang, 'shortest')} value={`${cycle.cycleLengthDays.min} ${days}`} />
-                <Stat label={ai(lang, 'longest')} value={`${cycle.cycleLengthDays.max} ${days}`} />
-              </View>
-              <View style={styles.rowBetween}>
-                <Text style={styles.caption}>{ai(lang, 'cycleLengthTrend')}</Text>
-                <PillBadge
-                  label={ai(lang, cycle.regularity === 'regular' ? 'regular' : 'irregular')}
-                  tone={cycle.regularity === 'regular' ? 'success' : 'warning'}
+        {showCycleCard ? (
+          <Card>
+            <SectionTitle title={ai(lang, 'cycleCardTitle')} right={<AskLink section="cycle" />} />
+            {!showCycleStats ? null : cycle.cycleLengthDays ? (
+              <>
+                <View style={styles.statRow}>
+                  <Stat label={ai(lang, 'avgCycle')} value={`${cycle.cycleLengthDays.avg} ${days}`} />
+                  <Stat label={ai(lang, 'shortest')} value={`${cycle.cycleLengthDays.min} ${days}`} />
+                  <Stat label={ai(lang, 'longest')} value={`${cycle.cycleLengthDays.max} ${days}`} />
+                </View>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.caption}>{ai(lang, 'cycleLengthTrend')}</Text>
+                  <PillBadge
+                    label={ai(lang, cycle.regularity === 'regular' ? 'regular' : 'irregular')}
+                    tone={cycle.regularity === 'regular' ? 'success' : 'warning'}
+                  />
+                </View>
+                <BarSparkline
+                  values={data.cycleSeries.map((c) => c.length)}
+                  describe={(i) => ai(lang, 'cycleBarDetail', { d: formatDate(data.cycleSeries[i].start), n: data.cycleSeries[i].length })}
                 />
-              </View>
-              <BarSparkline
-                values={data.cycleSeries.map((c) => c.length)}
-                describe={(i) => ai(lang, 'cycleBarDetail', { d: formatDate(data.cycleSeries[i].start), n: data.cycleSeries[i].length })}
-              />
-            </>
-          ) : (
-            <Text style={styles.muted}>{ai(lang, 'notEnoughCycles')}</Text>
-          )}
-          <View style={styles.kvList}>
-            {cycle.lastPeriodStart ? <KV k={ai(lang, 'lastPeriod')} v={formatDate(cycle.lastPeriodStart)} /> : null}
-            {/* Paused during a pregnancy, IVF, Transfer and IUI (the cycle summary has no date then) */}
-            {cycle.predictedNextStart && data.activeMode === 'period' ? (
-              <KV k={ai(lang, 'nextPeriodEst')} v={formatDate(cycle.predictedNextStart)} />
+              </>
+            ) : (
+              <Text style={styles.muted}>{ai(lang, 'notEnoughCycles')}</Text>
+            )}
+            <View style={styles.kvList}>
+              {cycle.lastPeriodStart ? <KV k={ai(lang, 'lastPeriod')} v={formatDate(cycle.lastPeriodStart)} /> : null}
+              {/* Paused during a pregnancy, IVF, Transfer and IUI (the cycle summary has no date then) */}
+              {cycle.predictedNextStart && data.activeMode === 'period' ? (
+                <KV k={ai(lang, 'nextPeriodEst')} v={formatDate(cycle.predictedNextStart)} />
             ) : null}
             {cycle.avgPeriodDurationDays ? <KV k={ai(lang, 'avgPeriodLength')} v={`${cycle.avgPeriodDurationDays} ${days}`} /> : null}
           </View>
         </Card>
+        ) : null}
 
         {/* Pregnancy */}
         {preg.hasActivePregnancy ? (
@@ -232,7 +242,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
         </Card>
 
         {/* Children */}
-        {children.childCount > 0 ? (
+        {showChildren && children.childCount > 0 ? (
           <Card>
             <SectionTitle title={ai(lang, 'childrenCardTitle')} right={<AskLink section="children" />} />
             {children.children.map((c) => (
@@ -255,7 +265,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
           </Card>
         ) : null}
 
-        <GrowthCard lang={lang} data={data} />
+        {showChildren ? <GrowthCard lang={lang} data={data} /> : null}
 
         <PrimaryButton
           label={ai(lang, 'summaryBtn')}

@@ -7,6 +7,7 @@ import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../../../shar
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { checkPersonName } from '../../../shared/src/inputRules.js';
 import { buildPortableBackup, restorePortableBackup } from '../services/backupPortable.js';
+import { phaseUserFields } from '../services/activeMode.js';
 import {
   createRateLimiter,
   decryptJson,
@@ -43,6 +44,11 @@ const updateProfileSchema = z.object({
   language: z.enum(['en', 'hi', 'mr']).optional(),
   activeJourney: z.enum(['planning', 'ivf', 'iui', 'embryo_transfer', 'pregnancy', 'child_care']).optional(),
   avatarUrl: z.string().max(900000).optional(),
+  // Phase profile (shared/src/phaseProfile.ts profileToUserFields)
+  onboardingCompleted: z.boolean().optional(),
+  hasChildren: z.boolean().optional(),
+  tryingToConceive: z.boolean().optional(),
+  conceptionMethod: z.enum(['natural', 'ivf', 'iui']).nullable().optional(),
   // YYYY-MM-DD, not in the future; '' clears it
   dateOfBirth: z
     .union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)])
@@ -158,8 +164,8 @@ export function createAuthRouter(db: DatabaseSync) {
           `INSERT INTO users (
             id, mobile_hash, mobile_encrypted, full_name, language, active_journey,
             dpdp_consent_at, dpdp_consent_version, disclaimer_accepted_at, disclaimer_version,
-            privacy_settings_json, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            privacy_settings_json, created_at, updated_at, onboarding_completed
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
         ).run(
           userId,
           mHash,
@@ -227,7 +233,8 @@ export function createAuthRouter(db: DatabaseSync) {
 
       db.prepare(
         `UPDATE users
-         SET full_name = ?, email_encrypted = ?, language = ?, active_journey = ?, avatar_url = ?, date_of_birth = ?, privacy_settings_json = ?, updated_at = ?
+         SET full_name = ?, email_encrypted = ?, language = ?, active_journey = ?, avatar_url = ?, date_of_birth = ?, privacy_settings_json = ?, updated_at = ?,
+             onboarding_completed = ?, has_children = ?, trying_to_conceive = ?, conception_method = ?
          WHERE id = ?`
       ).run(
         parsed.fullName ?? String(user.full_name),
@@ -238,6 +245,10 @@ export function createAuthRouter(db: DatabaseSync) {
         parsed.dateOfBirth !== undefined ? parsed.dateOfBirth : String(user.date_of_birth || ''),
         JSON.stringify(mergedPrivacy),
         now,
+        parsed.onboardingCompleted !== undefined ? (parsed.onboardingCompleted ? 1 : 0) : (user.onboarding_completed as number | null),
+        parsed.hasChildren !== undefined ? (parsed.hasChildren ? 1 : 0) : Number(user.has_children ?? 0),
+        parsed.tryingToConceive !== undefined ? (parsed.tryingToConceive ? 1 : 0) : Number(user.trying_to_conceive ?? 0),
+        parsed.conceptionMethod !== undefined ? parsed.conceptionMethod : ((user.conception_method as string | null) ?? null),
         req.userId!
       );
 
@@ -288,6 +299,12 @@ export function createAuthRouter(db: DatabaseSync) {
           return res.status(400).json({ error: 'Invalid backup JSON format.' });
         }
         const restoredCounts = restorePortableBackup(db, req.userId!, b);
+        // Restored children turn the Child tab on; a finished onboarding stays finished
+        const now = new Date().toISOString();
+        if (restoredCounts.children > 0) db.prepare('UPDATE users SET has_children = 1, updated_at = ? WHERE id = ?').run(now, req.userId!);
+        if (b.user && b.user.onboardingCompleted === true) {
+          db.prepare('UPDATE users SET onboarding_completed = 1, updated_at = ? WHERE id = ?').run(now, req.userId!);
+        }
         return res.json({ ok: true, restoredCounts });
       } catch (err) {
         return res.status(400).json({ error: err instanceof Error ? err.message : 'Restore failed' });
@@ -330,6 +347,7 @@ export function formatUser(row: Record<string, unknown>) {
     dpdpConsentAt: row.dpdp_consent_at,
     disclaimerAcceptedAt: row.disclaimer_accepted_at,
     privacySettings: decryptJsonOrRaw(row.privacy_settings_json),
+    ...phaseUserFields(row),
     createdAt: row.created_at,
   };
 }

@@ -40,11 +40,13 @@ export function modeToJourney(mode: ActiveMode, journey?: string | null): string
   return journey === 'child_care' ? 'child_care' : 'planning';
 }
 
-/** A journey key for the stored "picked" journey after a pregnancy or cycle is closed. */
-export function journeyAfterClose(records: ModeRecords, delivered = false): string {
+/**
+ * A journey key for the stored "picked" journey after a pregnancy or cycle is closed. A birth
+ * goes back to period tracking too: the baby shows through hasChildren, not a child-only stage.
+ */
+export function journeyAfterClose(records: ModeRecords): string {
   const mode = deriveActiveMode(records, null);
-  if (mode !== 'period') return modeToJourney(mode, null);
-  return delivered ? 'child_care' : 'planning';
+  return mode !== 'period' ? modeToJourney(mode, null) : 'planning';
 }
 
 /** Natural period and fertile-window predictions are paused in every mode but period. */

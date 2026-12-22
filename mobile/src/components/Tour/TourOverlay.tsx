@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { CareBotVector } from '../ai/CareBotVector';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
-import { endTour, nextTourStep, prevTourStep, useTourState } from './store';
+import { endTour, nextTourStep, prevTourStep, tourSteps, useTourState } from './store';
 import { measureTourTarget, type TargetRect } from './TourTarget';
 import { TOURS } from './tours';
 
@@ -42,8 +42,9 @@ export function TourOverlay({ lang }: { lang: Language }) {
   // Which step `rect` was measured for, so a stale rect never shows on the next step
   const [measured, setMeasured] = useState<{ key: string; rect: TargetRect | null } | null>(null);
 
-  const tour = active ? TOURS[active.id] : null;
-  const step = tour && active ? tour.steps[active.step] : null;
+  // Steps pointing at a tab her phase hides are left out
+  const tour = active ? { ...TOURS[active.id], steps: tourSteps(active.id) } : null;
+  const step = tour && active ? tour.steps[active.step] ?? null : null;
   const stepKey = active ? `${active.id}:${active.step}` : '';
 
   useEffect(() => {

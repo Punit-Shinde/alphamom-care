@@ -18,6 +18,7 @@ export function AttentionSummaryCard({
   missedDoses = [],
   upcomingVaccinations = [],
   openAttentionSubPage,
+  showVaccines,
 }: {
   lang: Language;
   allCaughtUp: boolean;
@@ -28,6 +29,8 @@ export function AttentionSummaryCard({
   missedDoses?: any[];
   upcomingVaccinations?: any[];
   openAttentionSubPage: (section: 'pending' | 'missed' | 'vaccines') => void;
+  /** Vaccines Due shows only with the Child module on. */
+  showVaccines: boolean;
 }) {
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
   const [activePage, setActivePage] = useState(0);
@@ -64,9 +67,9 @@ export function AttentionSummaryCard({
     sub: nextPending ? `${translateDoseQuantityText(lang, nextPending.quantity)} (${nextPending.form})` : t(lang, 'tapChipForDetails'),
   });
 
-  // Only show Missed Doses slide when missed data exists
-  if (missedCount > 0) {
-    const latestMissed = missedDoses[0];
+  // Pending and Missed doses show in every phase (Missed with nothing missed reads "all caught up")
+  {
+    const latestMissed = missedCount > 0 ? missedDoses[0] : undefined;
     slides.push({
       key: 'missed',
       title: t(lang, 'missedDoses'),
@@ -77,7 +80,9 @@ export function AttentionSummaryCard({
       accent: PALETTE.error.darker,
       preview: latestMissed
         ? `${latestMissed.medicineName} • ${formatTimeWithSlot(latestMissed.scheduledTime, lang)}`
-        : t(lang, 'missedDoses'),
+        : missedCount > 0
+          ? t(lang, 'missedDoses')
+          : t(lang, 'allCaughtUpToday'),
       // The date alone: the "tap a card" hint is already under the section title, and together
       // they do not fit the half-width card in Hindi / Marathi
       sub: latestMissed?.scheduledDate ? formatDate(latestMissed.scheduledDate) : t(lang, 'tapChipForDetails'),
@@ -85,7 +90,7 @@ export function AttentionSummaryCard({
   }
 
   const nextVax = upcomingVaccinations.find((v: any) => v.status === 'due' || v.status === 'missed') || upcomingVaccinations[0];
-  slides.push({
+  if (showVaccines) slides.push({
     key: 'vaccines',
     title: t(lang, 'vaccineDueLabel'),
     count: dueVaxCount,

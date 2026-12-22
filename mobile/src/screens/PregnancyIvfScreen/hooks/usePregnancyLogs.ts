@@ -12,12 +12,15 @@ export function usePregnancyLogs({
   ivfCycles,
   loadAll,
   setMsg,
+  conceptionMethod,
 }: {
   pregData: any;
   /** Newest first: "From Embryo Transfer" starts from the latest logged transfer */
   ivfCycles: any[];
   loadAll: () => Promise<void>;
   setMsg: (msg: string) => void;
+  /** How she conceived, when known before the form (onboarding); a transfer date still means IVF */
+  conceptionMethod?: 'natural' | 'ivf' | 'iui';
 }) {
   const lang = useLanguage();
   const [pregLogTab, setPregLogTab] = useState<PregLogTab>('milestones');
@@ -174,7 +177,7 @@ export function usePregnancyLogs({
   };
 
   /** LMP and due date from whichever way the form was filled in; null when something is missing. */
-  const datesFromForm = (): { lmpDate: string; eddDate?: string } | null => {
+  const datesFromForm = (): { lmpDate: string; eddDate?: string; conceptionMethod?: 'ivf' } | null => {
     if (pregStartMode === 'week') {
       // Refused, not changed: an empty or out-of-range week must not start a made-up pregnancy
       const weekText = String(pregWeek).trim();
@@ -201,45 +204,52 @@ export function usePregnancyLogs({
         return null;
       }
       // Day 5 transfer = 2w5d, Day 3 = 2w3d (same rule as a positive Beta-hCG)
-      return { lmpDate: lmpFromPositiveTreatment({ embryoTransferDate: pregTransferDate, embryoAge: pregEmbryoAge }) };
+      // Dated from a transfer: an IVF pregnancy (the stage's method)
+      return {
+        lmpDate: lmpFromPositiveTreatment({ embryoTransferDate: pregTransferDate, embryoAge: pregEmbryoAge }),
+        conceptionMethod: 'ivf',
+      };
     }
     if (!pregLmp) setPregFormError(t(lang, 'pregDateRequired'));
     return pregLmp ? { lmpDate: pregLmp } : null;
   };
 
-  const createPregnancy = async (body: Record<string, any>, previousOutcome?: 'delivered' | 'ended') => {
+  /** True once the pregnancy is saved. */
+  const createPregnancy = async (body: Record<string, any>, previousOutcome?: 'delivered' | 'ended'): Promise<boolean> => {
     try {
       await apiRequest('/pregnancy', { method: 'POST', body: { ...body, ...(previousOutcome ? { previousOutcome } : {}) } });
     } catch (e) {
       // Refused (e.g. a due date in the past): back to the form with the reason
       setActivateModalOpen(true);
       setPregFormError(e instanceof Error ? e.message : String(e));
-      return;
+      return false;
     }
     setMsg(t(lang, 'msgPregModeActivated'));
     setActivateModalOpen(false);
     await loadAll();
+    return true;
   };
 
-  const activatePregnancyMode = async () => {
+  /** Saves the start (or edit) form. True when a new pregnancy was started right away. */
+  const activatePregnancyMode = async (): Promise<boolean> => {
     setMsg('');
     setPregFormError('');
     const dates = datesFromForm();
-    if (!dates) return;
-    const body = { ...dates, pregnancyStartDate: pregStart };
+    if (!dates) return false;
+    const body = { ...(conceptionMethod ? { conceptionMethod } : {}), ...dates, pregnancyStartDate: pregStart };
     // The empty-state card uses this too: only the open dialog can be editing
     if (editingPregId && activateModalOpen) {
       try {
         await apiRequest(`/pregnancy/${editingPregId}`, { method: 'PUT', body });
       } catch (e) {
         setPregFormError(e instanceof Error ? e.message : String(e));
-        return;
+        return false;
       }
       setMsg(t(lang, 'msgPregDatesUpdated'));
       setEditingPregId(null);
       setActivateModalOpen(false);
       await loadAll();
-      return;
+      return false;
     }
     if (!pregData?.activePregnancy) return createPregnancy(body);
     // One pregnancy at a time: the running one is closed first, with how it ended.
@@ -249,11 +259,13 @@ export function usePregnancyLogs({
       title: t(lang, 'pregStillActiveTitle'),
       message: t(lang, 'pregStillActiveMsg'),
       buttons: [
-        { label: t(lang, 'endPregnancyBorn'), tone: 'teal', onPress: () => void createPregnancy(body, 'delivered') },
-        { label: t(lang, 'endPregnancyEnded'), tone: 'teal', onPress: () => void createPregnancy(body, 'ended') },
+        // Same outcomes as closing a pregnancy (closeRecords.ts): live birth or ended
+        { label: t(lang, 'tr_outcomeLiveBirth'), tone: 'teal', onPress: () => void createPregnancy(body, 'delivered') },
+        { label: t(lang, 'tr_outcomeEnded'), tone: 'teal', onPress: () => void createPregnancy(body, 'ended') },
         { label: t(lang, 'cancel'), tone: 'cancel' },
       ],
     });
+    return false;
   };
 
   /** Reopens a pregnancy that was closed by mistake; a running one is closed instead. */

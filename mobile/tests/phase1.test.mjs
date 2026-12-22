@@ -101,8 +101,8 @@ test('period predictions pause during IVF, Transfer and IUI too', async () => {
 
 test('closing a pregnancy or cycle moves the picked journey on', async () => {
   const { journeyAfterClose } = await import('../src/state/activeMode.ts');
-  assert.equal(journeyAfterClose({}, true), 'child_care');
-  assert.equal(journeyAfterClose({}, false), 'planning');
+  // A birth goes back to period tracking; the baby shows through hasChildren (PHASES-BRIEF)
+  assert.equal(journeyAfterClose({}), 'planning');
   // Another active record still decides it
   assert.equal(journeyAfterClose({ iuiCycles: [{ status: 'active' }] }), 'iui');
 });

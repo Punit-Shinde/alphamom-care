@@ -9,6 +9,8 @@ import { applyDoseActionToLocalNotification } from '../services/localNotificatio
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { COLORS } from '../theme';
+import { usePhaseProfile } from '../state/useActiveMode';
+import { isModuleVisible } from '@shared/phaseProfile';
 
 export type NotificationTarget =
   | { tab: 'medicines'; sub: 'today' | 'appointments' }
@@ -88,6 +90,7 @@ export function NotificationDetailDialog({
   onChanged: () => void | Promise<void>;
 }) {
   const { formatDate, formatTimeWithSlot, formatDateTime } = useDateTimePrefs();
+  const profile = usePhaseProfile();
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [dose, setDose] = useState<any | null>(null);
@@ -207,7 +210,8 @@ export function NotificationDetailDialog({
   const openLink = () => {
     if (refs.category === 'medicine')
       return <PrimaryButton label={t(lang, 'openMedicinesTab')} tone="outline" onPress={() => onOpen({ tab: 'medicines', sub: 'today' })} />;
-    if (refs.category === 'vaccination')
+    // No link into a hidden module (the Child tab is off without a child)
+    if (refs.category === 'vaccination' && isModuleVisible(profile, 'children'))
       return <PrimaryButton label={t(lang, 'openChildCareTab')} tone="outline" onPress={() => onOpen({ tab: 'children' })} />;
     if (refs.category === 'appointment')
       return (

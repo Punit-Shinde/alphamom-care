@@ -5,6 +5,8 @@ import type { PendingDraft } from '../../../../ai/actions/draftTypes';
 import { ai } from '../../../../ai/i18n';
 import { openAppPage, type AlphiPage } from '../../../../ai/store';
 import { t, type Language } from '../../../../i18n/translations';
+import { isPageVisible, moduleOffReply, pageModule } from '../../../../ai/chat/phaseGate';
+import { usePhaseProfile } from '../../../../state/useActiveMode';
 import { draftCardStyles as card } from './ActionPreviewCard';
 
 /** Page names as the user sees them in the app. */
@@ -45,6 +47,16 @@ export function pageLabel(lang: Language, page: AlphiPage): string {
 export function RedirectCard({ draft, lang }: { draft: PendingDraft; lang: Language }) {
   const page = draft.redirect!.page;
   const name = pageLabel(lang, page);
+  const profile = usePhaseProfile();
+  // A card from an older chat whose page is now off for her stage: no link, say how to turn it on
+  if (!isPageVisible(profile, page)) {
+    const mod = pageModule(page);
+    return (
+      <View style={card.card}>
+        <Text style={card.meta}>{mod ? moduleOffReply(lang, mod) : name}</Text>
+      </View>
+    );
+  }
   return (
     <View style={card.card}>
       <Text style={card.meta}>{t(lang, 'redirectBody').replace('{page}', name)}</Text>

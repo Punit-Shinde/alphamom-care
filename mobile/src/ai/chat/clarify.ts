@@ -3,6 +3,7 @@ import { t, type Language } from '../../i18n/translations';
 import type { HealthSnapshot } from '../tools/healthTools';
 import { deriveActiveMode } from '../../state/activeMode';
 import { questionTopics } from './router';
+import { isModuleVisible, type PhaseProfile } from '@shared/phaseProfile';
 
 /**
  * A question that could mean more than one thing. Alphi shows the choices; each one sends a
@@ -40,7 +41,14 @@ const ALL_WORDS = /\b(?:all|every|each|both|medicines|tablets|pills|kids|childre
  * Returns choices when the question is unclear for the records this user keeps, else null.
  * Only one thing is asked per question: which medicine or child, then the time span, then the topic.
  */
-export function clarifyQuestion(question: string, s: HealthSnapshot, lang: Language, today = getTodayIstDate()): Clarification | null {
+export function clarifyQuestion(
+  question: string,
+  s: HealthSnapshot,
+  lang: Language,
+  today = getTodayIstDate(),
+  /** Her stage: topics of hidden modules are not offered */
+  profile?: PhaseProfile
+): Clarification | null {
   const q = question.trim();
   if (!q || GREETING.test(q)) return null;
   const low = q.toLowerCase();
@@ -102,8 +110,8 @@ export function clarifyQuestion(question: string, s: HealthSnapshot, lang: Langu
     if (active.length) opts.push({ label: t(lang, 'topicMeds'), question: t(lang, 'topicMedsQ') });
     if (mode === 'pregnancy') opts.push({ label: t(lang, 'topicPregnancy'), question: t(lang, 'topicPregnancyQ') });
     else if (mode !== 'period') opts.push({ label: t(lang, 'topicTreatment'), question: t(lang, 'topicTreatmentQ') });
-    else if (s.periodCycles.length || s.fertilityProfile) opts.push({ label: t(lang, 'topicCycle'), question: t(lang, 'topicCycleQ') });
-    if (s.children.length) opts.push({ label: t(lang, 'topicChild'), question: t(lang, 'topicChildQ') });
+    else if ((s.periodCycles.length || s.fertilityProfile) && (!profile || isModuleVisible(profile, 'fertility'))) opts.push({ label: t(lang, 'topicCycle'), question: t(lang, 'topicCycleQ') });
+    if (s.children.length && (!profile || isModuleVisible(profile, 'children'))) opts.push({ label: t(lang, 'topicChild'), question: t(lang, 'topicChildQ') });
     if (s.appointments.some((a) => String(a?.appointmentDate) >= today)) opts.push({ label: t(lang, 'topicAppts'), question: t(lang, 'topicApptsQ') });
     if (s.dailyLogs.length) opts.push({ label: t(lang, 'topicDaily'), question: t(lang, 'topicDailyQ') });
     if (s.motherHealthRecords.length) opts.push({ label: t(lang, 'topicVitals'), question: t(lang, 'topicVitalsQ') });

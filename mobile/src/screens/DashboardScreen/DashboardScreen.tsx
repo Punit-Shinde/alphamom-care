@@ -35,6 +35,8 @@ import { AttentionSubPage } from './components/AttentionSubPage';
 import { AttentionSummaryCard } from './components/AttentionSummaryCard';
 import { HeroCard } from './components/HeroCard';
 import { UtilitiesFooter } from './components/UtilitiesFooter';
+import { usePhaseProfile } from '../../state/useActiveMode';
+import { isModuleVisible } from '@shared/phaseProfile';
 
 let sessionDashCache: any = null;
 // Another user signing in on this phone must never see these records
@@ -83,6 +85,9 @@ export function DashboardScreen({
   const { formatDate, formatTime } = useDateTimePrefs();
   const userJourneyRef = useRef<string | undefined>(user?.activeJourney);
   userJourneyRef.current = user?.activeJourney;
+  // Her phase: Vaccines Due only with a child, Avg cycle only on the Periods stages
+  const profile = usePhaseProfile();
+  const showVaccines = isModuleVisible(profile, 'children');
   const onJourneySyncedRef = useRef(onJourneySynced);
   onJourneySyncedRef.current = onJourneySynced;
 
@@ -186,9 +191,10 @@ export function DashboardScreen({
   const missedDoses: any[] = data?.missedMedicineDoses || [];
   // True totals from the dashboard (the lists are sorted most urgent first)
   const missedCount: number = data?.missedDosesCount ?? missedDoses.length;
-  const upcomingVaccinations: any[] = data?.upcomingVaccinations || [];
-  const dueVaxCount: number =
-    data?.vaccinesDueCount ?? upcomingVaccinations.filter((v: any) => v.status === 'due' || v.status === 'missed').length;
+  const upcomingVaccinations: any[] = showVaccines ? data?.upcomingVaccinations || [] : [];
+  const dueVaxCount: number = showVaccines
+    ? (data?.vaccinesDueCount ?? upcomingVaccinations.filter((v: any) => v.status === 'due' || v.status === 'missed').length)
+    : 0;
   const allCaughtUp = pendingDoses.length === 0 && missedCount === 0 && dueVaxCount === 0;
   const overdueVaxCount = upcomingVaccinations.filter((v: any) => v.status === 'missed').length;
 
@@ -233,6 +239,7 @@ export function DashboardScreen({
         missedDoses={missedDoses}
         missedCount={missedCount}
         upcomingVaccinations={upcomingVaccinations}
+        showVaccines={showVaccines}
         expandedAttention={expandedAttention}
         attentionScrollRef={attentionScrollRef}
         skipTarget={skipTarget}
@@ -275,6 +282,7 @@ export function DashboardScreen({
         data={data}
         user={user}
         journeyLabel={journeyLabel}
+        profile={profile}
         formatDate={formatDate}
         onNavigateTab={onNavigateTab}
       />
@@ -295,6 +303,7 @@ export function DashboardScreen({
         pendingDoses={pendingDoses}
         missedDoses={missedDoses}
         upcomingVaccinations={upcomingVaccinations}
+        showVaccines={showVaccines}
         openAttentionSubPage={openAttentionSubPage}
       />
 
@@ -303,7 +312,7 @@ export function DashboardScreen({
 
       {/* 4. HEALTH INSIGHTS & AI ENTRY */}
       <View style={styles.shellSection}>
-        <InsightsHomeCard lang={lang} refreshKey={data} />
+        <InsightsHomeCard lang={lang} refreshKey={data} showCycle={profile.middleView === 'periods'} />
       </View>
 
       {/* 5. SUPPORT & UTILITIES FOOTER */}

@@ -1,5 +1,5 @@
 import { apiRequest, onApiMutation } from '../api/client';
-import { setAiState, type AiState } from './store';
+import { getAiState, setAiState, type AiState } from './store';
 import { invalidateHealthSnapshot } from './tools/snapshot';
 
 /** Turns the /dashboard response into the facts the header bot's mood reads. */
@@ -26,9 +26,21 @@ export function isAttentionNotification(n: any): boolean {
   return false;
 }
 
-/** How many unread notifications need action. */
-export function countUnreadAlerts(list: any[]): number {
-  return list.filter((n) => n?.status !== 'read' && isAttentionNotification(n)).length;
+/** A vaccine alert (due or missed); these need the Child module on. */
+const isVaccineAlert = (n: any) => String(n?.dedupe_key || n?.dedupeKey || '').startsWith('vax:');
+
+/** The last list counted, so a change of stage can recount without a reload. */
+let lastAlertList: any[] = [];
+
+/** How many unread notifications need action. Vaccine alerts count only with the Child module on. */
+export function countUnreadAlerts(list: any[], hasChildren = getAiState().phase.hasChildren): number {
+  lastAlertList = list;
+  return list.filter((n) => n?.status !== 'read' && isAttentionNotification(n) && (hasChildren || !isVaccineAlert(n))).length;
+}
+
+/** The Child module was switched on or off: the alert face follows at once. */
+export function recountUnreadAlerts(hasChildren: boolean): number {
+  return countUnreadAlerts(lastAlertList, hasChildren);
 }
 
 // Writes that never change doses, vaccines or pregnancy facts.
