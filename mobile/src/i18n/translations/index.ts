@@ -181,6 +181,41 @@ function inferLegacyMeta(n: any): any | null {
   return null;
 }
 
+
+
+/**
+ * Gestational age as doctors write it: completed weeks and the days since, like cricket overs.
+ * "11 weeks 5 days" (11w5d), not "Week 12, Day 5", which read as a week more than the due date says.
+ */
+export function formatGestationalAge(lang: Language, completedWeeks: number, days: number): string {
+  const w = Math.max(0, Math.floor(Number(completedWeeks) || 0));
+  const d = Math.max(0, Math.floor(Number(days) || 0));
+  const weeks = `${w} ${t(lang, w === 1 ? 'gaWeekOne' : 'gaWeekOther')}`;
+  return d ? `${weeks} ${d} ${t(lang, d === 1 ? 'gaDayOne' : 'gaDayOther')}` : weeks;
+}
+
+/** Same, from a progress object that has the current week counted from 1. */
+export function gestationalAgeOf(lang: Language, p: { gestationalWeek?: number; gestationalDay?: number; completedWeeks?: number }): string {
+  const completed = p.completedWeeks ?? Math.max(0, Number(p.gestationalWeek || 1) - 1);
+  return formatGestationalAge(lang, completed, Number(p.gestationalDay || 0));
+}
+
+/** "Calpol (120 mg)"; an unknown strength is left out. */
+export function medicineWithStrength(name?: string | null, strength?: string | null): string {
+  const n = String(name ?? '').trim();
+  const s = String(strength ?? '').trim();
+  return s && !/^(?:don'?t know|not sure|unknown)$/i.test(s) ? `${n} (${s})` : n;
+}
+
+/** "1 Tablet", not "1 Tablet (Tablet)": the form shows only when the unit doesn't name it. */
+export function doseWithForm(quantity?: string | null, form?: string | null): string {
+  const q = String(quantity ?? '').trim();
+  const f = String(form ?? '').trim();
+  const sing = (w: string) => w.toLowerCase().replace(/s$/, '');
+  const unit = q.split(/\s+/).slice(1).join(' ');
+  if (!f || sing(unit) === sing(f)) return q;
+  return `${q} (${f})`;
+}
 export function formatLocalizedNotification(
   n: any,
   lang: Language,
@@ -196,8 +231,9 @@ export function formatLocalizedNotification(
     const food = translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel);
     const tm = formatTime(m.scheduledTime);
     return {
-      title: `${t(lang, 'notifMedTitle')}: ${m.medicineName || ''}`,
-      body: `${m.quantity || ''} (${m.displayForm || ''}) • ${tm} • ${food}`,
+      // A child's dose says whose it is first: "Trisha • Medicine: Calpol (120 mg)"
+      title: `${m.forMemberName ? `${m.forMemberName} • ` : ''}${t(lang, 'notifMedTitle')}: ${medicineWithStrength(m.medicineName, m.strength)}`,
+      body: `${doseWithForm(m.quantity, m.displayForm)} • ${tm} • ${food}`,
     };
   }
 

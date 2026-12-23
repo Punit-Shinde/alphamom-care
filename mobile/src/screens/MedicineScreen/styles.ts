@@ -57,6 +57,8 @@ export const styles = StyleSheet.create({
   chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
   chipText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700] },
   chipTextActive: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  // The unit beside the amount box ("Injection"), lined up with the box, not its label
+  unitSuffix: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: COLORS.deepTeal, marginTop: 34, minWidth: 70 },
   strengthEndBtn: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -292,11 +292,20 @@ function withoutStandInStart(row: any): any {
   return startDateKnown === 0 || startDateKnown === false || startDateKnown === '0' ? { ...rest, startDate: null } : rest;
 }
 
+/** An ongoing medicine's end date is kept at least this far ahead, and pushed a year ahead when it gets closer. */
+const ONGOING_RENEW_WITHIN_DAYS = 180;
+const ONGOING_DAYS = 365;
+
 /** Marks active medicines past their end date as completed; returns true if any changed. */
 function completeEndedMedicines(ud: OfflineUserData): boolean {
   const today = getTodayIstDate();
   let changed = false;
   for (const m of ud.medicines) {
+    // "Ongoing" has no end for her: its stored end date moves ahead before it is reached
+    if (m.ongoing && m.status !== 'completed' && m.status !== 'discontinued' && m.endDate < addDays(today, ONGOING_RENEW_WITHIN_DAYS)) {
+      m.endDate = addDays(today, ONGOING_DAYS - 1);
+      changed = true;
+    }
     if (m.status === 'active' && m.endDate < today) {
       m.status = 'completed';
       changed = true;
@@ -326,6 +335,7 @@ function buildMedicineLocal(b: any, now: string) {
     quantityUnit: String(b.quantityUnit || b.form),
     startDate: b.startDate,
     endDate: b.endDate,
+    ongoing: Boolean(b.ongoing),
     foodInstruction: b.foodInstruction as FoodInstruction,
     foodInstructionLabel: formatFoodInstructionLabel(b.foodInstruction as FoodInstruction),
     frequencyType: b.frequencyType,
@@ -351,6 +361,41 @@ function buildMedicineLocal(b: any, now: string) {
  * deleted, a vaccine given or removed, an appointment cancelled, completed, moved or deleted.
  * Settled cards are marked read; cards whose record is gone are removed.
  */
+/** Adds the JE-district doses a child lacks, or removes the ones not given yet. Returns true if anything changed. */
+function syncJeVaccinesLocal(ud: OfflineUserData, child: { id: string; dob: string }, isJe: boolean): boolean {
+  const jeTemplates = MOHFW_MAHARASHTRA_NIS_SCHEDULE.filter((tpl) => tpl.maharashtraEndemicOnly);
+  const isJeRecord = (v: { childId: string; govVaccineId?: string | null }) =>
+    v.childId === child.id && jeTemplates.some((tpl) => tpl.govVaccineId === v.govVaccineId);
+  if (!isJe) {
+    const before = ud.vaccineRecords.length;
+    ud.vaccineRecords = ud.vaccineRecords.filter((v) => !(isJeRecord(v) && v.sourceType === 'government' && !v.actualDate));
+    return ud.vaccineRecords.length !== before;
+  }
+  let changed = false;
+  for (const tpl of jeTemplates) {
+    if (ud.vaccineRecords.some((v) => v.childId === child.id && v.govVaccineId === tpl.govVaccineId)) continue;
+    const dueDate = computeDueDateFromDob(child.dob, tpl);
+    ud.vaccineRecords.push({
+      id: makeId(),
+      childId: child.id,
+      sourceType: 'government',
+      govVaccineId: tpl.govVaccineId,
+      vaccineName: tpl.vaccineName,
+      brandName: '',
+      doseNumber: tpl.doseNumber,
+      recommendedAgeLabel: tpl.recommendedAgeLabel,
+      recommendedDate: dueDate,
+      reminderDate: dueDate,
+      actualDate: null,
+      hospitalOrClinic: '',
+      doctorName: '',
+      notes: tpl.notes,
+    });
+    changed = true;
+  }
+  return changed;
+}
+
 function tidyNotificationsLocal(ud: OfflineUserData) {
   const doses = new Map(ud.medicineDoses.map((d) => [d.id, d]));
   const meds = new Map(ud.medicines.map((m) => [m.id, m]));
@@ -433,6 +478,8 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
           kind: 'medicine_due',
           doseId: dose.id,
           medicineName: med.medicineName,
+          strength: med.strength || '',
+          forMemberName: med.forMemberType === 'child' ? med.forMemberName || '' : '',
           quantity: `${med.quantityValue} ${med.quantityUnit}`,
           displayForm: med.displayForm,
           scheduledTime: dose.scheduledTime,
@@ -1767,39 +1814,19 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     if (idx === -1) throw new Error('Child not found');
     const prevDob = ud.children[idx].dob;
     const prevJe = Boolean(ud.children[idx].isJeEndemicDistrict);
+    const prevName = ud.children[idx].name;
     const newName = checkChildProfile(body, { partial: true });
     ud.children[idx] = { ...ud.children[idx], ...body, ...(newName !== undefined ? { name: newName } : {}), updatedAt: now };
-    // JE district switched: add the JE doses, or drop the ones not given yet (same as the server)
-    const nextJe = Boolean(ud.children[idx].isJeEndemicDistrict);
-    if (nextJe !== prevJe) {
-      const jeTemplates = MOHFW_MAHARASHTRA_NIS_SCHEDULE.filter((tpl) => tpl.maharashtraEndemicOnly);
-      if (!nextJe) {
-        ud.vaccineRecords = ud.vaccineRecords.filter(
-          (v) => !(v.childId === childId && v.sourceType === 'government' && !v.actualDate && jeTemplates.some((tpl) => tpl.govVaccineId === v.govVaccineId))
-        );
-      } else {
-        for (const tpl of jeTemplates) {
-          if (ud.vaccineRecords.some((v) => v.childId === childId && v.govVaccineId === tpl.govVaccineId)) continue;
-          const dueDate = computeDueDateFromDob(ud.children[idx].dob, tpl);
-          ud.vaccineRecords.push({
-            id: makeId(),
-            childId,
-            sourceType: 'government',
-            govVaccineId: tpl.govVaccineId,
-            vaccineName: tpl.vaccineName,
-            brandName: '',
-            doseNumber: tpl.doseNumber,
-            recommendedAgeLabel: tpl.recommendedAgeLabel,
-            recommendedDate: dueDate,
-            reminderDate: dueDate,
-            actualDate: null,
-            hospitalOrClinic: '',
-            doctorName: '',
-            notes: tpl.notes,
-          });
-        }
+    // Renamed: her medicines show the new name (it is copied onto each medicine)
+    if (newName !== undefined && newName !== prevName) {
+      for (const m of ud.medicines) {
+        if (m.forMemberType === 'child' && m.forMemberId === childId) m.forMemberName = newName;
       }
     }
+    // JE on: add any JE doses missing (also repairs children saved with JE on before the sync
+    // existed, who stayed at 34). JE switched off: drop the ones not given yet. Same as the server.
+    const nextJe = Boolean(ud.children[idx].isJeEndemicDistrict);
+    if (nextJe || prevJe) syncJeVaccinesLocal(ud, ud.children[idx], nextJe);
     if (body.dob && body.dob !== prevDob) {
       for (const v of ud.vaccineRecords) {
         if (v.childId === childId && v.sourceType === 'government' && !v.actualDate) {
@@ -1842,6 +1869,9 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
 
   if (pathname.endsWith('/vaccines') && method === 'GET') {
     const childId = pathname.split('/')[2];
+    // Repair: a child with JE on but no JE doses (saved by an older build) gets them now
+    const jeChild = ud.children.find((c) => c.id === childId);
+    if (jeChild?.isJeEndemicDistrict && syncJeVaccinesLocal(ud, jeChild, true)) await saveDb(db);
     const list = ud.vaccineRecords
       .filter((v) => v.childId === childId)
       .map(formatVaccine)

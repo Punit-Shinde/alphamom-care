@@ -1,4 +1,4 @@
-import { t, type Language } from '../i18n/translations';
+import { formatGestationalAge, t, type Language } from '../i18n/translations';
 import { useActiveMode } from '../state/useActiveMode';
 
 /**
@@ -6,7 +6,8 @@ import { useActiveMode } from '../state/useActiveMode';
  * decides it, whatever journey was picked earlier, so Home and Account always agree.
  */
 export function journeyStatusLabel(lang: Language, journey: string | undefined, pregnancyWeek?: number | null): string {
-  if (pregnancyWeek) return `${t(lang, 'journey_pregnancy')} • ${t(lang, 'weekLabel')} ${pregnancyWeek}`;
+  // pregnancyWeek is the current week counted from 1; she sees completed weeks ("11 weeks")
+  if (pregnancyWeek) return `${t(lang, 'journey_pregnancy')} • ${formatGestationalAge(lang, pregnancyWeek - 1, 0)}`;
   return t(lang, (`journey_${journey || 'planning'}`) as any);
 }
 

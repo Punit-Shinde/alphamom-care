@@ -3,18 +3,21 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   Card,
   EmptyState,
+  IconLabel,
   ILLUSTRATIONS,
   InfoNotice,
+  OwnerChip,
+  OwnerHeader,
   PillBadge,
   SubPageHeader,
 } from '../../../components/CommonUI';
-import { t, translateFoodInstruction, translateRouteOfAdmin, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { doseAmountLine, doseOwner, groupByOwner, medicineTitle } from '../../../utils/doseDisplay';
 import { TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
-import { MEDICINE_FORMS } from '../utils';
-import { translateDoseQuantityText } from '../doseUnits';
 import { styles } from '../styles';
+import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
 
 export function TodayDosesSubPage({
   lang,
@@ -62,28 +65,33 @@ export function TodayDosesSubPage({
             <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
-          groupDosesByTimeOfDay(actionableDosesFirst(todayDoses)).map((grp) => (
-            <React.Fragment key={grp.slot}>
+          // One section per person (Mother, then each child), then by time of day inside it
+          groupByOwner(actionableDosesFirst(todayDoses), (d) => doseOwner(lang, d)).map((person, _i, people) => (
+          <React.Fragment key={person.owner.key}>
+          {people.length > 1 ? <OwnerHeader owner={person.owner} count={person.items.length} /> : null}
+          {groupDosesByTimeOfDay(person.items).map((grp) => (
+            <React.Fragment key={`${person.owner.key}-${grp.slot}`}>
               <TimeOfDayHeader slot={grp.slot} lang={lang} count={grp.items.length} />
               {grp.items.map((d) => (
                 <View key={d.id} style={styles.subPageItemCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={[styles.bold, { flex: 1 }]}>{d.medicineName}</Text>
+                    <View style={{ flex: 1 }}>
+                      <IconLabel icon={medicineFormIcon(d.form)} size={18} label={medicineTitle(d.medicineName, d.strength)} textStyle={styles.bold} />
+                    </View>
                     <PillBadge
+                      icon={statusIcon(d.status)}
                       label={translateStatusLabel(lang, d.status)}
                       tone={d.status === 'taken' ? 'success' : d.status === 'missed' ? 'danger' : 'teal'}
                     />
                   </View>
+                  {people.length > 1 || person.owner.key !== 'self' ? <OwnerChip owner={person.owner} /> : null}
                   <Text style={styles.meta}>
-                    {translateDoseQuantityText(lang, d.quantity)} (
-                    {(MEDICINE_FORMS as readonly string[]).includes(d.form)
-                      ? t(lang, `medForm_${d.form}` as any)
-                      : d.form}
-                    )
-                    {d.routeOfAdministration ? ` • ${translateRouteOfAdmin(lang, d.routeOfAdministration)}` : ''} • {formatTime(d.scheduledTime)} •{' '}
-                    {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
+                    {[
+                      doseAmountLine(lang, d.quantity, d.form),
+                      formatTime(d.scheduledTime),
+                      translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel),
+                    ].join(' • ')}
                   </Text>
-                  {d.forMemberName ? <Text style={styles.meta}>{d.forMemberName}</Text> : null}
                   {d.notes ? <Text style={styles.meta}>{d.notes}</Text> : null}
                   {d.status !== 'taken' ? (
                   <View style={styles.actRow}>
@@ -99,7 +107,7 @@ export function TodayDosesSubPage({
                         accessibilityRole="button"
                         style={[styles.actBtn, { backgroundColor: COLORS.deepTeal }]}
                       >
-                        <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+                        <IconLabel icon="status_taken" color="#FFFFFF" label={t(lang, 'taken')} textStyle={[styles.actTxt, { color: '#FFFFFF' }]} />
                       </TouchableOpacity>
                     ) : null}
                     {(d.status === 'pending' || d.status === 'snoozed') && d.status !== 'snoozed' ? (
@@ -108,7 +116,7 @@ export function TodayDosesSubPage({
                         accessibilityRole="button"
                         style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}
                       >
-                        <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'snooze')}</Text>
+                        <IconLabel icon="status_snoozed" color={PALETTE.warning.darker} label={t(lang, 'snooze')} textStyle={[styles.actTxt, { color: PALETTE.warning.darker }]} />
                       </TouchableOpacity>
                     ) : null}
                     {(d.status === 'pending' || d.status === 'snoozed') && d.status !== 'skipped' ? (
@@ -117,7 +125,7 @@ export function TodayDosesSubPage({
                         accessibilityRole="button"
                         style={[styles.actBtn, { backgroundColor: PALETTE.grey[200] }]}
                       >
-                        <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
+                        <IconLabel icon="status_skipped" color={PALETTE.grey[700]} label={t(lang, 'skip')} textStyle={[styles.actTxt, { color: PALETTE.grey[700] }]} />
                       </TouchableOpacity>
                     ) : null}
                     {(d.status === 'pending' || d.status === 'snoozed') && d.status !== 'missed' ? (
@@ -126,7 +134,7 @@ export function TodayDosesSubPage({
                         accessibilityRole="button"
                         style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
                       >
-                        <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'missed')}</Text>
+                        <IconLabel icon="status_missed" color={PALETTE.error.darker} label={t(lang, 'missed')} textStyle={[styles.actTxt, { color: PALETTE.error.darker }]} />
                       </TouchableOpacity>
                     ) : null}
                   </View>
@@ -134,6 +142,8 @@ export function TodayDosesSubPage({
                 </View>
               ))}
             </React.Fragment>
+          ))}
+          </React.Fragment>
           ))
         )}
         {todayDoses.some((d) => d.status === 'missed' || d.status === 'skipped') ? (

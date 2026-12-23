@@ -55,7 +55,7 @@ async function activateWith(page, mode, v = {}) {
   await startForm(page, mode);
   if (mode === 'lmp' && v.lmp) await pickDate(page, LMP_LABEL, v.lmp);
   if (mode === 'week') {
-    await fill(page, 'Current Week (1–42)', v.week ?? '');
+    await fill(page, 'Completed Weeks (0–42)', v.week ?? '');
     await fill(page, 'Extra Days (0–6)', v.day ?? '');
   }
   if (mode === 'edd' && v.edd) await pickDate(page, EDD_LABEL, v.edd);
@@ -151,12 +151,11 @@ test('pregnancy: activation, 4 ways and their checks', async ({ page }) => {
     qa.expect(n === 0, `Accepted without a message; silently saved as Week ${tr.week}, Day ${tr.day}`);
   });
 
-  await qa.check('PREG-08', 'From Current Week = 0', 'Error: week must be 1–42, nothing saved', async () => {
-    await activateWith(page, 'week', { week: '0', day: '0' });
-    const n = await activeCount(page);
-    const tr = await trackerState(page);
+  await qa.check('PREG-08', 'Completed Weeks = 0, Extra Days = 3', '0 weeks 3 days; LMP 3 days ago', async () => {
+    await activateWith(page, 'week', { week: '0', day: '3' });
+    const out = await verifyProgress(qa, page, addDays(T(), -3));
     await closeActive(page);
-    qa.expect(n === 0, `Accepted without a message; silently saved as Week ${tr.week}, Day ${tr.day}`);
+    return out;
   });
 
   await qa.check('PREG-09', 'Extra Days = 9 (above the 0–6 range)', 'Error: days must be 0–6, nothing saved', async () => {
@@ -167,9 +166,9 @@ test('pregnancy: activation, 4 ways and their checks', async ({ page }) => {
     qa.expect(n === 0, `Accepted without a message; silently saved as Week ${tr.week}, Day ${tr.day}`);
   });
 
-  await qa.check('PREG-10', 'From Current Week = 12, Extra Days = 3', 'Week 12, Day 3; EDD = LMP + 280 with LMP 80 days ago; Trimester 1; Home agrees', async () => {
+  await qa.check('PREG-10', 'Completed Weeks = 12, Extra Days = 3', '12 weeks 3 days; EDD = LMP + 280 with LMP 87 days ago; Trimester 1; Home agrees', async () => {
     await activateWith(page, 'week', { week: '12', day: '3' });
-    const out = await verifyProgress(qa, page, addDays(T(), -80));
+    const out = await verifyProgress(qa, page, addDays(T(), -87));
     await closeActive(page);
     return out;
   });

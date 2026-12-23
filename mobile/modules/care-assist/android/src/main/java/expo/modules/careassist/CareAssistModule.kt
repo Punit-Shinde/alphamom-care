@@ -13,6 +13,7 @@ import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -100,14 +101,15 @@ class CareAssistModule : Module() {
 
         latinRecognizer.process(image)
           .addOnSuccessListener { latinVisionText ->
-            val latinText = latinVisionText.text.trim()
+            val latinText = rowsText(latinVisionText)
             if (latinText.length >= 12) {
               closeAll()
               promise.resolve(latinText)
             } else {
               devanagariRecognizer.process(image)
                 .addOnSuccessListener { devText ->
-                  val combined = if (devText.text.trim().length > latinText.length) devText.text.trim() else latinText
+                  val dev = rowsText(devText)
+                  val combined = if (dev.length > latinText.length) dev else latinText
                   closeAll()
                   promise.resolve(combined)
                 }
@@ -225,5 +227,33 @@ class CareAssistModule : Module() {
         speechRecognizer = null
       }
     }
+  }
+
+  /**
+   * The reader returns text block by block, so a prescription table comes back one column at a
+   * time ("Inj X", then "25/50/100 mg", then "S/C"). Rebuild printed rows instead: lines whose
+   * vertical centres sit within half a line height of each other are one row, read left to right.
+   */
+  private fun rowsText(visionText: Text): String {
+    val all = visionText.textBlocks.flatMap { it.lines }
+    val placed = all.filter { it.boundingBox != null }
+    if (placed.isEmpty()) return visionText.text.trim()
+    val rows = mutableListOf<MutableList<Text.Line>>()
+    for (line in placed.sortedBy { it.boundingBox!!.exactCenterY() }) {
+      val box = line.boundingBox!!
+      val row = rows.lastOrNull()
+      if (row != null) {
+        val rowCy = row.map { it.boundingBox!!.exactCenterY() }.average()
+        val rowH = row.map { it.boundingBox!!.height() }.average()
+        if (Math.abs(box.exactCenterY() - rowCy) <= 0.5 * minOf(rowH, box.height().toDouble())) {
+          row.add(line)
+          continue
+        }
+      }
+      rows.add(mutableListOf(line))
+    }
+    val text = rows.joinToString("\n") { r -> r.sortedBy { it.boundingBox!!.left }.joinToString(" ") { it.text } }
+    val unplaced = all.filter { it.boundingBox == null }.joinToString("\n") { it.text }
+    return (if (unplaced.isEmpty()) text else "$text\n$unplaced").trim()
   }
 }

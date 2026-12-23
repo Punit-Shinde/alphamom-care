@@ -184,6 +184,7 @@ export const styles = StyleSheet.create({
     fontSize: 12.5,
     color: COLORS.deepTeal,
   },
+  msgImage: { width: 160, height: 120, borderRadius: 10, marginBottom: 6, backgroundColor: "#00000010" },
   disclaimer: {
     fontFamily: FONT_FAMILY.regular,
     fontSize: 11,

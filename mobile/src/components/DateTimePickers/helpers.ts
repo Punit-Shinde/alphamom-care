@@ -36,3 +36,38 @@ export function parseTime24(hhmm?: string): { hour24: number; minute: number } {
   }
   return { hour24: 9, minute: 0 };
 }
+
+/**
+ * Digits typed into a date box, shown with the dashes of her date format as she types:
+ * "2112" -> "21-12", "21122026" -> "21-12-2026" (DD-MM-YYYY), "20261221" -> "2026-12-21".
+ */
+export function maskTypedDate(text: string, fmt: 'DD-MM-YYYY' | 'MM-DD-YYYY' | 'YYYY-MM-DD'): string {
+  const digits = text.replace(/\D/g, '').slice(0, 8);
+  const cuts = fmt === 'YYYY-MM-DD' ? [4, 6] : [2, 4];
+  let out = '';
+  for (let i = 0; i < digits.length; i++) {
+    if (cuts.includes(i)) out += '-';
+    out += digits[i];
+  }
+  return out;
+}
+
+/** A typed date in her format to YYYY-MM-DD, or null when it is not a real calendar date. */
+export function parseTypedDate(text: string, fmt: 'DD-MM-YYYY' | 'MM-DD-YYYY' | 'YYYY-MM-DD'): string | null {
+  const digits = text.replace(/\D/g, '');
+  if (digits.length !== 8) return null;
+  const [y, m, d] =
+    fmt === 'YYYY-MM-DD'
+      ? [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)]
+      : fmt === 'MM-DD-YYYY'
+        ? [digits.slice(4, 8), digits.slice(0, 2), digits.slice(2, 4)]
+        : [digits.slice(4, 8), digits.slice(2, 4), digits.slice(0, 2)];
+  const year = Number(y);
+  const month = Number(m);
+  const day = Number(d);
+  if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1) return null;
+  // 31-02 and the like are not dates
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day > last) return null;
+  return `${y}-${m}-${d}`;
+}

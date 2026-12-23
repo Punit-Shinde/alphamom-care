@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PendingDraft } from '../actions/draftTypes';
 import { enrichDrafts } from '../actions/draftEnrich';
-import { parseTextToDrafts, SCAN_NOTE_TITLE } from '../actions/draftParser';
+import { parseTextToDrafts, SCAN_NOTE_TITLE, type ScanOptions } from '../actions/draftParser';
 import type { Language } from '../../i18n/translations';
 import { t } from '../../i18n/translations';
 import { ai } from '../i18n';
 import { modelManager } from '../model/modelRuntime';
+import { noteReplySpeed } from '../model/speedCheck';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { setAiState } from '../store';
 import { loadHealthSnapshot } from '../tools/snapshot';
@@ -25,6 +26,8 @@ export interface ChatMessage {
   drafts?: PendingDraft[];
   /** Choices for an unclear question; `chosen` is the label picked (then the card is locked). */
   clarify?: Clarification & { original: string; chosen?: string };
+  /** A photo she sent (shown small in her bubble; it may be gone later, the text stays). */
+  imageUri?: string;
 }
 
 // Time-based so ids never clash with messages loaded from saved history
@@ -72,15 +75,39 @@ export function useCareChat(lang: Language) {
     };
   }, []);
 
-  // Save finished turns (not every streamed token) of the open chat.
+  // Save finished turns (not every streamed token) of the open chat. Edits typed into a save
+  // card are saved once she pauses, not on every key: each save rewrites the whole chat.
+  const chatIdRef = useRef(chatId);
+  // Layout effect: updated before the save effect's cleanup below runs
+  useLayoutEffect(() => {
+    chatIdRef.current = chatId;
+  }, [chatId]);
   useEffect(() => {
     if (busy || !dirtyRef.current) return;
-    dirtyRef.current = false;
-    void saveChat(chatId, messages).then(refreshChats);
+    const save = () => {
+      dirtyRef.current = false;
+      void saveChat(chatId, messages).then(refreshChats);
+    };
+    const timer = setTimeout(save, 700);
+    return () => {
+      clearTimeout(timer);
+      // Switching to another chat must not drop the last edits of this one
+      if (dirtyRef.current && chatIdRef.current !== chatId) save();
+    };
   }, [messages, busy, chatId, refreshChats]);
 
+  const genRef = useRef(modelManager.getGeneration());
   const getSession = useCallback((): CareChatSession | null => {
-    if (sessionRef.current && langRef.current === lang && phaseRef.current === phaseLine) return sessionRef.current;
+    // The model was unloaded while the chat was closed: its sessions went with it
+    const gen = modelManager.getGeneration();
+    if (
+      sessionRef.current &&
+      langRef.current === lang &&
+      phaseRef.current === phaseLine &&
+      genRef.current === gen
+    )
+      return sessionRef.current;
+    genRef.current = gen;
     // Language and stage are part of the system prompt, so a change starts a new session.
     void sessionRef.current?.dispose();
     sessionRef.current = null;
@@ -176,10 +203,28 @@ export function useCareChat(lang: Language) {
       setBusy(true);
       const update = (patch: Partial<ChatMessage>) =>
         setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, ...patch } : x)));
+      // Streamed text is shown about 12 times a second, not on every token: each update
+      // re-renders the chat, which made slow phones stutter while Alphi was answering.
+      let shown = '';
+      let latest = '';
+      let flushTimer: ReturnType<typeof setTimeout> | null = null;
+      const flush = () => {
+        flushTimer = null;
+        if (latest !== shown) {
+          shown = latest;
+          update({ text: latest });
+        }
+      };
+      const startedAt = Date.now();
       const result = await session.send(q, {
-        onText: (text) => update({ text }),
+        onText: (text) => {
+          latest = text;
+          if (!flushTimer) flushTimer = setTimeout(flush, 80);
+        },
         onActivity: (a) => setAiState({ activity: a }),
       });
+      if (flushTimer) clearTimeout(flushTimer);
+      if (!mock && result.text && !result.cancelled) noteReplySpeed(result.text.length, Date.now() - startedAt);
       if (result.error && !result.text) update({ text: ai(lang, 'errorReply'), error: true, pending: false });
       else update({ text: result.text || (result.cancelled ? '…' : ai(lang, 'errorReply')), pending: false });
       dirtyRef.current = true;
@@ -189,16 +234,23 @@ export function useCareChat(lang: Language) {
   );
 
   const proposeScanDrafts = useCallback(
-    (ocrText: string) => {
+    (ocrText: string, opts: ScanOptions & { imageUri?: string } = {}) => {
       const trimmed = ocrText.trim();
       if (!trimmed) return;
-      const drafts = parseTextToDrafts(trimmed, 'scan').map((d) =>
+      const instruction = opts.instruction?.trim() || '';
+      const drafts = parseTextToDrafts(trimmed, 'scan', undefined, { intent: opts.intent, instruction }).map((d) =>
         d.note?.title === SCAN_NOTE_TITLE ? { ...d, note: { ...d.note, title: t(lang, 'scanNoteTitle') } } : d
       );
       dirtyRef.current = true;
       setMessages((m) => [
         ...m,
-        { id: nextId(), role: 'user', text: `[${t(lang, 'scanBillBtn')}]\n${trimmed.slice(0, 280)}` },
+        // Her words when she typed some; otherwise what was read from the photo
+        {
+          id: nextId(),
+          role: 'user',
+          text: instruction || `[${t(lang, 'scanBillBtn')}]\n${trimmed.slice(0, 280)}`,
+          imageUri: opts.imageUri,
+        },
         {
           id: nextId(),
           role: 'assistant',

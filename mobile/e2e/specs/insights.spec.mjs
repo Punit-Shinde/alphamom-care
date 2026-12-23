@@ -393,9 +393,9 @@ test('insights: one cycle, outlier cycles, pregnancy mode', async ({ page }) => 
     qa.expect(msg.includes(`From ${fmt(c)} to ${fmt(T)}`), `Range line: ${msg.split('\n')[1]}`);
   });
 
-  await qa.check('INS-16', 'Pregnancy card numbers', `Week ${Math.floor(diffDays(c, T) / 7) + 1}, day ${diffDays(c, T) % 7}; due date ${fmt(addDays(c, 280))} in ${diffDays(T, addDays(c, 280))} days`, async () => {
+  await qa.check('INS-16', 'Pregnancy card numbers', `${Math.floor(diffDays(c, T) / 7)} weeks ${diffDays(c, T) % 7} days; due date ${fmt(addDays(c, 280))} in ${diffDays(T, addDays(c, 280))} days`, async () => {
     const txt = await screenText(page);
-    const w = `Week ${Math.floor(diffDays(c, T) / 7) + 1}, day ${diffDays(c, T) % 7}`;
+    const w = `${Math.floor(diffDays(c, T) / 7)} weeks${diffDays(c, T) % 7 ? ` ${diffDays(c, T) % 7} day${diffDays(c, T) % 7 === 1 ? '' : 's'}` : ''}`;
     qa.expect(txt.includes(w), `Not "${w}"`);
     qa.expect(txt.includes(`Due date in ${diffDays(T, addDays(c, 280))} days`) && txt.includes(fmt(addDays(c, 280))), 'Due date wrong');
   });

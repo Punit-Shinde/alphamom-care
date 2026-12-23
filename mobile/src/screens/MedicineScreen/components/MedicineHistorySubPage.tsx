@@ -1,10 +1,18 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../../../components/CommonUI';
-import { t, translateFoodInstruction, translateRouteOfAdmin, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { Card, EmptyState, IconLabel, ILLUSTRATIONS, OwnerChip, PillBadge, SubPageHeader } from '../../../components/CommonUI';
+import { doseOwner, medicineTitle } from '../../../utils/doseDisplay';
+import {
+  t,
+  translateFoodInstruction,
+  translateRouteOfAdmin,
+  translateStatusLabel,
+  type Language,
+} from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { translateDoseQuantityText } from '../doseUnits';
+import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
 
 export function MedicineHistorySubPage({
   lang,
@@ -24,6 +32,8 @@ export function MedicineHistorySubPage({
   formatTime: (hhmm: string) => string;
   onBack: () => void;
 }) {
+  // With a child's medicine in the list, every row says whose it is
+  const historyHasChild = history.some((h) => doseOwner(lang, h).key !== 'self');
   return (
     <View style={styles.container}>
       <SubPageHeader
@@ -41,11 +51,18 @@ export function MedicineHistorySubPage({
         ) : (
           history.map((h) => (
             <View key={h.id} style={styles.subPageItemCard}>
+              {historyHasChild ? <OwnerChip owner={doseOwner(lang, h)} /> : null}
               <View style={styles.rowBetween}>
-                <Text style={[styles.bold, { flex: 1 }]}>
-                  {h.medicineName} • {translateDoseQuantityText(lang, h.quantity)}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <IconLabel
+                    icon={medicineFormIcon(h.form)}
+                    size={18}
+                    label={`${medicineTitle(h.medicineName, h.strength)} • ${translateDoseQuantityText(lang, h.quantity)}`}
+                    textStyle={styles.bold}
+                  />
+                </View>
                 <PillBadge
+                  icon={statusIcon(h.status)}
                   label={translateStatusLabel(lang, h.status)}
                   tone={h.status === 'taken' ? 'success' : h.status === 'missed' ? 'danger' : 'warning'}
                 />

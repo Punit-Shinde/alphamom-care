@@ -183,7 +183,6 @@ export function ScanStepperCard({
       <View style={styles.inlineRow}>
         <TextInput
           value={m.strengthUnknown ? '' : m.strength}
-          editable={!m.strengthUnknown}
           onChangeText={(v) => setMed({ strength: v, strengthUnknown: false })}
           placeholder="5 mg"
           style={[styles.input, { flex: 1 }, m.strengthUnknown && { opacity: 0.45 }]}

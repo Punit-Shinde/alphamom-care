@@ -7,6 +7,7 @@ import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import type { HomeCalendarController } from './hooks/useHomeCareCalendar';
 import { styles } from './styles';
 import { CALENDAR_COLORS, type LegendFilterKey } from './utils';
+import { EventIcon } from './EventIcon';
 import { legendItems } from './legendItems';
 
 export function HomeCalendarCard({
@@ -208,13 +209,29 @@ export function HomeCalendarCard({
                       {cell.day}
                     </Text>
                   </View>
-                  <View style={styles.dotsRow}>
-                    {hasAppt ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} /> : null}
-                    {hasVax ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} /> : null}
-                    {hasMed ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} /> : null}
-                    {hasMilestone ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} /> : null}
-                    {hasDailyLog ? <View style={[styles.eventDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} /> : null}
-                  </View>
+                  {/* Small symbols instead of 5 px dots; more than three: two and "+N" */}
+                  {(() => {
+                    const kinds = (
+                      [
+                        [hasAppt, 'appointment'],
+                        [hasVax, 'vaccination'],
+                        [hasMed, 'medicine'],
+                        [hasMilestone, 'milestone'],
+                        [hasDailyLog, 'dailyLog'],
+                      ] as const
+                    )
+                      .filter(([on]) => on)
+                      .map(([, k]) => k);
+                    const shown = kinds.length > 3 ? kinds.slice(0, 2) : kinds;
+                    return (
+                      <View style={styles.dotsRow}>
+                        {shown.map((k) => (
+                          <EventIcon key={k} kind={k} />
+                        ))}
+                        {kinds.length > shown.length ? <Text style={styles.moreEvents}>+{kinds.length - shown.length}</Text> : null}
+                      </View>
+                    );
+                  })()}
                 </TouchableOpacity>
               );
             })}

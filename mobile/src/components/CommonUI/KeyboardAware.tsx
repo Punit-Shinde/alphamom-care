@@ -8,9 +8,11 @@ import {
 } from 'react-native';
 import { useRememberedScroll } from './rememberedScroll';
 
-export function useKeyboardHeight(): number {
+export function useKeyboardHeight(enabled = true): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
+    // Off (a closed sheet): no re-render on every keyboard show and hide elsewhere in the app
+    if (!enabled) return;
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const subShow = Keyboard.addListener(showEvent, (e) => {
@@ -22,9 +24,10 @@ export function useKeyboardHeight(): number {
     return () => {
       subShow.remove();
       subHide.remove();
+      setHeight(0);
     };
-  }, []);
-  return height;
+  }, [enabled]);
+  return enabled ? height : 0;
 }
 
 export function KeyboardAwareScrollView({

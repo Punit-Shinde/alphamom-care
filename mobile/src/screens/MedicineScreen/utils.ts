@@ -24,6 +24,19 @@ export const UNIT_FOR_FORM: Record<string, string> = {
   Other: '',
 };
 
+/**
+ * Units that make sense for each form, first = the usual one. The form (step 3) already says
+ * what it is, so step 4 shows the unit as text and offers only these as one-tap chips.
+ */
+export const UNIT_CHOICES_FOR_FORM: Record<string, string[]> = {
+  Capsule: ['Capsules'],
+  Syrup: ['ml', 'Scoops', 'Custom Units'],
+  Injection: ['Injections', 'ml', 'Custom Units'],
+  Drops: ['Drops', 'ml'],
+  Powder: ['Scoops', 'Sachets', 'Custom Units'],
+  Sachet: ['Sachets'],
+};
+
 // Strictly 15 predefined frequencies — NO "Every 15 Days" option!
 export const FREQUENCY_OPTIONS = [
   { key: 'once_daily', label: 'Once Daily' },

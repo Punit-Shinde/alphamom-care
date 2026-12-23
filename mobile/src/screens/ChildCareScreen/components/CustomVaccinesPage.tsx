@@ -18,6 +18,7 @@ import type { CustomVaccineForm } from '../hooks/useCustomVaccineForm';
 import { styles } from '../styles';
 import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
 import { StatusFilterChips } from './StatusFilterChips';
+import { statusIcon } from '../../../utils/appIcons';
 
 export function CustomVaccinesPage({
   lang,
@@ -80,6 +81,7 @@ export function CustomVaccinesPage({
               <View style={styles.rowBetween}>
                 <Text style={[styles.bold, { flex: 1 }]}>{v.vaccineName} ({v.doseNumber})</Text>
                 <PillBadge
+                  icon={statusIcon(v.status)}
                   label={translateStatusLabel(lang, v.status)}
                   tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'peach'}
                 />

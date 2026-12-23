@@ -54,14 +54,18 @@ export function computeEffectiveCycleLength(
   return roundCycleLength(candidate);
 }
 
+/**
+ * LMP from the gestational age as doctors and scan reports write it: completed weeks plus days
+ * ("11 weeks 5 days" = 11w5d = 82 days since LMP).
+ */
 export function calculateLmpFromWeekDay(
-  week: number,
+  completedWeeks: number,
   day = 0,
   referenceDate = getTodayIstDate()
 ): string {
-  const safeWeek = Math.min(42, Math.max(1, Math.round(week || 1)));
+  const safeWeek = Math.min(42, Math.max(0, Math.round(completedWeeks || 0)));
   const safeDay = Math.min(6, Math.max(0, Math.round(day || 0)));
-  const elapsedDays = (safeWeek - 1) * 7 + safeDay;
+  const elapsedDays = safeWeek * 7 + safeDay;
   return addDays(referenceDate, -elapsedDays);
 }
 
@@ -98,7 +102,10 @@ export interface PregnancyProgress {
   pregnancyStartDate: string;
   eddDate: string;
   totalDays: number;
+  /** The current pregnancy week, counted from 1 (week 12 = 11 completed weeks): trimester, weekly guide. */
   gestationalWeek: number;
+  /** Completed weeks, as shown to her: "11 weeks 5 days". */
+  completedWeeks: number;
   gestationalDay: number;
   trimester: 1 | 2 | 3;
   progressPercent: number;
@@ -184,6 +191,7 @@ export function calculatePregnancyProgress(
     eddDate,
     totalDays: clampedDays,
     gestationalWeek,
+    completedWeeks: Math.floor(clampedDays / 7),
     gestationalDay,
     trimester,
     progressPercent,

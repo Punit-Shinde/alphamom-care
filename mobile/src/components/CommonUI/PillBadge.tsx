@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
+import type { AppIconName } from '../../utils/appIcons';
+import { AppIcon } from './AppIcon';
 
 export type PillTone =
   | 'teal' | 'peach' | 'pink' | 'blue' | 'cobalt' | 'purple' | 'slate' | 'success' | 'warning' | 'danger' | 'info' | 'muted';
@@ -9,11 +11,14 @@ export function PillBadge({
   label,
   tone = 'teal',
   size = 'md',
+  icon,
 }: {
   label: string;
   tone?: PillTone;
   /** sm: a quiet, small pill (e.g. "Coming soon") that does not compete with the card. */
   size?: 'sm' | 'md';
+  /** An icon before the label, in the badge's text colour */
+  icon?: AppIconName;
 }) {
   const map = {
     teal: { bg: COLORS.softAqua, fg: COLORS.deepTeal },
@@ -32,7 +37,8 @@ export function PillBadge({
 
   if (size === 'sm') {
     return (
-      <View style={[styles.smBadge, { backgroundColor: map.bg }]}>
+      <View style={[styles.smBadge, { backgroundColor: map.bg }, icon && styles.smRow]}>
+        {icon ? <AppIcon name={icon} size={11} color={map.fg} /> : null}
         <Text style={[styles.smBadgeText, { color: map.fg }]} numberOfLines={1}>
           {label}
         </Text>
@@ -48,6 +54,7 @@ export function PillBadge({
       accessibilityRole="text"
       style={[styles.badge, { backgroundColor: map.bg }]}
       textStyle={[styles.badgeText, { color: map.fg }]}
+      icon={icon ? () => <AppIcon name={icon} size={14} color={map.fg} /> : undefined}
     >
       {label}
     </Chip>
@@ -71,6 +78,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
+  smRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   smBadgeText: {
     fontFamily: FONT_FAMILY.semiBold,
     fontSize: 10.5,

@@ -105,3 +105,34 @@ test('a model file replaced upstream (smaller) stops with an error instead of lo
   assert.equal(mgr.getState().error, 'checksumFailed');
   assert.equal(downloads, 1);
 });
+
+test('the model is unloaded on request and loads again for the next question', async () => {
+  const m = MODELS[0];
+  const phone = fakePhone({ cutAt: 0 });
+  let ready = false;
+  let releases = 0;
+  phone.engine.isEngineReady = () => ready;
+  phone.engine.initializeEngine = async () => {
+    ready = true;
+    return { backend: 'gpu' };
+  };
+  phone.engine.releaseEngine = async () => {
+    ready = false;
+    releases++;
+  };
+  const mgr = createModelManager({ fs: phone.fs, kv: phone.kv, engine: phone.engine, totalMemory: 64 * 1024 ** 3, onChange: () => {}, resumeFromBytes: true });
+  await mgr.init();
+  await mgr.startDownload(m.id);
+  assert.equal(await mgr.ensureEngine(), true);
+  assert.equal(mgr.getState().status, 'ready');
+  const gen = mgr.getGeneration();
+  await mgr.releaseEngine();
+  assert.equal(releases, 1);
+  assert.equal(mgr.getState().status, 'installed');
+  assert.equal(mgr.getGeneration(), gen + 1);
+  // Nothing loaded: a second release does nothing
+  await mgr.releaseEngine();
+  assert.equal(releases, 1);
+  assert.equal(await mgr.ensureEngine(), true);
+  assert.equal(mgr.getState().status, 'ready');
+});

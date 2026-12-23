@@ -293,6 +293,8 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     const preg = calculatePregnancyProgress('2026-10-01', '2026-10-01', undefined, '2026-12-01');
     assert.equal(preg.eddDate, '2027-07-08');
     assert.equal(preg.gestationalWeek, 9);
+    // 61 days: 8 completed weeks and 5 days (8w5d), shown as "8 weeks 5 days"
+    assert.equal(preg.completedWeeks, 8);
     assert.equal(preg.gestationalDay, 5);
     assert.equal(preg.trimester, 1);
 
@@ -730,14 +732,15 @@ describe('AlphaMom Care – Complete Core Requirements Suite', () => {
     assert.ok(fertBefore.data.estimates);
     assert.equal(fertBefore.data.periodHistory[0].flowIntensity, 'medium');
 
-    // 2. Start pregnancy in the middle (Week 16, Day 2) -> stops future period predictions
+    // 2. Start pregnancy in the middle (16 weeks 2 days, as on a scan report) -> stops future period predictions
     const pregMid = await api(baseUrl, '/pregnancy', {
       method: 'POST',
       token,
       body: { currentWeek: 16, currentDay: 2 },
     });
     assert.equal(pregMid.status, 201);
-    assert.equal(pregMid.data.pregnancy.progress.gestationalWeek, 16);
+    assert.equal(pregMid.data.pregnancy.progress.completedWeeks, 16);
+    assert.equal(pregMid.data.pregnancy.progress.gestationalWeek, 17);
     assert.equal(pregMid.data.pregnancy.progress.gestationalDay, 2);
 
     const fertAfter = await api(baseUrl, '/fertility', { token });

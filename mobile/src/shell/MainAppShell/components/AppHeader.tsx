@@ -2,7 +2,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CareBotButton } from '../../../components/ai/CareBotButton';
 import { ProfileAvatar } from '../../../components/AvatarMedia';
-import { AlphaMomLogo, ILLUSTRATIONS } from '../../../components/CommonUI';
+import { AlphaMomLogo, ILLUSTRATIONS, MarqueeText } from '../../../components/CommonUI';
 import { TourTarget } from '../../../components/Tour';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
@@ -39,9 +39,8 @@ export function AppHeader({
           <Text style={styles.topTitle} numberOfLines={1}>
             {t(lang, 'appName')}
           </Text>
-          <Text style={styles.topSub} numberOfLines={1}>
-            {t(lang, 'tagline')}
-          </Text>
+          {/* Too long for small screens: slides so it reads in full instead of "Care for Every Little Be…" */}
+          <MarqueeText text={t(lang, 'tagline')} style={styles.topSub} />
         </View>
       </View>
       <View style={styles.headerActions}>

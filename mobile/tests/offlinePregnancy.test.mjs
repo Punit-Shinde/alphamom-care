@@ -92,3 +92,67 @@ test('offline: a vaccine marked done by mistake can be undone; JE district switc
   assert.equal(after.length, before.length + 1);
   assert.ok(after.some((x) => x.govVaccineId === 'nis_je_1'));
 });
+
+test('offline: a child saved with JE on but missing JE doses (older build) gets them back', async () => {
+  const { loadDb } = await import('./stubs/offlineStorage.mjs');
+  const token = await newUser('9876500109');
+  const made = await api('/children', { method: 'POST', token, body: { name: 'Yuvan', dob: '2025-06-01', gender: 'male', isJeEndemicDistrict: true } });
+  const child = made.child ?? made;
+  const list = async () => (await api(`/children/${child.id}/vaccines`, { token })).governmentSchedule;
+  const full = (await list()).length;
+  // Simulate the old build: JE flag saved, JE rows never inserted
+  const db = await loadDb();
+  for (const ud of Object.values(db.userData)) {
+    ud.vaccineRecords = ud.vaccineRecords.filter((v) => !(v.childId === child.id && /^nis_je_/.test(v.govVaccineId ?? '')));
+  }
+  // Saving the profile again with JE still on (no change) must add them
+  await api(`/children/${child.id}`, { method: 'PUT', token, body: { isJeEndemicDistrict: true } });
+  assert.equal((await list()).length, full);
+  // And just opening the list repairs it too
+  for (const ud of Object.values(db.userData)) {
+    ud.vaccineRecords = ud.vaccineRecords.filter((v) => !(v.childId === child.id && /^nis_je_/.test(v.govVaccineId ?? '')));
+  }
+  assert.equal((await list()).length, full);
+  // Saving twice never duplicates
+  await api(`/children/${child.id}`, { method: 'PUT', token, body: { isJeEndemicDistrict: true } });
+  assert.equal((await list()).length, full);
+});
+
+test('offline: renaming a child renames her medicines too', async () => {
+  const token = await newUser('9876500110');
+  const made = await api('/children', { method: 'POST', token, body: { name: 'Trisha', dob: '2025-01-01', gender: 'female' } });
+  const child = made.child ?? made;
+  await api('/medicines', {
+    method: 'POST',
+    token,
+    body: {
+      medicineName: 'Calpol', strength: '120 mg', form: 'Syrup', quantityValue: '5', quantityUnit: 'ml',
+      foodInstruction: 'after_food', frequencyType: 'once_daily', reminderTimes: ['09:00'],
+      startDate: getTodayIstDate(), endDate: addDays(getTodayIstDate(), 3),
+      forMemberType: 'child', forMemberId: child.id, forMemberName: 'Trisha',
+    },
+  });
+  await api(`/children/${child.id}`, { method: 'PUT', token, body: { name: 'Trisha S' } });
+  const meds = (await api('/medicines', { token })).all;
+  assert.equal(meds.find((m) => m.medicineName === 'Calpol').forMemberName, 'Trisha S');
+});
+
+test('offline: an ongoing medicine keeps its end date a year ahead; strength may be empty', async () => {
+  const token = await newUser('9876500177');
+  const today = getTodayIstDate();
+  const made = await api('/medicines', {
+    method: 'POST',
+    token,
+    body: {
+      medicineName: 'Thyronorm', strength: '', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet',
+      foodInstruction: 'before_food', frequencyType: 'once_daily', reminderTimes: ['07:00'],
+      // Saved as a year ahead; pretend it was saved long ago and is now close to its end
+      startDate: today, endDate: addDays(today, 10), ongoing: true,
+    },
+  });
+  assert.equal(made.medicine.strength, '');
+  assert.equal(made.medicine.ongoing, true);
+  const med = (await api('/medicines', { token })).all.find((m) => m.medicineName === 'Thyronorm');
+  assert.equal(med.status, 'active');
+  assert.equal(med.endDate, addDays(today, 364));
+});

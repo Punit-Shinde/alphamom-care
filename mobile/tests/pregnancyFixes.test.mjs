@@ -28,3 +28,20 @@ test('weekly guide: translated text, same weeks and trimesters as the engine', (
   assert.equal(getWeeklyDevelopment(13, 'en').babySizeComparison, 'Lime');
   assert.equal(getWeeklyDevelopment(13, 'mr').week, 13);
 });
+
+test('gestational age reads as completed weeks and days (11 weeks 5 days), entry the same way', async () => {
+  const { formatGestationalAge, gestationalAgeOf } = await import('../src/i18n/translations/index.ts');
+  const { calculateLmpFromWeekDay, calculatePregnancyProgress } = await import('../../shared/src/pregnancyEngine.ts');
+  const { addDays } = await import('../../shared/src/dateUtils.ts');
+  // EDD 08-07-2027 puts 22-12-2026 at 82 days: 11w5d, not "Week 12, Day 5"
+  const lmp = addDays('2027-07-08', -280);
+  const p = calculatePregnancyProgress(lmp, lmp, undefined, '2026-12-22');
+  assert.equal(p.completedWeeks, 11);
+  assert.equal(p.gestationalDay, 5);
+  assert.equal(gestationalAgeOf('en', p), '11 weeks 5 days');
+  assert.equal(formatGestationalAge('en', 1, 1), '1 week 1 day');
+  assert.equal(formatGestationalAge('en', 12, 0), '12 weeks');
+  // Typing 11 weeks 5 days from a scan report gives the same LMP
+  assert.equal(calculateLmpFromWeekDay(11, 5, '2026-12-22'), lmp);
+  assert.equal(calculateLmpFromWeekDay(0, 3, '2026-12-23'), addDays('2026-12-23', -3));
+});

@@ -3,7 +3,7 @@ import { defineStrings } from './define';
 export const pregnancyStrings = defineStrings({
   en: {
     // Start / edit pregnancy form
-    pregWeekRange: 'Current week must be a whole number from 1 to 42.',
+    pregWeekRange: 'Completed weeks must be a whole number from 0 to 42.',
     pregDayRange: 'Extra days must be a whole number from 0 to 6.',
     // Milestones, scans, health records
     pregMilestoneTitleRequired: 'Please enter the milestone title.',
@@ -61,7 +61,7 @@ export const pregnancyStrings = defineStrings({
     tlPregTest: 'Pregnancy Test Reminder',
   },
   hi: {
-    pregWeekRange: 'मौजूदा हफ़्ता 1 से 42 के बीच पूरी संख्या होनी चाहिए।',
+    pregWeekRange: 'पूरे हुए हफ़्ते 0 से 42 के बीच पूरी संख्या होने चाहिए।',
     pregDayRange: 'अतिरिक्त दिन 0 से 6 के बीच पूरी संख्या होने चाहिए।',
     pregMilestoneTitleRequired: 'कृपया माइलस्टोन का नाम लिखें।',
     pregScanTypeRequired: 'कृपया स्कैन का प्रकार लिखें।',
@@ -114,7 +114,7 @@ export const pregnancyStrings = defineStrings({
     tlPregTest: 'प्रेग्नेंसी टेस्ट रिमाइंडर',
   },
   mr: {
-    pregWeekRange: 'सध्याचा आठवडा 1 ते 42 मधील पूर्ण संख्या असावा.',
+    pregWeekRange: 'पूर्ण झालेले आठवडे 0 ते 42 मधील पूर्ण संख्या असावेत.',
     pregDayRange: 'जास्तीचे दिवस 0 ते 6 मधील पूर्ण संख्या असावेत.',
     pregMilestoneTitleRequired: 'कृपया माइलस्टोनचे नाव लिहा.',
     pregScanTypeRequired: 'कृपया स्कॅनचा प्रकार लिहा.',

@@ -192,6 +192,9 @@ export function getPregnancyProgress(
     referenceDate: ref,
     gestationalWeek: week,
     gestationalDay: days % 7,
+    // What to say to her: completed weeks and days, as her doctor writes it (11w5d)
+    completedWeeks: Math.floor(days / 7),
+    gestationalAge: `${Math.floor(days / 7)} weeks ${days % 7} days`,
     trimester: trimesterForWeek(week),
     estimatedDueDate: edd,
     daysUntilDueDate: diffDays(ref, edd),

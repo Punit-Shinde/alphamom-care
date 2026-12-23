@@ -1,5 +1,5 @@
 import { Animated, Image, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { ILLUSTRATIONS, PillBadge, PrimaryButton } from '../../../components/CommonUI';
+import { IconLabel, ILLUSTRATIONS, PillBadge, PrimaryButton } from '../../../components/CommonUI';
 import {
   formatLocalizedNotification,
   t,
@@ -120,13 +120,13 @@ export function NotificationDrawer({
                       {doseOpen ? (
                         <View style={styles.drawerActions}>
                           <TouchableOpacity onPress={() => onDoseAction(n, 'taken')} style={[styles.drawerActBtn, styles.drawerActPrimary]} accessibilityRole="button">
-                            <Text style={[styles.drawerActTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+                            <IconLabel icon="status_taken" color="#FFFFFF" label={t(lang, 'taken')} textStyle={[styles.drawerActTxt, { color: '#FFFFFF' }]} />
                           </TouchableOpacity>
                           <TouchableOpacity onPress={() => onDoseAction(n, 'snooze')} style={styles.drawerActBtn} accessibilityRole="button">
-                            <Text style={styles.drawerActTxt}>{t(lang, 'snooze')}</Text>
+                            <IconLabel icon="status_snoozed" label={t(lang, 'snooze')} textStyle={styles.drawerActTxt} />
                           </TouchableOpacity>
                           <TouchableOpacity onPress={() => onDoseAction(n, 'skip')} style={styles.drawerActBtn} accessibilityRole="button">
-                            <Text style={styles.drawerActTxt}>{t(lang, 'skip')}</Text>
+                            <IconLabel icon="status_skipped" label={t(lang, 'skip')} textStyle={styles.drawerActTxt} />
                           </TouchableOpacity>
                         </View>
                       ) : null}

@@ -1,4 +1,5 @@
-import { ActivityIndicator, Text, View } from 'react-native';
+import React from 'react';
+import { ActivityIndicator, Image, Text, View } from 'react-native';
 import type { PendingDraft } from '../../../../ai/actions/draftTypes';
 import type { ChatMessage } from '../../../../ai/chat/useCareChat';
 import { ai } from '../../../../ai/i18n';
@@ -12,7 +13,11 @@ import { RedirectCard } from './RedirectCard';
 import { ScanStepperCard } from './ScanStepperCard';
 import { SimpleMarkdown } from './SimpleMarkdown';
 
-export function Bubble({
+/**
+ * Memoized: a streamed reply or a keystroke in one card re-renders only that bubble, not the
+ * whole chat (the chat keeps the same object for every message that did not change).
+ */
+export const Bubble = React.memo(function Bubble({
   message,
   lang,
   onUpdateDraft,
@@ -40,6 +45,9 @@ export function Bubble({
   const hasCard = Boolean(message.clarify) || (message.drafts?.length ?? 0) > 0;
   return (
     <View style={[styles.bubble, mine ? styles.userBubble : styles.botBubble, !mine && hasCard && styles.cardBubble, message.error && styles.errBubble]}>
+      {message.imageUri ? (
+        <Image source={{ uri: message.imageUri }} style={styles.msgImage} resizeMode="cover" accessibilityIgnoresInvertColors />
+      ) : null}
       {mine ? <Text style={styles.userTxt}>{message.text}</Text> : message.text ? <SimpleMarkdown text={message.text} /> : null}
       {message.clarify ? <ClarifyCard message={message} lang={lang} onChoose={onClarify} /> : null}
       {stepper ? (
@@ -67,4 +75,4 @@ export function Bubble({
       )}
     </View>
   );
-}
+});

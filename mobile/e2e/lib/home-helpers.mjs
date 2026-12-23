@@ -135,6 +135,9 @@ export async function calendarDots(page) {
         const bg = getComputedStyle(el).backgroundColor;
         const r = el.getBoundingClientRect();
         if (colors[bg] && r.width <= 8 && r.height <= 8) kinds.push(colors[bg]);
+        // Event symbols (icons) carry their kind in data-testid
+        const id = el.getAttribute('data-testid') || '';
+        if (id.startsWith('cal-ev-')) kinds.push(id.slice(7));
       }
       out[label] = kinds;
     }
