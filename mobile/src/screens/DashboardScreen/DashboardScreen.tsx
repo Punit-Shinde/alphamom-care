@@ -33,6 +33,7 @@ import { botFlagsFromDashboard } from '../../ai/botFlags';
 import { styles } from './styles';
 import { AttentionSubPage } from './components/AttentionSubPage';
 import { AttentionSummaryCard } from './components/AttentionSummaryCard';
+import { DoseActionModals } from '../../components/DoseActionModals';
 import { HeroCard } from './components/HeroCard';
 import { UtilitiesFooter } from './components/UtilitiesFooter';
 import { usePhaseProfile } from '../../state/useActiveMode';
@@ -79,6 +80,7 @@ export function DashboardScreen({
   );
   const [skipTarget, setSkipTarget] = useState<any>(null);
   const [snoozeTarget, setSnoozeTarget] = useState<any>(null);
+  const [lateTakenTarget, setLateTakenTarget] = useState<any>(null);
   const attentionScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   /** Back from a sub page or another tab, Home opens where it was left. */
   const { scrollRef: homeScrollRef, ...homeScroll } = useRememberedScroll('tab:home');
@@ -196,7 +198,6 @@ export function DashboardScreen({
     ? (data?.vaccinesDueCount ?? upcomingVaccinations.filter((v: any) => v.status === 'due' || v.status === 'missed').length)
     : 0;
   const allCaughtUp = pendingDoses.length === 0 && missedCount === 0 && dueVaxCount === 0;
-  const overdueVaxCount = upcomingVaccinations.filter((v: any) => v.status === 'missed').length;
 
   // Feed the header bot: missed/overdue -> alert, dose due soon -> reminder, new pregnancy week -> milestone.
   useEffect(() => {
@@ -297,14 +298,14 @@ export function DashboardScreen({
       <AttentionSummaryCard
         lang={lang}
         allCaughtUp={allCaughtUp}
-        pendingCount={pendingDoses.length}
-        missedCount={missedCount}
-        dueVaxCount={dueVaxCount}
         pendingDoses={pendingDoses}
         missedDoses={missedDoses}
         upcomingVaccinations={upcomingVaccinations}
-        showVaccines={showVaccines}
         openAttentionSubPage={openAttentionSubPage}
+        onTaken={(d) => handleDoseAction(d, 'taken')}
+        onLateTaken={setLateTakenTarget}
+        onSnooze={setSnoozeTarget}
+        onSkip={setSkipTarget}
       />
 
       {/* 3. CARE CALENDAR HUB */}
@@ -312,7 +313,12 @@ export function DashboardScreen({
 
       {/* 4. HEALTH INSIGHTS & AI ENTRY */}
       <View style={styles.shellSection}>
-        <InsightsHomeCard lang={lang} refreshKey={data} showCycle={profile.middleView === 'periods'} />
+        <InsightsHomeCard
+          lang={lang}
+          refreshKey={data}
+          showCycle={profile.middleView === 'periods'}
+          showKicks={profile.middleView === 'pregnancy'}
+        />
       </View>
 
       {/* 5. SUPPORT & UTILITIES FOOTER */}
@@ -327,6 +333,28 @@ export function DashboardScreen({
       />
       </ScrollView>
       <HomeCalendarModals cal={cal} />
+      {/* Snooze, skip and late "taken" from the Needs attention cards */}
+      <DoseActionModals
+        lang={lang}
+        skipTarget={skipTarget}
+        snoozeTarget={snoozeTarget}
+        lateTakenTarget={lateTakenTarget}
+        onCloseSkip={() => setSkipTarget(null)}
+        onCloseSnooze={() => setSnoozeTarget(null)}
+        onCloseLateTaken={() => setLateTakenTarget(null)}
+        onConfirmSkip={async (dose, reason, opts) => {
+          setSkipTarget(null);
+          if (dose) await handleDoseAction(dose, 'skip', { notes: reason, ...opts });
+        }}
+        onConfirmSnooze={async (dose, minutes) => {
+          setSnoozeTarget(null);
+          if (dose) await handleDoseAction(dose, 'snooze', { snoozeMinutes: minutes });
+        }}
+        onConfirmLateTaken={async (dose) => {
+          setLateTakenTarget(null);
+          if (dose) await handleDoseAction(dose, 'taken');
+        }}
+      />
     </>
   );
 }

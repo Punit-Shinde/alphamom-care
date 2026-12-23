@@ -41,7 +41,7 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
       icon: 'sparkles-outline',
       label: t(lang, 'aiModelLabel'),
       value: modelInstalled
-        ? `${ai(lang, model.model!.id === LITE_MODEL_ID ? 'modelLiteTitle' : 'modelFullTitle')} · ${formatBytes(model.model!.sizeBytes)}`
+        ? `${ai(lang, model.model!.id === LITE_MODEL_ID ? 'modelLiteTitle' : 'modelFullTitle')} · ${formatBytes(model.model!.sizeBytes)}${model.backend ? ` · ${model.backend.toUpperCase()}` : ''}`
         : t(lang, 'aiModelNone'),
     },
     { icon: 'language-outline', label: t(lang, 'languagesLabel'), value: Object.values(LANGUAGE_LABELS).join(', ') },

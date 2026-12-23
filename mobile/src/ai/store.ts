@@ -76,6 +76,8 @@ export interface AiState {
    * Child module on. Kept in step with the phase profile by the header bot.
    */
   phase: { pregnancy: boolean; hasChildren: boolean };
+  /** The Full model answered slowly on this phone: the chat suggests Lite. */
+  slowModel: boolean;
 }
 
 export function istMinutesNow(): number {
@@ -97,6 +99,7 @@ let state: AiState = {
   nowMinutes: istMinutesNow(),
   greetUntil: 0,
   phase: { pregnancy: true, hasChildren: true },
+  slowModel: false,
 };
 const listeners = new Set<() => void>();
 
@@ -106,6 +109,8 @@ export function getAiState() {
 
 export function setAiState(patch: Partial<AiState> | ((s: AiState) => Partial<AiState>)) {
   const next = typeof patch === 'function' ? patch(state) : patch;
+  // Nothing changed (the minute tick, a repeated status): no re-render for every listener
+  if (Object.keys(next).every((k) => Object.is(state[k as keyof AiState], next[k as keyof AiState]))) return;
   state = { ...state, ...next };
   listeners.forEach((l) => l());
 }

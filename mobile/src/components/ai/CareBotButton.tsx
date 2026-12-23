@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { deriveBotMood, istMinutesNow, openCareChat, setAiState, useAiState } from '../../ai/store';
 import { ai } from '../../ai/i18n';
@@ -8,6 +8,7 @@ import { usePhaseProfile } from '../../state/useActiveMode';
 import { recountUnreadAlerts } from '../../ai/botFlags';
 
 const GREET_MS = 4000;
+const LIVELY_MS = 8000;
 
 /**
  * Header bot (36px vector in a 40px touch target, no background circle) left of the notification bell.
@@ -18,6 +19,13 @@ const GREET_MS = 4000;
 export function CareBotButton({ lang }: { lang: Language }) {
   const mood = useAiState(deriveBotMood);
   const chatOpen = useAiState((s) => s.chatOpen);
+  // The header bot moves for a few seconds after its face changes, then stands still: it is on
+  // every screen, and endless loops kept the UI thread busy for nothing.
+  const [quietMood, setQuietMood] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setQuietMood(mood), LIVELY_MS);
+    return () => clearTimeout(t);
+  }, [mood]);
 
   // Poses follow her stage: milestone only in pregnancy, vaccine alerts only with a child
   const profile = usePhaseProfile();
@@ -64,7 +72,7 @@ export function CareBotButton({ lang }: { lang: Language }) {
       testID={`alphi-mood-${mood}`}
       style={styles.btn}
     >
-      <CareBotVector mood={mood} size={36} />
+      <CareBotVector mood={mood} size={36} still={quietMood === mood} />
     </TouchableOpacity>
   );
 }

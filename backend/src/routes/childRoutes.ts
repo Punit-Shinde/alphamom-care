@@ -156,9 +156,16 @@ export function createChildRouter(db: DatabaseSync) {
         }
       }
 
-      // JE district switched: add the JE doses, or drop the ones not given yet. Without this a
-      // child edited later kept the other list (34 vs 36 vaccines for the same birth date).
-      if (nextJe !== Boolean(existing.is_je_endemic_district)) {
+      // Renamed: her medicines and their doses show the new name (it is copied onto each medicine)
+      if (p.name && p.name !== String(existing.name)) {
+        db.prepare(
+          `UPDATE medicines SET for_member_name = ?, updated_at = ? WHERE user_id = ? AND for_member_type = 'child' AND for_member_id = ?`
+        ).run(p.name, now, req.userId!, String(req.params.childId));
+      }
+
+      // JE on: add any JE doses missing (also repairs a child saved with JE on before the sync
+      // existed, stuck at 34). JE switched off: drop the ones not given yet.
+      if (nextJe || Boolean(existing.is_je_endemic_district)) {
         syncJeVaccinesForChild(db, String(req.params.childId), req.userId!, nextDob, nextJe);
       }
 

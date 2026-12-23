@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getWeeklyDevelopment } from '@shared/content/weeklyDevelopmentI18n';
-import { t, type Language } from '../../../i18n/translations';
+import { gestationalAgeOf, t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
@@ -44,7 +44,7 @@ export function JourneyStrip({
       >
         <View style={{ flex: 1 }}>
           <Text style={styles.journeyTitle}>
-            {t(lang, 'weekLabel')} {data.pregnancySummary.gestationalWeek}, {t(lang, 'dayLabel')} {data.pregnancySummary.gestationalDay} • {t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}
+            {gestationalAgeOf(lang, data.pregnancySummary)} • {t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}
           </Text>
           <Text style={styles.journeySub} numberOfLines={2}>
             {(() => {

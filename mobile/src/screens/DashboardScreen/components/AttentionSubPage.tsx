@@ -2,10 +2,14 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   AccordionHeaderBar,
+  AppIcon,
   Card,
   EmptyState,
+  IconLabel,
   ILLUSTRATIONS,
   InfoNotice,
+  OwnerChip,
+  OwnerHeader,
   PillBadge,
   PrimaryButton,
   SubPageHeader,
@@ -13,13 +17,14 @@ import {
 import { DoseActionModals, TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { HomeCalendarModals, useHomeCareCalendar } from '../../../components/HomeCareCalendar';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
-import { translateDoseQuantityText } from '../../MedicineScreen/doseUnits';
+import { childOwner, doseAmountLine, doseOwner, groupByOwner, medicineTitle } from '../../../utils/doseDisplay';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { setTabSessionValue } from '../../../preferences/tabSessionState';
 import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
+import { statusIcon, medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
 
 type AttentionSection = 'pending' | 'missed' | 'vaccines';
 
@@ -80,7 +85,7 @@ export function AttentionSubPage({
     key: 'pending' | 'missed' | 'vaccines',
     title: string,
     count: number,
-    dotColor: string,
+    icon: AppIconName,
     items: React.ReactNode[]
   ) => {
     const isExpanded = expandedAttention === key;
@@ -90,7 +95,7 @@ export function AttentionSubPage({
         key={`att-hdr-${key}`}
         title={title}
         count={count}
-        indicator={<View style={[styles.attDot, { backgroundColor: dotColor }]} />}
+        indicator={<AppIcon name={icon} size={18} />}
         expanded={isExpanded}
         onPress={() => toggleAttentionSection(key)}
       />
@@ -109,10 +114,14 @@ export function AttentionSubPage({
       </Card>
     );
   } else {
-    for (const group of groupDosesByTimeOfDay(actionableDosesFirst(pendingDoses))) {
+    // One section per person (Mother, then each child), then by time of day inside it
+    const people = groupByOwner(actionableDosesFirst(pendingDoses), (d) => doseOwner(lang, d));
+    for (const person of people) {
+    if (people.length > 1) pendingNodes.push(<OwnerHeader key={`att-pend-own-${person.owner.key}`} owner={person.owner} count={person.items.length} />);
+    for (const group of groupDosesByTimeOfDay(person.items)) {
       pendingNodes.push(
         <TimeOfDayHeader
-          key={`att-pend-slot-${group.slot}`}
+          key={`att-pend-slot-${person.owner.key}-${group.slot}`}
           slot={group.slot}
           lang={lang}
           count={group.items.length}
@@ -124,12 +133,18 @@ export function AttentionSubPage({
             <View style={styles.subPageCardTop}>
               <Text style={styles.subPageTime}>{formatTimeWithSlot(d.scheduledTime, lang)}</Text>
               {d.status === 'snoozed' ? (
-                <PillBadge label={translateStatusLabel(lang, d.status)} tone="warning" />
+                <PillBadge icon={statusIcon(d.status)}
+                label={translateStatusLabel(lang, d.status)} tone="warning" />
               ) : null}
             </View>
-            <Text style={styles.doseTitle}>
-              {d.medicineName} • {translateDoseQuantityText(lang, d.quantity)} ({d.form})
-            </Text>
+            {/* Mother-only lists need no label; with a child in the list every row says whose */}
+            {people.length > 1 || person.owner.key !== 'self' ? <OwnerChip owner={person.owner} /> : null}
+            <IconLabel
+              icon={medicineFormIcon(d.form)}
+              size={18}
+              label={`${medicineTitle(d.medicineName, d.strength)} • ${doseAmountLine(lang, d.quantity, d.form)}`}
+              textStyle={styles.doseTitle}
+            />
             <Text style={styles.doseMeta}>
               {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
             </Text>
@@ -140,7 +155,7 @@ export function AttentionSubPage({
                 accessibilityRole="button"
                 style={[styles.actBtn, styles.actPrimaryBtn]}
               >
-                <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+                <IconLabel icon="status_taken" color="#FFFFFF" label={t(lang, 'taken')} textStyle={[styles.actTxt, { color: '#FFFFFF' }]} />
               </TouchableOpacity>
               {d.status !== 'snoozed' ? (
                 <TouchableOpacity
@@ -148,7 +163,7 @@ export function AttentionSubPage({
                   accessibilityRole="button"
                   style={[styles.actBtn, styles.actSecondaryBtn]}
                 >
-                  <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'snooze')}</Text>
+                  <IconLabel icon="status_snoozed" color={COLORS.deepTeal} label={t(lang, 'snooze')} textStyle={[styles.actTxt, { color: COLORS.deepTeal }]} />
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity
@@ -156,23 +171,25 @@ export function AttentionSubPage({
                 accessibilityRole="button"
                 style={[styles.actBtn, styles.actCancelBtn]}
               >
-                <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
+                <IconLabel icon="status_skipped" color={PALETTE.grey[700]} label={t(lang, 'skip')} textStyle={[styles.actTxt, { color: PALETTE.grey[700] }]} />
               </TouchableOpacity>
             </View>
           </View>
         );
       }
     }
+    }
   }
   pushAttentionSection(
     'pending',
     t(lang, 'pendingDoses'),
     pendingDoses.length,
-    PALETTE.warning.dark,
+    'status_pending',
     pendingNodes
   );
 
   // 2. Missed Doses (in every phase, like Pending)
+  const missedHasChild = missedDoses.some((d) => doseOwner(lang, d).key !== 'self');
   {
     const missedNodes: React.ReactNode[] =
       missedCount > 0
@@ -190,11 +207,16 @@ export function AttentionSubPage({
               {d.scheduledDate ? `${formatDate(d.scheduledDate)} • ` : ''}
               {formatTimeWithSlot(d.scheduledTime, lang)}
             </Text>
-            <PillBadge label={translateStatusLabel(lang, d.status)} tone="danger" />
+            <PillBadge icon={statusIcon(d.status)}
+                label={translateStatusLabel(lang, d.status)} tone="danger" />
           </View>
-          <Text style={styles.doseTitle}>
-            {d.medicineName} • {translateDoseQuantityText(lang, d.quantity)} ({d.form})
-          </Text>
+          {missedHasChild ? <OwnerChip owner={doseOwner(lang, d)} /> : null}
+          <IconLabel
+            icon={medicineFormIcon(d.form)}
+            size={18}
+            label={`${medicineTitle(d.medicineName, d.strength)} • ${doseAmountLine(lang, d.quantity, d.form)}`}
+            textStyle={styles.doseTitle}
+          />
           <Text style={styles.doseMeta}>
             {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
           </Text>
@@ -205,14 +227,14 @@ export function AttentionSubPage({
               accessibilityRole="button"
               style={[styles.actBtn, styles.actPrimaryBtn]}
             >
-              <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+              <IconLabel icon="status_taken" color="#FFFFFF" label={t(lang, 'taken')} textStyle={[styles.actTxt, { color: '#FFFFFF' }]} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setSkipTarget(d)}
               accessibilityRole="button"
               style={[styles.actBtn, styles.actCancelBtn]}
             >
-              <Text style={[styles.actTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
+              <IconLabel icon="status_skipped" color={PALETTE.grey[700]} label={t(lang, 'skip')} textStyle={[styles.actTxt, { color: PALETTE.grey[700] }]} />
             </TouchableOpacity>
           </View>
         </View>
@@ -222,7 +244,7 @@ export function AttentionSubPage({
       'missed',
       t(lang, 'missedDoses'),
       missedCount,
-      PALETTE.error.dark,
+      'status_missed',
       missedNodes
     );
   }
@@ -237,7 +259,11 @@ export function AttentionSubPage({
         </Card>
       );
     } else {
-      for (const v of upcomingVaccinations) {
+      // One section per child when there are several
+      const kids = groupByOwner(upcomingVaccinations, (v: any) => childOwner(v.childId, v.childName));
+      for (const kid of kids) {
+      if (kids.length > 1) vaxNodes.push(<OwnerHeader key={`att-vax-own-${kid.owner.key}`} owner={kid.owner} count={kid.items.length} />);
+      for (const v of kid.items) {
         vaxNodes.push(
           <TouchableOpacity
             key={`att-vax-${v.id}`}
@@ -254,11 +280,11 @@ export function AttentionSubPage({
             accessibilityRole="button"
             style={styles.subPageItemCard}
           >
+            {kids.length === 1 && v.childName ? <OwnerChip owner={kid.owner} /> : null}
             <View style={styles.vaxRowTop}>
-              <Text style={[styles.doseTitle, { flex: 1 }]}>
-                {v.vaccineName} ({v.childName})
-              </Text>
+              <Text style={[styles.doseTitle, { flex: 1 }]}>{v.vaccineName}</Text>
               <PillBadge
+                icon={statusIcon(v.status)}
                 label={translateStatusLabel(lang, v.status)}
                 tone={v.status === 'missed' ? 'danger' : v.status === 'due' ? 'warning' : 'teal'}
               />
@@ -270,12 +296,13 @@ export function AttentionSubPage({
           </TouchableOpacity>
         );
       }
+      }
     }
     pushAttentionSection(
       'vaccines',
       t(lang, 'vaccineDueLabel'),
       upcomingVaccinations.length,
-      COLORS.deepTeal,
+      'vaccine',
       vaxNodes
     );
   }

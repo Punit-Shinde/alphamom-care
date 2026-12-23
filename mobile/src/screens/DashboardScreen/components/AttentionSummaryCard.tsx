@@ -1,198 +1,258 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Card, PillBadge, SectionTitle } from '../../../components/CommonUI';
-import { t, type Language } from '../../../i18n/translations';
-import { translateDoseQuantityText } from '../../MedicineScreen/doseUnits';
+import { AppIcon, Card, IconLabel, OwnerChip, PillBadge, SectionTitle } from '../../../components/CommonUI';
+import { medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
+import { ai } from '../../../ai/i18n';
+import { istMinutesNow } from '../../../ai/store';
+import { t, translateFoodInstruction, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../../theme';
+import { attentionQueue, type AttentionItem } from '../../../utils/attentionQueue';
+import { childOwner, doseAmountLine, doseOwner, medicineTitle } from '../../../utils/doseDisplay';
 import { styles } from '../styles';
 
+type Section = 'pending' | 'missed' | 'vaccines';
+const AUTO_MS = 6000;
+
+const nowHHMM = () => {
+  const m = istMinutesNow();
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+/**
+ * "Needs attention today": one full-width card per thing to do, most urgent first (missed, due
+ * by now, vaccines). Each card says whose it is and has its own buttons; once a dose is marked,
+ * the list reloads and the next card takes its place. The arrow opens the full list.
+ */
 export function AttentionSummaryCard({
   lang,
   allCaughtUp,
-  pendingCount,
-  missedCount,
-  dueVaxCount,
   pendingDoses = [],
   missedDoses = [],
   upcomingVaccinations = [],
   openAttentionSubPage,
-  showVaccines,
+  onTaken,
+  onLateTaken,
+  onSnooze,
+  onSkip,
 }: {
   lang: Language;
   allCaughtUp: boolean;
-  pendingCount: number;
-  missedCount: number;
-  dueVaxCount: number;
   pendingDoses?: any[];
   missedDoses?: any[];
   upcomingVaccinations?: any[];
-  openAttentionSubPage: (section: 'pending' | 'missed' | 'vaccines') => void;
-  /** Vaccines Due shows only with the Child module on. */
-  showVaccines: boolean;
+  openAttentionSubPage: (section: Section) => void;
+  onTaken: (dose: any) => Promise<void> | void;
+  /** A missed dose taken late: asks first */
+  onLateTaken: (dose: any) => void;
+  onSnooze: (dose: any) => void;
+  onSkip: (dose: any) => void;
 }) {
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
   const [activePage, setActivePage] = useState(0);
-  // Width of the carousel area, measured on layout; one page fills it
   const [pageWidth, setPageWidth] = useState(0);
-  // Bumped on a manual swipe so the 5 s auto-advance timer starts over
+  // Bumped on any touch so the auto-advance waits while she is reading or acting
   const [timerKey, setTimerKey] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const slides: {
-    key: 'pending' | 'missed' | 'vaccines';
-    title: string;
-    count: number;
-    icon: keyof typeof Ionicons.glyphMap;
-    bg: string;
-    border: string;
-    accent: string;
-    preview: string;
-    sub: string;
-  }[] = [];
-
-  const nextPending = pendingDoses[0];
-  slides.push({
-    key: 'pending',
-    title: t(lang, 'pendingDoses'),
-    count: pendingCount,
-    icon: 'hourglass-outline',
-    bg: PALETTE.warning.lightest,
-    border: PALETTE.warning.lighter,
-    accent: PALETTE.warning.darker,
-    preview: nextPending
-      ? `${nextPending.medicineName} • ${formatTimeWithSlot(nextPending.scheduledTime, lang)}`
-      : t(lang, 'allCaughtUpToday'),
-    sub: nextPending ? `${translateDoseQuantityText(lang, nextPending.quantity)} (${nextPending.form})` : t(lang, 'tapChipForDetails'),
-  });
-
-  // Pending and Missed doses show in every phase (Missed with nothing missed reads "all caught up")
-  {
-    const latestMissed = missedCount > 0 ? missedDoses[0] : undefined;
-    slides.push({
-      key: 'missed',
-      title: t(lang, 'missedDoses'),
-      count: missedCount,
-      icon: 'alert-circle-outline',
-      bg: PALETTE.error.lightest,
-      border: PALETTE.error.lighter,
-      accent: PALETTE.error.darker,
-      preview: latestMissed
-        ? `${latestMissed.medicineName} • ${formatTimeWithSlot(latestMissed.scheduledTime, lang)}`
-        : missedCount > 0
-          ? t(lang, 'missedDoses')
-          : t(lang, 'allCaughtUpToday'),
-      // The date alone: the "tap a card" hint is already under the section title, and together
-      // they do not fit the half-width card in Hindi / Marathi
-      sub: latestMissed?.scheduledDate ? formatDate(latestMissed.scheduledDate) : t(lang, 'tapChipForDetails'),
-    });
-  }
-
-  const nextVax = upcomingVaccinations.find((v: any) => v.status === 'due' || v.status === 'missed') || upcomingVaccinations[0];
-  if (showVaccines) slides.push({
-    key: 'vaccines',
-    title: t(lang, 'vaccineDueLabel'),
-    count: dueVaxCount,
-    icon: 'shield-checkmark-outline',
-    bg: COLORS.softAqua,
-    border: COLORS.aquaBorder,
-    accent: COLORS.deepTeal,
-    preview: nextVax
-      ? `${nextVax.vaccineName} (${nextVax.childName})`
-      : t(lang, 'allCaughtUpToday'),
-    sub: nextVax ? `${t(lang, 'dueWord')}: ${formatDate(nextVax.recommendedDate)}` : t(lang, 'tapChipForDetails'),
-  });
-
-  // Two cards per page; an odd last card gets the full width on its own page
-  const pages: (typeof slides)[] = [];
-  for (let i = 0; i < slides.length; i += 2) pages.push(slides.slice(i, i + 2));
-  const pageCount = pages.length;
+  const items = attentionQueue(pendingDoses, missedDoses, upcomingVaccinations, nowHHMM());
+  const pageCount = Math.max(1, items.length);
   const safePage = Math.min(activePage, pageCount - 1);
+  // With a child's dose in the list, every dose card says whose it is
+  const anyChild = items.some((i) => i.kind === 'vaccine' || doseOwner(lang, i.dose).key !== 'self');
 
-  // Auto-advance every 5 s, looping back to the first page
+  // The list got shorter (a dose was marked): stay on the same position, which is now the next card
   useEffect(() => {
-    if (pageCount < 2 || pageWidth <= 0) return undefined;
+    if (pageWidth > 0) scrollRef.current?.scrollTo({ x: safePage * pageWidth, animated: false });
+  }, [items.length, safePage, pageWidth]);
+
+  useEffect(() => {
+    if (pageCount < 2 || pageWidth <= 0 || busyId) return undefined;
     const id = setInterval(() => {
       setActivePage((prev) => {
         const next = (Math.min(prev, pageCount - 1) + 1) % pageCount;
         scrollRef.current?.scrollTo({ x: next * pageWidth, animated: true });
         return next;
       });
-    }, 5000);
+    }, AUTO_MS);
     return () => clearInterval(id);
-  }, [pageCount, pageWidth, timerKey]);
+  }, [pageCount, pageWidth, timerKey, busyId]);
+
+  const act = async (id: string, fn: () => Promise<void> | void) => {
+    setBusyId(id);
+    try {
+      await fn();
+    } finally {
+      setBusyId(null);
+      setTimerKey((k) => k + 1);
+    }
+  };
+
+  const btn = (icon: AppIconName, label: string, onPress: () => void, tone: 'primary' | 'secondary' | 'cancel', disabled = false) => (
+    <TouchableOpacity
+      key={label}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={[
+        styles.actBtn,
+        tone === 'primary' ? styles.actPrimaryBtn : tone === 'secondary' ? styles.actSecondaryBtn : styles.actCancelBtn,
+        disabled && { opacity: 0.5 },
+      ]}
+    >
+      <IconLabel
+        icon={icon}
+        label={label}
+        color={tone === 'primary' ? '#FFFFFF' : tone === 'secondary' ? COLORS.deepTeal : PALETTE.grey[700]}
+        textStyle={[
+          styles.actTxt,
+          { color: tone === 'primary' ? '#FFFFFF' : tone === 'secondary' ? COLORS.deepTeal : PALETTE.grey[700] },
+        ]}
+      />
+    </TouchableOpacity>
+  );
+
+  const renderItem = (item: AttentionItem, idx: number) => {
+    const counter = items.length > 1 ? `${idx + 1}/${items.length}` : '';
+    if (item.kind === 'vaccine') {
+      const v = item.vaccine;
+      const missed = v.status === 'missed';
+      return (
+        <View style={[styles.attSlide, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}>
+          {head('vaccine', t(lang, 'vaccineDueLabel'), COLORS.deepTeal, counter, 'vaccines')}
+          {v.childName ? <OwnerChip owner={childOwner(v.childId, v.childName)} /> : null}
+          <Text style={styles.attTitle} numberOfLines={2}>
+            {v.vaccineName}
+          </Text>
+          <Text style={styles.attSub} numberOfLines={2}>
+            {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
+            {missed ? ` • ${t(lang, 'missed')}` : ''}
+          </Text>
+          <View style={styles.doseActions}>{btn('vaccine', ai(lang, 'attOpenVaccine'), () => openAttentionSubPage('vaccines'), 'secondary')}</View>
+        </View>
+      );
+    }
+    const d = item.dose;
+    const missed = item.kind === 'missed';
+    const accent = missed ? PALETTE.error.darker : PALETTE.warning.darker;
+    const label = missed ? t(lang, 'missedDoses') : item.upcoming ? ai(lang, 'attUpcoming') : ai(lang, 'attDueNow');
+    const busy = busyId === d.id;
+    return (
+      <View
+        style={[
+          styles.attSlide,
+          missed
+            ? { backgroundColor: PALETTE.error.lightest, borderColor: PALETTE.error.lighter }
+            : { backgroundColor: PALETTE.warning.lightest, borderColor: PALETTE.warning.lighter },
+        ]}
+      >
+        {head(missed ? 'status_missed' : 'status_pending', label, accent, counter, missed ? 'missed' : 'pending')}
+        {anyChild ? <OwnerChip owner={doseOwner(lang, d)} /> : null}
+        <IconLabel
+          icon={medicineFormIcon(d.form)}
+          size={20}
+          label={medicineTitle(d.medicineName, d.strength)}
+          textStyle={styles.attTitle}
+          numberOfLines={2}
+        />
+        <Text style={styles.attSub} numberOfLines={2}>
+          {[
+            doseAmountLine(lang, d.quantity, d.form),
+            `${missed && d.scheduledDate ? `${formatDate(d.scheduledDate)} ` : ''}${formatTimeWithSlot(d.scheduledTime, lang)}`,
+            translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel),
+          ]
+            .filter(Boolean)
+            .join(' • ')}
+        </Text>
+        <View style={styles.doseActions}>
+          {missed
+            ? [
+                btn('status_taken', t(lang, 'taken'), () => onLateTaken(d), 'primary', busy),
+                btn('status_skipped', t(lang, 'skip'), () => onSkip(d), 'cancel', busy),
+              ]
+            : [
+                btn('status_taken', t(lang, 'taken'), () => void act(d.id, () => onTaken(d)), 'primary', busy),
+                d.status !== 'snoozed' ? btn('status_snoozed', t(lang, 'snooze'), () => onSnooze(d), 'secondary', busy) : null,
+                btn('status_skipped', t(lang, 'skip'), () => onSkip(d), 'cancel', busy),
+              ]}
+        </View>
+      </View>
+    );
+  };
+
+  /** Kind of card, its place in the list, and the arrow to the full list of that kind. */
+  const head = (icon: AppIconName, label: string, accent: string, counter: string, section: Section) => (
+    <View style={styles.attHead}>
+      <AppIcon name={icon} size={18} color={accent} />
+      <Text style={[styles.attKind, { color: accent }]} numberOfLines={1}>
+        {label}
+      </Text>
+      {counter ? <Text style={[styles.attCounter, { color: accent }]}>{counter}</Text> : null}
+      <TouchableOpacity
+        onPress={() => openAttentionSubPage(section)}
+        accessibilityRole="button"
+        accessibilityLabel={ai(lang, 'attSeeAll')}
+        hitSlop={8}
+        style={styles.attArrow}
+      >
+        <Text style={[styles.attSeeAll, { color: accent }]}>{ai(lang, 'attSeeAll')}</Text>
+        <AppIcon name="open" size={18} color={accent} />
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <Card style={styles.attentionCard}>
       <SectionTitle
         title={t(lang, 'needsAttentionToday')}
-        subtitle={t(lang, 'tapChipForDetails')}
-        right={allCaughtUp ? <PillBadge label={t(lang, 'allCaughtUpToday')} tone="success" /> : undefined}
+        right={allCaughtUp ? <PillBadge icon="all_done" label={t(lang, 'allCaughtUpToday')} tone="success" /> : undefined}
       />
 
-      <View onLayout={(e) => setPageWidth(Math.round(e.nativeEvent.layout.width))}>
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onScrollBeginDrag={() => setTimerKey((k) => k + 1)}
-          onMomentumScrollEnd={(e) => {
-            if (pageWidth <= 0) return;
-            const idx = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
-            setActivePage(Math.max(0, Math.min(pageCount - 1, idx)));
-            setTimerKey((k) => k + 1);
-          }}
+      {items.length === 0 ? (
+        <TouchableOpacity
+          onPress={() => openAttentionSubPage('pending')}
+          accessibilityRole="button"
+          style={[styles.attSlide, { backgroundColor: PALETTE.success.lightest, borderColor: PALETTE.success.lighter }]}
         >
-          {pageWidth > 0
-            ? pages.map((page, pageIdx) => (
-                <View key={pageIdx} style={[styles.attentionPage, { width: pageWidth }]}>
-                  {page.map((s) => (
-                    <TouchableOpacity
-                      key={s.key}
-                      activeOpacity={0.8}
-                      onPress={() => openAttentionSubPage(s.key)}
-                      accessibilityRole="button"
-                      style={[
-                        styles.carouselSlide,
-                        { flex: 1, marginRight: 0, backgroundColor: s.bg, borderColor: s.border },
-                      ]}
-                    >
-                      {/* The title gets the full card width on its own line under the icon (two cards
-                          side by side at 412 px, and longer Hindi / Marathi titles, do not fit title and
-                          count on one line). The count sits top right, after the title in reading order. */}
-                      <Ionicons name={s.icon} size={18} color={s.accent} />
-                      <Text style={[styles.sectionTitle, { color: s.accent, fontSize: 14.5, marginTop: 6 }]} numberOfLines={2}>
-                        {s.title}
-                      </Text>
-                      <View style={[styles.carouselCountBadge, { backgroundColor: '#FFFFFF', position: 'absolute', top: 10, right: 12 }]}>
-                        <Text style={[styles.carouselCountTxt, { color: s.accent }]}>{s.count}</Text>
-                      </View>
-                      <Text style={styles.carouselPreview} numberOfLines={page.length > 1 ? 2 : 1}>
-                        {s.preview}
-                      </Text>
-                      <View style={[styles.carouselTop, { marginTop: 4 }]}>
-                        <Text style={[styles.carouselSub, { flex: 1 }]} numberOfLines={2}>
-                          {s.sub}
-                        </Text>
-                        <Ionicons name="chevron-forward" size={16} color={s.accent} />
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              ))
-            : null}
-        </ScrollView>
-      </View>
+          <View style={styles.attHead}>
+            <AppIcon name="all_done" size={18} color={PALETTE.success.darker} />
+            <Text style={[styles.attKind, { color: PALETTE.success.darker }]}>{t(lang, 'allCaughtUpToday')}</Text>
+            <AppIcon name="open" size={18} color={PALETTE.success.darker} />
+          </View>
+        </TouchableOpacity>
+      ) : (
+        <View onLayout={(e) => setPageWidth(Math.round(e.nativeEvent.layout.width))} onTouchStart={() => setTimerKey((k) => k + 1)}>
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              if (pageWidth <= 0) return;
+              const idx = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
+              setActivePage(Math.max(0, Math.min(pageCount - 1, idx)));
+              setTimerKey((k) => k + 1);
+            }}
+          >
+            {pageWidth > 0
+              ? items.map((item, idx) => (
+                  <View
+                    key={item.kind === 'vaccine' ? `v-${item.vaccine.id}` : `${item.kind}-${item.dose.id}`}
+                    style={{ width: pageWidth }}
+                  >
+                    {renderItem(item, idx)}
+                  </View>
+                ))
+              : null}
+          </ScrollView>
+        </View>
+      )}
 
-      {pageCount > 1 ? (
+      {items.length > 1 ? (
         <View style={styles.carouselDots}>
-          {pages.map((_, idx) => (
-            <View
-              key={idx}
-              style={[styles.carouselDot, idx === safePage && styles.carouselDotActive]}
-            />
+          {items.slice(0, 8).map((_, idx) => (
+            <View key={idx} style={[styles.carouselDot, idx === Math.min(safePage, 7) && styles.carouselDotActive]} />
           ))}
         </View>
       ) : null}

@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ConfirmDialog, DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from './CommonUI';
+import { AppIcon, ConfirmDialog, DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from './CommonUI';
 import { DatePickerField, TimePickerField } from './DateTimePickers';
 import { getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
 import { t, type Language } from '../i18n/translations';
 import { getNotificationPrefs, SNOOZE_MINUTE_CHOICES } from '../preferences/notificationPrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 import type { TimeOfDaySlot } from '../utils/listOrder';
+import type { AppIconName } from '../utils/appIcons';
 import { offerPharmacyRestock } from '../services/pharmacyRestock';
 
 /** Same choices as the default snooze in Notification Settings. */
@@ -32,19 +33,16 @@ export function TimeOfDayHeader({
   lang: Language;
   count: number;
 }) {
-  const cfg: Record<
-    TimeOfDaySlot,
-    { labelKey: 'slotMorning' | 'slotAfternoon' | 'slotEvening' | 'slotNight'; icon: keyof typeof Ionicons.glyphMap; color: string }
-  > = {
-    morning: { labelKey: 'slotMorning', icon: 'sunny-outline', color: '#D97706' },
-    afternoon: { labelKey: 'slotAfternoon', icon: 'partly-sunny-outline', color: '#0E7490' },
-    evening: { labelKey: 'slotEvening', icon: 'cloudy-night-outline', color: COLORS.pinkDeep },
-    night: { labelKey: 'slotNight', icon: 'moon-outline', color: '#4F46E5' },
+  const cfg: Record<TimeOfDaySlot, { labelKey: 'slotMorning' | 'slotAfternoon' | 'slotEvening' | 'slotNight'; icon: AppIconName }> = {
+    morning: { labelKey: 'slotMorning', icon: 'time_morning' },
+    afternoon: { labelKey: 'slotAfternoon', icon: 'time_afternoon' },
+    evening: { labelKey: 'slotEvening', icon: 'time_evening' },
+    night: { labelKey: 'slotNight', icon: 'time_night' },
   };
   const meta = cfg[slot];
   return (
     <View style={styles.slotHeaderRow}>
-      <Ionicons name={meta.icon} size={15} color={meta.color} />
+      <AppIcon name={meta.icon} size={17} />
       <Text style={styles.slotHeaderTxt}>{t(lang, meta.labelKey)}</Text>
       <View style={styles.slotCountBadge}>
         <Text style={styles.slotCountTxt}>{count}</Text>

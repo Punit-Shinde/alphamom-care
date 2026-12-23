@@ -82,15 +82,22 @@ export async function tapRe(page, re) {
 
 // ---------------------------------------------------------------- reading the app
 
-/** "Week 13, Day 0" etc. from the tracker card. */
+/**
+ * The tracker card shows completed weeks and days ("12 weeks 3 days"); week here is the current
+ * week counted from 1 (completed + 1), as expectedProgress gives it.
+ */
+const GA_RE = /(\d+) weeks?(?: (\d+) days?)?/;
+const gaWeek = (m) => (m ? Number(m[1]) + 1 : null);
+const gaDay = (m) => (m ? Number(m[2] ?? 0) : null);
+
 export async function trackerState(page) {
   const txt = await screenText(page);
-  const wk = /Week (\d+), Day (\d+)/.exec(txt);
+  const wk = GA_RE.exec(txt);
   const edd = /Estimated Delivery Date \(EDD\): (\d{2}-\d{2}-\d{4})/.exec(txt);
   const tri = /Trimester (\d)/.exec(txt);
   return {
-    week: wk ? Number(wk[1]) : null,
-    day: wk ? Number(wk[2]) : null,
+    week: gaWeek(wk),
+    day: gaDay(wk),
     edd: edd ? edd[1] : null,
     trimester: tri ? Number(tri[1]) : null,
     text: txt,
@@ -102,13 +109,13 @@ export async function homeState(page) {
   await goTab(page, 'Home');
   await settle(page, 800);
   const txt = await screenText(page);
-  const strip = /Week (\d+), Day (\d+) • Estimated Delivery Date \(EDD\): (\d{2}-\d{2}-\d{4})/.exec(txt);
-  const pill = /Pregnancy Mode • Week (\d+)/.exec(txt);
+  const strip = /(\d+) weeks?(?: (\d+) days?)? • Estimated Delivery Date \(EDD\): (\d{2}-\d{2}-\d{4})/.exec(txt);
+  const pill = /Pregnancy Mode • (\d+) weeks?/.exec(txt);
   return {
-    week: strip ? Number(strip[1]) : null,
-    day: strip ? Number(strip[2]) : null,
+    week: gaWeek(strip),
+    day: gaDay(strip),
     edd: strip ? strip[3] : null,
-    pillWeek: pill ? Number(pill[1]) : null,
+    pillWeek: pill ? Number(pill[1]) + 1 : null,
     text: txt,
   };
 }

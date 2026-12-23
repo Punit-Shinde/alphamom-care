@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, InfoNotice, PillBadge, SubPageHeader } from '../../../components/CommonUI';
-import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
+import { gestationalAgeOf, t, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { styles } from '../styles';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
@@ -61,7 +61,7 @@ export function PregHistoryPage({
                 />
               </View>
               <Text style={styles.muted}>
-                {t(lang, 'weekLabel')} {hp.progress.gestationalWeek}, {t(lang, 'dayLabel')} {hp.progress.gestationalDay}
+                {gestationalAgeOf(lang, hp.progress)}
                 {hp.endedAt ? ` • ${t(lang, 'endedOnLabel')} ${formatDate(hp.endedAt)}` : ''}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>

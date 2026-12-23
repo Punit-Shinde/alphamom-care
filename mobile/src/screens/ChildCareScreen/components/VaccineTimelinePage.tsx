@@ -15,6 +15,7 @@ import { currentMonthFirst } from '../../../utils/listOrder';
 import { styles } from '../styles';
 import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
 import { StatusFilterChips } from './StatusFilterChips';
+import { statusIcon } from '../../../utils/appIcons';
 
 /** "2026-12" as "December 2026" in the app's language; year first when dates are shown year first. */
 function monthHeading(ym: string, lang: Language, yearFirst: boolean): string {
@@ -85,6 +86,7 @@ export function VaccineTimelinePage({
                       <PillBadge label={v.groupLabel} tone={v.sourceType === 'government' ? 'teal' : 'peach'} />
                       {v.isCatchUp ? <PillBadge label={t(lang, 'badgeCatchUp')} tone="warning" /> : null}
                       <PillBadge
+                        icon={statusIcon(v.status)}
                         label={translateStatusLabel(lang, v.status)}
                         tone={v.status === 'completed' ? 'success' : v.status === 'missed' ? 'danger' : 'teal'}
                       />

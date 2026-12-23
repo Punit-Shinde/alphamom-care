@@ -26,6 +26,9 @@ import { CareBotVector } from '../CareBotVector';
 import { Bubble } from './components/Bubble';
 import { ChatHistoryList } from './components/ChatHistoryList';
 import { SetupPanel } from './components/SetupPanel';
+import { SlowModelNotice } from './components/SlowModelNotice';
+import { ScanAttachmentBar } from './components/ScanAttachmentBar';
+import { useModelAutoRelease } from '../../../ai/model/useModelAutoRelease';
 import { StatusPanel } from './components/StatusPanel';
 import { styles } from './styles';
 import { quickPromptKeys } from '../../../ai/chat/phaseGate';
@@ -37,7 +40,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const scanRequest = useAiState((s) => s.scanRequest);
   const model = useModelState();
   const insets = useSafeAreaInsets();
-  const kbHeight = useKeyboardHeight();
+  const kbHeight = useKeyboardHeight(open);
   const androidKb = Platform.OS === 'android' ? kbHeight : 0;
   const chat = useCareChat(lang);
   // Suggestion chips never point at a module that is off for her stage
@@ -78,10 +81,13 @@ export function CareChatSheet({ lang }: { lang: Language }) {
             ? 'question'
             : 'idle';
 
-  // Warm the engine as soon as the sheet opens so the first answer is not delayed.
-  useEffect(() => {
-    if (open && !chat.mock && model.status === 'installed' && !model.error) void modelManager.ensureEngine();
-  }, [open, chat.mock, model.status, model.error]);
+  // Warm the engine when she starts typing, not when the sheet opens: a scan or a look at an
+  // old chat needs no model, and loading the Full one (about 2.6 GB) slowed the whole phone.
+  const warmEngine = () => {
+    if (!chat.mock && model.status === 'installed' && !model.error) void modelManager.ensureEngine();
+  };
+  // Unload it again once the chat has been closed for a while
+  useModelAutoRelease(open, chat.busy);
 
   // "Ask about these charts" opens the sheet with a question to send right away.
   useEffect(() => {
@@ -91,13 +97,44 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     }
   }, [open, seedPrompt, chatReady, chat]);
 
+  // Follow the chat to the end when a message arrives, a reply streams in, or a card moves to
+  // its next step. Typing in a save card changes nothing here, so the box she is typing in
+  // stays where it is.
+  const lastMsg = chat.messages[chat.messages.length - 1];
+  const scrollKey = lastMsg
+    ? `${chat.messages.length}:${lastMsg.id}:${lastMsg.text?.length ?? 0}:${(lastMsg.drafts ?? [])
+        .map((d) => `${d.status}${d.asks?.length ?? 0}`)
+        .join(',')}`
+    : '';
+  const mainInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   useEffect(() => {
-    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    const t = setTimeout(() => {
+      // Never pull the list away from a box in a card that has the keyboard
+      const focused = TextInput.State.currentlyFocusedInput?.();
+      if (focused && (focused as unknown) !== mainInputRef.current) return;
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 50);
     return () => clearTimeout(t);
-  }, [chat.messages]);
+  }, [scrollKey]);
+
+  /** The photo's text, read as soon as she picked it, waiting for what to do with it. */
+  const [attachment, setAttachment] = useState<{ uri: string; text: string } | null>(null);
+  const sendPhoto = (intent: 'medicines' | 'note', instruction = '') => {
+    if (!attachment) return;
+    chat.proposeScanDrafts(attachment.text, { intent, instruction, imageUri: attachment.uri });
+    setAttachment(null);
+    setInput('');
+    Keyboard.dismiss();
+  };
 
   const submit = () => {
     const q = input.trim();
+    if (attachment) {
+      // Her words go with the photo. "Save it as a note" is a note; anything else is medicines.
+      const wantsNote = /\b(note|notes)\b|नोट|नोंद/i.test(q) && !/\b(med|meds|medicine|medicines|tablet|tablets|dose)\b|दवा|औषध/i.test(q);
+      sendPhoto(wantsNote ? 'note' : 'medicines', q);
+      return;
+    }
     if (!q) return;
     // Sending ends dictation; words still arriving must not refill the box
     dictation.cancel();
@@ -120,7 +157,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
       { maxLength: 500 }
     );
 
-  const handlePickAndScan = async (fromCamera: boolean) => {
+  /** direct: from the Add medicine form, where the photo is surely medicines; no question. */
+  const handlePickAndScan = async (fromCamera: boolean, direct = false) => {
     if (!isOnDeviceOcrSupported()) {
       showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanUnsupported') });
       return;
@@ -144,20 +182,22 @@ export function CareChatSheet({ lang }: { lang: Language }) {
         showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanNoText') });
         return;
       }
-      chat.proposeScanDrafts(text);
+      if (direct) chat.proposeScanDrafts(text, { intent: 'medicines', imageUri: res.assets[0].uri });
+      // Otherwise the photo waits above the box: she says what it is for, or types what to do
+      else setAttachment({ uri: res.assets[0].uri, text });
     } catch (e: any) {
       setScanning(false);
       showAppAlert({ title: t(lang, 'scanBillBtn'), message: e?.message || t(lang, 'scanFailed') });
     }
   };
 
-  const promptScanSource = () => {
+  const promptScanSource = (direct = false) => {
     showAppAlert({
       title: t(lang, 'scanBillBtn'),
       message: t(lang, 'selectOptionSub'),
       buttons: [
-        { label: t(lang, 'scanTakePhoto'), onPress: () => void handlePickAndScan(true) },
-        { label: t(lang, 'scanChooseGallery'), onPress: () => void handlePickAndScan(false) },
+        { label: t(lang, 'scanTakePhoto'), onPress: () => void handlePickAndScan(true, direct) },
+        { label: t(lang, 'scanChooseGallery'), onPress: () => void handlePickAndScan(false, direct) },
         { label: t(lang, 'cancel'), tone: 'cancel' },
       ],
     });
@@ -168,7 +208,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   useEffect(() => {
     if (!open || !scanRequest) return;
     setAiState({ scanRequest: false });
-    if (chatReady) promptScanSource();
+    if (chatReady) promptScanSource(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, scanRequest, chatReady]);
 
@@ -275,11 +315,23 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   ))
                 )}
               </ScrollView>
+              {attachment ? (
+                <ScanAttachmentBar
+                  lang={lang}
+                  uri={attachment.uri}
+                  onMedicines={() => sendPhoto('medicines', input.trim())}
+                  onNote={() => sendPhoto('note')}
+                  onRemove={() => setAttachment(null)}
+                />
+              ) : null}
+              <SlowModelNotice lang={lang} />
               <Text style={styles.disclaimer}>{ai(lang, 'chatDisclaimer')}</Text>
               <View style={styles.inputRow}>
                 {/* The box holds the text and its end icons side by side, so they never overlap */}
                 <View style={styles.inputBox}>
                   <TextInput
+                    ref={mainInputRef}
+                    onFocus={warmEngine}
                     value={input}
                     onChangeText={(v) => {
                       // Typing takes over from the mic
@@ -311,7 +363,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   {/* End icons: scan a bill or prescription, then voice */}
                   <View style={styles.inputIcons}>
                     <TouchableOpacity
-                      onPress={promptScanSource}
+                      onPress={() => promptScanSource()}
                       disabled={scanning}
                       accessibilityRole="button"
                       accessibilityLabel={scanning ? t(lang, 'scanProcessing') : t(lang, 'scanBillBtn')}
@@ -334,10 +386,10 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                 ) : (
                   <TouchableOpacity
                     onPress={submit}
-                    disabled={!input.trim()}
+                    disabled={!input.trim() && !attachment}
                     accessibilityRole="button"
                     accessibilityLabel={ai(lang, 'send')}
-                    style={[styles.sendBtn, !input.trim() && { opacity: 0.45 }]}
+                    style={[styles.sendBtn, !input.trim() && !attachment && { opacity: 0.45 }]}
                   >
                     <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
                   </TouchableOpacity>

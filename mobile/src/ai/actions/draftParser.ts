@@ -1,4 +1,4 @@
-import { addDays, getDayOfWeek, getTodayIstDate } from '@shared/dateUtils';
+import { addDays, diffDays, getDayOfWeek, getTodayIstDate } from '@shared/dateUtils';
 import type { AlphiPage } from '../store';
 import type { DraftAsk, MedicineDraftData, PendingDraft } from './draftTypes';
 import { FAMILY_SHARING_ENABLED } from '../../config/features';
@@ -254,9 +254,11 @@ function extractExplicitTimes(text: string): string[] {
 }
 
 function extractStrength(line: string): { strength: string; strengthUnknown: boolean } {
-  const m = line.match(/\b(\d+(?:\.\d+)?)\s*(mg|mcg|g|gm|ml|iu)\b/i);
-  if (m) return { strength: `${m[1]} ${m[2].toLowerCase()}`, strengthUnknown: false };
-  return { strength: "Don't know", strengthUnknown: true };
+  // "25/50/100 mg" is one strength series, read whole
+  const m = line.match(/(?<![\d.])(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*)\s*(mg|mcg|g|gm|ml|iu)\b/i);
+  if (m) return { strength: `${m[1].replace(/\s+/g, '')} ${m[2].toLowerCase()}`.slice(0, 30), strengthUnknown: false };
+  // Not read: leave it empty and editable. "Don't know" is only ever her own choice.
+  return { strength: '', strengthUnknown: false };
 }
 
 const DEV_DROP = new Set([
@@ -271,6 +273,18 @@ const DEV_DROP = new Set([
 
 const MED_WORDS = '(?:medicines?|medications?|meds?|tablets?|tabs?|capsules?|caps?|syrups?|injections?|pills?|dawai|dawa|goli)';
 
+/**
+ * Route and dosing shorthand printed in its own column on prescriptions ("S/C", "IM", "SOS").
+ * They describe the medicine on the row; they are never a medicine name.
+ */
+const ROUTE_TOKEN_RE =
+  /(?<=^|[\s(,;])(?:s\s*\/\s*c|s\.c\.?|sc|sq|subcut|i\s*\/\s*m|i\.m\.?|im|i\s*\/\s*v|i\.v\.?|iv|p\s*\/\s*o|p\.o\.?|po|s\s*\/\s*l|sl|pr|pv|sos|prn|stat|hs|qid|qds|sig)(?=$|[\s).,;:])/gi;
+const INJECTION_ROUTE_RE =
+  /(?<=^|[\s(,;])(?:s\s*\/\s*c|s\.c\.?|sc|sq|subcut|i\s*\/\s*m|i\.m\.?|im|i\s*\/\s*v|i\.v\.?|iv)(?=$|[\s).,;:])/i;
+
+/** A name needs one real word: three letters in a row. "25/50/", "0.25/" and "S/C" have none. */
+const NAME_WORD_RE = /[A-Za-z\u0900-\u097F]{3,}/;
+
 function cleanMedicineNameFromLine(line: string): string {
   return line
     .replace(POLITE, '')
@@ -279,7 +293,8 @@ function cleanMedicineNameFromLine(line: string): string {
     .replace(new RegExp(`^${MED_WORDS}\\s+(?:(?:called|named|for)\\s+)?`, 'i'), '')
     .replace(/^(?:rx|tab\.?|cap\.?|syp\.?|inj\.?)\s+/i, '')
     .replace(/\bdr\.?\s+[a-z]+(?:\s+[a-z]+)?/gi, '')
-    .replace(/\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|gm|ml|iu)\b/gi, '')
+    .replace(/\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*\s*(?:mg|mcg|g|gm|ml|iu)\b/gi, '')
+    .replace(ROUTE_TOKEN_RE, ' ')
     .replace(/\b(?:od|bd|tds|tid|bid|1-0-1|1-1-1|1-0-0|0-0-1)\b/gi, '')
     .replace(/\b(?:before|after)\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|\bempty\s+stomach\b|\b(?:khana\s+)?khane\s+(?:se\s+pehle|ke\s+baad)\b/gi, '')
     .replace(/\b(?:once|twice|thrice|three times|two times|daily|every\s+day|a day|per day|at night|in the morning|in the evening|in the afternoon|morning|afternoon|evening|night|bedtime|subah|shaam|sham|raat|dopahar|khali pet|teen baar|do baar|ek baar|roz|rozana|for\s+\d+\s+(?:days?|weeks?))\b/gi, '')
@@ -299,6 +314,8 @@ function cleanMedicineNameFromLine(line: string): string {
     .split(/\s+/)
     // Hindi and Marathi: drop the verb, the medicine word and the little joining words
     .filter((w) => !DEV_DROP.has(w.replace(/[,.!?।]/g, '')))
+    // Leftover number and symbol pieces ("25/50/", "200)/300/") are not part of a name
+    .filter((w) => /[A-Za-z\u0900-\u097F]/.test(w))
     .join(' ')
     .replace(/[-–—,:;|।]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -366,9 +383,15 @@ function parseMedicineLine(
 ): PendingDraft | null {
   // The name is in the first clause that has one: "add Doxinate 10 mg at 9 pm, I feel nausea" is Doxinate
   const clauses = source === 'scan' ? [line] : [...line.split(/\s*[,;]\s*|\s+-\s+/), line];
-  const cleaned = clauses.map(cleanMedicineNameFromLine).find((n) => n.length >= 2);
+  const cleaned = clauses
+    .map(cleanMedicineNameFromLine)
+    .find((n) => n.length >= 2 && (source !== 'scan' || NAME_WORD_RE.test(n)));
   if (!cleaned) return null;
-  const form = detectForm(line);
+  // "S/C", "IM", "IV" on the row mean an injection, unless the row names another form
+  const form =
+    INJECTION_ROUTE_RE.test(line) && !/\b(tab|tablet|tablets|cap|capsule|capsules|syp|syrup|drops?)\b/i.test(line)
+      ? 'Injection'
+      : detectForm(line);
   const { strength, strengthUnknown } = extractStrength(line);
   const foodInstruction = detectFood(line);
   // Clock times first, then times of day ("morning and night"), then the frequency's usual times
@@ -382,7 +405,7 @@ function parseMedicineLine(
   const durationDays = statedDays ?? 30;
   // Anything the message did not say is asked, not assumed
   const asks: DraftAsk[] = [];
-  if (strengthUnknown && source !== 'scan') asks.push({ key: 'medStrength' });
+  if (!strength && source !== 'scan') asks.push({ key: 'medStrength' });
   if (extractExplicitTimes(line).length === 0 && slotTimes(line).length === 0) asks.push({ key: 'medTimes' });
   if (foodInstruction === 'no_instruction' && !/any\s*time|no (?:food )?instruction|with or without/i.test(line)) asks.push({ key: 'medFood' });
   if (statedDays === null) asks.push({ key: 'medDays' });
@@ -478,13 +501,86 @@ function stripCommand(text: string): string {
  * into one or more pending drafts that MUST be reviewed & confirmed by the user before saving.
  * Questions return no drafts, so they reach Alphi.
  */
+/**
+ * A scanned photo: what she wants done with it, and her own words for it ("add these for 2
+ * weeks, morning and night after food").
+ */
+export interface ScanOptions {
+  intent?: 'medicines' | 'note';
+  instruction?: string;
+}
+
+function scanNoteDraft(text: string, today: string): PendingDraft {
+  return {
+    id: nextDraftId(),
+    kind: 'note',
+    status: 'pending',
+    source: 'scan',
+    warnings: looksGarbled(text, 'text') ? ['low_ocr'] : undefined,
+    note: {
+      category: 'doctor_visit',
+      date: today,
+      moodTag: '',
+      title: SCAN_NOTE_TITLE,
+      content: clip(text, DRAFT_LIMITS.scanNote),
+    },
+  };
+}
+
+/**
+ * Her instruction typed with the photo applies to every medicine read from it: times of day,
+ * how often, food and course length. What it settles is no longer asked.
+ */
+export function applyScanInstruction(drafts: PendingDraft[], instruction: string, today = getTodayIstDate()): PendingDraft[] {
+  const line = instruction.trim();
+  if (!line) return drafts;
+  let times = extractExplicitTimes(line);
+  if (times.length === 0) times = slotTimes(line);
+  const freqWords = /\b(tds|tid|three\s*times|thrice|bd|bid|twice|two\s*times|once)\b|तीन बार|दो बार|दोन वेळा|तीनदा|दोनदा/i.test(line);
+  let frequencyType = detectFrequency(line);
+  if (times.length === 0 && freqWords) times = defaultTimesForFrequency(frequencyType);
+  if (times.length >= 3) frequencyType = 'three_times_daily';
+  else if (times.length === 2) frequencyType = 'twice_daily';
+  else if (times.length === 1) frequencyType = 'once_daily';
+  const food = detectFood(line);
+  const days = extractDurationDays(line);
+  const startDate = extractDate(line, today, 'future');
+  return drafts.map((d) => {
+    if (d.kind !== 'medicine' || !d.medicine) return d;
+    const m = { ...d.medicine };
+    let asks = d.asks ?? [];
+    if (times.length) {
+      m.reminderTimes = times;
+      m.frequencyType = frequencyType;
+      asks = asks.filter((a) => a.key !== 'medTimes');
+    }
+    if (food !== 'no_instruction') {
+      m.foodInstruction = food;
+      asks = asks.filter((a) => a.key !== 'medFood');
+    }
+    if (startDate) m.startDate = startDate;
+    if (days) {
+      m.endDate = addDays(m.startDate, Math.max(1, Math.min(180, days)) - 1);
+      asks = asks.filter((a) => a.key !== 'medDays');
+    } else if (startDate) {
+      // Same course length from the new start
+      m.endDate = addDays(startDate, Math.max(0, diffDays(d.medicine.startDate, d.medicine.endDate)));
+    }
+    const warnings = (d.warnings ?? []).filter((w) => !(w === 'missing_time' && m.reminderTimes.length));
+    return { ...d, medicine: m, asks, warnings: warnings.length ? warnings : undefined };
+  });
+}
+
 export function parseTextToDrafts(
   rawText: string,
   source: 'voice' | 'scan' | 'chat',
-  today = getTodayIstDate()
+  today = getTodayIstDate(),
+  scan: ScanOptions = {}
 ): PendingDraft[] {
   const text = rawText.trim();
   if (!text) return [];
+  // She asked for a note: the photo's text is kept as it is, nothing is read as a medicine
+  if (source === 'scan' && scan.intent === 'note') return [scanNoteDraft(text, today)];
   const low = text.toLowerCase();
 
   // Extract doctor name if mentioned
@@ -496,40 +592,43 @@ export function parseTextToDrafts(
     const lines = text
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter((l) => l.length >= 3);
-    const medDrafts: PendingDraft[] = [];
-    for (const line of lines) {
+      .filter((l) => l.length >= 2)
       // Header and footer rows; an item row keeps its price or expiry on the same line, so only the start counts
-      if (/^(?:grand\s*)?(?:total|subtotal|gst|gstin|tax|invoice|bill|date|amount|net|thank|pharmacy|address|phone|mob|dl\s*no|cashier)\b/i.test(line)) {
+      .filter(
+        (l) =>
+          !/^(?:grand\s*)?(?:total|subtotal|gst|gstin|tax|invoice|bill|date|amount|net|thank|pharmacy|address|phone|mob|dl\s*no|cashier)\b/i.test(l)
+      );
+    // Prescriptions print name, strength, route and dose in columns, and the photo reader can
+    // return each column piece on its own line. A line with no name ("25/50/100 mg", "S/C",
+    // "OD") belongs to the medicine above it, so rows are rebuilt before parsing.
+    const rows: string[] = [];
+    for (const line of lines) {
+      const hasName = NAME_WORD_RE.test(cleanMedicineNameFromLine(line));
+      if (hasName || rows.length === 0) rows.push(line);
+      else rows[rows.length - 1] += ` ${line}`;
+    }
+    const looksLikeMed = (row: string) =>
+      /\b(tab|tabs|cap|caps|syp|inj|drops|mg|mcg|ml|iu|1-0-1|1-1-1|1-0-0|0-0-1|od|bd|tds|daily|acid|calcium|iron|vitamin|progesterone|folic)\b/i.test(row) ||
+      INJECTION_ROUTE_RE.test(row);
+    const medDrafts: PendingDraft[] = [];
+    const byName = new Map<string, PendingDraft>();
+    for (const row of rows) {
+      if (!looksLikeMed(row)) continue;
+      const d = parseMedicineLine(row, 'scan', today, sharedDoctor);
+      if (!d?.medicine) continue;
+      // The same medicine read twice (both sides of a bill, a repeated row) is one card
+      const key = d.medicine.medicineName.toLowerCase().replace(/[^a-z0-9\u0900-\u097F]/g, '');
+      const seen = byName.get(key);
+      if (seen?.medicine) {
+        if (!seen.medicine.strength && d.medicine.strength) seen.medicine = { ...seen.medicine, strength: d.medicine.strength };
         continue;
       }
-      const looksLikeMed =
-        /\b(tab|tabs|cap|caps|syp|inj|drops|mg|mcg|ml|iu|1-0-1|1-1-1|1-0-0|0-0-1|od|bd|tds|daily|acid|calcium|iron|vitamin|progesterone|folic)\b/i.test(
-          line
-        );
-      if (looksLikeMed) {
-        const d = parseMedicineLine(line, 'scan', today, sharedDoctor);
-        if (d) medDrafts.push(d);
-      }
+      byName.set(key, d);
+      medDrafts.push(d);
     }
-    if (medDrafts.length > 0) return medDrafts;
+    if (medDrafts.length > 0) return scan.instruction ? applyScanInstruction(medDrafts, scan.instruction, today) : medDrafts;
     // Fallback: offer the scanned text as a Care Note for Doctor / General review
-    return [
-      {
-        id: nextDraftId(),
-        kind: 'note',
-        status: 'pending',
-        source: 'scan',
-        warnings: looksGarbled(text, 'text') ? ['low_ocr'] : undefined,
-        note: {
-          category: 'doctor_visit',
-          date: today,
-          moodTag: '',
-          title: SCAN_NOTE_TITLE,
-          content: clip(text, DRAFT_LIMITS.scanNote),
-        },
-      },
-    ];
+    return [scanNoteDraft(text, today)];
   }
 
   // 2. Chat / Voice: only an explicit request to save makes a draft

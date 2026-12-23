@@ -1,6 +1,6 @@
 import { ai } from '../../ai/i18n';
 import type { Insights } from '../../ai/insights';
-import { t, type Language } from '../../i18n/translations';
+import { gestationalAgeOf, t, type Language } from '../../i18n/translations';
 
 /** Plain-text summary of the selected range, for sharing with a doctor (WhatsApp, email, print). */
 export function buildDoctorSummary(
@@ -21,7 +21,7 @@ export function buildDoctorSummary(
   const preg: any = data.pregnancy;
   if (preg?.hasActivePregnancy) {
     section(ai(lang, 'pregnancyCardTitle'));
-    add(`${ai(lang, 'weekDay', { w: preg.gestationalWeek, d: preg.gestationalDay })} • ${ai(lang, 'trimester', { n: preg.trimester })}`);
+    add(`${gestationalAgeOf(lang, preg)} • ${ai(lang, 'trimester', { n: preg.trimester })}`);
     add(`EDD: ${formatDate(preg.estimatedDueDate)}`);
     const g = data.vitals.pregnancyGain;
     if (g) add(`${ai(lang, 'pregGainTitle')}: ${ai(lang, 'gainDetail', { g: `${g.gainKg > 0 ? '+' : ''}${g.gainKg}`, w: g.week, lo: g.low, hi: g.high })}`);

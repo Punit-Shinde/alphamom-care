@@ -1,7 +1,8 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import type { AppointmentItem } from '../AppointmentsModal';
-import { AccordionHeaderBar, PillBadge } from '../CommonUI';
+import { AccordionHeaderBar, IconLabel, OwnerChip, PillBadge } from '../CommonUI';
+import { childOwner, doseAmountLine, doseOwner, medicineSummaryParts, medicineTitle } from '../../utils/doseDisplay';
 import { formatPeriodMarkingsLine } from '../PeriodMarkingsFields';
 import {
   t,
@@ -10,7 +11,6 @@ import {
   translateStatusLabel,
   type Language,
 } from '../../i18n/translations';
-import { translateDoseQuantityText } from '../../screens/MedicineScreen/doseUnits';
 import type { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import type { MainTab } from '../../screens/DashboardScreen';
 import { ai } from '../../ai/i18n';
@@ -18,6 +18,8 @@ import { setTabSessionValue } from '../../preferences/tabSessionState';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import { styles } from './styles';
 import { CALENDAR_COLORS, type CareMilestone, type LegendFilterKey } from './utils';
+import { EventIcon } from './EventIcon';
+import { statusIcon } from '../../utils/appIcons';
 
 type DateTimePrefs = ReturnType<typeof useDateTimePrefs>;
 
@@ -222,7 +224,7 @@ export function buildDaySubPageContent(
   pushSection(
     'appointment',
     t(lang, 'legendAppointment'),
-    <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.appointmentDot }]} />,
+    <EventIcon kind="appointment" size={14} />,
     selAppts.map((a) => (
       <View key={`appt-${a.id}`} style={styles.eventCard}>
         <View style={styles.rowBetween}>
@@ -266,7 +268,7 @@ export function buildDaySubPageContent(
   pushSection(
     'vaccination',
     t(lang, 'legendVaccination'),
-    <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.vaccinationDot }]} />,
+    <EventIcon kind="vaccination" size={14} />,
     selVaccines.map((v) => (
       <TouchableOpacity
         key={`vax-${v.id}`}
@@ -284,8 +286,9 @@ export function buildDaySubPageContent(
         style={styles.eventCard}
       >
         <View style={styles.rowBetween}>
-          <Text style={[styles.eventTitle, { flex: 1 }]}>{v.vaccineName} ({v.childName})</Text>
+          <Text style={[styles.eventTitle, { flex: 1 }]}>{v.vaccineName}</Text>
           <PillBadge
+            icon={statusIcon(v.status)}
             label={translateStatusLabel(lang, v.status)}
             tone={
               v.status === 'completed'
@@ -298,6 +301,7 @@ export function buildDaySubPageContent(
             }
           />
         </View>
+        {v.childName ? <OwnerChip owner={childOwner(v.childId, v.childName)} /> : null}
         <Text style={styles.eventMeta}>
           {v.recommendedAgeLabel ? `${v.recommendedAgeLabel} • ` : ''}
           {v.sourceType === 'government' ? t(lang, 'badgeGovNis') : t(lang, 'badgeCustom')}
@@ -313,6 +317,7 @@ export function buildDaySubPageContent(
         <View style={styles.rowBetween}>
           <Text style={styles.eventTime}>{formatTimeWithSlot ? formatTimeWithSlot(d.scheduledTime) : formatTime(d.scheduledTime)}</Text>
           <PillBadge
+            icon={statusIcon(d.status)}
             label={translateStatusLabel(lang, d.status)}
             tone={
               d.status === 'taken'
@@ -325,8 +330,9 @@ export function buildDaySubPageContent(
             }
           />
         </View>
+        {doseOwner(lang, d).key !== 'self' ? <OwnerChip owner={doseOwner(lang, d)} /> : null}
         <Text style={styles.eventTitle}>
-          {d.medicineName} • {translateDoseQuantityText(lang, d.quantity)} ({d.form})
+          {medicineTitle(d.medicineName, d.strength)} • {doseAmountLine(lang, d.quantity, d.form)}
         </Text>
         <Text style={styles.eventMeta}>
           {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
@@ -339,7 +345,7 @@ export function buildDaySubPageContent(
               accessibilityRole="button"
               style={[styles.inlineBtn, styles.inlinePrimaryBtn]}
             >
-              <Text style={[styles.inlineBtnTxt, { color: '#FFFFFF' }]}>✓ {t(lang, 'taken')}</Text>
+              <IconLabel icon="status_taken" color="#FFFFFF" label={t(lang, 'taken')} textStyle={[styles.inlineBtnTxt, { color: '#FFFFFF' }]} />
             </TouchableOpacity>
             {d.status !== 'snoozed' ? (
               <TouchableOpacity
@@ -347,7 +353,7 @@ export function buildDaySubPageContent(
                 accessibilityRole="button"
                 style={[styles.inlineBtn, styles.inlineSecondaryBtn]}
               >
-                <Text style={styles.inlineBtnTxt}>{t(lang, 'snooze')}</Text>
+                <IconLabel icon="status_snoozed" label={t(lang, 'snooze')} textStyle={styles.inlineBtnTxt} />
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
@@ -355,7 +361,7 @@ export function buildDaySubPageContent(
               accessibilityRole="button"
               style={[styles.inlineBtn, styles.inlineCancelBtn]}
             >
-              <Text style={[styles.inlineBtnTxt, { color: PALETTE.grey[700] }]}>{t(lang, 'skip')}</Text>
+              <IconLabel icon="status_skipped" color={PALETTE.grey[700]} label={t(lang, 'skip')} textStyle={[styles.inlineBtnTxt, { color: PALETTE.grey[700] }]} />
             </TouchableOpacity>
           </View>
         ) : null}
@@ -376,8 +382,10 @@ export function buildDaySubPageContent(
           <Text style={styles.eventTime}>{formatTimeWithSlot ? formatTimeWithSlot(item.scheduledTime) : formatTime(item.scheduledTime)}</Text>
           <PillBadge label={t(lang, 'medicineScheduledLabel')} tone="success" />
         </View>
+        {doseOwner(lang, item.medicine).key !== 'self' ? <OwnerChip owner={doseOwner(lang, item.medicine)} /> : null}
         <Text style={styles.eventTitle}>
-          {item.medicine.medicineName} ({item.medicine.displayForm || item.medicine.form})
+          {medicineTitle(item.medicine.medicineName, item.medicine.strength)} •{' '}
+          {medicineSummaryParts(lang, item.medicine)[0]}
         </Text>
         <Text style={styles.eventMeta}>
           {translateFoodInstruction(lang, item.medicine.foodInstruction, item.medicine.foodInstructionLabel)}
@@ -388,7 +396,7 @@ export function buildDaySubPageContent(
   pushSection(
     'medicine',
     t(lang, 'legendMedicine'),
-    <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.medicineDot }]} />,
+    <EventIcon kind="medicine" size={14} />,
     medicineItems
   );
 
@@ -396,7 +404,7 @@ export function buildDaySubPageContent(
   pushSection(
     'milestone',
     t(lang, 'legendMilestone'),
-    <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.milestoneDot }]} />,
+    <EventIcon kind="milestone" size={14} />,
     selMilestones.map((m, idx) => (
       <TouchableOpacity
         key={`ms-${m.date}-${idx}`}
@@ -422,7 +430,7 @@ export function buildDaySubPageContent(
   pushSection(
     'dailyLog',
     t(lang, 'legendDailyLog'),
-    <View style={[styles.legendDot, { backgroundColor: CALENDAR_COLORS.dailyLogDot }]} />,
+    <EventIcon kind="dailyLog" size={14} />,
     selDailyLog && (sleep || water || kicks)
       ? [
           <View key={`dl-${selectedDate}`} style={styles.eventCard}>

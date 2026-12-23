@@ -12,7 +12,7 @@ import {
   SectionTitle,
   SummaryLinkCard,
 } from '../../../components/CommonUI';
-import { t, type Language } from '../../../i18n/translations';
+import { gestationalAgeOf, t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE, RADII } from '../../../theme';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
@@ -97,7 +97,7 @@ export function PregnancyTrackerSection({
               <Text style={styles.bold}>{t(lang, 'eddLabel')}: {formatDate(pregData.activePregnancy.eddDate)}</Text>
             </View>
             <Text style={styles.bigPregTitle}>
-              {t(lang, 'weekLabel')} {pregData.activePregnancy.progress.gestationalWeek}, {t(lang, 'dayLabel')} {pregData.activePregnancy.progress.gestationalDay}
+              {gestationalAgeOf(lang, pregData.activePregnancy.progress)}
             </Text>
             <TouchableOpacity
               onPress={() => openEditPregnancy(pregData.activePregnancy)}

@@ -1,11 +1,12 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { PillBadge } from '../../../components/CommonUI';
-import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../i18n/translations';
+import { IconLabel, OwnerChip, PillBadge } from '../../../components/CommonUI';
+import { medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
+import { t, translateFoodInstruction, type Language } from '../../../i18n/translations';
+import { doseOwner, medicineSummaryParts, medicineTitle } from '../../../utils/doseDisplay';
 import { COLORS, PALETTE } from '../../../theme';
-import { FREQUENCY_OPTIONS, MEDICINE_FORMS } from '../utils';
+import { FREQUENCY_OPTIONS } from '../utils';
 import { styles } from '../styles';
-import { formatDoseAmount } from '../doseUnits';
 
 export function MedicineCard({
   m,
@@ -28,29 +29,29 @@ export function MedicineCard({
   return (
     <View style={styles.subPageItemCard}>
       <View style={styles.rowBetween}>
-        <Text style={[styles.bold, { flex: 1 }]}>
-          {m.medicineName} ({m.strength})
-        </Text>
-        <PillBadge label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)} tone="peach" />
+        <View style={{ flex: 1 }}>
+          <IconLabel icon={medicineFormIcon(m.form)} size={18} label={medicineTitle(m.medicineName, m.strength)} textStyle={styles.bold} />
+        </View>
+        <PillBadge
+          icon={`food_${m.foodInstruction || 'no_instruction'}` as AppIconName}
+          label={translateFoodInstruction(lang, m.foodInstruction, m.foodInstructionLabel)}
+          tone="peach"
+        />
+      </View>
+      {/* Whose medicine, first and in colour: several children's medicines share this list */}
+      <View style={{ marginTop: 4 }}>
+        <OwnerChip owner={doseOwner(lang, m)} />
       </View>
       <Text style={styles.meta}>
-        {formatDoseAmount(lang, m.quantityValue, m.quantityUnit)} •{' '}
-        {(MEDICINE_FORMS as readonly string[]).includes(m.displayForm)
-          ? t(lang, `medForm_${m.displayForm}` as any)
-          : m.displayForm}{' '}
-        {m.routeOfAdministration ? `• ${translateRouteOfAdmin(lang, m.routeOfAdministration)} ` : ''}
-        •{' '}
-        {FREQUENCY_OPTIONS.some((fr) => fr.key === m.frequencyType)
-          ? t(lang, `freq_${m.frequencyType}` as any)
-          : m.frequencyType.replace(/_/g, ' ')}
+        {[
+          ...medicineSummaryParts(lang, m),
+          FREQUENCY_OPTIONS.some((fr) => fr.key === m.frequencyType)
+            ? t(lang, `freq_${m.frequencyType}` as any)
+            : m.frequencyType.replace(/_/g, ' '),
+        ].join(' • ')}
       </Text>
-      {m.forMemberName ? (
-        <Text style={styles.meta}>
-          {t(lang, 'medForWhomLabel')} {m.forMemberName}
-        </Text>
-      ) : null}
       <Text style={styles.meta}>
-        {formatDate(m.startDate)} → {formatDate(m.endDate)} • {t(lang, 'reminderTimes')}:{' '}
+        {formatDate(m.startDate)} → {m.ongoing ? t(lang, 'lengthOngoing' as any) : formatDate(m.endDate)} • {t(lang, 'reminderTimes')}:{' '}
         {(m.reminderTimes || []).map((rt: string) => formatTimeWithTag(rt)).join(', ')}
       </Text>
       {m.doctorName ? (
@@ -70,7 +71,7 @@ export function MedicineCard({
             accessibilityRole="button"
             style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}
           >
-            <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'edit')}</Text>
+            <IconLabel icon="edit" color={COLORS.deepTeal} label={t(lang, 'edit')} textStyle={[styles.actTxt, { color: COLORS.deepTeal }]} />
           </TouchableOpacity>
         ) : null}
         {m.status === 'active' ? (
@@ -79,7 +80,12 @@ export function MedicineCard({
             accessibilityRole="button"
             style={[styles.actBtn, { backgroundColor: PALETTE.warning.lighter }]}
           >
-            <Text style={[styles.actTxt, { color: PALETTE.warning.darker }]}>{t(lang, 'pauseReminders')}</Text>
+            <IconLabel
+              icon="pause"
+              color={PALETTE.warning.darker}
+              label={t(lang, 'pauseReminders')}
+              textStyle={[styles.actTxt, { color: PALETTE.warning.darker }]}
+            />
           </TouchableOpacity>
         ) : m.status === 'paused' ? (
           <TouchableOpacity
@@ -87,7 +93,12 @@ export function MedicineCard({
             accessibilityRole="button"
             style={[styles.actBtn, { backgroundColor: PALETTE.success.lighter }]}
           >
-            <Text style={[styles.actTxt, { color: PALETTE.success.darker }]}>{t(lang, 'resumeReminders')}</Text>
+            <IconLabel
+              icon="resume"
+              color={PALETTE.success.darker}
+              label={t(lang, 'resumeReminders')}
+              textStyle={[styles.actTxt, { color: PALETTE.success.darker }]}
+            />
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity
@@ -95,7 +106,12 @@ export function MedicineCard({
           accessibilityRole="button"
           style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}
         >
-          <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'delete')}</Text>
+          <IconLabel
+            icon="delete"
+            color={PALETTE.error.darker}
+            label={t(lang, 'delete')}
+            textStyle={[styles.actTxt, { color: PALETTE.error.darker }]}
+          />
         </TouchableOpacity>
       </View>
     </View>

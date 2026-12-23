@@ -716,7 +716,8 @@ export function createPregnancyRouter(db: DatabaseSync) {
   router.post('/pregnancy', (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       lmpDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      currentWeek: z.number().int().min(1).max(42).optional(),
+      // Completed weeks, as on a scan report: 11w5d is currentWeek 11, currentDay 5
+      currentWeek: z.number().int().min(0).max(42).optional(),
       currentDay: z.number().int().min(0).max(6).optional().default(0),
       pregnancyStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       eddDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

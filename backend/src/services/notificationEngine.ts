@@ -218,8 +218,17 @@ export function runNotificationTick(
         String(appt.id),
         dedupe,
         `Doctor Appointment (${label}): Dr. ${String(appt.doctor_name)}`,
-        `${String(appt.appointment_type)} on ${String(appt.appointment_date)} at ${String(appt.appointment_time)}${appt.clinic_or_hospital ? ` • ${String(appt.clinic_or_hospital)}` : ''}`,
-        JSON.stringify({ appointmentId: appt.id, daysUntil }),
+        `${String(appt.appointment_type)} • ${String(appt.appointment_date)} at ${String(appt.appointment_time)}${appt.clinic_or_hospital ? ` • ${String(appt.clinic_or_hospital)}` : ''}`,
+        // Full details, so the app shows it in her language and date format ("26-12-2026 at 10:30 AM")
+        JSON.stringify({
+          kind: 'appointment',
+          appointmentId: appt.id,
+          daysUntil,
+          doctorName: String(appt.doctor_name || ''),
+          appointmentType: String(appt.appointment_type || ''),
+          appointmentDate: String(appt.appointment_date || ''),
+          appointmentTime: String(appt.appointment_time || ''),
+        }),
         nowIso,
         nowIso,
         nowIso

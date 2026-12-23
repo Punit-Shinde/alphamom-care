@@ -3,7 +3,8 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../ai/i18n';
 import { apiRequest } from '../../api/client';
-import { DialogHeader, FormModal, InfoNotice, PrimaryButton } from '../CommonUI';
+import { DialogHeader, FormModal, IconLabel, InfoNotice, PrimaryButton } from '../CommonUI';
+import type { AppIconName } from '../../utils/appIcons';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY } from '../../theme';
 import type { PregnancyTestResult } from '@shared/phaseProfile';
@@ -13,14 +14,17 @@ import { askSwitchToPregnancy, pregnancyTestPlacement } from './pregnancyTest';
 type Vals = { sleepHours: number; waterGlasses: number; kickCount: number };
 const EMPTY: Vals = { sleepHours: 0, waterGlasses: 0, kickCount: 0 };
 
-function Stepper({
+export function Stepper({
   label,
+  icon,
   value,
   step,
   max,
   onChange,
 }: {
   label: string;
+  /** Shown before the label (water, sleep, kicks), from the app's icon list */
+  icon?: AppIconName;
   value: number;
   step: number;
   max: number;
@@ -28,7 +32,7 @@ function Stepper({
 }) {
   return (
     <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
+      {icon ? <IconLabel icon={icon} size={20} label={label} textStyle={styles.label} /> : <Text style={styles.label}>{label}</Text>}
       <View style={styles.ctrl}>
         <TouchableOpacity
           accessibilityRole="button"
@@ -168,6 +172,7 @@ export function DailyLogModal({
       ) : null}
       <Stepper
         label={ai(lang, 'sleepWord')}
+        icon="sleep"
         value={vals.sleepHours}
         step={0.5}
         max={24}
@@ -175,6 +180,7 @@ export function DailyLogModal({
       />
       <Stepper
         label={ai(lang, 'waterWord')}
+        icon="water"
         value={vals.waterGlasses}
         step={1}
         max={40}
@@ -200,6 +206,7 @@ export function DailyLogModal({
         <>
           <Stepper
             label={ai(lang, 'kicksWord')}
+            icon="kicks"
             value={vals.kickCount}
             step={1}
             max={200}

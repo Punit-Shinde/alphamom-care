@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { getCachedNotificationPrefs, getNotificationPrefs } from '../preferences/notificationPrefs';
 import { apiRequest, getStoredLanguage } from '../api/client';
-import { t, translateFoodInstruction, TRANSLATIONS } from '../i18n/translations';
+import { doseWithForm, medicineWithStrength, t, translateFoodInstruction, TRANSLATIONS } from '../i18n/translations';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { showAppAlert } from '../components/CommonUI/appAlertStore';
 
@@ -112,6 +112,9 @@ export async function scheduleMedicineLocalNotification(dose: {
   scheduledDate: string;
   scheduledTime: string;
   foodInstructionLabel: string;
+  strength?: string;
+  forMemberType?: string;
+  forMemberName?: string;
 }, at?: Date): Promise<void> {
   if (Platform.OS === 'web') return;
   const prefs = await getNotificationPrefs();
@@ -131,8 +134,12 @@ export async function scheduleMedicineLocalNotification(dose: {
   await scheduleMedicineAlarm(
     `dose-${dose.id}`,
     {
-      title: t(lang, 'notifMedicineTitle').replace('{name}', dose.medicineName),
-      body: [`${dose.quantity} (${formText})`, dose.scheduledTime, foodText].filter(Boolean).join(' • '),
+      // A child's dose says whose it is first: "Trisha • Medicine: Calpol (120 mg)"
+      title: `${dose.forMemberType === 'child' && dose.forMemberName ? `${dose.forMemberName} • ` : ''}${t(lang, 'notifMedicineTitle').replace(
+        '{name}',
+        medicineWithStrength(dose.medicineName, dose.strength)
+      )}`,
+      body: [doseWithForm(dose.quantity, dose.form) === String(dose.quantity ?? '').trim() ? dose.quantity : `${dose.quantity} (${formText})`, dose.scheduledTime, foodText].filter(Boolean).join(' • '),
       // medicineName is kept in data: the title is translated, so Skip cannot read the name from it
       data: { doseId: dose.id, medicineId: dose.medicineId ?? null, medicineName: dose.medicineName, type: 'medicine' },
     },
@@ -192,6 +199,9 @@ export async function scheduleUpcomingMedicineDoses(medicine: any, upcomingDoses
       scheduledDate: occ.scheduled_date ?? occ.scheduledDate,
       scheduledTime: occ.scheduled_time ?? occ.scheduledTime,
       foodInstructionLabel: medicine.foodInstructionLabel,
+      strength: medicine.strength,
+      forMemberType: medicine.forMemberType,
+      forMemberName: medicine.forMemberName,
     }).catch(() => {});
   }
 }

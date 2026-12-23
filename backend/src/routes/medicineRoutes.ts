@@ -41,7 +41,8 @@ const createMedicineSchema = z.object({
   medicineName: z.string().min(1, 'Medicine name is required').max(150),
   brandName: z.string().max(150).optional().default(''),
   category: z.string().max(100).optional().default(''),
-  strength: z.string().min(1, 'Medicine strength is required').max(80),
+  // Optional: left empty when she does not know it
+  strength: z.string().max(80).default(''),
   form: medicineFormEnum,
   customForm: z.string().max(80).optional().default(''),
   routeOfAdministration: z.string().max(80).optional().default(''),

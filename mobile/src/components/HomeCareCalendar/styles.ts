@@ -146,13 +146,13 @@ export const styles = StyleSheet.create({
   },
   dotsRow: {
     flexDirection: 'row',
-    gap: 2.5,
-    height: 6,
+    gap: 1,
+    height: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: 0,
   },
-  eventDot: { width: 5, height: 5, borderRadius: 2.5 },
+  moreEvents: { fontFamily: FONT_FAMILY.bold, fontSize: 9, color: PALETTE.grey[700], lineHeight: 11 },
   legendWrapper: {
     marginTop: 10,
     paddingHorizontal: 8,

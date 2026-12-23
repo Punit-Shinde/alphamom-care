@@ -43,12 +43,6 @@ export const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 12,
   },
-  attDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    flexShrink: 0,
-  },
   shellSection: {
     width: '100%',
     maxWidth: 520,
@@ -124,47 +118,15 @@ export const styles = StyleSheet.create({
   },
   statusNum: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17 },
   statusLbl: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700], textAlign: 'center' },
-  // One page of the attention carousel: up to two cards side by side
-  attentionPage: { flexDirection: 'row', gap: 10 },
-  carouselSlide: {
-    borderRadius: RADII.md,
-    borderWidth: 1.2,
-    padding: 14,
-    marginRight: 10,
-  },
-  carouselTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  carouselTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  carouselCountBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: RADII.pill,
-  },
-  carouselCountTxt: {
-    fontFamily: FONT_FAMILY.extraBold,
-    fontSize: 13,
-  },
-  carouselPreview: {
-    fontFamily: FONT_FAMILY.semiBold,
-    fontSize: 13,
-    color: COLORS.ink,
-    marginTop: 8,
-  },
-  carouselSub: {
-    fontFamily: FONT_FAMILY.regular,
-    fontSize: 12,
-    color: PALETTE.grey[700],
-    marginTop: 3,
-  },
+  // One full-width card per item in "Needs attention today"
+  attSlide: { borderRadius: RADII.md, borderWidth: 1.2, padding: 14, gap: 6 },
+  attHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  attKind: { fontFamily: FONT_FAMILY.extraBold, fontSize: 13.5, flexShrink: 1 },
+  attCounter: { fontFamily: FONT_FAMILY.bold, fontSize: 12, opacity: 0.8 },
+  attArrow: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
+  attSeeAll: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5 },
+  attTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16.5, color: COLORS.ink },
+  attSub: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[800] },
   carouselDots: {
     flexDirection: 'row',
     justifyContent: 'center',

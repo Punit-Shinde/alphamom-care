@@ -20,7 +20,7 @@ import {
   SubPageHeader,
 } from '../../components/CommonUI';
 import { useSessionState } from '../../preferences/tabSessionState';
-import { t, type Language } from '../../i18n/translations';
+import { gestationalAgeOf, t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../theme';
 import { KV } from './components/KV';
@@ -150,7 +150,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
               title={ai(lang, 'pregnancyCardTitle')}
               right={<PillBadge label={ai(lang, 'trimester', { n: preg.trimester })} tone="pink" />}
             />
-            <Text style={styles.big}>{ai(lang, 'weekDay', { w: preg.gestationalWeek, d: preg.gestationalDay })}</Text>
+            <Text style={styles.big}>{gestationalAgeOf(lang, preg)}</Text>
             <PercentBar percent={Math.round(((preg.gestationalWeek - 1) * 7 + preg.gestationalDay) / 2.8)} color={COLORS.pinkDeep} />
             <View style={styles.kvList}>
               <KV k={preg.daysUntilDueDate === 1 ? t(lang, 'insDueInOne') : ai(lang, 'dueIn', { n: preg.daysUntilDueDate })} v={formatDate(preg.estimatedDueDate)} />

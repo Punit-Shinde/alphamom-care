@@ -111,7 +111,7 @@ export function MedicineScreen({
   const [deleteMedTarget, setDeleteMedTarget] = useState<{ id: string; name: string } | null>(null);
 
   const medForm = useMedicineForm({ activeJourney, loadAll });
-  const { reminderTimes, setReminderTimes, clockAddOpen, setClockAddOpen, customCalOpen, setCustomCalOpen, customDatesText, setCustomDatesText } =
+  const { reminderTimes, setReminderTimes, timeEditIndex, clockAddOpen, setClockAddOpen, customCalOpen, setCustomCalOpen, customDatesText, setCustomDatesText } =
     medForm;
 
   const family = useFamilyInvite(loadAll);
@@ -283,6 +283,7 @@ export function MedicineScreen({
       <MedicineFormModal
         lang={lang}
         medForm={medForm}
+        medicines={[...medicines.active, ...medicines.paused, ...medicines.completedOrDiscontinued]}
         childrenList={childrenList}
         formatDate={formatDate}
         formatTimeWithTag={formatTimeWithTag}
@@ -317,16 +318,27 @@ export function MedicineScreen({
         }}
       />
 
+      {/* Changes the tapped reminder time, or adds one */}
       <ClockPickerModal
         visible={clockAddOpen}
-        value="20:00"
+        value={timeEditIndex !== null ? reminderTimes[timeEditIndex] ?? '09:00' : '20:00'}
         title={t(lang, 'addTime')}
         onSelect={(hhmm) => {
-          if (!reminderTimes.includes(hhmm)) {
+          if (timeEditIndex !== null) {
+            const next = reminderTimes.map((x, i) => (i === timeEditIndex ? hhmm : x));
+            setReminderTimes([...new Set(next)].sort());
+          } else if (!reminderTimes.includes(hhmm)) {
+            // Once / twice / three times daily have a set number of times: one more makes it a custom count
+            if (['once_daily', 'twice_daily', 'three_times_daily'].includes(medForm.frequencyType)) {
+              medForm.onSelectFrequency('custom_times_per_day');
+            }
             setReminderTimes([...reminderTimes, hhmm].sort());
           }
         }}
-        onClose={() => setClockAddOpen(false)}
+        onClose={() => {
+          setClockAddOpen(false);
+          medForm.setTimeEditIndex(null);
+        }}
       />
 
       <CalendarPickerModal

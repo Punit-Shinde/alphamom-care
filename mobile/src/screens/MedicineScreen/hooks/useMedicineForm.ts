@@ -4,7 +4,7 @@ import {
   cancelMedicineLocalNotifications,
   scheduleUpcomingMedicineDoses,
 } from '../../../services/localNotifications';
-import { getDayOfWeek, getTodayIstDate } from '@shared/dateUtils';
+import { addDays, getDayOfWeek, getTodayIstDate } from '@shared/dateUtils';
 import { checkMedicineEntry, inputErrorCodeFor, quantityOf, type InputErrorCode } from '@shared/inputRules';
 import {
   ALLOWED_ROUTES_OF_ADMINISTRATION,
@@ -13,6 +13,7 @@ import {
   type FrequencyType,
 } from '@shared/medicineSchedule';
 import { OTHER_UNITS, TABLET_QUANTITIES, UNIT_FOR_FORM, journeyToMedContext } from '../utils';
+import { ONGOING_DAYS, TAB_DEFAULT, dailyFrequencyFor, defaultTimesFor, tabOfFrequency, type ScheduleTab } from '../formPresets';
 import { doseUnitKey } from '../doseUnits';
 import { t, useLanguage, type Language } from '../../../i18n/translations';
 
@@ -90,8 +91,8 @@ export function useMedicineForm({
   const [medicineName, setMedicineName] = useState('');
   const [brandName, setBrandName] = useState('');
   const [category, setCategory] = useState('');
+  // Strength is optional: left empty when she does not know it
   const [strength, setStrength] = useState('');
-  const [strengthUnknown, setStrengthUnknown] = useState(false);
   const [form, setForm] = useState<string>('Tablet');
   const [customForm, setCustomForm] = useState('');
   const [routeOfAdministration, setRouteOfAdministration] = useState('');
@@ -103,12 +104,18 @@ export function useMedicineForm({
   /** "Other way" chosen for How to Take: the text box stays even when the typed text matches a route word */
   const [routeOtherMode, setRouteOtherMode] = useState(false);
   const [startDate, setStartDate] = useState(getTodayIstDate());
-  const [endDate, setEndDate] = useState('');
-  // IMPORTANT: Food Instruction & Reminder Times MUST start unselected so user manually picks them!
+  const [endDate, setEndDate] = useState(() => addDays(getTodayIstDate(), 6));
+  /** No end date for her: saved with an end a year ahead that renews itself */
+  const [ongoing, setOngoing] = useState(false);
+  // Food Instruction starts unselected so she picks it herself
   const [foodInstruction, setFoodInstruction] = useState<'before_food' | 'after_food' | 'no_instruction' | null>(null);
   const [frequencyType, setFrequencyType] = useState<string>('once_daily');
-  const [reminderTimes, setReminderTimes] = useState<string[]>([]);
+  // Reminder times start filled for the number of doses, shown as "check these" until she touches one
+  const [reminderTimes, setReminderTimesState] = useState<string[]>(defaultTimesFor(1));
+  const [timesAutoFilled, setTimesAutoFilled] = useState(true);
   const [clockAddOpen, setClockAddOpen] = useState(false);
+  /** The reminder time being changed on the clock (null: the clock adds a new one) */
+  const [timeEditIndex, setTimeEditIndex] = useState<number | null>(null);
   const [customCalOpen, setCustomCalOpen] = useState(false);
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([1, 4]);
   const [intervalDays, setIntervalDays] = useState('3');
@@ -129,6 +136,12 @@ export function useMedicineForm({
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  /** A time she set or removed herself: the times are hers now, not the filled-in ones */
+  const setReminderTimes = (next: string[]) => {
+    setReminderTimesState(next);
+    setTimesAutoFilled(false);
+  };
+
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
       if (!prev[key]) return prev;
@@ -144,7 +157,6 @@ export function useMedicineForm({
     setBrandName('');
     setCategory('');
     setStrength('');
-    setStrengthUnknown(false);
     setForm('Tablet');
     setCustomForm('');
     setRouteOfAdministration('');
@@ -154,10 +166,13 @@ export function useMedicineForm({
     setQuantityUnit('Tablet');
     setCustomUnit(false);
     setStartDate(getTodayIstDate());
-    setEndDate('');
-    setFoodInstruction(null); // Strictly NO automatic selection!
+    setEndDate(addDays(getTodayIstDate(), 6));
+    setOngoing(false);
+    setFoodInstruction(null);
     setFrequencyType('once_daily');
-    setReminderTimes([]); // Strictly NO default time!
+    setReminderTimesState(defaultTimesFor(1));
+    setTimesAutoFilled(true);
+    setTimeEditIndex(null);
     setSelectedWeekdays([1, 4]);
     setIntervalDays('3');
     setCustomIntervalMode('days');
@@ -182,8 +197,8 @@ export function useMedicineForm({
     setMedicineName(m.medicineName);
     setBrandName(m.brandName || '');
     setCategory(m.category || '');
+    // An older "Don't know" shows as an empty (optional) strength
     const isUnknown = String(m.strength || '').toLowerCase() === "don't know" || String(m.strength || '').toLowerCase() === 'not sure';
-    setStrengthUnknown(isUnknown);
     setStrength(isUnknown ? '' : m.strength || '');
     setForm(m.form);
     setCustomForm(m.customForm || '');
@@ -200,9 +215,11 @@ export function useMedicineForm({
     setTabletChoice(presetTablet ?? 'Custom Quantity');
     setStartDate(m.startDate);
     setEndDate(m.endDate);
+    setOngoing(Boolean(m.ongoing));
     setFoodInstruction(m.foodInstruction);
     setFrequencyType(m.frequencyType);
-    setReminderTimes(m.reminderTimes || []);
+    setReminderTimesState(m.reminderTimes || []);
+    setTimesAutoFilled(false);
     if (m.frequencyConfig?.weekdays) setSelectedWeekdays(m.frequencyConfig.weekdays);
     if (m.frequencyConfig?.intervalDays) setIntervalDays(String(m.frequencyConfig.intervalDays));
     if (m.frequencyConfig?.intervalHours) {
@@ -232,12 +249,31 @@ export function useMedicineForm({
    */
   const onSelectFrequency = (freq: string) => {
     setFrequencyType(freq);
+    if (reminderTimes.length === 0) setReminderTimesState(defaultTimesFor(1));
     const start = /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? startDate : getTodayIstDate();
     if (freq === 'once_a_week' && selectedWeekdays.length !== 1) setSelectedWeekdays([getDayOfWeek(start)]);
     if (freq === 'two_times_a_week' && selectedWeekdays.length !== 2) setSelectedWeekdays([1, 4]);
     if (freq === 'once_a_month' && monthDaysText.split(',').filter((x) => x.trim()).length !== 1) {
       setMonthDaysText(String(Number(start.slice(8, 10))));
     }
+  };
+
+  /** Daily 1× to 4×: the frequency and its usual times, unless she already set that many herself. */
+  const setTimesPerDay = (n: number) => {
+    setFrequencyType(dailyFrequencyFor(n));
+    clearFieldError('reminderTimes');
+    if (timesAutoFilled || reminderTimes.length !== n) {
+      setReminderTimesState(defaultTimesFor(n));
+      setTimesAutoFilled(true);
+    }
+  };
+
+  /** A schedule tab: keeps the current schedule if it already belongs to the tab. */
+  const onSelectScheduleTab = (tab: ScheduleTab) => {
+    if (tabOfFrequency(frequencyType) === tab) return;
+    if (tab === 'daily') setTimesPerDay(1);
+    else onSelectFrequency(TAB_DEFAULT[tab]);
+    if (tab === 'dates') setCustomCalOpen(true);
   };
 
   /**
@@ -330,6 +366,8 @@ export function useMedicineForm({
     return frequencyConfig;
   };
 
+  const enteredEndDate = endDate;
+
   const saveMedicine = async () => {
     setFormError('');
     const errs: Record<string, string> = {};
@@ -339,15 +377,14 @@ export function useMedicineForm({
     if (!medicineName.trim()) {
       errs.medicineName = t(lang, 'errMedicineNameRequired');
     }
-    if (!strengthUnknown && !strength.trim()) {
-      errs.strength = t(lang, 'errStrengthRequired');
-    }
     if (form === 'Other' && !customForm.trim()) {
       errs.customForm = t(lang, 'errCustomFormRequired');
     }
     if (!startDate) {
       errs.startDate = t(lang, 'errStartDateRequired');
     }
+    // Ongoing: an end date a year ahead, renewed by the data layer before it is reached
+    const endDate = ongoing && startDate ? addDays(startDate, ONGOING_DAYS - 1) : enteredEndDate;
     if (!endDate) {
       errs.endDate = t(lang, 'errEndDateRequired');
     } else if (startDate && endDate < startDate) {
@@ -411,7 +448,7 @@ export function useMedicineForm({
         medicineName: medicineName.trim(),
         brandName: brandName.trim(),
         category: category.trim(),
-        strength: strengthUnknown ? "Don't know" : strength.trim(),
+        strength: strength.trim(),
         form,
         customForm: form === 'Other' ? customForm.trim() : '',
         routeOfAdministration: route,
@@ -419,6 +456,7 @@ export function useMedicineForm({
         quantityUnit: quantityUnit.trim() || (form === 'Other' ? customForm.trim() : form),
         startDate: startDate.trim(),
         endDate: endDate.trim(),
+        ongoing,
         foodInstruction,
         frequencyType,
         frequencyConfig,
@@ -468,8 +506,6 @@ export function useMedicineForm({
     setCategory,
     strength,
     setStrength,
-    strengthUnknown,
-    setStrengthUnknown,
     form,
     setForm,
     customForm,
@@ -491,11 +527,18 @@ export function useMedicineForm({
     setStartDate,
     endDate,
     setEndDate,
+    ongoing,
+    setOngoing,
     foodInstruction,
     setFoodInstruction,
     frequencyType,
     reminderTimes,
     setReminderTimes,
+    timesAutoFilled,
+    setTimesPerDay,
+    onSelectScheduleTab,
+    timeEditIndex,
+    setTimeEditIndex,
     clockAddOpen,
     setClockAddOpen,
     customCalOpen,

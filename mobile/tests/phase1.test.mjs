@@ -118,3 +118,66 @@ test('Alphi looks at the current IVF / IUI cycle first mid-treatment', async () 
   assert.equal(calls[0], 'getTreatmentCycles');
   assert.ok(!calls.includes('getCycleSummary'));
 });
+
+test('scan: column fragments join the medicine above; no junk or repeated rows', () => {
+  // How the photo reader returns a prescription table, one column piece per line
+  const text = [
+    'Inj Clexane',
+    '25/50/100 mg',
+    'S/C',
+    'OD x 10 days',
+    'Inj Progesterone',
+    '0.25/',
+    '200)/300/',
+    'S/C',
+    'Tab Folvite 5 mg 1-0-0',
+    'S/C',
+    'Tab Folvite 5mg',
+  ].join('\n');
+  const drafts = parseTextToDrafts(text, 'scan', TODAY);
+  const names = drafts.map((d) => d.medicine?.medicineName);
+  assert.deepEqual(names, ['Clexane', 'Progesterone', 'Folvite']);
+  for (const d of drafts) assert.match(d.medicine.medicineName, /[A-Za-z]{3,}/);
+  const clexane = drafts[0].medicine;
+  assert.equal(clexane.form, 'Injection');
+  assert.equal(clexane.strength, '25/50/100 mg');
+  assert.equal(clexane.endDate, '2026-12-26');
+});
+
+test('scan: a route-only or number-only photo makes no medicine cards', () => {
+  const drafts = parseTextToDrafts('25/50/\n0.25/\nS/C\nS/C\nS/C', 'scan', TODAY);
+  assert.ok(drafts.every((d) => d.kind !== 'medicine'));
+});
+
+test('a medicine with no strength read is left editable, not "Don\'t know"', () => {
+  const [scan] = parseTextToDrafts('Tab Dydrogesterone 1-0-1', 'scan', TODAY);
+  assert.equal(scan.medicine.strength, '');
+  assert.equal(scan.medicine.strengthUnknown, false);
+  const [chat] = parseTextToDrafts('add medicine Dydrogesterone at 9 pm', 'chat', TODAY);
+  assert.equal(chat.medicine.strengthUnknown, false);
+  assert.ok(chat.asks.some((a) => a.key === 'medStrength'));
+});
+
+test('scan: "save as note" keeps the text as a note; an instruction fills every medicine', async () => {
+  const text = 'Tab Folvite 5 mg\nCap Omez 20 mg';
+  const note = parseTextToDrafts(text, 'scan', TODAY, { intent: 'note' });
+  assert.equal(note.length, 1);
+  assert.equal(note[0].kind, 'note');
+
+  const meds = parseTextToDrafts(text, 'scan', TODAY, {
+    intent: 'medicines',
+    instruction: 'add this med for 2 weeks morning and night after food',
+  });
+  assert.equal(meds.length, 2);
+  for (const d of meds) {
+    assert.deepEqual(d.medicine.reminderTimes, ['08:00', '21:00']);
+    assert.equal(d.medicine.frequencyType, 'twice_daily');
+    assert.equal(d.medicine.foodInstruction, 'after_food');
+    assert.equal(d.medicine.startDate, TODAY);
+    assert.equal(d.medicine.endDate, '2026-12-30');
+    assert.ok(!(d.asks ?? []).some((a) => ['medTimes', 'medFood', 'medDays'].includes(a.key)));
+  }
+  // Without an instruction the same photo still asks
+  const plain = parseTextToDrafts(text, 'scan', TODAY, { intent: 'medicines' });
+  assert.ok(plain[0].asks.some((a) => a.key === 'medTimes'));
+});

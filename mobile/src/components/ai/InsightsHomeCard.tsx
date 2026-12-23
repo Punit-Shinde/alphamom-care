@@ -6,21 +6,37 @@ import { openCareChat, setAiState } from '../../ai/store';
 import { useInsights } from '../../ai/useInsights';
 import type { Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
-import { Card } from '../CommonUI';
+import { Card, IconLabel } from '../CommonUI';
+import type { AppIconName } from '../../utils/appIcons';
+import { DailyLogInline } from '../DailyLog';
 import { BarSparkline, PercentBar } from './charts';
 
-/** Home summary: cycle sparkline + 30-day adherence, with links to Insights and the chat. */
+/**
+ * Home summary: the stats that fit her stage (cycle on the Periods stages; daily-log averages
+ * otherwise), 30-day adherence, and today's daily log to fill in right here.
+ */
 export function InsightsHomeCard({
   lang,
   refreshKey,
   showCycle = true,
+  showKicks = false,
 }: {
   lang: Language;
   refreshKey?: unknown;
   /** Avg cycle shows only on the Periods stages (period, trying naturally). */
   showCycle?: boolean;
+  /** Baby kicks in the daily log: pregnancy only. */
+  showKicks?: boolean;
 }) {
-  const { data } = useInsights(refreshKey);
+  const { data, reload } = useInsights(refreshKey);
+  const log = data?.dailyLog;
+  const avgBox = (icon: AppIconName, label: string, avg: number | null | undefined, values: number[] | undefined) => (
+    <View style={styles.statBox} key={label}>
+      <IconLabel icon={icon} size={16} label={label} textStyle={styles.statLbl} />
+      <Text style={styles.statVal}>{avg == null ? '—' : ai(lang, 'avgWord', { v: avg })}</Text>
+      {values && values.length >= 2 ? <BarSparkline values={values.slice(-14)} height={26} showValues={false} /> : null}
+    </View>
+  );
   const cycleValues = (data?.cycleSeries ?? []).map((c) => c.length);
   const adherence = data?.adherence30.overall.adherencePercent ?? null;
 
@@ -44,21 +60,28 @@ export function InsightsHomeCard({
       <View style={styles.statsRow}>
         {showCycle ? (
           <View style={styles.statBox}>
-            <Text style={styles.statLbl}>{ai(lang, 'avgCycle')}</Text>
+            <IconLabel icon="period" size={16} label={ai(lang, 'avgCycle')} textStyle={styles.statLbl} />
             <Text style={styles.statVal}>
               {data?.cycle.cycleLengthDays ? `${Math.round(data.cycle.cycleLengthDays.avg)} ${ai(lang, 'daysUnit')}` : '—'}
             </Text>
             {cycleValues.length >= 2 ? <BarSparkline values={cycleValues} height={26} showValues={false} /> : null}
           </View>
-        ) : null}
+        ) : (
+          // No cycle to show: her daily log instead (water, sleep, and kicks in pregnancy)
+          <>
+            {avgBox('water', ai(lang, 'waterWord'), log?.avgWater, log?.water.map((p) => p.value))}
+            {avgBox('sleep', ai(lang, 'sleepWord'), log?.avgSleep, log?.sleep.map((p) => p.value))}
+            {showKicks ? avgBox('kicks', ai(lang, 'kicksWord'), log?.avgKicks, log?.kicks.map((p) => p.value)) : null}
+          </>
+        )}
         <View style={styles.statBox}>
-          <Text style={styles.statLbl}>
-            {ai(lang, 'medsCardTitle')} · {ai(lang, 'last30')}
-          </Text>
+          <IconLabel icon="medicine" size={16} label={`${ai(lang, 'medsCardTitle')} · ${ai(lang, 'last30')}`} textStyle={styles.statLbl} />
           <Text style={styles.statVal}>{adherence == null ? '—' : `${adherence}%`}</Text>
           {adherence != null ? <PercentBar percent={adherence} /> : null}
         </View>
       </View>
+
+      <DailyLogInline lang={lang} showKicks={showKicks} onSaved={reload} />
 
       <TouchableOpacity
         onPress={() => setAiState({ insightsOpen: true })}
@@ -86,9 +109,10 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
   },
   askTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: '#FFFFFF' },
-  statsRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   statBox: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
     backgroundColor: COLORS.softAqua,
     borderRadius: RADII.sm,
     padding: 10,

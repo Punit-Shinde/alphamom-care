@@ -9,7 +9,13 @@ import type { EditField, MedicineDraftData, NoteDraftData, PendingDraft } from '
 import { medicineBodyFromDraft } from '../../../../ai/actions/saveMedicines';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
-import { t, translateAppointmentType, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
+import {
+  t,
+  translateAppointmentType,
+  translateFoodInstruction,
+  translateRouteOfAdmin,
+  type Language,
+} from '../../../../i18n/translations';
 import { PERIOD_FLOW_OPTIONS, PERIOD_SYMPTOM_KEYS, formatPeriodMarkingsLine } from '../../../PeriodMarkingsFields';
 import { APPOINTMENT_TYPES } from '../../../AppointmentsModal/utils';
 import { useDateTimePrefs } from '../../../../preferences/dateTimePrefs';
@@ -26,6 +32,7 @@ import { usePhaseProfile } from '../../../../state/useActiveMode';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
 import { useVoiceDictation, VoiceMicButton } from '../../../CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
+import { CourseDaysInput } from './CourseDaysInput';
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
@@ -350,7 +357,6 @@ export function ActionPreviewCard({
               <View style={styles.inlineRow}>
                 <TextInput
                   value={draft.medicine.strengthUnknown ? '' : draft.medicine.strength}
-                  editable={!draft.medicine.strengthUnknown}
                   onChangeText={(v) =>
                     onUpdate({ ...draft, medicine: { ...draft.medicine!, strength: v, strengthUnknown: false } })
                   }
@@ -378,7 +384,12 @@ export function ActionPreviewCard({
             </>
           ) : (
             <Text style={styles.mainVal}>
-              {draft.medicine.medicineName} ({draft.medicine.strengthUnknown ? t(lang, 'strengthDontKnow') : draft.medicine.strength})
+              {draft.medicine.medicineName}
+              {draft.medicine.strengthUnknown
+                ? ` (${t(lang, 'strengthDontKnow')})`
+                : draft.medicine.strength.trim()
+                  ? ` (${draft.medicine.strength.trim()})`
+                  : ''}
             </Text>
           )}
           <Text style={styles.meta}>
@@ -810,9 +821,10 @@ export function ActionPreviewCard({
         </View>
       ) : null}
 
-      {draft.period ? (
+      {/* Pickers mount only while open: a scan with many cards used to hold three or four each */}
+      {draft.period && picker === 'periodEnd' ? (
         <CalendarPickerModal
-          visible={picker === 'periodEnd'}
+          visible
           value={draft.period.endDate || undefined}
           minDate={draft.period.startDate}
           maxDate={getTodayIstDate()}
@@ -822,17 +834,17 @@ export function ActionPreviewCard({
           onClose={() => setPicker(null)}
         />
       ) : null}
-      <CalendarPickerModal
-        visible={picker === 'date'}
+      {picker === 'date' ? <CalendarPickerModal
+        visible
         value={entryDate || undefined}
         // Things that already happened cannot be in the future, as in their own forms
         maxDate={PAST_ONLY_KINDS.includes(draft.kind) ? getTodayIstDate() : undefined}
         title={t(lang, 'date')}
         onSelect={setEntryDate}
         onClose={() => setPicker(null)}
-      />
-      <ClockPickerModal
-        visible={picker === 'apptTime'}
+      /> : null}
+      {picker === 'apptTime' ? <ClockPickerModal
+        visible
         value={draft.appointment?.appointmentTime || '10:30'}
         title={t(lang, 'time')}
         onSelect={(hhmm) => {
@@ -840,9 +852,9 @@ export function ActionPreviewCard({
           setErr('');
         }}
         onClose={() => setPicker(null)}
-      />
-      <ClockPickerModal
-        visible={picker === 'medTime'}
+      /> : null}
+      {picker === 'medTime' ? <ClockPickerModal
+        visible
         value="09:00"
         title={t(lang, 'addTime')}
         onSelect={(hhmm) => {
@@ -858,7 +870,7 @@ export function ActionPreviewCard({
           }
         }}
         onClose={() => setPicker(null)}
-      />
+      /> : null}
     </View>
   );
 }
@@ -998,13 +1010,10 @@ export function MedicineDetailsEditor({
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.detailLabel}>{t(lang, 'draftCourseDays')}</Text>
-          <TextInput
-            value={String(courseDays)}
-            onChangeText={(v) => {
-              const n = Math.max(1, Math.min(180, Number(v.replace(/[^0-9]/g, '')) || 1));
-              onChange({ ...med, endDate: addDays(med.startDate, n - 1) });
-            }}
-            keyboardType="number-pad"
+          <CourseDaysInput
+            value={courseDays}
+            onChange={(n) => onChange({ ...med, endDate: addDays(med.startDate, n - 1) })}
+            accessibilityLabel={t(lang, 'draftCourseDays')}
             style={styles.input}
           />
         </View>

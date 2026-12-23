@@ -376,6 +376,21 @@ export function createModelManager(deps: {
     set({ backend: null });
   }
 
+  /** Bumped each time the engine is unloaded: chat sessions made before it are gone. */
+  let generation = 0;
+
+  /**
+   * Unloads the model from memory (the file stays). The Full model holds about 2.6 GB while
+   * loaded, which slowed the whole app on many phones long after the chat was closed. The
+   * next question loads it again.
+   */
+  async function releaseEngine() {
+    if (!engine || loading || !engine.isEngineReady()) return;
+    generation += 1;
+    await engine.releaseEngine().catch(() => undefined);
+    if (state.status === 'ready') set({ status: 'installed' });
+  }
+
   /** Loads the engine once; later calls reuse it. Returns false if it cannot run. */
   async function ensureEngine(): Promise<boolean> {
     if (!engine || !model) return false;
@@ -415,6 +430,8 @@ export function createModelManager(deps: {
     cancelDownload,
     removeModel,
     ensureEngine,
+    releaseEngine,
+    getGeneration: () => generation,
     getState: () => state,
   };
 }

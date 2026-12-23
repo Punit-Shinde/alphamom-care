@@ -184,7 +184,8 @@ export function usePregnancyLogs({
       const dayText = String(pregDay).trim() || '0';
       const week = /^\d+$/.test(weekText) ? Number(weekText) : NaN;
       const day = /^\d+$/.test(dayText) ? Number(dayText) : NaN;
-      if (!(week >= 1 && week <= 42)) {
+      // Completed weeks, as on a scan report (11w5d = 11 weeks and 5 days)
+      if (!(week >= 0 && week <= 42)) {
         setPregFormError(t(lang, 'pregWeekRange'));
         return null;
       }
