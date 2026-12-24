@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isVoiceInputSupported, startVoiceDictation } from '../../ai/native/CareAssistNative';
+import {
+  downloadOfflineVoice,
+  isOfflineVoiceAvailable,
+  isVoiceInputSupported,
+  langToSpeechLocale,
+  startVoiceDictation,
+} from '../../ai/native/CareAssistNative';
+import { getVoicePrefs, markVoiceOffered } from '../../preferences/voicePrefs';
 import { t, useLanguage } from '../../i18n/translations';
 import { showAppAlert } from './appAlertStore';
 
@@ -66,6 +73,22 @@ export function useVoiceDictation() {
       activeSession = session.current;
       setListening(true);
       liveRef.current = true;
+      // The language she speaks (the chat mic's switch); offline first when the phone can
+      const speechLang = getVoicePrefs().speechLang || lang;
+      const offlineOk = isOfflineVoiceAvailable();
+      const locale = langToSpeechLocale(speechLang);
+      if (offlineOk && !getVoicePrefs().offered.includes(locale)) {
+        // Once per language: offer the offline voice pack, so the mic works without internet
+        void markVoiceOffered(locale);
+        showAppAlert({
+          title: t(lang, 'voiceInputBtn'),
+          message: t(lang, 'voiceOfflineOffer'),
+          buttons: [
+            { label: t(lang, 'voiceOfflineDownload'), onPress: () => void downloadOfflineVoice(locale) },
+            { label: t(lang, 'cancel'), tone: 'cancel' },
+          ],
+        });
+      }
       stopRef.current = startVoiceDictation(lang, {
         onTranscript: (txt) => {
           if (!liveRef.current) return;
@@ -85,7 +108,7 @@ export function useVoiceDictation() {
           if (activeSession === session.current) activeSession = null;
           showAppAlert({ title: t(lang, 'voiceInputBtn'), message: msg });
         },
-      });
+      }, { speechLang, preferOffline: offlineOk });
     },
     [lang, stop]
   );

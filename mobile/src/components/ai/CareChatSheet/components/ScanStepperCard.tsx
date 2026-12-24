@@ -6,10 +6,13 @@ import { medicineBodyFromDraft, medicineDraftProblem } from '../../../../ai/acti
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
 import { diffDays } from '@shared/dateUtils';
-import { t, translateFoodInstruction, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
+import { t, translateFoodInstruction, type Language } from '../../../../i18n/translations';
 import { scheduleUpcomingMedicineDoses } from '../../../../services/localNotifications';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
 import { draftCardStyles, MedicineDetailsEditor } from './ActionPreviewCard';
+import { DraftOwnerChips } from './DraftOwnerChips';
+import { ScanSourceStrip } from '../../ScanStudio/ScanSourceStrip';
+import { medicineSummaryParts } from '../../../../utils/doseDisplay';
 
 /** Time-of-day chips and the reminder time each one sets (same times the parser uses). */
 const SLOTS = [
@@ -158,12 +161,15 @@ export function ScanStepperCard({
         <View style={[st.fill, { width: `${((idx + 1) / total) * 100}%` }]} />
       </View>
 
+      {/* The line on the photo this card was read from, to check against */}
+      {draft.scanSource ? <ScanSourceStrip source={draft.scanSource} lang={lang} /> : null}
       <TextInput
         value={m.medicineName}
         onChangeText={(v) => setMed({ medicineName: v }, { warnings: draft.warnings?.filter((w) => w !== 'low_ocr') })}
         style={[styles.input, st.name, lowOcr && { borderColor: PALETTE.warning.main }]}
         accessibilityLabel={t(lang, 'medicineName')}
       />
+      <DraftOwnerChips lang={lang} medicine={m} onChange={(next) => setMed(next)} />
       {lowOcr ? (
         <View style={st.warnRow}>
           <View style={st.lowBadge}>
@@ -222,9 +228,8 @@ export function ScanStepperCard({
         <Text style={styles.meta}>
           {[
             translateFoodInstruction(lang, m.foodInstruction),
-            t(lang, (`medForm_${m.form}`) as any),
-            m.routeOfAdministration ? translateRouteOfAdmin(lang, m.routeOfAdministration) : '',
-            m.quantityValue ? `${m.quantityValue} ${m.quantityUnit}` : '',
+            // "1 Injection", not "Injection • Injection • 1 Injections"
+            ...medicineSummaryParts(lang, { ...m, displayForm: m.form }),
             `${Math.max(1, diffDays(m.startDate, m.endDate) + 1)} ${t(lang, 'daysWord')}`,
           ]
             .filter(Boolean)

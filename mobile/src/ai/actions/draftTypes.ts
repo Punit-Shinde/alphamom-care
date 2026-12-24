@@ -1,6 +1,6 @@
 import type { AlphiPage } from '../store';
 
-export type DraftKind = 'medicine' | 'note' | 'period' | 'health' | 'appointment' | 'dailyLog' | 'doctor' | 'dose' | 'vaccine' | 'family' | 'edit' | 'redirect';
+export type DraftKind = 'medicine' | 'note' | 'period' | 'health' | 'appointment' | 'dailyLog' | 'doctor' | 'dose' | 'vaccine' | 'family' | 'edit' | 'redirect' | 'manage' | 'pregScan';
 export type DraftStatus = 'pending' | 'added' | 'cancelled';
 
 export interface MedicineDraftData {
@@ -19,6 +19,11 @@ export interface MedicineDraftData {
   doctorName: string;
   notes: string;
   forMemberType: 'self' | 'child' | 'family';
+  /** The child's id and name when the medicine is for a child ("calpol for Aarav"). */
+  forMemberId?: string;
+  forMemberName?: string;
+  /** The photo it was scanned from, kept with the medicine ("photos/scan-1.jpg"). */
+  photoUri?: string;
 }
 
 export interface NoteDraftData {
@@ -27,6 +32,8 @@ export interface NoteDraftData {
   moodTag: string;
   title: string;
   content: string;
+  /** The photo it was made from, kept with the note. */
+  photoUri?: string;
 }
 
 export interface PeriodDraftData {
@@ -43,6 +50,17 @@ export interface HealthDraftData {
   bloodPressure: string;
   bloodSugar: string;
   notes: string;
+}
+
+/** A pregnancy scan record read from an ultrasound report. */
+export interface PregScanDraftData {
+  date: string;
+  scanType: string;
+  /** "24 weeks 3 days • EDD 12-05-2027 • Baby weight 650 g • Heartbeat 148 bpm" */
+  findings: string;
+  gaWeeks?: number;
+  gaDays?: number;
+  eddDate?: string;
 }
 
 export interface AppointmentDraftData {
@@ -75,6 +93,8 @@ export interface DoseDraftData {
   action: 'taken' | 'skip';
   doseId: string;
   scheduledTime: string;
+  /** "took it late at 11": when she took it (HH:MM, today, IST). Empty means just now. */
+  takenTime?: string;
 }
 
 /** Marking a child's vaccine as given. The vaccine is picked by the user from the due list. */
@@ -111,6 +131,28 @@ export interface EditDraftData {
   pendingField: EditField | '';
 }
 
+/** Deleting, pausing, cancelling or switching something from chat. Always confirmed; most can be undone. */
+export type ManageAction = 'delete' | 'pause' | 'resume' | 'cancel' | 'snooze' | 'periodEnd' | 'language';
+export type ManageTarget = 'medicine' | 'appointment' | 'note' | 'dose' | 'period' | 'app';
+
+export interface ManageDraftData {
+  action: ManageAction;
+  target: ManageTarget;
+  /** Words from the message used to find the record ("iron", "Dr Shah"). */
+  query: string;
+  recordId: string;
+  recordLabel: string;
+  /** snooze: minutes; periodEnd: the end date; language: en / hi / mr. */
+  value: string;
+  /** How to put it back (set once it is done); null when there is nothing to undo. */
+  undo?: { kind: 'restore'; rows: Record<string, any[]> } | { kind: 'put'; path: string; body: Record<string, unknown> } | { kind: 'post'; path: string } | { kind: 'language'; value: string } | null;
+  /** Until when Undo is offered (ms since epoch). */
+  undoUntil?: number;
+  /** When it was done (ms), for "remind again at 4:30". */
+  doneAt?: number;
+  undone?: boolean;
+}
+
 /** Something Alphi cannot do from chat: the card opens the right page instead. */
 export interface RedirectDraftData {
   page: AlphiPage;
@@ -137,6 +179,7 @@ export type DraftAskKey =
   | 'familyRelation'
   | 'familyMobile'
   | 'editWhich'
+  | 'manageWhich'
   | 'editField'
   | 'editValue';
 
@@ -160,6 +203,7 @@ export interface PendingDraft {
   note?: NoteDraftData;
   period?: PeriodDraftData;
   health?: HealthDraftData;
+  pregScan?: PregScanDraftData;
   appointment?: AppointmentDraftData;
   dailyLog?: DailyLogDraftData;
   doctor?: DoctorDraftData;
@@ -167,5 +211,16 @@ export interface PendingDraft {
   vaccine?: VaccineDraftData;
   family?: FamilyDraftData;
   edit?: EditDraftData;
+  manage?: ManageDraftData;
   redirect?: RedirectDraftData;
+  /** Where on the scanned photo this card's words were read, for the cross-check strip. */
+  scanSource?: ScanSource;
+}
+
+/** A scanned card's place on its photo: the photo to show and the box (photo pixels) of its words. */
+export interface ScanSource {
+  photo: string;
+  box: [number, number, number, number];
+  width: number;
+  height: number;
 }

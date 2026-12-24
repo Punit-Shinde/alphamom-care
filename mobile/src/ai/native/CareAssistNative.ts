@@ -6,11 +6,18 @@ interface CareAssistNativeModule {
   isVoiceAvailable(): boolean;
   recognizeTextFromImage(uri: string): Promise<string>;
   startListening(locale: string): Promise<boolean>;
+  startListeningWith?(locale: string, preferOffline: boolean): Promise<boolean>;
+  recognizeTextLayout?(uri: string): Promise<OcrLayout>;
+  renderPdfPages?(uri: string, maxPages: number): Promise<string[]>;
+  takeSharedFiles?(): string[];
+  savePhotoRedacted?(uri: string, boxes: number[][], maxSide: number, quality: number): Promise<string>;
+  isOfflineVoiceAvailable?(): boolean;
+  downloadOfflineVoice?(locale: string): Promise<boolean>;
   stopListening(): Promise<boolean>;
   isAppInstalled?(packageName: string): boolean;
   sendFileToApp?(fileUri: string, mimeType: string, packageName: string, title: string): Promise<boolean>;
   addListener(
-    event: 'onSpeechResult' | 'onSpeechError' | 'onSpeechEnd',
+    event: 'onSpeechResult' | 'onSpeechError' | 'onSpeechEnd' | 'onShareIntent',
     listener: (payload: any) => void
   ): EventSubscription;
 }
@@ -36,8 +43,92 @@ export async function sendFileToGoogleDrive(fileUri: string, mimeType: string, t
   return native.sendFileToApp(fileUri, mimeType, GOOGLE_DRIVE_PACKAGE, title);
 }
 
+/** One word read from a photo, with its box in the photo's pixels [left, top, right, bottom]. */
+export interface OcrWord {
+  text: string;
+  box: [number, number, number, number];
+}
+/** One printed row: its words left to right. */
+export interface OcrRow {
+  text: string;
+  box: [number, number, number, number];
+  words: OcrWord[];
+}
+/** What the reader found on a photo, and the photo size the boxes are measured against. */
+export interface OcrLayout {
+  width: number;
+  height: number;
+  rows: OcrRow[];
+}
+
+/**
+ * Browser tests only (development web build): a page sets window.__fakeOcrLayout to the text a
+ * photo should read as, since the phone's text reader does not run in a browser.
+ */
+function fakeOcr(): OcrLayout | null {
+  if (!__DEV__ || Platform.OS !== 'web') return null;
+  return ((globalThis as any).__fakeOcrLayout as OcrLayout | undefined) ?? null;
+}
+
+/** Reads a photo into rows of words with their boxes (the scan screen draws them over the photo). */
+export async function recognizeImageLayout(uri: string): Promise<OcrLayout> {
+  const fake = fakeOcr();
+  if (fake) return fake;
+  if (!native) throw new Error('On-device image OCR requires the native Android development build.');
+  if (native.recognizeTextLayout) return await native.recognizeTextLayout(uri);
+  // An older native build: plain text only, one row per line without boxes
+  const text = await native.recognizeTextFromImage(uri);
+  return { width: 0, height: 0, rows: text.split('\n').filter(Boolean).map((line) => ({ text: line, box: [0, 0, 0, 0], words: [] })) };
+}
+
+/** PDF pages as PNG files (Android); [] when this build cannot. */
+export async function renderPdfPages(uri: string, maxPages = 5): Promise<string[]> {
+  if (!native?.renderPdfPages) return [];
+  return await native.renderPdfPages(uri, maxPages);
+}
+
+/** Saves a photo to keep with a record, hidden parts painted black, shrunk; '' when this build cannot. */
+export async function savePhotoRedacted(uri: string, boxes: number[][], maxSide = 1600, quality = 70): Promise<string> {
+  if (!native?.savePhotoRedacted) return '';
+  return await native.savePhotoRedacted(uri, boxes, maxSide, quality);
+}
+
+/** Photos or PDFs shared into the app ("Share > AlphaMom Care"); each is handed over once. */
+export function takeSharedFiles(): string[] {
+  try {
+    return native?.takeSharedFiles?.() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Called when a photo or PDF is shared into the app while it is open. */
+export function onShareIntent(listener: () => void): () => void {
+  if (!native?.takeSharedFiles) return () => {};
+  const sub = native.addListener('onShareIntent', listener);
+  return () => sub.remove();
+}
+
+/** Whether this phone can recognise speech offline (Android 12+). */
+export function isOfflineVoiceAvailable(): boolean {
+  try {
+    return Boolean(native?.isOfflineVoiceAvailable?.());
+  } catch {
+    return false;
+  }
+}
+
+/** Asks Android to download the offline speech pack for a language. False when this phone cannot. */
+export async function downloadOfflineVoice(locale: string): Promise<boolean> {
+  try {
+    return Boolean(await native?.downloadOfflineVoice?.(locale));
+  } catch {
+    return false;
+  }
+}
+
 export function isOnDeviceOcrSupported(): boolean {
-  return native != null;
+  return native != null || fakeOcr() != null;
 }
 
 export function isVoiceInputSupported(): boolean {
@@ -102,9 +193,13 @@ export function startVoiceDictation(
     onTranscript: (text: string, isFinal: boolean) => void;
     onEnd: () => void;
     onError: (msg: string) => void;
-  }
+  },
+  opts: { speechLang?: Language; preferOffline?: boolean } = {}
 ): () => void {
-  const locale = langToSpeechLocale(lang);
+  // The language she speaks can differ from the app's (the mic's EN / हिं / मरा switch)
+  const locale = langToSpeechLocale(opts.speechLang ?? lang);
+  /** Offline first when the phone can; a language with no offline pack falls back to online once. */
+  let offline = Boolean(opts.preferOffline && native?.startListeningWith);
 
   if (Platform.OS === 'web') {
     const w = globalThis as any;
@@ -178,7 +273,8 @@ export function startVoiceDictation(
   };
   const start = async () => {
     try {
-      await native.startListening(locale);
+      if (native.startListeningWith) await native.startListeningWith(locale, offline);
+      else await native.startListening(locale);
     } catch (e: any) {
       finish(e?.message || t(lang, 'voiceMicBusy'));
     }
@@ -220,6 +316,11 @@ export function startVoiceDictation(
           if (!finished && !stoppedByUser) void start();
         }, 400);
         return;
+      }
+      // No offline pack for this language (12, 13): try once more online
+      if ((p?.code === 12 || p?.code === 13) && offline) {
+        offline = false;
+        return nextRound();
       }
       // A pause with nothing new heard: keep listening (the user stops with the mic)
       if (p?.code === 6 || p?.code === 7) {

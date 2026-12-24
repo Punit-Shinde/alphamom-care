@@ -7,7 +7,7 @@ export const MOCK_URL = `${BASE_URL}/?mockai=1`;
 export const PLACEHOLDER = 'Ask about cycles, medicines, visits…';
 export const BOT_LABEL = 'Alphi, your care assistant';
 /** The chat header's subtitle: "Not available here" where the model cannot run (web without ?mockai=1). */
-const SUBTITLE = /^(Runs fully on your phone|Not available here)$/;
+const SUBTITLE = /^(Runs fully on your phone|Not available here|Quick mode on this phone)$/;
 
 /** Reloads the app with the mock engine on. The account stays signed in (browser storage). */
 export async function reloadWithMock(page) {
@@ -49,7 +49,7 @@ export async function send(page, text, { wait = 1000 } = {}) {
 /** Everything shown in the open chat sheet, below its header. */
 export async function chatText(page) {
   const all = await page.evaluate(() => document.body.innerText);
-  for (const sub of ['Runs fully on your phone', 'Not available here']) {
+  for (const sub of ['Runs fully on your phone', 'Not available here', 'Quick mode on this phone']) {
     const i = all.lastIndexOf(sub);
     if (i >= 0) return all.slice(i + sub.length);
   }

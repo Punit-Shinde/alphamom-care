@@ -50,10 +50,12 @@ test('pages, chips and the prompt never point at hidden modules', () => {
   assert.equal(isPageVisible(ivf, 'pregnancy'), true);
   assert.equal(isPageVisible(pregnant, 'fertility'), false);
   assert.equal(isPageVisible(pregnant, 'medList'), true);
-  assert.deepEqual(quickPromptKeys(period), ['qp_cycles', 'qp_meds', 'qp_visit']);
-  assert.deepEqual(quickPromptKeys(pregnant), ['tr_qpPregnancy', 'qp_meds', 'qp_visit']);
-  assert.deepEqual(quickPromptKeys(ivf), ['tr_qpTreatment', 'qp_meds', 'qp_visit']);
-  assert.deepEqual(quickPromptKeys(childOnly), ['qp_meds', 'qp_visit', 'qp_child']);
+  assert.deepEqual(quickPromptKeys(period), ['qpi_nextDose', 'qpi_nextPeriod', 'qpi_nextAppt', 'qp_cycles', 'qp_visit']);
+  assert.deepEqual(quickPromptKeys(pregnant), ['qpi_nextDose', 'qpi_pregWeek', 'qpi_nextAppt', 'tr_qpPregnancy', 'qp_visit']);
+  assert.deepEqual(quickPromptKeys(ivf), ['qpi_nextDose', 'qpi_nextAppt', 'tr_qpTreatment', 'qp_visit']);
+  assert.deepEqual(quickPromptKeys(childOnly), ['qpi_nextDose', 'qpi_vaccine', 'qpi_nextAppt', 'qp_visit']);
+  // Morning shows the day's list; without the AI model only the instant chips show
+  assert.deepEqual(quickPromptKeys(pregnant, { hour: 8, modelUsable: false }), ['qpi_today', 'qpi_pregWeek', 'qpi_nextAppt']);
   const prompt = phasePromptLine(ivf);
   assert.match(prompt, /trying to conceive with IVF/);
   assert.match(prompt, /turned off for her: Period, Pregnancy, IUI, Children/);

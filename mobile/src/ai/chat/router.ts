@@ -1,5 +1,6 @@
 import { deriveActiveMode } from '../../state/activeMode';
 import type { HealthSnapshot, ToolName } from '../tools/healthTools';
+import { normalizeNumbers } from '../actions/numberWords';
 
 /** The app-wide active mode (pregnancy, transfer, ivf, iui or period) for a snapshot. */
 const modeOf = (s: HealthSnapshot) => deriveActiveMode(s, s.journey ?? null);
@@ -157,7 +158,7 @@ export function questionTopics(question: string) {
 }
 
 export function routeQuestion(question: string, snapshot?: HealthSnapshot): RoutedCall[] {
-  const q = ` ${question.toLowerCase()} `;
+  const q = ` ${normalizeNumbers(question).toLowerCase()} `;
   const calls: RoutedCall[] = [];
   const add = (name: ToolName, args: Record<string, unknown>) => {
     if (!calls.some((c) => c.name === name)) calls.push({ name, args });

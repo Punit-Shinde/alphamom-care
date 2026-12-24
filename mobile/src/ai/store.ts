@@ -166,3 +166,20 @@ export function deriveBotMood(s: AiState): BotMood {
   if (s.nowMinutes >= NIGHT_START || s.nowMinutes < NIGHT_END) return 'sleeping';
   return 'idle';
 }
+
+/**
+ * "Change the language to Hindi" from chat: the app shell registers how the language is changed
+ * (saved, reminders rebuilt in the new language) and Alphi calls it after her tap.
+ */
+let languageChanger: ((lang: 'en' | 'hi' | 'mr') => void | Promise<void>) | null = null;
+export function registerLanguageChanger(fn: typeof languageChanger) {
+  languageChanger = fn;
+  return () => {
+    if (languageChanger === fn) languageChanger = null;
+  };
+}
+export async function requestLanguage(lang: 'en' | 'hi' | 'mr'): Promise<boolean> {
+  if (!languageChanger) return false;
+  await languageChanger(lang);
+  return true;
+}

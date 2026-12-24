@@ -3,8 +3,13 @@ package expo.modules.careassist
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
@@ -28,11 +33,200 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class CareAssistModule : Module() {
   private val mainHandler = Handler(Looper.getMainLooper())
   private var speechRecognizer: SpeechRecognizer? = null
+  /** Files shared into the app ("Share > AlphaMom Care") waiting for the JS side to take them. */
+  private var pendingShared: List<String> = emptyList()
 
   override fun definition() = ModuleDefinition {
     Name("CareAssist")
 
-    Events("onSpeechResult", "onSpeechError", "onSpeechEnd")
+    Events("onSpeechResult", "onSpeechError", "onSpeechEnd", "onShareIntent")
+
+    /**
+     * Reads the photo and returns every word with its box, grouped into printed rows, plus the
+     * size the boxes are measured against. The scan screen draws the words over the photo from it.
+     */
+    AsyncFunction("recognizeTextLayout") { uriString: String, promise: Promise ->
+      val ctx = appContext.reactContext
+      if (ctx == null) {
+        promise.reject("ERR_CONTEXT", "React context unavailable", null)
+        return@AsyncFunction
+      }
+      try {
+        val image = InputImage.fromFilePath(ctx, Uri.parse(uriString))
+        // Rotation from the photo's EXIF is applied by the reader: boxes are in the upright frame
+        val upright = image.rotationDegrees == 90 || image.rotationDegrees == 270
+        val w = if (upright) image.height else image.width
+        val h = if (upright) image.width else image.height
+        val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val dev = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        fun closeAll() {
+          try { latin.close() } catch (_: Throwable) {}
+          try { dev.close() } catch (_: Throwable) {}
+        }
+        latin.process(image)
+          .addOnSuccessListener { lt ->
+            val latinRows = layoutRows(lt)
+            val latinLen = latinRows.sumOf { (it["text"] as String).length }
+            if (latinLen >= 12) {
+              closeAll()
+              promise.resolve(mapOf("width" to w, "height" to h, "rows" to latinRows))
+            } else {
+              dev.process(image)
+                .addOnSuccessListener { dt ->
+                  val devRows = layoutRows(dt)
+                  val devLen = devRows.sumOf { (it["text"] as String).length }
+                  closeAll()
+                  promise.resolve(mapOf("width" to w, "height" to h, "rows" to if (devLen > latinLen) devRows else latinRows))
+                }
+                .addOnFailureListener {
+                  closeAll()
+                  promise.resolve(mapOf("width" to w, "height" to h, "rows" to latinRows))
+                }
+            }
+          }
+          .addOnFailureListener { e ->
+            closeAll()
+            promise.reject("ERR_OCR", e.message ?: "Failed to read text from image", e)
+          }
+      } catch (t: Throwable) {
+        promise.reject("ERR_OCR", t.message ?: "Failed to load image", t)
+      }
+    }
+
+    /** Turns the pages of a PDF into PNG files (white background) the reader can read, up to maxPages. */
+    AsyncFunction("renderPdfPages") { uriString: String, maxPages: Int, promise: Promise ->
+      val ctx = appContext.reactContext
+      if (ctx == null) {
+        promise.reject("ERR_CONTEXT", "React context unavailable", null)
+        return@AsyncFunction
+      }
+      var pfd: ParcelFileDescriptor? = null
+      var renderer: PdfRenderer? = null
+      try {
+        val uri = Uri.parse(uriString)
+        pfd = if (uri.scheme == "file") ParcelFileDescriptor.open(java.io.File(uri.path!!), ParcelFileDescriptor.MODE_READ_ONLY)
+          else ctx.contentResolver.openFileDescriptor(uri, "r")
+        if (pfd == null) {
+          promise.reject("ERR_PDF", "Could not open the PDF", null)
+          return@AsyncFunction
+        }
+        renderer = PdfRenderer(pfd)
+        val out = mutableListOf<String>()
+        val stamp = System.currentTimeMillis()
+        for (i in 0 until minOf(renderer.pageCount, maxOf(1, maxPages))) {
+          val page = renderer.openPage(i)
+          // About 1600 px on the long side: sharp enough for small print, small enough for memory
+          val scale = 1600f / maxOf(page.width, page.height).toFloat()
+          val bw = maxOf(1, (page.width * scale).toInt())
+          val bh = maxOf(1, (page.height * scale).toInt())
+          val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+          bmp.eraseColor(Color.WHITE)
+          page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+          page.close()
+          val file = java.io.File(ctx.cacheDir, "pdf-$stamp-$i.png")
+          file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+          bmp.recycle()
+          out.add(Uri.fromFile(file).toString())
+        }
+        promise.resolve(out)
+      } catch (t: Throwable) {
+        promise.reject("ERR_PDF", t.message ?: "Could not read the PDF", t)
+      } finally {
+        try { renderer?.close() } catch (_: Throwable) {}
+        try { pfd?.close() } catch (_: Throwable) {}
+      }
+    }
+
+    /**
+     * Saves a scanned photo to keep with a record: parts she hid are painted black into the pixels
+     * (not just covered on screen), then it is shrunk to maxSide and saved as JPEG in files/photos.
+     * Boxes are in the photo's own pixels. Returns the saved file's name ("photos/x.jpg").
+     */
+    AsyncFunction("savePhotoRedacted") { uriString: String, boxes: List<List<Double>>, maxSide: Int, quality: Int, promise: Promise ->
+      val ctx = appContext.reactContext
+      if (ctx == null) {
+        promise.reject("ERR_CONTEXT", "React context unavailable", null)
+        return@AsyncFunction
+      }
+      try {
+        val uri = Uri.parse(uriString)
+        val src = ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+        if (src == null) {
+          promise.reject("ERR_PHOTO", "Could not open the photo", null)
+          return@AsyncFunction
+        }
+        val bmp = src.copy(Bitmap.Config.ARGB_8888, true)
+        if (bmp !== src) src.recycle()
+        if (boxes.isNotEmpty()) {
+          val canvas = android.graphics.Canvas(bmp)
+          val paint = android.graphics.Paint().apply { color = Color.BLACK; style = android.graphics.Paint.Style.FILL }
+          for (b in boxes) {
+            if (b.size < 4) continue
+            // A little margin so no edge of a letter shows
+            canvas.drawRect((b[0] - 4).toFloat(), (b[1] - 4).toFloat(), (b[2] + 4).toFloat(), (b[3] + 4).toFloat(), paint)
+          }
+        }
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(bmp.width, bmp.height).toFloat())
+        val out = if (scale < 1f) Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * scale).toInt()), maxOf(1, (bmp.height * scale).toInt()), true) else bmp
+        val dir = java.io.File(ctx.filesDir, "photos")
+        dir.mkdirs()
+        val name = "scan-${System.currentTimeMillis()}.jpg"
+        java.io.File(dir, name).outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(30, 95), it) }
+        if (out !== bmp) out.recycle()
+        bmp.recycle()
+        promise.resolve("photos/$name")
+      } catch (t: Throwable) {
+        promise.reject("ERR_PHOTO", t.message ?: "Could not save the photo", t)
+      }
+    }
+
+    /** Photos or PDFs shared into the app; each is copied into the app's cache once and handed over. */
+    Function("takeSharedFiles") {
+      val activity = appContext.currentActivity
+      if (pendingShared.isEmpty() && activity != null) {
+        pendingShared = copySharedFiles(activity.intent)
+        if (pendingShared.isNotEmpty()) activity.intent = Intent(Intent.ACTION_MAIN)
+      }
+      val out = pendingShared
+      pendingShared = emptyList()
+      out
+    }
+
+    OnNewIntent { intent ->
+      val files = copySharedFiles(intent)
+      if (files.isNotEmpty()) {
+        pendingShared = files
+        sendEvent("onShareIntent", mapOf("count" to files.size))
+      }
+    }
+
+    /** Whether this phone can recognise speech without the internet (Android 12+ on-device recogniser). */
+    Function("isOfflineVoiceAvailable") {
+      val ctx = appContext.reactContext ?: return@Function false
+      if (Build.VERSION.SDK_INT >= 31) SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) else false
+    }
+
+    /** Asks Android to download the offline speech pack for a language (Android 13+). */
+    AsyncFunction("downloadOfflineVoice") { locale: String, promise: Promise ->
+      val ctx = appContext.reactContext
+      if (ctx == null || Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) {
+        promise.resolve(false)
+        return@AsyncFunction
+      }
+      mainHandler.post {
+        try {
+          val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+          val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+          }
+          sr.triggerModelDownload(intent)
+          mainHandler.postDelayed({ try { sr.destroy() } catch (_: Throwable) {} }, 2000)
+          promise.resolve(true)
+        } catch (t: Throwable) {
+          promise.resolve(false)
+        }
+      }
+    }
 
     Function("isVoiceAvailable") {
       val ctx = appContext.reactContext ?: return@Function false
@@ -129,14 +323,42 @@ class CareAssistModule : Module() {
     }
 
     AsyncFunction("startListening") { locale: String, promise: Promise ->
+      listen(locale, false, promise)
+    }
+
+    /** Same as startListening; preferOffline asks the recogniser to work without the internet. */
+    AsyncFunction("startListeningWith") { locale: String, preferOffline: Boolean, promise: Promise ->
+      listen(locale, preferOffline, promise)
+    }
+
+    AsyncFunction("stopListening") { promise: Promise ->
+      mainHandler.post {
+        try {
+          speechRecognizer?.stopListening()
+          promise.resolve(true)
+        } catch (t: Throwable) {
+          promise.resolve(false)
+        }
+      }
+    }
+
+    OnDestroy {
+      mainHandler.post {
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+      }
+    }
+  }
+
+  private fun listen(locale: String, preferOffline: Boolean, promise: Promise) {
       val ctx = appContext.reactContext
       if (ctx == null) {
         promise.reject("ERR_CONTEXT", "React context unavailable", null)
-        return@AsyncFunction
+        return
       }
       if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
         promise.reject("ERR_MIC_PERMISSION", "Microphone permission is required", null)
-        return@AsyncFunction
+        return
       }
       mainHandler.post {
         try {
@@ -196,6 +418,7 @@ class CareAssistModule : Module() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
             // Give people time to think between words before the recognizer gives up
@@ -208,25 +431,6 @@ class CareAssistModule : Module() {
           promise.reject("ERR_SPEECH", t.message ?: "Could not start speech recognizer", t)
         }
       }
-    }
-
-    AsyncFunction("stopListening") { promise: Promise ->
-      mainHandler.post {
-        try {
-          speechRecognizer?.stopListening()
-          promise.resolve(true)
-        } catch (t: Throwable) {
-          promise.resolve(false)
-        }
-      }
-    }
-
-    OnDestroy {
-      mainHandler.post {
-        speechRecognizer?.destroy()
-        speechRecognizer = null
-      }
-    }
   }
 
   /**
@@ -255,5 +459,68 @@ class CareAssistModule : Module() {
     val text = rows.joinToString("\n") { r -> r.sortedBy { it.boundingBox!!.left }.joinToString(" ") { it.text } }
     val unplaced = all.filter { it.boundingBox == null }.joinToString("\n") { it.text }
     return (if (unplaced.isEmpty()) text else "$text\n$unplaced").trim()
+  }
+
+  /** Rows of words with boxes: [{ text, box: [l, t, r, b], words: [{ text, box }] }], top to bottom. */
+  private fun layoutRows(visionText: Text): List<Map<String, Any>> {
+    val lines = visionText.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }
+    val rows = mutableListOf<MutableList<Text.Line>>()
+    for (line in lines.sortedBy { it.boundingBox!!.exactCenterY() }) {
+      val box = line.boundingBox!!
+      val row = rows.lastOrNull()
+      if (row != null) {
+        val rowCy = row.map { it.boundingBox!!.exactCenterY() }.average()
+        val rowH = row.map { it.boundingBox!!.height() }.average()
+        if (Math.abs(box.exactCenterY() - rowCy) <= 0.5 * minOf(rowH, box.height().toDouble())) {
+          row.add(line)
+          continue
+        }
+      }
+      rows.add(mutableListOf(line))
+    }
+    return rows.map { r ->
+      val sorted = r.sortedBy { it.boundingBox!!.left }
+      val words = sorted.flatMap { line ->
+        val els = line.elements.filter { it.boundingBox != null }
+        if (els.isEmpty()) listOf(mapOf("text" to line.text, "box" to boxOf(line.boundingBox!!)))
+        else els.map { e -> mapOf("text" to e.text, "box" to boxOf(e.boundingBox!!)) }
+      }
+      val l = sorted.minOf { it.boundingBox!!.left }
+      val t = sorted.minOf { it.boundingBox!!.top }
+      val rr = sorted.maxOf { it.boundingBox!!.right }
+      val b = sorted.maxOf { it.boundingBox!!.bottom }
+      mapOf("text" to sorted.joinToString(" ") { it.text }, "box" to listOf(l, t, rr, b), "words" to words)
+    }
+  }
+
+  private fun boxOf(r: android.graphics.Rect): List<Int> = listOf(r.left, r.top, r.right, r.bottom)
+
+  /** Copies the photos or PDFs of a share intent into the cache, so they outlive the sender's permission. */
+  private fun copySharedFiles(intent: Intent?): List<String> {
+    if (intent == null) return emptyList()
+    val ctx = appContext.reactContext ?: return emptyList()
+    val uris: List<Uri> = when (intent.action) {
+      Intent.ACTION_SEND -> listOfNotNull(
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else @Suppress("DEPRECATION") (intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+      )
+      Intent.ACTION_SEND_MULTIPLE -> (
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else @Suppress("DEPRECATION") (intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
+      )?.toList() ?: emptyList()
+      else -> emptyList()
+    }
+    val stamp = System.currentTimeMillis()
+    return uris.take(10).mapIndexedNotNull { i, uri ->
+      try {
+        val type = ctx.contentResolver.getType(uri) ?: intent.type ?: ""
+        val ext = if (type.contains("pdf")) "pdf" else if (type.contains("png")) "png" else "jpg"
+        val file = java.io.File(ctx.cacheDir, "shared-$stamp-$i.$ext")
+        ctx.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } } ?: return@mapIndexedNotNull null
+        Uri.fromFile(file).toString()
+      } catch (_: Throwable) {
+        null
+      }
+    }
   }
 }

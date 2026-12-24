@@ -1,3 +1,4 @@
+import { photosForBackup, restoreBackupPhotos } from '../../../services/scanPhotos';
 import React, { useState } from 'react';
 import { Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -80,6 +81,9 @@ export function useBackupRestore({
           backup.user = { ...backup.user, avatarUrl: '' };
         }
       }
+      // Prescription and report photos kept with medicines and notes go in too
+      const photos = await photosForBackup(backup).catch(() => ({}));
+      if (Object.keys(photos).length) backup.photos = photos;
       const json = JSON.stringify(backup, null, 2);
       // India date, as on Home (the UTC date is the day before until 05:30)
       const fileName = `alphamom-care-backup-${getTodayIstDate()}.json`;
@@ -278,6 +282,7 @@ export function useBackupRestore({
         body: parsed,
       });
       if (res.user) onUserUpdated(res.user);
+      await restoreBackupPhotos(parsed.photos).catch(() => 0);
 
       // Settings from the backup: language, date and time format, notifications
       let settingsRestored = false;

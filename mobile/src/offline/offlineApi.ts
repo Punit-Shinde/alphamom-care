@@ -349,6 +349,8 @@ function buildMedicineLocal(b: any, now: string) {
     forMemberType: b.forMemberType || 'self',
     forMemberId: String(b.forMemberId || ''),
     forMemberName: String(b.forMemberName || ''),
+    // The prescription photo it was scanned from, kept with it ("photos/scan-1.jpg")
+    photoUri: String(b.photoUri || ''),
     createdAt: now,
     updatedAt: now,
   };
@@ -2268,6 +2270,49 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     return { log: row } as T;
   }
 
+  // Alphi's Undo for a delete from chat: a copy of the rows is taken before the delete and put
+  // back as they were (same ids, so reminders and history line up again).
+  if (pathname === '/alphi/snapshot' && method === 'POST') {
+    const id = String(body?.id || '');
+    if (body?.kind === 'medicine') {
+      return {
+        rows: {
+          medicines: ud.medicines.filter((m) => m.id === id),
+          medicineDoses: ud.medicineDoses.filter((d) => d.medicineId === id),
+          notifications: ud.notifications.filter((n) => n.ref_id === id && n.category === 'medicine'),
+        },
+      } as T;
+    }
+    if (body?.kind === 'note') return { rows: { careNotes: (ud.careNotes || []).filter((n) => n.id === id) } } as T;
+    if (body?.kind === 'appointment') {
+      return {
+        rows: {
+          appointments: ud.appointments.filter((a) => a.id === id),
+          notifications: ud.notifications.filter((n) => n.ref_id === id && n.category === 'appointment'),
+        },
+      } as T;
+    }
+    throw new Error('Nothing to copy');
+  }
+  if (pathname === '/alphi/restore' && method === 'POST') {
+    const rows = (body?.rows || {}) as Record<string, any[]>;
+    const putBack = (key: 'medicines' | 'medicineDoses' | 'notifications' | 'careNotes' | 'appointments') => {
+      const add = Array.isArray(rows[key]) ? rows[key] : [];
+      if (!add.length) return;
+      const list = ((ud as any)[key] ??= []) as any[];
+      const have = new Set(list.map((x) => x.id));
+      list.unshift(...add.filter((x) => x && !have.has(x.id)));
+    };
+    putBack('medicines');
+    putBack('medicineDoses');
+    putBack('notifications');
+    putBack('careNotes');
+    putBack('appointments');
+    await saveDb(db);
+    const med = Array.isArray(rows.medicines) ? rows.medicines[0] : null;
+    return { ok: true, medicine: med ?? null, upcomingDoses: med ? upcomingDosesLocal(ud, med.id) : [] } as T;
+  }
+
   // Categorized Care Notes
   if (pathname === '/notes' && method === 'GET') {
     const cat = query.get('category');
@@ -2286,6 +2331,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
       appointmentId: body.appointmentId ?? null,
       title: String(body.title || '').trim(),
       content: String(body.content || '').trim(),
+      photoUri: String(body.photoUri || ''),
       createdAt: now,
       updatedAt: now,
     };

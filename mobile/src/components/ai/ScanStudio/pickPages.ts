@@ -1,0 +1,65 @@
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { renderPdfPages } from '../../../ai/native/CareAssistNative';
+import { ai } from '../../../ai/i18n';
+import { t, type Language } from '../../../i18n/translations';
+import { showAppAlert } from '../../CommonUI';
+
+/** Up to this many pages in one scan (a report of several pages, a long bill). */
+export const MAX_PAGES = 10;
+
+/** Turns picked files into page images: photos as they are, each PDF page as its own image. */
+export async function filesToPages(uris: string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const uri of uris) {
+    if (/\.pdf($|\?)/i.test(uri) || uri.startsWith('data:application/pdf')) {
+      out.push(...(await renderPdfPages(uri, MAX_PAGES - out.length).catch(() => [])));
+    } else out.push(uri);
+    if (out.length >= MAX_PAGES) break;
+  }
+  return out.slice(0, MAX_PAGES);
+}
+
+async function fromCamera(lang: Language): Promise<string[]> {
+  const perm = await ImagePicker.requestCameraPermissionsAsync();
+  if (!perm.granted) {
+    showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanPermissionNeeded') });
+    return [];
+  }
+  const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
+  return res.canceled ? [] : res.assets.map((a) => a.uri);
+}
+
+async function fromGallery(lang: Language): Promise<string[]> {
+  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) {
+    showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanPermissionNeeded') });
+    return [];
+  }
+  // Several photos at once: the pages of one report
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, allowsMultipleSelection: true, selectionLimit: MAX_PAGES });
+  return res.canceled ? [] : res.assets.map((a) => a.uri);
+}
+
+async function fromPdf(): Promise<string[]> {
+  const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
+  if (res.canceled || !res.assets?.[0]) return [];
+  return filesToPages([res.assets[0].uri.endsWith('.pdf') ? res.assets[0].uri : `${res.assets[0].uri}#.pdf`]);
+}
+
+/** Asks camera, gallery or PDF, and returns the page images picked ([] when cancelled). */
+export function pickScanPages(lang: Language): Promise<string[]> {
+  return new Promise((resolve) => {
+    const run = (fn: () => Promise<string[]>) => () => void fn().then(resolve, () => resolve([]));
+    showAppAlert({
+      title: t(lang, 'scanBillBtn'),
+      message: t(lang, 'selectOptionSub'),
+      buttons: [
+        { label: t(lang, 'scanTakePhoto'), onPress: run(() => fromCamera(lang)) },
+        { label: t(lang, 'scanChooseGallery'), onPress: run(() => fromGallery(lang)) },
+        { label: ai(lang, 'sc_pickPdf'), onPress: run(fromPdf) },
+        { label: t(lang, 'cancel'), tone: 'cancel', onPress: () => resolve([]) },
+      ],
+    });
+  });
+}

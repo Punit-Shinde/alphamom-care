@@ -36,6 +36,18 @@
         "RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "SEND",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "image/*" }, { "mimeType": "application/pdf" }]
+        },
+        {
+          "action": "SEND_MULTIPLE",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "image/*" }]
+        }
+      ],
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {

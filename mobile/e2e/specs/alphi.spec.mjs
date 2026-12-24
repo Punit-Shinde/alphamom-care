@@ -75,37 +75,38 @@ test('alphi: web build, no model', async ({ page }) => {
   const qa = newQA(page);
   await register(page, { name: 'Alphi Web' });
 
-  await qa.check('ALPHI-01', 'Header robot opens Alphi; web has no model', 'Chat opens with a clear "not available" message and a link to Health Insights; no input box', async () => {
+  await qa.check('ALPHI-01', 'Header robot opens Alphi; web has no model', 'Chat opens in quick mode: banner, subtitle, chips and the input box', async () => {
     await page.getByLabel(BOT_LABEL, { exact: true }).first().click();
     await settle(page, 1000);
-    const txt = await chatText(page);
-    qa.expect(/Not available in this version/.test(txt), `Chat shows: ${txt.slice(0, 200)}`);
-    qa.expect(/Open Health Insights/.test(txt), 'No Open Health Insights button');
-    qa.expect((await page.getByPlaceholder(PLACEHOLDER).count()) === 0, 'Input box shown although nothing can be sent');
-    return txt.replace(/\s+/g, ' ').trim().slice(0, 160);
-  });
-
-  await qa.check('ALPHI-02', 'No-model panel: header subtitle and wording', 'Header and body agree (web cannot run Alphi)', async () => {
-    const txt = await chatText(page);
     const all = await screenText(page);
-    // Header says "Runs fully on your phone" while the body says it is not available here
-    qa.expect(!/Runs fully on your phone/.test(all) || !/Not available in this version/.test(txt),
-      'Header still says "Runs fully on your phone" under "Not available in this version / Alphi needs the full Android app"');
+    qa.expect(/Quick mode on this phone/.test(all), 'Header subtitle is not "Quick mode on this phone"');
+    qa.expect(/Quick mode: I can add, log and change things/.test(all), 'No quick-mode banner');
+    qa.expect((await page.getByPlaceholder(PLACEHOLDER).filter({ visible: true }).count()) === 1, 'No input box');
+    qa.expect(/When is my next dose\?|Today's medicines/.test(all), 'No instant suggestion chip');
+    qa.expect(!/Prepare notes for my next visit/.test(all), 'A chip that needs the AI model is shown without one');
+    return all.match(/Quick mode:[^\n]*/)?.[0];
   });
 
-  await qa.check('ALPHI-03', 'No-model panel: history and new chat buttons hidden', 'Only the Close button in the header', async () => {
-    qa.expect((await page.getByLabel('Previous chats', { exact: true }).count()) === 0, 'History button shown');
-    qa.expect((await page.getByLabel('New chat', { exact: true }).count()) === 0, 'New chat button shown');
+  await qa.check('ALPHI-02', 'Quick mode: a common question is answered at once', 'Next appointment answered from her records, with "From: appointments"', async () => {
+    await send(page, 'when is my next appointment?');
+    const r = await replyTo(page, 'when is my next appointment?');
+    qa.expect(/No upcoming appointments/.test(r), `Reply: ${r.slice(0, 200)}`);
+    qa.expect(/From: appointments/.test(r), 'No "From:" line');
+    return r.replace(/\s+/g, ' ').trim().slice(0, 160);
   });
 
-  await qa.check('ALPHI-04', 'Open Health Insights from the no-model panel', 'Chat closes, Health Insights opens', async () => {
-    await tap(page, 'Open Health Insights');
-    await settle(page, 1200);
-    qa.expect(!(await isChatOpen(page)), 'Chat still open');
-    const txt = await screenText(page);
-    qa.expect(/Health Insights & Trends/.test(txt), 'Health Insights page not shown');
-    await page.keyboard.press('Escape');
-    await settle(page, 500);
+  await qa.check('ALPHI-03', 'Quick mode: a save command still makes a card', '"add folic acid 5 mg at 9 am" shows the medicine card', async () => {
+    await send(page, 'add folic acid 5 mg at 9 am');
+    const r = await replyTo(page, 'add folic acid 5 mg at 9 am');
+    qa.expect(/folic acid/i.test(r), `No medicine card: ${r.slice(0, 200)}`);
+  });
+
+  await qa.check('ALPHI-04', 'Quick mode: an open question says it needs the AI model', 'Reply lists what Alphi can still do', async () => {
+    await send(page, 'why do I need folic acid?');
+    const r = await replyTo(page, 'why do I need folic acid?');
+    qa.expect(/I need the AI model for that question/.test(r), `Reply: ${r.slice(0, 200)}`);
+    qa.expect(/can't run the AI model|doesn't have enough memory/.test(r), 'No reason given');
+    await closeChat(page);
   });
 
   await qa.check('ALPHI-05', 'Home "Ask Alphi" opens the chat', 'Same Alphi sheet opens', async () => {
@@ -148,12 +149,13 @@ test('alphi: chat basics (mock engine)', async ({ page }) => {
   await register(page, { name: 'Alphi Chat' });
   await reloadWithMock(page);
 
-  await qa.check('ALPHI-10', 'Empty chat: greeting, 4 quick prompts, disclaimer, Send disabled', 'Greeting, Analyse my last 6 cycles / Check my medicine streak / Prepare notes for my next visit / Are vaccines up to date?, disclaimer', async () => {
+  await qa.check('ALPHI-10', 'Empty chat: greeting, quick prompts, disclaimer, Send disabled', 'Greeting; instant chips (next dose or today, next period, next appointment) then Analyse my last 6 cycles / Prepare notes for my next visit; disclaimer', async () => {
     await openChat(page);
     const txt = await chatText(page);
-    for (const s of ['Hi! I can look through', 'Analyse my last 6 cycles', 'Check my medicine streak', 'Prepare notes for my next visit', 'Are vaccines up to date?', 'Alphi is not a doctor']) {
+    for (const s of ['Hi! I can look through', 'When is my next period?', 'When is my next appointment?', 'Analyse my last 6 cycles', 'Prepare notes for my next visit', 'Alphi is not a doctor']) {
       qa.expect(txt.includes(s), `Missing: ${s}`);
     }
+    qa.expect(/When is my next dose\?|Today's medicines/.test(txt), 'Missing the next dose / today chip');
     const sendBtn = page.getByLabel('Send', { exact: true }).last();
     const disabled = await sendBtn.evaluate((el) => el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('disabled'));
     qa.expect(disabled, 'Send is enabled with an empty box');
@@ -240,7 +242,7 @@ test('alphi: chat basics (mock engine)', async ({ page }) => {
 
   await qa.check('ALPHI-12', 'Keyboard Enter sends the message', 'Enter sends (send key on the keyboard)', async () => {
     const box = chatBox(page);
-    await box.fill('show my notes');
+    await box.fill('what did I write in my notes');
     await box.press('Enter');
     await settle(page, 1200);
     const value = await box.inputValue().catch(() => '');
@@ -320,14 +322,14 @@ test('alphi: chat basics (mock engine)', async ({ page }) => {
     await settle(page, 700);
     let txt = await chatText(page);
     qa.expect(txt.includes('Analyse my last 6 cycles'), 'New chat not empty');
-    await send(page, 'show my notes', { wait: 2000 });
+    await send(page, 'what did I write in my notes', { wait: 2000 });
     await page.getByLabel('Previous chats', { exact: true }).last().click();
     await settle(page, 700);
     txt = await chatText(page);
     const rows = (txt.match(/\d+ messages/g) || []).length;
     qa.expect(rows >= 2, `History shows ${rows} chats`);
     // The older chat is the one not "Open now"
-    const old = page.getByText(/^(Check my medicine streak|show my notes)/).filter({ visible: true });
+    const old = page.getByText(/^(Check my medicine streak|what did I write in my notes)/).filter({ visible: true });
     await old.last().click();
     await settle(page, 800);
     txt = await chatText(page);
@@ -354,7 +356,7 @@ test('alphi: chat basics (mock engine)', async ({ page }) => {
     const txt = await chatText(page);
     const cancel = page.getByText('Cancel', { exact: true }).filter({ visible: true });
     if (await cancel.count()) await cancel.last().click();
-    qa.expect(/Tiredness questions|show my notes|Check my medicine streak/.test(txt), `List after empty rename: ${txt.slice(0, 160)}`);
+    qa.expect(/Tiredness questions|what did I write in my notes|Check my medicine streak/.test(txt), `List after empty rename: ${txt.slice(0, 160)}`);
   });
 
   await qa.check('ALPHI-23', 'Delete a chat (with confirm)', 'Asks "Delete this chat?", then the row is gone', async () => {
@@ -946,7 +948,8 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
     qa.expect(/✓ Added/.test(r), `Card: ${r.slice(-200)}`);
     await closeChat(page);
     await goTab(page, 'Home');
-    await tap(page, 'Doctors & Clinics', { nth: 'first' });
+    // The Home shortcut card is labelled "Doctors"
+    await page.getByText(/^(Doctors & Clinics|Doctors)$/).filter({ visible: true }).first().click();
     await settle(page, 1000);
     const txt = await screenText(page);
     qa.expect(/Mehta/.test(txt) && /Motherhood Clinic/.test(txt), `Doctors page: ${txt.slice(0, 300)}`);
@@ -1187,7 +1190,8 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
     qa.expect(disabled === 'true', `Other choices still enabled (${disabled})`);
   });
 
-  const CL2 = 'which vaccines are due';
+  // "which vaccines are due" is answered at once for every child (instant answer); growth still asks which child
+  const CL2 = 'how is my child growing';
   await qa.check('ALPHI-102', 'Clarify: which child, answered with Other… in own words', 'Aarohi / Vihaan / All children; typed text is shown as the choice and sent', async () => {
     await send(page, CL2);
     let r = await replyTo(page, CL2);
@@ -1217,13 +1221,12 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
     await settle(page, 2000);
   });
 
-  await qa.check('ALPHI-105', 'Redirect cards open the right page', 'delete medicine → All Medicines; cancel appointment → Doctor Appointments; add baby → Children; change language → Account; edit period → Period', async () => {
+  // Delete, cancel and language are done from chat now (ALPHI-130 to 133); these still open a page
+  await qa.check('ALPHI-105', 'Redirect cards open the right page', 'reminder settings → Account; add baby → Children; embryo transfer → Pregnancy', async () => {
     const cases = [
-      ['delete my iron medicine', 'All Medicines', /All Medicines/],
-      ['cancel my appointment with Dr Kavita', 'Doctor Appointments', /Doctor Appointments/],
+      ['turn off dose reminders at night', 'Account', /Account & Preferences|Notification/],
       ['add my baby Aarav', 'Children', /Children/],
-      ['change language to Hindi', 'Account', /Account & Preferences|Select Language/],
-      ['edit my period from yesterday', 'Period', /Period & Fertility|Log Past Cycle/],
+      ['add an embryo transfer', 'Pregnancy', /Pregnancy|IUI|IVF/],
     ];
     const bad = [];
     for (const [msg, pageName, re] of cases) {
@@ -1249,10 +1252,52 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
   });
 
   await qa.check('ALPHI-106', 'Redirect card layout', 'Card fills the reply width; the Open button on one line', async () => {
-    await openChat(page);
-    await send(page, 'delete my iron medicine');
+    if (!(await isChatOpen(page))) await openChat(page);
+    await send(page, 'add my baby Aarav');
     const l = await cardLayout(page);
     qa.expect(l && l.cardWidth > 300 && !l.overflow.length && !l.wrapped.length, `Layout ${JSON.stringify(l)}`);
+  });
+
+  // Phase 2: change what is saved from chat, always confirmed, with Undo for 2 minutes
+  const manageText = async () =>
+    (await page.locator('[data-testid="alphi-manage-card"], [data-testid="alphi-manage-done"]').last().innerText().catch(() => '')).replace(/\s+/g, ' ');
+  await qa.check('ALPHI-130', 'Pause a medicine from chat, then Undo', 'Confirm card names the medicine; Paused with a 2-minute Undo; Undo puts it back', async () => {
+    if (!(await isChatOpen(page))) await openChat(page);
+    await send(page, 'pause omega 3', { wait: 1500 });
+    qa.expect(/Pause reminders for Omega-3/.test(await manageText()), `Card: ${await manageText()}`);
+    await page.getByTestId('alphi-manage-confirm').last().click();
+    await settle(page, 1200);
+    const done = await manageText();
+    qa.expect(/Paused/.test(done) && /Undo \(1:5\d\)/.test(done), `Done: ${done}`);
+    await page.getByTestId('alphi-manage-undo').last().click();
+    await settle(page, 1200);
+    qa.expect(/Undone/.test(await manageText()), `After Undo: ${await manageText()}`);
+  });
+  await qa.check('ALPHI-131', 'Delete a medicine from chat, then "undo" as a message', 'Delete card warns; "undo" puts it back', async () => {
+    await send(page, 'delete omega 3', { wait: 1500 });
+    qa.expect(/You can undo for 2 minutes/.test(await manageText()), `Card: ${await manageText()}`);
+    await page.getByTestId('alphi-manage-confirm').last().click();
+    await settle(page, 1200);
+    qa.expect(/Deleted/.test(await manageText()), `Done: ${await manageText()}`);
+    await send(page, 'undo', { wait: 1500 });
+    const r = await replyTo(page, 'undo');
+    qa.expect(/put it back/.test(r), `Reply: ${r}`);
+  });
+  await qa.check('ALPHI-132', 'Keep as is changes nothing', 'Cancel card for a visit; Keep as is', async () => {
+    await send(page, 'cancel my appointment', { wait: 1500 });
+    const which = page.getByText(/^Dr\. .+•/).last();
+    if (await which.isVisible().catch(() => false)) {
+      await which.click();
+      await settle(page, 600);
+    }
+    qa.expect(/^Cancel Dr\./.test(await manageText()), `Card: ${await manageText()}`);
+    await page.getByText('Keep as is', { exact: true }).last().click();
+    await settle(page, 600);
+    qa.expect(/Kept as is/.test(await manageText()), `After: ${await manageText()}`);
+  });
+  await qa.check('ALPHI-133', '"Open my medicines" opens the page', 'Chat closes on All Medicines', async () => {
+    await send(page, 'open my medicines', { wait: 2000 });
+    qa.expect(await page.getByText('All Medicines', { exact: true }).first().isVisible().catch(() => false), 'All Medicines not shown');
   });
 });
 

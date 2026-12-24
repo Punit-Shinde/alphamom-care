@@ -1,0 +1,102 @@
+[
+  {
+    "id": "SCAN-10",
+    "area": "alphi-scan",
+    "title": "An ultrasound report gives a scan record card and keeps the report as a note",
+    "expected": "Scan card with weeks, baby weight and heartbeat; a lab value is not read as a medicine",
+    "status": "Pass",
+    "actual": "24 weeks 3 days • Baby weight 650 g • Heartbeat 148 bpm • Normal",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-10.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-11",
+    "area": "alphi-scan",
+    "title": "Add to my scans saves it to the Pregnancy scans",
+    "expected": "Done card: \"Added to your pregnancy scans\", Growth Scan, report date",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-11.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-12",
+    "area": "alphi-scan",
+    "title": "A scan report typed in chat makes the same card",
+    "expected": "\"scan report: baby weight 1.2 kg, all normal\" → scan card",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-12.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-13",
+    "area": "alphi-scan",
+    "title": "A photo with almost no text (handwriting) still keeps the photo as a note",
+    "expected": "Warning on the scan screen; note says no text could be read",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-13.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-01",
+    "area": "alphi-scan",
+    "title": "Scan opens the photo check screen; rotate keeps the photo",
+    "expected": "Crop screen with Rotate and Use photo; four turns end where they began",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-01.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-02",
+    "area": "alphi-scan",
+    "title": "Text is drawn over the photo as words to select",
+    "expected": "Every read word is a tappable box",
+    "status": "Pass",
+    "actual": "34 word boxes",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-02.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-03",
+    "area": "alphi-scan",
+    "title": "Find medicines skips doctor, patient and total, and joins S/C OD to the injection",
+    "expected": "3 medicine lines with Add buttons",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-03.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-04",
+    "area": "alphi-scan",
+    "title": "Add all, then her instruction applies per medicine",
+    "expected": "Stepper of 3 cards; Folic Acid at night; each card shows its line on the photo",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-04.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-05",
+    "area": "alphi-scan",
+    "title": "The strip opens the whole photo with the line outlined",
+    "expected": "Full-screen photo viewer",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-05.png",
+    "errors": []
+  },
+  {
+    "id": "SCAN-06",
+    "area": "alphi-scan",
+    "title": "Select a line, hide the patient name, add the rest as a note",
+    "expected": "Note card has the doctor line and not the hidden name",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/alphi-scan/SCAN-06.png",
+    "errors": []
+  }
+]

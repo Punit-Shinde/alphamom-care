@@ -7,6 +7,7 @@ import { doseOwner, medicineSummaryParts, medicineTitle } from '../../../utils/d
 import { COLORS, PALETTE } from '../../../theme';
 import { FREQUENCY_OPTIONS } from '../utils';
 import { styles } from '../styles';
+import { ViewPhotoLink } from '../../../components/ai/ScanStudio/ViewPhotoLink';
 
 export function MedicineCard({
   m,
@@ -64,6 +65,8 @@ export function MedicineCard({
           {t(lang, 'statusReasonLabel')}: {m.statusReason}
         </Text>
       ) : null}
+      {/* Made from a scanned prescription: the photo is kept with it */}
+      <ViewPhotoLink photo={m.photoUri} lang={lang} />
       <View style={styles.actRow}>
         {!isCompletedOrDone ? (
           <TouchableOpacity

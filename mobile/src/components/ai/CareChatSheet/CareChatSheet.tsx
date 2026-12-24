@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -11,44 +10,51 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCareChat } from '../../../ai/chat/useCareChat';
 import { ai, type AiKey } from '../../../ai/i18n';
 import { modelManager, useModelState } from '../../../ai/model/modelRuntime';
-import { isOnDeviceOcrSupported, recognizeImageText } from '../../../ai/native/CareAssistNative';
 import { closeCareChat, deriveBotMood, setAiState, useAiState, type BotMood } from '../../../ai/store';
+import { scanPhotoSrc } from '../../../services/scanPhotos';
+import { ScanStudio } from '../ScanStudio';
+import { useScanFlow } from './useScanFlow';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS, PALETTE } from '../../../theme';
-import { PrimaryButton, useKeyboardHeight, useVoiceDictation, VoiceMicButton, showAppAlert } from '../../CommonUI';
+import { PrimaryButton, useKeyboardHeight, useVoiceDictation, VoiceMicButton } from '../../CommonUI';
+import { MicLangSwitch } from './components/MicLangSwitch';
 import { CareBotVector } from '../CareBotVector';
 import { Bubble } from './components/Bubble';
 import { ChatHistoryList } from './components/ChatHistoryList';
 import { SetupPanel } from './components/SetupPanel';
+import { QuickModeBanner } from './components/QuickModeBanner';
 import { SlowModelNotice } from './components/SlowModelNotice';
 import { ScanAttachmentBar } from './components/ScanAttachmentBar';
 import { useModelAutoRelease } from '../../../ai/model/useModelAutoRelease';
-import { StatusPanel } from './components/StatusPanel';
 import { styles } from './styles';
 import { quickPromptKeys } from '../../../ai/chat/phaseGate';
+import { isMockAiEnabled } from '../../../ai/chat/engines';
+import { getNowIstTime } from '@shared/dateUtils';
 import { usePhaseProfile } from '../../../state/useActiveMode';
 
 export function CareChatSheet({ lang }: { lang: Language }) {
   const open = useAiState((s) => s.chatOpen);
   const seedPrompt = useAiState((s) => s.seedPrompt);
   const scanRequest = useAiState((s) => s.scanRequest);
-  const model = useModelState();
   const insets = useSafeAreaInsets();
   const kbHeight = useKeyboardHeight(open);
   const androidKb = Platform.OS === 'android' ? kbHeight : 0;
   const chat = useCareChat(lang);
   // Suggestion chips never point at a module that is off for her stage
   const phase = usePhaseProfile();
-  const quickPrompts = quickPromptKeys(phase).map((k) => (k.startsWith('tr_') ? t(lang, k as any) : ai(lang, k as AiKey)));
+  const model = useModelState();
+  const modelUsable = ['installed', 'loading', 'ready'].includes(model.status);
+  const istHour = Number(getNowIstTime().slice(0, 2));
+  const quickPrompts = quickPromptKeys(phase, { hour: istHour, modelUsable: modelUsable || isMockAiEnabled() }).map((k) =>
+    k.startsWith('tr_') ? t(lang, k as any) : ai(lang, k as AiKey)
+  );
   const [input, setInput] = useState('');
   const [showHistory, setShowHistory] = useState(false);
-  const [scanning, setScanning] = useState(false);
   const dictation = useVoiceDictation();
   /** The text in the box came from dictation (typing over it makes it typed text again). */
   const dictatedRef = useRef(false);
@@ -60,26 +66,20 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   }, [open, stopDictation]);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const chatReady = chat.mock || ['installed', 'loading', 'ready'].includes(model.status);
+  // The chat is always open: cards, instant answers, scan and voice need no model (decide.ts).
+  // The setup panel shows only when she asks for it from the quick-mode bar.
+  const [showSetup, setShowSetup] = useState(false);
   const liveMood = useAiState(deriveBotMood);
   // Alphi stands above the sheet (never inside it) and shows what the chat is doing.
-  const botMood: BotMood = !chatReady
-    ? model.status === 'unsupported'
-      ? 'sleeping'
-      : model.status === 'downloading' || model.status === 'verifying'
-        ? 'thinking'
-        : model.error
-          ? 'alert'
-          : 'waving'
-    : !chat.mock && model.status === 'loading'
+  const botMood: BotMood = chat.busy
+    ? liveMood
+    : !chat.mock && (model.status === 'loading' || model.status === 'downloading' || model.status === 'verifying')
       ? 'thinking'
       : !chat.mock && model.error === 'loadFailed'
         ? 'alert'
-        : chat.busy
-          ? liveMood
-          : chat.messages.length === 0
-            ? 'question'
-            : 'idle';
+        : chat.messages.length === 0
+          ? 'question'
+          : 'idle';
 
   // Warm the engine when she starts typing, not when the sheet opens: a scan or a look at an
   // old chat needs no model, and loading the Full one (about 2.6 GB) slowed the whole phone.
@@ -91,11 +91,11 @@ export function CareChatSheet({ lang }: { lang: Language }) {
 
   // "Ask about these charts" opens the sheet with a question to send right away.
   useEffect(() => {
-    if (open && seedPrompt && chatReady && !chat.busy) {
+    if (open && seedPrompt && !chat.busy) {
       setAiState({ seedPrompt: null });
       void chat.send(seedPrompt);
     }
-  }, [open, seedPrompt, chatReady, chat]);
+  }, [open, seedPrompt, chat]);
 
   // Follow the chat to the end when a message arrives, a reply streams in, or a card moves to
   // its next step. Typing in a save card changes nothing here, so the box she is typing in
@@ -117,12 +117,13 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     return () => clearTimeout(t);
   }, [scrollKey]);
 
-  /** The photo's text, read as soon as she picked it, waiting for what to do with it. */
-  const [attachment, setAttachment] = useState<{ uri: string; text: string } | null>(null);
+  // Scan: photos or a PDF, the scan screen, then what she chose waits above the box
+  const scan = useScanFlow(lang, { open, scanRequest, onDirect: (r) => void chat.proposeScanResult(r) });
+  const attachment = scan.attachment;
   const sendPhoto = (intent: 'medicines' | 'note', instruction = '') => {
     if (!attachment) return;
-    chat.proposeScanDrafts(attachment.text, { intent, instruction, imageUri: attachment.uri });
-    setAttachment(null);
+    void chat.proposeScanResult(attachment, { instruction, asNote: intent === 'note' });
+    scan.setAttachment(null);
     setInput('');
     Keyboard.dismiss();
   };
@@ -157,61 +158,6 @@ export function CareChatSheet({ lang }: { lang: Language }) {
       { maxLength: 500 }
     );
 
-  /** direct: from the Add medicine form, where the photo is surely medicines; no question. */
-  const handlePickAndScan = async (fromCamera: boolean, direct = false) => {
-    if (!isOnDeviceOcrSupported()) {
-      showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanUnsupported') });
-      return;
-    }
-    try {
-      const perm = fromCamera
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanPermissionNeeded') });
-        return;
-      }
-      const res = fromCamera
-        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 })
-        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-      if (res.canceled || !res.assets?.[0]?.uri) return;
-      setScanning(true);
-      const text = await recognizeImageText(res.assets[0].uri);
-      setScanning(false);
-      if (!text.trim()) {
-        showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanNoText') });
-        return;
-      }
-      if (direct) chat.proposeScanDrafts(text, { intent: 'medicines', imageUri: res.assets[0].uri });
-      // Otherwise the photo waits above the box: she says what it is for, or types what to do
-      else setAttachment({ uri: res.assets[0].uri, text });
-    } catch (e: any) {
-      setScanning(false);
-      showAppAlert({ title: t(lang, 'scanBillBtn'), message: e?.message || t(lang, 'scanFailed') });
-    }
-  };
-
-  const promptScanSource = (direct = false) => {
-    showAppAlert({
-      title: t(lang, 'scanBillBtn'),
-      message: t(lang, 'selectOptionSub'),
-      buttons: [
-        { label: t(lang, 'scanTakePhoto'), onPress: () => void handlePickAndScan(true, direct) },
-        { label: t(lang, 'scanChooseGallery'), onPress: () => void handlePickAndScan(false, direct) },
-        { label: t(lang, 'cancel'), tone: 'cancel' },
-      ],
-    });
-  };
-
-  // "Scan prescription or bill" from the Add medicine form opens the photo picker right away.
-  // Reading the photo needs no AI model; without one the setup panel shows instead.
-  useEffect(() => {
-    if (!open || !scanRequest) return;
-    setAiState({ scanRequest: false });
-    if (chatReady) promptScanSource(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, scanRequest, chatReady]);
-
   return (
     // Closes only with the X: no swipe, no back gesture, no tap outside.
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => undefined} statusBarTranslucent>
@@ -235,12 +181,10 @@ export function CareChatSheet({ lang }: { lang: Language }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{ai(lang, 'chatTitle')}</Text>
-              {/* "Runs fully on your phone" would contradict the panel below when it cannot run here */}
-              <Text style={styles.sub}>
-                {!chatReady && model.status === 'unsupported' ? t(lang, 'alphiUnavailableSubtitle') : ai(lang, 'chatSub')}
-              </Text>
+              {/* "Runs fully on your phone" would be wrong where the model cannot run: quick mode there */}
+              <Text style={styles.sub}>{!chat.mock && model.status === 'unsupported' ? ai(lang, 'qm_subtitle') : ai(lang, 'chatSub')}</Text>
             </View>
-            {chatReady ? (
+            {!showSetup ? (
               <>
                 <TouchableOpacity
                   onPress={() => {
@@ -273,16 +217,11 @@ export function CareChatSheet({ lang }: { lang: Language }) {
             </TouchableOpacity>
           </View>
 
-          {!chatReady ? (
-            <SetupPanel lang={lang} />
-          ) : !chat.mock && model.status === 'loading' ? (
-            <StatusPanel title={ai(lang, 'loadingModel')}>
-              <ActivityIndicator size="small" color={COLORS.deepTeal} />
-            </StatusPanel>
-          ) : !chat.mock && model.error === 'loadFailed' ? (
-            <StatusPanel title={ai(lang, 'startFailedTitle')} body={ai(lang, 'errorReply')}>
-              <PrimaryButton label={ai(lang, 'retry')} onPress={() => modelManager.ensureEngine()} style={{ width: '100%' }} />
-            </StatusPanel>
+          {showSetup ? (
+            <View style={{ flex: 1 }}>
+              <SetupPanel lang={lang} />
+              <PrimaryButton label={ai(lang, 'qm_backToChat')} tone="outline" onPress={() => setShowSetup(false)} style={{ marginHorizontal: 16, marginBottom: 12 }} />
+            </View>
           ) : showHistory ? (
             <ChatHistoryList
               lang={lang}
@@ -297,6 +236,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
             />
           ) : (
             <>
+              {!chat.mock ? <QuickModeBanner lang={lang} onSetup={() => setShowSetup(true)} /> : null}
               <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={styles.msgList} keyboardShouldPersistTaps="handled">
                 {chat.messages.length === 0 ? (
                   <>
@@ -318,10 +258,10 @@ export function CareChatSheet({ lang }: { lang: Language }) {
               {attachment ? (
                 <ScanAttachmentBar
                   lang={lang}
-                  uri={attachment.uri}
+                  uri={scanPhotoSrc(attachment.photos.find(Boolean))}
                   onMedicines={() => sendPhoto('medicines', input.trim())}
                   onNote={() => sendPhoto('note')}
-                  onRemove={() => setAttachment(null)}
+                  onRemove={() => scan.setAttachment(null)}
                 />
               ) : null}
               <SlowModelNotice lang={lang} />
@@ -363,19 +303,16 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                   {/* End icons: scan a bill or prescription, then voice */}
                   <View style={styles.inputIcons}>
                     <TouchableOpacity
-                      onPress={() => promptScanSource()}
-                      disabled={scanning}
+                      onPress={() => void scan.start()}
                       accessibilityRole="button"
-                      accessibilityLabel={scanning ? t(lang, 'scanProcessing') : t(lang, 'scanBillBtn')}
+                      accessibilityLabel={t(lang, 'scanBillBtn')}
                       hitSlop={4}
                       style={styles.inputIconBtn}
+                      testID="alphi-scan-btn"
                     >
-                      {scanning ? (
-                        <ActivityIndicator size="small" color={COLORS.deepTeal} />
-                      ) : (
-                        <Ionicons name="scan-outline" size={20} color={COLORS.deepTeal} />
-                      )}
+                      <Ionicons name="scan-outline" size={20} color={COLORS.deepTeal} />
                     </TouchableOpacity>
+                    <MicLangSwitch lang={lang} />
                     <VoiceMicButton listening={dictation.listening} onPress={toggleVoice} />
                   </View>
                 </View>
@@ -399,6 +336,14 @@ export function CareChatSheet({ lang }: { lang: Language }) {
           )}
         </View>
       </KeyboardAvoidingView>
+      <ScanStudio
+        key={scan.studio ? scan.studio.uris.join('|') : 'none'}
+        visible={!!scan.studio}
+        lang={lang}
+        uris={scan.studio?.uris ?? []}
+        onClose={scan.close}
+        onDone={scan.done}
+      />
     </Modal>
   );
 }

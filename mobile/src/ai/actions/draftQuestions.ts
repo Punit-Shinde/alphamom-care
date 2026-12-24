@@ -93,6 +93,8 @@ export function buildQuestion(
       return { title: t(lang, 'askFamilyMobile'), options: [], other: 'phone' };
     case 'editWhich':
       return { title: t(lang, 'askEditWhich'), options: ask.options ?? [], other: 'search' };
+    case 'manageWhich':
+      return { title: ai(lang, 'mg_which'), options: ask.options ?? [], other: 'search' };
     case 'editField':
       return {
         title: t(lang, 'askEditField'),
@@ -330,6 +332,11 @@ export function answerAsk(d: PendingDraft, value: string | null): PendingDraft {
     case 'editWhich': {
       const [recordId, recordLabel, recordStart] = v.split('|');
       if (next.edit) next.edit = { ...next.edit, recordId, recordLabel, recordStart: recordStart || '' };
+      break;
+    }
+    case 'manageWhich': {
+      const [recordId, recordLabel, extra] = v.split('|');
+      if (next.manage) next.manage = { ...next.manage, recordId, recordLabel, ...(extra ? { value: next.manage.value || extra } : {}) };
       break;
     }
     case 'editField':

@@ -19,6 +19,8 @@ export function medicineBodyFromDraft(m: MedicineDraftData) {
     doctorName: m.doctorName || '',
     notes: m.notes || '',
     forMemberType: m.forMemberType || 'self',
+    ...(m.forMemberType === 'child' && m.forMemberId ? { forMemberId: m.forMemberId, forMemberName: m.forMemberName || '' } : {}),
+    ...(m.photoUri ? { photoUri: m.photoUri } : {}),
   };
 }
 

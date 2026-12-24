@@ -33,6 +33,9 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
 import { useVoiceDictation, VoiceMicButton } from '../../../CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../../DateTimePickers';
 import { CourseDaysInput } from './CourseDaysInput';
+import { DraftOwnerChips } from './DraftOwnerChips';
+import { ScanSourceStrip } from '../../ScanStudio/ScanSourceStrip';
+import { medicineSummaryParts } from '../../../../utils/doseDisplay';
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
@@ -171,6 +174,7 @@ export function ActionPreviewCard({
             moodTag: n.moodTag,
             title: n.title,
             content: clip(n.content.trim(), DRAFT_LIMITS.noteContent),
+            ...(n.photoUri ? { photoUri: n.photoUri } : {}),
           },
         });
       } else if (draft.kind === 'period' && draft.period) {
@@ -286,7 +290,9 @@ export function ActionPreviewCard({
         const d = draft.dose;
         if (!d.doseId) return setErr(t(lang, 'draftPickDose'));
         if (d.action === 'taken') markDoseHandled(d.doseId);
-        await apiRequest(`/medicines/doses/${d.doseId}/action`, { method: 'POST', body: { action: d.action } });
+        // Taken late at a stated time: saved as that time today (IST); the server keeps it within the dose window
+        const takenAt = d.action === 'taken' && d.takenTime ? `${getTodayIstDate()}T${d.takenTime}:00+05:30` : undefined;
+        await apiRequest(`/medicines/doses/${d.doseId}/action`, { method: 'POST', body: { action: d.action, ...(takenAt ? { takenAt } : {}) } });
         await cancelDoseLocalNotification(d.doseId).catch(() => {});
       }
       saved = true;
@@ -344,6 +350,7 @@ export function ActionPreviewCard({
 
       {draft.kind === 'medicine' && draft.medicine ? (
         <View style={styles.body}>
+          {draft.scanSource && draft.status === 'pending' ? <ScanSourceStrip source={draft.scanSource} lang={lang} /> : null}
           {editing ? (
             <>
               <TextInput
@@ -392,11 +399,14 @@ export function ActionPreviewCard({
                   : ''}
             </Text>
           )}
+          <DraftOwnerChips
+            lang={lang}
+            medicine={draft.medicine}
+            disabled={draft.status !== 'pending'}
+            onChange={(medicine) => onUpdate({ ...draft, medicine })}
+          />
           <Text style={styles.meta}>
-            {draft.medicine.quantityValue} {draft.medicine.quantityUnit} • {t(lang, (`medForm_${draft.medicine.form}`) as any)}
-            {draft.medicine.routeOfAdministration
-              ? ` • ${translateRouteOfAdmin(lang, draft.medicine.routeOfAdministration)}`
-              : ''}
+            {medicineSummaryParts(lang, { ...draft.medicine, displayForm: draft.medicine.form }).join(' • ')}
           </Text>
           <Text style={styles.meta}>
             {t(lang, (`freq_${draft.medicine.frequencyType}`) as any)} • {translateFoodInstruction(lang, draft.medicine.foodInstruction)} • {formatDate(draft.medicine.startDate)} → {formatDate(draft.medicine.endDate)}

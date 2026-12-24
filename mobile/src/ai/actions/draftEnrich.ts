@@ -2,6 +2,7 @@ import { getTodayIstDate } from '@shared/dateUtils';
 import { apiRequest } from '../../api/client';
 import { formatDateByPref, formatTimeByPref } from '../../preferences/dateTimePrefs';
 import type { PendingDraft } from './draftTypes';
+import type { AlphiPage } from '../store';
 
 /** How dates and times are written in choice labels: the user's chosen formats. */
 export interface DraftFormats {
@@ -35,6 +36,7 @@ export async function enrichDrafts(
   for (const d of drafts) {
     if (d.kind === 'edit' && d.edit) out.push(await enrichEdit(d, fmt));
     else if (d.kind === 'vaccine' && d.vaccine) out.push(await enrichVaccine(d, fmt));
+    else if (d.kind === 'manage' && d.manage) out.push(await enrichManage(d, fmt));
     else out.push(d);
   }
   drafts = out;
@@ -159,6 +161,66 @@ async function enrichEdit(d: PendingDraft, fmt: DraftFormats): Promise<PendingDr
   const list = (matches.length ? matches : rows).slice(0, 6);
   const options = list.map((r) => ({ label: r.label, value: `${r.id}|${r.label.replace(/\|/g, ' ')}|${r.start}` }));
   return { ...d, asks: asks.map((a) => (a.key === 'editWhich' ? { ...a, options } : a)) };
+}
+
+/** The page where a manage command is done by hand, when Alphi finds nothing to act on. */
+const MANAGE_PAGE: Record<string, AlphiPage> = { medicine: 'medList', appointment: 'appointments', note: 'careNotes', dose: 'medicines', period: 'fertility' };
+
+/** Finds the record a delete / pause / resume / cancel / snooze / period-ended command is about. */
+async function enrichManage(d: PendingDraft, fmt: DraftFormats): Promise<PendingDraft> {
+  const m = d.manage!;
+  if (m.target === 'app') return { ...d, asks: [] };
+  const today = getTodayIstDate();
+  const toPage = (): PendingDraft => ({ ...d, kind: 'redirect', asks: [], manage: undefined, redirect: { page: MANAGE_PAGE[m.target] ?? 'home' } });
+  const strengthOf = (x: any) => (x.strength && x.strength !== "Don't know" ? ` ${x.strength}` : '');
+  const whose = (x: any) => (x.forMemberType === 'child' && x.forMemberName ? ` • ${x.forMemberName}` : '');
+  let rows: { id: string; label: string; text: string }[] = [];
+  try {
+    if (m.target === 'medicine') {
+      const r = await apiRequest<{ active?: any[]; paused?: any[] }>('/medicines');
+      const list = m.action === 'pause' ? r.active ?? [] : m.action === 'resume' ? r.paused ?? [] : [...(r.active ?? []), ...(r.paused ?? [])];
+      rows = list.map((x) => ({ id: x.id, label: `${x.medicineName}${strengthOf(x)}${whose(x)}`, text: `${x.medicineName} ${x.brandName || ''} ${x.forMemberName || ''}` }));
+    } else if (m.target === 'appointment') {
+      const r = await apiRequest<{ appointments?: any[] }>('/appointments');
+      rows = (r.appointments ?? [])
+        .filter((a) => String(a.appointmentDate) >= today && (!a.status || a.status === 'scheduled'))
+        .sort((a, b) => `${a.appointmentDate}${a.appointmentTime || ''}`.localeCompare(`${b.appointmentDate}${b.appointmentTime || ''}`))
+        .map((a) => ({
+          id: a.id,
+          label: `Dr. ${String(a.doctorName || '').replace(/^dr\.?\s+/i, '')} • ${fmt.formatDate(a.appointmentDate)} ${a.appointmentTime ? fmt.formatTime(a.appointmentTime) : ''}`.trim(),
+          text: `${a.doctorName} ${a.appointmentType || ''} ${a.purpose || ''} ${a.clinicOrHospital || ''}`,
+        }));
+    } else if (m.target === 'note') {
+      const r = await apiRequest<{ notes?: any[] }>('/notes');
+      rows = (r.notes ?? []).slice(0, 30).map((n) => {
+        const body = String(n.title || n.content || '').replace(/\s+/g, ' ').trim();
+        return { id: n.id, label: `${body.length > 40 ? `${body.slice(0, 40)}…` : body}${n.date ? ` • ${fmt.formatDate(n.date)}` : ''}`, text: `${n.title || ''} ${n.content || ''}` };
+      });
+    } else if (m.target === 'dose') {
+      const r = await apiRequest<{ doses?: any[] }>('/medicines/doses/today');
+      rows = (r.doses ?? [])
+        .filter((x) => x.status === 'pending' || x.status === 'snoozed')
+        .map((x) => ({ id: x.id, label: `${x.medicineName || x.medicine?.medicineName || ''} • ${fmt.formatTime(x.scheduledTime)}`, text: `${x.medicineName || x.medicine?.medicineName || ''}` }));
+    } else if (m.target === 'period') {
+      const r = await apiRequest<{ periodHistory?: any[] }>('/fertility');
+      const last = (r.periodHistory ?? [])[0];
+      // The latest period only, and only when the end date is not before it started
+      if (last && String(last.startDate) <= m.value) rows = [{ id: last.id, label: fmt.formatDate(last.startDate), text: '' }];
+    }
+  } catch {
+    rows = [];
+  }
+  if (!rows.length) return toPage();
+  const scored = rows.map((r) => ({ r, n: m.query ? score(m.query, r.text) : 0 }));
+  const best = Math.max(...scored.map((x) => x.n));
+  const matches = best > 0 ? scored.filter((x) => x.n === best).map((x) => x.r) : [];
+  const asks = (d.asks ?? []).filter((a) => a.key !== 'manageWhich');
+  if (matches.length === 1 || rows.length === 1) {
+    const r = matches[0] ?? rows[0];
+    return { ...d, asks, manage: { ...m, recordId: r.id, recordLabel: r.label } };
+  }
+  const options = (matches.length ? matches : rows).slice(0, 6).map((r) => ({ label: r.label, value: `${r.id}|${r.label.replace(/\|/g, ' ')}` }));
+  return { ...d, asks: [{ key: 'manageWhich', options }, ...asks] };
 }
 
 /** Finds the vaccine that was given among the children's due vaccines. */

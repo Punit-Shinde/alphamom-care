@@ -13,6 +13,21 @@ export { buildRoutedMessage, cutRepetition };
  */
 
 export const MAX_TOOL_ROUNDS = 3;
+
+/**
+ * Rough token count for the model's context: English about 3.5 characters a token, Devanagari
+ * about 1.5 (the tokenizer splits it far more). Rough on purpose: it only decides when to start
+ * a fresh conversation before the model runs out of room.
+ */
+export function estimateTokens(text: string): number {
+  let dev = 0;
+  for (const ch of text) if (ch >= '\u0900' && ch <= '\u097F') dev += 1;
+  return Math.ceil((text.length - dev) / 3.5 + dev / 1.5);
+}
+/** Room kept for one more turn: the records looked up and the answer. */
+const TURN_RESERVE_TOKENS = 1100;
+/** Start fresh before the context is this full. */
+const CONTEXT_FILL_LIMIT = 0.85;
 export const TURN_TIMEOUT_MS = 120_000;
 
 export interface EngineEvents {
@@ -160,6 +175,17 @@ export function cleanModelText(text: string): string {
   return out.replace(/^\s+/, '');
 }
 
+export interface SessionOptions {
+  toolMode: 'native' | 'routed';
+  replyLanguage: string;
+  /** Her stage and hidden modules, for the system prompt (phaseGate.ts phasePromptLine). */
+  phaseLine?: string;
+  loadSnapshot: () => Promise<HealthSnapshot>;
+  today?: () => string;
+  /** The model's context size (catalog maxNumTokens); a conversation is restarted before it fills. */
+  maxTokens?: number;
+}
+
 export class CareChatSession {
   private sessionId: string | null = null;
   private busy = false;
@@ -169,18 +195,19 @@ export class CareChatSession {
   private needsFreshSession = false;
   private unsubscribe: (() => void) | null = null;
   private handlers: Partial<EngineEvents> = {};
+  /** Tokens already in the model's conversation (estimated). */
+  private usedTokens = 0;
+  /** The last question and answer, carried into a fresh conversation as a short summary. */
+  private lastTurn: { q: string; a: string } | null = null;
 
-  constructor(
-    private engine: ChatEngine,
-    private opts: {
-      toolMode: 'native' | 'routed';
-      replyLanguage: string;
-      /** Her stage and hidden modules, for the system prompt (phaseGate.ts phasePromptLine). */
-      phaseLine?: string;
-      loadSnapshot: () => Promise<HealthSnapshot>;
-      today?: () => string;
-    }
-  ) {}
+  // Plain fields, not constructor parameter properties, so tests can load this file as is
+  private engine: ChatEngine;
+  private opts: SessionOptions;
+
+  constructor(engine: ChatEngine, opts: SessionOptions) {
+    this.engine = engine;
+    this.opts = opts;
+  }
 
   private today() {
     return this.opts.today ? this.opts.today() : getTodayIstDate();
@@ -197,9 +224,12 @@ export class CareChatSession {
       });
     }
     const routed = this.opts.toolMode === 'routed';
+    const systemPrompt = buildSystemPrompt(this.today(), this.opts.replyLanguage, routed, this.opts.phaseLine);
+    const toolsJson = routed ? '[]' : JSON.stringify(HEALTH_TOOL_SCHEMAS);
+    this.usedTokens = estimateTokens(systemPrompt) + estimateTokens(toolsJson);
     this.sessionId = await this.engine.createSession({
-      systemPrompt: buildSystemPrompt(this.today(), this.opts.replyLanguage, routed, this.opts.phaseLine),
-      toolsJson: routed ? '[]' : JSON.stringify(HEALTH_TOOL_SCHEMAS),
+      systemPrompt,
+      toolsJson,
       temperature: 0.2,
       topK: 40,
       topP: 0.95,
@@ -224,9 +254,20 @@ export class CareChatSession {
       if (this.needsFreshSession) {
         // Start clean after a Stop, so the next question never waits on the cancelled one.
         this.needsFreshSession = false;
-        await this.reset();
+        await this.closeSession();
+      }
+      // A long chat would overflow the model's context and fail: start a fresh conversation
+      // first, carrying only the last question and answer so a follow-up still makes sense.
+      let carry: { q: string; a: string } | null = null;
+      const limit = (this.opts.maxTokens ?? 0) * CONTEXT_FILL_LIMIT;
+      if (this.sessionId && limit && this.usedTokens + estimateTokens(question) + TURN_RESERVE_TOKENS > limit) {
+        carry = this.lastTurn;
+        await this.closeSession();
       }
       const id = await this.ensureSession();
+      const asked = carry
+        ? `Earlier in this chat the user asked: "${carry.q.slice(0, 200)}"\nYou answered: "${carry.a.slice(0, 300)}"\n\nNow the user asks: ${question}`
+        : question;
       return await new Promise<TurnResult>((resolve) => {
         let settled = false;
         const done = (r: Omit<TurnResult, 'toolsUsed'>) => {
@@ -242,6 +283,9 @@ export class CareChatSession {
           this.needsFreshSession = true;
           void this.engine.cancelGeneration(id).catch(() => undefined);
           done({ text: cleanModelText(text), cancelled: true, error: null });
+        };
+        const count = (sent: string) => {
+          this.usedTokens += estimateTokens(sent);
         };
         const timer = setTimeout(() => {
           void this.engine.cancelGeneration(id).catch(() => undefined);
@@ -282,13 +326,20 @@ export class CareChatSession {
                   return { name: c.name, responseJson };
                 });
                 if (settled) return; // stopped while the records were being read
-                await this.engine.sendToolResponses(id, JSON.stringify(responses));
+                const json = JSON.stringify(responses);
+                count(json);
+                await this.engine.sendToolResponses(id, json);
               } catch (e: any) {
                 done({ text: cleanModelText(text), cancelled: false, error: e?.message ?? 'tool failed' });
               }
             })();
           },
-          onComplete: () => done({ text: cleanModelText(text), cancelled: false, error: null }),
+          onComplete: () => {
+            const answer = cleanModelText(text);
+            this.usedTokens += estimateTokens(text);
+            this.lastTurn = { q: question, a: answer };
+            done({ text: answer, cancelled: false, error: null });
+          },
           onError: (_id, message, cancelled) =>
             done({ text: cleanModelText(text), cancelled, error: cancelled ? null : message }),
         };
@@ -307,9 +358,12 @@ export class CareChatSession {
                 return { name: c.name, text: `${TOOL_HEADINGS[c.name] ?? 'Records'}:\n${factsFromJson(json, linesEach)}` };
               });
               if (settled) return;
-              await this.engine.sendMessage(id, buildRoutedMessage(this.today(), sections, question));
+              const msg = buildRoutedMessage(this.today(), sections, asked);
+              count(msg);
+              await this.engine.sendMessage(id, msg);
             } else {
-              await this.engine.sendMessage(id, question);
+              count(asked);
+              await this.engine.sendMessage(id, asked);
             }
           } catch (e: any) {
             done({ text: '', cancelled: false, error: e?.message ?? 'send failed' });
@@ -330,12 +384,19 @@ export class CareChatSession {
     else if (this.sessionId) await this.engine.cancelGeneration(this.sessionId).catch(() => undefined);
   }
 
-  /** Ends the conversation; the next send starts a fresh one (clears the model's memory). */
-  async reset() {
+  /** Ends the model's conversation; the next send starts a fresh one. */
+  private async closeSession() {
     const id = this.sessionId;
     this.sessionId = null;
     this.handlers = {};
+    this.usedTokens = 0;
     if (id) await this.engine.destroySession(id).catch(() => undefined);
+  }
+
+  /** A new or reopened chat: the model forgets everything, the last turn included. */
+  async reset() {
+    this.lastTurn = null;
+    await this.closeSession();
   }
 
   async dispose() {

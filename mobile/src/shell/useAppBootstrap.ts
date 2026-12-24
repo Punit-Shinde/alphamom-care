@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { setAiState } from '../ai/store';
+import { registerLanguageChanger, setAiState } from '../ai/store';
 import { countUnreadAlerts } from '../ai/botFlags';
 import {
   apiRequest,
@@ -16,6 +16,7 @@ import {
 import { formatLocalizedNotification, type Language } from '../i18n/translations';
 import type { MainTab } from '../screens/DashboardScreen';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
+import { cleanOrphanPhotos } from '../services/scanPhotos';
 import {
   initializeNotifications,
   rearmAllUpcomingMedicineDoses,
@@ -130,7 +131,14 @@ export function useAppBootstrap() {
     const offMutation = onApiMutation((path) => {
       if (path.startsWith('/medicines/doses')) refreshSoon();
     });
+    // Photos of deleted medicines and notes: tidied once, well after start-up so it never slows it
+    const tidy = setTimeout(() => {
+      void apiRequest<any>('/account/backup')
+        .then((data) => cleanOrphanPhotos(data))
+        .catch(() => {});
+    }, 60_000);
     return () => {
+      clearTimeout(tidy);
       clearInterval(timer);
       if (soon) clearTimeout(soon);
       appSub.remove();
@@ -144,6 +152,13 @@ export function useAppBootstrap() {
     // Scheduled reminders carry their text: rebuild them in the new language
     void syncCareReminders().catch(() => {});
   };
+
+  // Alphi can change the language from chat ("switch to Hindi"), after her tap
+  const changeLangRef = useRef(handleChangeLang);
+  useEffect(() => {
+    changeLangRef.current = handleChangeLang;
+  });
+  useEffect(() => registerLanguageChanger((l) => changeLangRef.current(l)), []);
 
   return {
     booting,

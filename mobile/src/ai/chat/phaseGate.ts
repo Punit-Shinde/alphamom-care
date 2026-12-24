@@ -74,14 +74,26 @@ export function moduleOffReply(lang: Language, mod: PhaseModule): string {
   return t(lang, 'tr_moduleOff').replace('{module}', moduleName(lang, mod));
 }
 
-/** The empty chat's suggestion chips, without the ones for hidden modules. */
-export function quickPromptKeys(profile: PhaseProfile): string[] {
+/**
+ * The empty chat's suggestion chips, without the ones for hidden modules. The first ones are
+ * answered instantly from her records (instantAnswers.ts) and fit the time of day; the ones that
+ * need the AI model follow only when it can run.
+ */
+export function quickPromptKeys(profile: PhaseProfile, opts: { hour?: number; modelUsable?: boolean } = {}): string[] {
+  const { hour = 12, modelUsable = true } = opts;
   const keys: string[] = [];
-  if (isModuleVisible(profile, 'fertility')) keys.push('qp_cycles');
-  else if (profile.stage === 'pregnancy') keys.push('tr_qpPregnancy');
-  else if (profile.middleView === 'treatment') keys.push('tr_qpTreatment');
-  keys.push('qp_meds', 'qp_visit');
-  if (isModuleVisible(profile, 'children')) keys.push('qp_child');
+  // Morning: the day's list; later on: what is next
+  keys.push(hour >= 5 && hour < 12 ? 'qpi_today' : 'qpi_nextDose');
+  if (profile.stage === 'pregnancy') keys.push('qpi_pregWeek');
+  else if (isModuleVisible(profile, 'fertility')) keys.push('qpi_nextPeriod');
+  if (isModuleVisible(profile, 'children')) keys.push('qpi_vaccine');
+  keys.push('qpi_nextAppt');
+  if (modelUsable) {
+    if (isModuleVisible(profile, 'fertility')) keys.push('qp_cycles');
+    else if (profile.stage === 'pregnancy') keys.push('tr_qpPregnancy');
+    else if (profile.middleView === 'treatment') keys.push('tr_qpTreatment');
+    keys.push('qp_visit');
+  }
   return keys;
 }
 

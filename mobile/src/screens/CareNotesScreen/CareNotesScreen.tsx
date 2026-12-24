@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ViewPhotoLink } from '../../components/ai/ScanStudio/ViewPhotoLink';
 import { BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
@@ -208,6 +209,7 @@ export function CareNotesScreen({
                 </Text>
               ) : null}
               <Text style={styles.noteContent}>{n.content}</Text>
+              <ViewPhotoLink photo={n.photoUri} lang={lang} />
               <View style={styles.actRow}>
                 <TouchableOpacity onPress={() => openEdit(n)} style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}>
                   <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'edit')}</Text>
