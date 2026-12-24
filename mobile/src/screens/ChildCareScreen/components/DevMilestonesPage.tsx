@@ -33,7 +33,7 @@ export function DevMilestonesPage({
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
         {milestones.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.devMilestones} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           milestones.map((m: any, idx: number) => (

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ViewPhotoLink } from '../../components/ai/ScanStudio/ViewPhotoLink';
-import { BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
   Card,
   ConfirmDialog,
   EmptyState,
+  ILLUSTRATIONS,
   PillBadge,
   SubPageHeader,
 } from '../../components/CommonUI';
@@ -157,6 +158,8 @@ export function CareNotesScreen({
           { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
           { label: t(lang, 'careNotesTitle') },
         ]}
+        left={<Image source={ILLUSTRATIONS.careNotes} style={styles.headerIllus} resizeMode="cover" />}
+        title={t(lang, 'careNotesTitle')}
         subtitle={t(lang, 'careNotesSub')}
         fullWidthAction={{
           label: `+ ${t(lang, 'addNoteBtn')}`,
@@ -193,7 +196,7 @@ export function CareNotesScreen({
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {visibleNotes.length === 0 ? (
           <Card>
-            <EmptyState icon="document-text-outline" title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.careNotes} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           visibleNotes.map((n) => (
@@ -260,6 +263,7 @@ export function CareNotesScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
+  headerIllus: { width: 44, height: 44, borderRadius: 13 },
   filterBar: { paddingVertical: 8, backgroundColor: COLORS.appBg },
   filterScroll: { paddingHorizontal: 16, gap: 8 },
   scrollBody: { paddingHorizontal: 16, paddingBottom: NAV_CLEARANCE },

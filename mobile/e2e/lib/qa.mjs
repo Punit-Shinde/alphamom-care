@@ -323,11 +323,18 @@ export async function register(
   { name = 'Asha Test', mobile = '9876543210', dob = '', phase = { stage: 'period', hasChildren: true } } = {}
 ) {
   await page.goto(BASE_URL);
-  await page.getByPlaceholder('Full Name').or(page.getByText('Full Name', { exact: true })).first().waitFor({ timeout: 180_000 });
-  await settle(page, 800);
-  await fill(page, 'Full Name', name);
+  const getStarted = page.getByText('Get Started', { exact: true }).filter({ visible: true }).first();
+  const fullName = page.getByPlaceholder('e.g., Priya Sharma').or(page.getByText('Full Name *', { exact: true })).first();
+  await getStarted.or(fullName).waitFor({ timeout: 180_000 });
+  await settle(page, 600);
+  if ((await getStarted.count()) > 0) {
+    await getStarted.click();
+    await fullName.waitFor({ timeout: 15_000 });
+    await settle(page, 500);
+  }
+  await fill(page, 'Full Name *', name);
   if (dob) await pickDate(page, 'Your date of birth', dob);
-  await fill(page, 'Mobile Number (India +91)', mobile);
+  await fill(page, 'Mobile Number (India +91) *', mobile);
   await tap(page, 'Continue');
   // Terms dialog: both consents, then accept
   await acceptTerms(page);

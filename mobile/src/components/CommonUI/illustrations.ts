@@ -6,6 +6,8 @@ export const ILLUSTRATIONS = {
   ivfCare: require('../../../assets/illustrations/ivf-care.jpg'),
   iuiCare: require('../../../assets/illustrations/iui-care.jpg'),
   pregLogs: require('../../../assets/illustrations/preg-logs.jpg'),
+  pregMilestones: require('../../../assets/illustrations/preg-milestones.jpg'),
+  motherHealth: require('../../../assets/illustrations/mother-health.jpg'),
   medicine: require('../../../assets/illustrations/module-medicine.jpg'),
   medSchedule: require('../../../assets/illustrations/med-schedule.jpg'),
   medHistory: require('../../../assets/illustrations/med-history.jpg'),
@@ -19,4 +21,7 @@ export const ILLUSTRATIONS = {
   doctorAvatar: require('../../../assets/illustrations/doctor-avatar.jpg'),
   familyCare: require('../../../assets/illustrations/family-care.jpg'),
   pharmacy: require('../../../assets/illustrations/module-pharmacy.jpg'),
+  careNotes: require('../../../assets/illustrations/care-notes.jpg'),
+  healthInsights: require('../../../assets/illustrations/health-insights.jpg'),
+  careCalendar: require('../../../assets/illustrations/care-calendar.jpg'),
 } as const;

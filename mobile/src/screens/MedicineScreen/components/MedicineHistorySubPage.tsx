@@ -46,7 +46,7 @@ export function MedicineHistorySubPage({
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
         {history.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.medHistory} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           history.map((h) => (

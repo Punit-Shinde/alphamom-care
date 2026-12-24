@@ -14,12 +14,44 @@ async function ensureEdit(page) {
   await tap(page, 'Edit');
 }
 
-const MOBILE_LABEL = 'Mobile Number (India +91)';
-const TERMS_TITLE = /TERMS AND CONDITIONS/;
+const MOBILE_LABEL = 'Mobile Number (India +91) *';
+const NAME_LABEL = 'Full Name *';
+const TERMS_TITLE = /Terms and Conditions/;
 const termsOpen = async (page) => (await page.getByText(TERMS_TITLE).filter({ visible: true }).count()) > 0;
 const onHome = async (page) => (await page.getByLabel('Notifications', { exact: true }).filter({ visible: true }).count()) > 0;
 const onRegister = async (page) => (await page.getByText('Continue', { exact: true }).filter({ visible: true }).count()) > 0
-  && (await page.getByText('Register', { exact: true }).filter({ visible: true }).count()) > 0;
+  && (await page.getByText('Sign up', { exact: true }).filter({ visible: true }).count()) > 0;
+
+test('auth: welcome and login navigation', async ({ page }) => {
+  const qa = createAreaQA(page, 'auth');
+  await page.goto(BASE_URL);
+  await page.getByText('Get Started', { exact: true }).first().waitFor({ timeout: 180_000 });
+  await settle(page, 600);
+
+  await qa.check('AUTH-00a', 'Welcome screen displays hero, brand, and Get Started CTA', 'Brand wordmark, headline, Get Started, and Login link shown', async () => {
+    const txt = await screenText(page);
+    for (const expected of ['AlphaMom Care', "Let's Get You Set Up for Care", 'Get Started', 'Login']) {
+      qa.expect(txt.includes(expected), `Missing "${expected}"`);
+    }
+  });
+
+  await qa.check('AUTH-00b', 'Login with unregistered mobile shows friendly error', 'Error shown on Login when no local account matches', async () => {
+    await tap(page, 'Login');
+    await fill(page, MOBILE_LABEL, '9876543210');
+    await tap(page, 'Login');
+    qa.expect(await hasText(page, 'No account found on this phone for this number. Please sign up first.'), 'Missing unregistered account error');
+  });
+
+  await qa.check('AUTH-00c', 'Switch between Login, Welcome, and Sign up', 'Sign up link opens Sign up; Back returns to Welcome; Get Started opens Sign up', async () => {
+    await tap(page, 'Sign up');
+    qa.expect(await onRegister(page), 'Did not switch to Sign up');
+    await page.getByLabel('Back', { exact: true }).first().click();
+    await settle(page, 400);
+    qa.expect(await hasText(page, 'Get Started', { exact: true }), 'Back did not return to Welcome');
+    await tap(page, 'Get Started');
+    qa.expect(await onRegister(page), 'Get Started did not open Sign up');
+  });
+});
 
 /** Accepts the open terms dialog, ticking the boxes only when they are not ticked yet. */
 async function acceptOpenTerms(page) {
@@ -40,9 +72,9 @@ test('auth: register form and terms', async ({ page }) => {
   const qa = createAreaQA(page, 'auth');
   await openRegister(page);
 
-  await qa.check('AUTH-01', 'Register screen shows every field', 'Full Name, optional date of birth, mobile, Continue and the on-phone notice', async () => {
+  await qa.check('AUTH-01', 'Register screen shows every field', 'Sign up heading, required Full Name * & Mobile *, optional date of birth, and Continue', async () => {
     const txt = await screenText(page);
-    const need = ['Register', 'Full Name', 'Your date of birth', 'Optional. Saved only on this phone.', MOBILE_LABEL, 'Continue', 'Your health records are saved only on this phone.'];
+    const need = ['Sign up', NAME_LABEL, MOBILE_LABEL, 'Your date of birth', 'Continue'];
     const missing = need.filter((n) => !txt.includes(n));
     qa.expect(missing.length === 0, `Missing: ${missing.join(', ')}`);
   });
@@ -54,14 +86,14 @@ test('auth: register form and terms', async ({ page }) => {
   });
 
   await qa.check('AUTH-03', 'Name of spaces only', 'Name error shown', async () => {
-    await fill(page, 'Full Name', '     ');
+    await fill(page, NAME_LABEL, '     ');
     await tap(page, 'Continue');
     qa.expect(await hasText(page, 'Please enter your name.'), 'Spaces accepted as a name');
     qa.expect(!(await termsOpen(page)), 'Terms dialog opened');
   });
 
   await qa.check('AUTH-04', 'Name filled, mobile empty', 'Mobile error shown, terms not opened', async () => {
-    await fill(page, 'Full Name', 'Asha Auth');
+    await fill(page, NAME_LABEL, 'Asha Auth');
     await fill(page, MOBILE_LABEL, '');
     await tap(page, 'Continue');
     const txt = await screenText(page);
@@ -112,7 +144,7 @@ test('auth: register form and terms', async ({ page }) => {
   await qa.check('AUTH-10', 'Terms dialog: Cancel', 'Dialog closes, still on Register with the typed name kept', async () => {
     await tap(page, 'Cancel');
     qa.expect(!(await termsOpen(page)), 'Dialog still open');
-    const name = await fieldValue(page, 'Full Name');
+    const name = await fieldValue(page, NAME_LABEL);
     qa.expect(name === 'Asha Auth', `Name now "${name}"`);
   });
 
@@ -202,7 +234,7 @@ test('auth: register-screen language picker', async ({ page }) => {
   await qa.check('AUTH-21', 'Pick Hindi', 'Register screen in Hindi, button reads हिं', async () => {
     await tap(page, 'हिन्दी (Hindi)');
     const txt = await screenText(page);
-    qa.expect(txt.includes('रजिस्टर') && txt.includes('पूरा नाम'), 'Screen not in Hindi');
+    qa.expect(txt.includes('साइन अप') && txt.includes('पूरा नाम'), 'Screen not in Hindi');
     qa.expect(txt.includes('हिं'), 'Language button not हिं');
   });
 
@@ -219,16 +251,16 @@ test('auth: register-screen language picker', async ({ page }) => {
     await tap(page, 'मराठी (Marathi)');
     const txt = await screenText(page);
     qa.expect(txt.includes('मर'), 'Button not मर');
-    qa.expect(!txt.includes('Register\n') && !txt.includes('Full Name'), 'English left on screen');
+    qa.expect(!txt.includes('Sign up\n') && !txt.includes('Full Name'), 'English left on screen');
   });
 
   await qa.check('AUTH-24', 'Marathi: terms dialog translated', 'Terms title, boxes and buttons in Marathi', async () => {
-    await fill(page, 'पूर्ण नाव', 'Asha');
-    await fill(page, 'मोबाईल नंबर (भारत +91)', '9876500011');
+    await fill(page, 'पूर्ण नाव *', 'Asha');
+    await fill(page, 'मोबाईल नंबर (भारत +91) *', '9876500011');
     await tap(page, 'पुढे चला');
     const txt = await screenText(page);
     await tap(page, 'कॅन्सल करा').catch(() => page.keyboard.press('Escape'));
-    const eng = ['Cancel', 'Accept & Continue', 'Read to the end and tick both boxes to continue.', 'I explicitly consent', 'TERMS AND CONDITIONS', 'On-device encrypted'].filter((s) => txt.includes(s));
+    const eng = ['Cancel', 'Accept & Continue', 'Read to the end and tick both boxes to continue.', 'I explicitly consent', 'Terms and Conditions', 'On-device encrypted'].filter((s) => txt.includes(s));
     qa.expect(eng.length === 0, `English in the Marathi terms dialog: ${eng.join(' | ')}`);
   });
 
@@ -236,7 +268,7 @@ test('auth: register-screen language picker', async ({ page }) => {
     await page.getByLabel(/भाषा/).first().click();
     await settle(page);
     await tap(page, 'English');
-    qa.expect(await hasText(page, 'Full Name', { exact: true }), 'Not English');
+    qa.expect(await hasText(page, NAME_LABEL, { exact: true }), 'Not English');
   });
 
   await qa.check('AUTH-26', 'Tap outside the language popover', 'Popover closes, language unchanged', async () => {
@@ -245,7 +277,7 @@ test('auth: register-screen language picker', async ({ page }) => {
     await page.mouse.click(200, 800);
     await settle(page);
     qa.expect(!(await hasText(page, 'मराठी (Marathi)', { exact: true })), 'Popover still open');
-    qa.expect(await hasText(page, 'Full Name', { exact: true }), 'Language changed');
+    qa.expect(await hasText(page, NAME_LABEL, { exact: true }), 'Language changed');
   });
 });
 
@@ -256,8 +288,8 @@ test('auth: register in Marathi keeps the language', async ({ page }) => {
     await page.getByLabel('Select Language').click();
     await settle(page);
     await tap(page, 'मराठी (Marathi)');
-    await fill(page, 'पूर्ण नाव', 'Meera');
-    await fill(page, 'मोबाईल नंबर (भारत +91)', '9876500022');
+    await fill(page, 'पूर्ण नाव *', 'Meera');
+    await fill(page, 'मोबाईल नंबर (भारत +91) *', '9876500022');
     await tap(page, 'पुढे चला');
     await tap(page, /DPDP/, { exact: false });
     await tap(page, /AlphaMom Care च्या/, { exact: false });
@@ -282,7 +314,7 @@ test('auth: mobile that is not Indian', async ({ page }) => {
   const qa = createAreaQA(page, 'auth');
   await openRegister(page);
   await qa.check('AUTH-28', '10 digits starting with 1 (1234567890)', 'Rejected: an Indian mobile starts with 6-9', async () => {
-    await fill(page, 'Full Name', 'Asha One');
+    await fill(page, NAME_LABEL, 'Asha One');
     await fill(page, MOBILE_LABEL, '1234567890');
     await tap(page, 'Continue');
     if (await termsOpen(page)) await acceptTerms(page);
@@ -334,10 +366,16 @@ test('auth: account card, edit profile, delete account', async ({ page }) => {
     qa.expect(await hasText(page, 'Edit', { exact: true }), 'No Edit button');
   });
 
-  await qa.check('AUTH-33', 'No logout button', 'Logout is hidden in the phone-only build (code: LOCAL-ONLY)', async () => {
-    const has = await hasText(page, /^(Logout|Log out|Sign out)$/);
-    qa.expect(!has, 'Logout shown');
-    return 'No logout anywhere on Account; leaving an account is only possible by deleting it';
+  await qa.check('AUTH-33', 'Logout button returns to Welcome and Login signs back in', 'Logout opens Welcome; Login signs back into the same account', async () => {
+    await tap(page, 'Logout');
+    await page.getByText('Get Started', { exact: true }).first().waitFor({ timeout: 15_000 });
+    await tap(page, 'Login');
+    await fill(page, MOBILE_LABEL, '9876500044');
+    await tap(page, 'Login');
+    await page.getByLabel('Notifications', { exact: true }).first().waitFor({ timeout: 20_000 });
+    await settle(page, 600);
+    qa.expect(await hasText(page, 'Hello, Asha Account'), 'Did not sign back into Asha Account');
+    await goAccount(page);
   });
 
   await qa.check('AUTH-34', 'Edit opens Edit Profile filled in', 'Name, date of birth 14-03-1992 and journey filled in', async () => {
@@ -485,19 +523,24 @@ test('auth: account card, edit profile, delete account', async ({ page }) => {
     await tap(page, 'Advanced Options');
     await tap(page, 'Delete Account Permanently');
     await tap(page, 'Delete', { exact: true });
-    await page.getByText('Full Name', { exact: true }).first().waitFor({ timeout: 20_000 });
+    await page.getByText('Get Started', { exact: true }).first().waitFor({ timeout: 20_000 });
+    await tap(page, 'Get Started');
+    await page.getByText(NAME_LABEL, { exact: true }).first().waitFor({ timeout: 15_000 });
     qa.expect(await onRegister(page), 'Not on Register');
   });
 
-  await qa.check('AUTH-48', 'Reload after delete', 'Still on Register (no session left)', async () => {
+  await qa.check('AUTH-48', 'Reload after delete', 'Still on Welcome/Register (no session left)', async () => {
     await page.reload();
-    await page.getByText(/Full Name|Hello,/).first().waitFor({ timeout: 60_000 });
+    await page.getByText(/Get Started|Full Name \*|Hello,/).first().waitFor({ timeout: 60_000 });
     await settle(page, 800);
+    if ((await page.getByText('Get Started', { exact: true }).filter({ visible: true }).count()) > 0) {
+      await tap(page, 'Get Started');
+    }
     qa.expect(await onRegister(page), 'Signed in again after reload');
   });
 
   await qa.check('AUTH-49', 'Register again with the same mobile', 'A new, empty account: new name, no medicines / children / periods from before', async () => {
-    await fill(page, 'Full Name', 'Asha Second');
+    await fill(page, NAME_LABEL, 'Asha Second');
     await fill(page, MOBILE_LABEL, '9876500044');
     await tap(page, 'Continue');
     await acceptTerms(page);

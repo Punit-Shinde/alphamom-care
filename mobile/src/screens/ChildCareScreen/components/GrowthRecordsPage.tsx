@@ -42,7 +42,7 @@ export function GrowthRecordsPage({
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
         {records.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.childGrowth} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           records.map((r: any) => (

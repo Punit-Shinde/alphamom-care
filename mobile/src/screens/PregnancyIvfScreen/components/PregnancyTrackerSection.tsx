@@ -202,7 +202,7 @@ export function PregnancyTrackerSection({
           <SummaryLinkCard
             title={t(lang, 'pregnancyMilestonesTitle')}
             subtitle={t(lang, 'milestonesSub')}
-            imageSource={ILLUSTRATIONS.pregnancy}
+            imageSource={ILLUSTRATIONS.pregMilestones}
             count={(pregData.activePregnancy.milestones || []).length}
             onPress={() => setSubPage('milestones')}
           />
@@ -231,7 +231,7 @@ export function PregnancyTrackerSection({
       <SummaryLinkCard
         title={t(lang, 'motherHealthTitle')}
         subtitle={t(lang, 'globalHealthSub')}
-        imageSource={ILLUSTRATIONS.pregHistory}
+        imageSource={ILLUSTRATIONS.motherHealth}
         count={totalHealthCount}
         onPress={() => setSubPage('motherHealth')}
       />

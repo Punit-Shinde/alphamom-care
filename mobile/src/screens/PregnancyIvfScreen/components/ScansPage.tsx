@@ -42,7 +42,7 @@ export function ScansPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {scansList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.pregLogs} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           scansList.map((u: any, idx: number) => (

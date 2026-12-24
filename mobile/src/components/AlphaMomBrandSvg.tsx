@@ -50,14 +50,14 @@ export function AlphaMomBrandSvg({
           y2="740"
           gradientUnits="userSpaceOnUse"
         >
-          <Stop offset="0%" stopColor="#1E7D87" />
-          <Stop offset="40%" stopColor="#3FA6B0" />
+          <Stop offset="0%" stopColor="#149BA6" />
+          <Stop offset="40%" stopColor="#14B5C0" />
           <Stop offset="70%" stopColor="#D4849C" />
           <Stop offset="100%" stopColor="#DE7D59" />
         </LinearGradient>
         <LinearGradient id={`${uid}-authBase`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#BCE8E6" />
-          <Stop offset="48%" stopColor="#EEF2F1" />
+          <Stop offset="0%" stopColor="#C5F2F0" />
+          <Stop offset="48%" stopColor="#EFF9FA" />
           <Stop offset="100%" stopColor="#FEE4D3" />
         </LinearGradient>
         <RadialGradient id={`${uid}-authTl`} cx="12%" cy="14%" r="62%">

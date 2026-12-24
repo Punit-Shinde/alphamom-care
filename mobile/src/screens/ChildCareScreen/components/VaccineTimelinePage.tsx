@@ -70,7 +70,7 @@ export function VaccineTimelinePage({
         <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="info" />
         {combined.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.vaccineTimeline} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           currentMonthFirst(Array.from(byMonth.entries())).map(([ym, items]) => (

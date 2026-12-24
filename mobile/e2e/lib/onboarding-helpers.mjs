@@ -45,8 +45,15 @@ export const L = (lang, key) => T[lang][key];
 /** Registers with the app in Hindi or Marathi from the first screen; stops on onboarding. */
 export async function registerInLang(page, lang, { name = 'Asha Test', mobile = '9876543210' } = {}) {
   await page.goto(BASE_URL);
-  await page.getByPlaceholder('Full Name').or(page.getByText('Full Name', { exact: true })).first().waitFor({ timeout: 180_000 });
-  await settle(page, 800);
+  const getStarted = page.getByText('Get Started', { exact: true }).filter({ visible: true }).first();
+  const fullName = page.getByPlaceholder('e.g., Priya Sharma').or(page.getByText('Full Name *', { exact: true })).first();
+  await getStarted.or(fullName).waitFor({ timeout: 180_000 });
+  await settle(page, 600);
+  if ((await getStarted.count()) > 0) {
+    await getStarted.click();
+    await fullName.waitFor({ timeout: 15_000 });
+    await settle(page, 500);
+  }
   await page.getByLabel('Select Language', { exact: true }).first().click();
   await settle(page, 400);
   await tap(page, lang === 'hi' ? 'हिन्दी (Hindi)' : 'मराठी (Marathi)');

@@ -5,7 +5,7 @@
  */
 export type AppIconSpec = { name: string; color: string };
 
-const TEAL = '#2B6E70';
+const TEAL = '#149BA6';
 const PINK = '#C2185B';
 const BLUE = '#1565C0';
 const AMBER = '#B76E00';

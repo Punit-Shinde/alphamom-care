@@ -42,7 +42,7 @@ export function MilestonesPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {milestonesList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.pregMilestones} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           milestonesList.map((m: any, idx: number) => (

@@ -48,7 +48,7 @@ export function IvfHistoryPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {ivfCycles.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.ivfCare} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           ivfCycles.map((c) => (

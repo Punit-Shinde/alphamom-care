@@ -59,7 +59,7 @@ export function GovVaccinesPage({
         ) : null}
         {govItems.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.govVaccine} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           govItems.map((v: any) => (

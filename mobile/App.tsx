@@ -74,7 +74,7 @@ export default function App() {
             </View>
           ) : !user ? (
             <>
-              <StatusBar style="dark" />
+              <StatusBar style="light" />
               <AuthScreen
                 lang={lang}
                 onChangeLang={handleChangeLang}

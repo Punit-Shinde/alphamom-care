@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
   Card,
@@ -139,6 +139,8 @@ export function GlobalHealthScreen({
           { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
           { label: t(lang, 'globalHealthTitle') },
         ]}
+        left={<Image source={ILLUSTRATIONS.motherHealth} style={styles.headerIllus} resizeMode="cover" />}
+        title={t(lang, 'globalHealthTitle')}
         subtitle={t(lang, 'globalHealthSub')}
         fullWidthAction={{
           label: `+ ${t(lang, 'addHealthRecordBtn')}`,
@@ -149,7 +151,7 @@ export function GlobalHealthScreen({
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {records.length === 0 ? (
           <Card>
-            <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           records.map((r) => (
@@ -228,6 +230,7 @@ export function GlobalHealthScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
+  headerIllus: { width: 44, height: 44, borderRadius: 13 },
   scrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   card: {
     width: '100%',

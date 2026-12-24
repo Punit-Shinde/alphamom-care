@@ -255,7 +255,7 @@ export function AttentionSubPage({
     if (upcomingVaccinations.length === 0) {
       vaxNodes.push(
         <Card key="att-vax-empty" style={styles.subPageEmptyCard}>
-          <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+          <EmptyState imageSource={ILLUSTRATIONS.vaccineTimeline} title={t(lang, 'noItemsYet')} compact />
         </Card>
       );
     } else {

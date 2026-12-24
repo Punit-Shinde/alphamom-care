@@ -51,7 +51,7 @@ export async function initializeNotifications(): Promise<boolean> {
       name: t(lang, 'notifChannelReminders'),
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#5BB5B5',
+      lightColor: '#14B5C0',
     });
     await Notifications.setNotificationChannelAsync(MEDICINE_ALARM_CHANNEL, {
       name: t(lang, 'notifChannelAlarms'),
@@ -65,7 +65,7 @@ export async function initializeNotifications(): Promise<boolean> {
       vibrationPattern: [0, 800, 400, 800, 400, 800],
       bypassDnd: true,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      lightColor: '#5BB5B5',
+      lightColor: '#14B5C0',
     });
     await Notifications.setNotificationChannelAsync(MEDICINE_SILENT_CHANNEL, {
       name: t(lang, 'notifChannelSilent'),
@@ -74,7 +74,7 @@ export async function initializeNotifications(): Promise<boolean> {
       sound: null,
       vibrationPattern: [0, 800, 400, 800],
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      lightColor: '#5BB5B5',
+      lightColor: '#14B5C0',
     });
   }
 

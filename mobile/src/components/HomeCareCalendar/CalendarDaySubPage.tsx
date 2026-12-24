@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, DialogHeader, EmptyState, PrimaryButton, SubPageHeader } from '../CommonUI';
+import { Card, DialogHeader, EmptyState, ILLUSTRATIONS, PrimaryButton, SubPageHeader } from '../CommonUI';
 import { t } from '../../i18n/translations';
 import { COLORS } from '../../theme';
 import type { HomeCalendarController } from './hooks/useHomeCareCalendar';
@@ -154,7 +154,7 @@ export function CalendarDaySubPage({
       {selectedDateEventCount === 0 ? (
         <View style={styles.subPageEmptyWrap}>
           <Card style={styles.subPageEmptyCard}>
-            <EmptyState icon="calendar-outline" title={t(lang, 'noEventsOnDate')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.careCalendar} title={t(lang, 'noEventsOnDate')} compact />
             {hasActiveFilter && selectedDayTotalAll > 0 ? (
               <PrimaryButton
                 label={t(lang, 'showAllLabel')}
