@@ -214,6 +214,11 @@ class CareAssistModule : Module() {
         return@AsyncFunction
       }
       mainHandler.post {
+        // Checked again here: Android's build checks cannot see the check above from inside this block
+        if (Build.VERSION.SDK_INT < 33) {
+          promise.resolve(false)
+          return@post
+        }
         try {
           val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
           val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -493,6 +498,12 @@ class CareAssistModule : Module() {
     }
   }
 
+  @Suppress("DEPRECATION")
+  private fun legacyStream(intent: Intent): Uri? = intent.getParcelableExtra(Intent.EXTRA_STREAM)
+
+  @Suppress("DEPRECATION")
+  private fun legacyStreams(intent: Intent): ArrayList<Uri>? = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+
   private fun boxOf(r: android.graphics.Rect): List<Int> = listOf(r.left, r.top, r.right, r.bottom)
 
   /** Copies the photos or PDFs of a share intent into the cache, so they outlive the sender's permission. */
@@ -502,11 +513,11 @@ class CareAssistModule : Module() {
     val uris: List<Uri> = when (intent.action) {
       Intent.ACTION_SEND -> listOfNotNull(
         if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        else @Suppress("DEPRECATION") (intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        else legacyStream(intent)
       )
       Intent.ACTION_SEND_MULTIPLE -> (
         if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        else @Suppress("DEPRECATION") (intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
+        else legacyStreams(intent)
       )?.toList() ?: emptyList()
       else -> emptyList()
     }
