@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { getTodayIstDate } from '@shared/dateUtils';
-import { Card, InfoNotice, LabeledInput, SegmentedTabs } from '../../../components/CommonUI';
+import { InfoNotice, LabeledInput, SegmentedTabs } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
 import { t, type Language } from '../../../i18n/translations';
 import { StartPregnancyFields } from '../../PregnancyIvfScreen/components/ActivatePregnancyModal';
@@ -27,7 +27,7 @@ export function SetupStep({ lang, ob }: { lang: Language; ob: Onboarding }) {
       ) : null}
 
       {stage === 'pregnancy' ? (
-        <Card>
+        <View style={styles.setupPanel}>
           <Text style={styles.cardTitle}>{t(lang, 'onbPregTitle')}</Text>
           <Text style={styles.cardSub}>{t(lang, 'onbPregSub')}</Text>
           {ob.pregSaved ? (
@@ -35,7 +35,7 @@ export function SetupStep({ lang, ob }: { lang: Language; ob: Onboarding }) {
           ) : (
             <StartPregnancyFields lang={lang} logs={ob.preg} />
           )}
-        </Card>
+        </View>
       ) : null}
     </View>
   );
@@ -44,7 +44,7 @@ export function SetupStep({ lang, ob }: { lang: Language; ob: Onboarding }) {
 function PeriodSetup({ lang, ob }: { lang: Language; ob: Onboarding }) {
   const today = getTodayIstDate();
   return (
-    <Card>
+    <View style={styles.setupPanel}>
       <Text style={styles.cardTitle}>{t(lang, 'onbPeriodTitle')}</Text>
       <Text style={styles.cardSub}>{t(lang, 'onbPeriodSub')}</Text>
       {ob.savedCycleId ? <InfoNotice text={t(lang, 'onbPeriodSaved')} tone="success" /> : null}
@@ -78,6 +78,6 @@ function PeriodSetup({ lang, ob }: { lang: Language; ob: Onboarding }) {
           placeholder="30"
         />
       ) : null}
-    </Card>
+    </View>
   );
 }

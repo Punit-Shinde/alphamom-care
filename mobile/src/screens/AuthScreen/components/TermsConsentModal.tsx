@@ -34,7 +34,7 @@ export function TermsConsentModal({
       onRequestClose={() => setTermsOpen(false)}
       header={
         <DialogHeader
-          title={t(lang, 'medicalDisclaimerTitle')}
+          title={t(lang, 'termsDialogTitle')}
           subtitle={t(lang, 'dpdpShortSub')}
         />
       }

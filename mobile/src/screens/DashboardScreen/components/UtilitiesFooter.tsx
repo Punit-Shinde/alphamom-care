@@ -37,9 +37,7 @@ export function UtilitiesFooter({
               accessibilityRole="button"
               style={styles.utilityCard}
             >
-              <View style={[styles.utilityThumb, { alignItems: 'center', justifyContent: 'center' }]}>
-                <Ionicons name="document-text-outline" size={18} color={COLORS.deepTeal} />
-              </View>
+              <Image source={ILLUSTRATIONS.careNotes} style={styles.utilityThumb} resizeMode="cover" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'homeUtilNotes')}</Text>
                 <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'homeUtilNotesSub')}</Text>
@@ -55,9 +53,7 @@ export function UtilitiesFooter({
               accessibilityRole="button"
               style={styles.utilityCard}
             >
-              <View style={[styles.utilityThumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#FEF4F6' }]}>
-                <Ionicons name="pulse-outline" size={18} color={COLORS.pinkDeep} />
-              </View>
+              <Image source={ILLUSTRATIONS.motherHealth} style={styles.utilityThumb} resizeMode="cover" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'homeUtilVitals')}</Text>
                 <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'homeUtilVitalsSub')}</Text>

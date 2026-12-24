@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../../theme';
 
 /**
  * One choice in a list (a stage, Yes / No): icon, title and a short line, with a tick when
@@ -53,29 +53,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 14,
-    marginBottom: 10,
-    borderRadius: RADII.md,
+    marginBottom: 11,
+    borderRadius: RADII.lg,
     borderWidth: 1.5,
-    borderColor: PALETTE.grey[300],
-    backgroundColor: COLORS.cardBg,
+    borderColor: PALETTE.grey[200],
+    backgroundColor: PALETTE.grey[50],
+    ...SHADOWS.z1,
   },
-  cardCompact: { paddingVertical: 10, marginTop: 4 },
+  cardCompact: { paddingVertical: 11, marginTop: 2 },
   cardSelected: { borderColor: COLORS.deepTeal, backgroundColor: COLORS.softAqua },
   iconBox: {
     width: 42,
     height: 42,
-    borderRadius: 12,
-    backgroundColor: COLORS.softAqua,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: COLORS.aquaBorder,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  iconBoxCompact: { width: 34, height: 34, borderRadius: 10 },
+  iconBoxCompact: { width: 36, height: 36, borderRadius: 11 },
   iconBoxSelected: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
   textCol: { flex: 1, flexShrink: 1 },
   title: { fontFamily: FONT_FAMILY.bold, fontSize: 15.5, lineHeight: 22, color: COLORS.ink },
   titleCompact: { fontSize: 14, lineHeight: 20 },
-  subtitle: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, lineHeight: 18, color: PALETTE.grey[700], marginTop: 2 },
+  subtitle: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, lineHeight: 18, color: PALETTE.grey[600], marginTop: 2 },
 });

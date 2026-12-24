@@ -50,7 +50,7 @@ export function MotherHealthPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {healthList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           healthList.map((r: any, idx: number) => (

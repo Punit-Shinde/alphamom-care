@@ -86,7 +86,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
     if (!data.hasAnyData) {
       return (
         <Card>
-          <EmptyState imageSource={ILLUSTRATIONS.medicine} title={ai(lang, 'emptyInsights')} compact />
+          <EmptyState imageSource={ILLUSTRATIONS.healthInsights} title={ai(lang, 'emptyInsights')} compact />
         </Card>
       );
     }

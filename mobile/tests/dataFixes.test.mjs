@@ -45,11 +45,21 @@ test('AUTH-D01/D02: only Indian mobiles register; a profile name cannot be empti
     api('/auth/local-register', { method: 'POST', body: { mobile: '1234567890', fullName: 'X', acceptDpdpConsent: true, acceptDisclaimer: true } }),
     /Invalid mobile number/
   );
+  const beforeStatus = await api('/auth/local-status', { method: 'GET' });
+  assert.equal(beforeStatus.hasLocalAccounts, false);
+  await assert.rejects(
+    api('/auth/local-login', { method: 'POST', body: { mobile: '9123456780' } }),
+    /No account found on this device/
+  );
   const ok = await api('/auth/local-register', {
     method: 'POST',
     body: { mobile: '+91 91234 56780', fullName: 'X', acceptDpdpConsent: true, acceptDisclaimer: true },
   });
   assert.equal(ok.user.mobile, '+919123456780');
+  const afterStatus = await api('/auth/local-status', { method: 'GET' });
+  assert.equal(afterStatus.hasLocalAccounts, true);
+  const loggedIn = await api('/auth/local-login', { method: 'POST', body: { mobile: '09123456780' } });
+  assert.equal(loggedIn.user.id, ok.user.id);
   const again = await api('/auth/local-register', { method: 'POST', body: { mobile: '09123456780' } });
   assert.equal(again.user.id, ok.user.id);
   await refused(api('/account/profile', { method: 'PUT', token: ok.token, body: { fullName: '   ' } }), 'inputNameRequired');

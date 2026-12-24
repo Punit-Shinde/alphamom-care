@@ -22,7 +22,7 @@
     "android": {
       "package": "com.alphamomcare.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F0F8FF",
+        "backgroundColor": "#EFF9FA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -60,7 +60,7 @@
           "image": "./assets/android-icon-foreground.png",
           "imageWidth": 300,
           "resizeMode": "contain",
-          "backgroundColor": "#F0F8FF"
+          "backgroundColor": "#EFF9FA"
         }
       ],
       "expo-secure-store",
@@ -68,7 +68,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#2B8E97",
+          "color": "#149BA6",
           "sounds": [
             "./assets/sounds/dose_alarm.wav"
           ]

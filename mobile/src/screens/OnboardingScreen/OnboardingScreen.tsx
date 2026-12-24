@@ -3,20 +3,24 @@ import { BackHandler, Platform, ScrollView, Text, TouchableOpacity, View } from 
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { AlphaMomLogo, InfoNotice, PrimaryButton } from '../../components/CommonUI';
+import { InfoNotice, PrimaryButton } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
-import { COLORS } from '../../theme';
+import { RADII } from '../../theme';
+import { TealHeroBackdrop } from '../AuthScreen/components/AuthHeroHeader';
+import { AuthHeaderMotifSvg } from '../AuthScreen/components/AuthIllustrationSvg';
 import { ChoiceCard } from './components/ChoiceCard';
 import { SetupStep } from './components/SetupStep';
 import { StagePicker } from './components/StagePicker';
 import { useOnboarding } from './hooks/useOnboarding';
 import { styles } from './styles';
+import { STAGE_OPTIONS } from './utils';
 
 const TOTAL_STEPS = 3;
 
 /**
  * First run after registering (and for any account whose onboarding is not done): her stage,
  * a quick setup for it, and whether she has a child. Every step can be skipped.
+ * Styled with the teal hero + overlapping rounded white sheet matching Welcome/Login/Sign up.
  */
 export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user: any; onDone: (user: any) => void }) {
   const ob = useOnboarding({ onDone });
@@ -35,62 +39,88 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
   }, [step, back]);
 
   const firstName = String(user?.fullName || '').trim().split(/\s+/)[0];
+  const stageOpt = STAGE_OPTIONS.find((o) => o.stage === (ob.stage ?? 'period')) ?? STAGE_OPTIONS[0];
+
+  const heroTitle =
+    step === 1
+      ? t(lang, 'onbStageTitle')
+      : step === 2
+        ? t(lang, stageOpt.title)
+        : t(lang, 'onbChildTitle');
+
+  const heroSub =
+    step === 1
+      ? t(lang, 'onbStageSub')
+      : step === 2
+        ? t(lang, stageOpt.sub)
+        : t(lang, 'onbChildSub');
 
   return (
-    <View style={[styles.container, { paddingTop: topInset }]}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          <View style={styles.headerRow}>
+    <View style={styles.container}>
+      <StatusBar style="light" />
+      <TealHeroBackdrop />
+
+      {/* Teal Hero Header */}
+      <View style={[styles.heroSection, { paddingTop: topInset + 10 }]}>
+        <View style={styles.heroInner}>
+          <View style={styles.heroTopBar}>
             {step > 1 ? (
               <TouchableOpacity
                 onPress={back}
                 accessibilityRole="button"
                 accessibilityLabel={t(lang, 'back')}
-                style={styles.backBtn}
+                style={styles.heroBackBtn}
               >
-                <Ionicons name="arrow-back" size={17} color={COLORS.deepTeal} />
+                <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
               </TouchableOpacity>
             ) : (
-              <AlphaMomLogo size={34} variant="mark" />
+              <View />
             )}
-            <Text style={styles.brandName} numberOfLines={1}>
-              {t(lang, 'appName')}
-            </Text>
-            <Text style={styles.stepText}>
-              {t(lang, 'onbStepOf').replace('{n}', String(step)).replace('{total}', String(TOTAL_STEPS))}
-            </Text>
+            <View style={styles.stepBadge}>
+              <Text style={styles.stepText}>
+                {t(lang, 'onbStepOf').replace('{n}', String(step)).replace('{total}', String(TOTAL_STEPS))}
+              </Text>
+            </View>
           </View>
+
           <View style={styles.progressTrack}>
             {Array.from({ length: TOTAL_STEPS }, (_, i) => (
               <View key={i} style={[styles.progressSeg, i < step && styles.progressSegOn]} />
             ))}
           </View>
+
+          <View style={styles.heroTextRow}>
+            <View style={styles.heroCopy}>
+              {step === 1 && firstName ? (
+                <Text style={styles.welcome}>{t(lang, 'onbWelcome').replace('{name}', firstName)}</Text>
+              ) : null}
+              <Text style={styles.title}>{heroTitle}</Text>
+              <Text style={styles.subtitle}>{heroSub}</Text>
+            </View>
+            <View pointerEvents="none" style={styles.heroMotif}>
+              <AuthHeaderMotifSvg width={140} height={106} />
+            </View>
+          </View>
         </View>
       </View>
 
-      {/* Keyed by step: each step opens at its top */}
-      <ScrollView
-        key={step}
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      >
-        {step === 1 ? (
-          <>
-            {firstName ? <Text style={styles.welcome}>{t(lang, 'onbWelcome').replace('{name}', firstName)}</Text> : null}
-            <Text style={styles.title}>{t(lang, 'onbStageTitle')}</Text>
-            <Text style={styles.subtitle}>{t(lang, 'onbStageSub')}</Text>
+      {/* Overlapping White Bottom Sheet */}
+      <View style={styles.sheet}>
+        {/* Keyed by step: each step opens at its top */}
+        <ScrollView
+          key={step}
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          {step === 1 ? (
             <StagePicker lang={lang} stage={ob.stage} onChange={ob.chooseStage} />
-          </>
-        ) : step === 2 ? (
-          <SetupStep lang={lang} ob={ob} />
-        ) : (
-          <>
-            <Text style={styles.title}>{t(lang, 'onbChildTitle')}</Text>
-            <Text style={styles.subtitle}>{t(lang, 'onbChildSub')}</Text>
-            <View accessibilityRole="radiogroup">
+          ) : step === 2 ? (
+            <SetupStep lang={lang} ob={ob} />
+          ) : (
+            <View accessibilityRole="radiogroup" style={styles.step3Group}>
               <ChoiceCard
                 icon="happy-outline"
                 title={t(lang, 'yes')}
@@ -106,19 +136,28 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
                 onPress={() => ob.setHasChildren(false)}
               />
             </View>
-          </>
-        )}
-        {ob.error ? <InfoNotice text={ob.error} tone="error" /> : null}
-      </ScrollView>
+          )}
+          {ob.error ? <InfoNotice text={ob.error} tone="error" /> : null}
+        </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: bottomInset + 12 }]}>
-        <View style={styles.footerInner}>
-          <PrimaryButton label={t(lang, 'skip')} tone="cancel" onPress={ob.skip} style={{ flex: 1 }} />
-          <PrimaryButton
-            label={step === TOTAL_STEPS || (step === 1 && ob.stage === 'child_only') ? t(lang, 'onbFinish') : t(lang, 'onbContinue')}
-            onPress={ob.next}
-            style={{ flex: 1 }}
-          />
+        <View style={[styles.footer, { paddingBottom: bottomInset + 14 }]}>
+          <View style={styles.footerInner}>
+            <PrimaryButton
+              label={t(lang, 'skip')}
+              tone="cancel"
+              onPress={ob.skip}
+              style={{ flex: 1, borderRadius: RADII.pill }}
+            />
+            <PrimaryButton
+              label={
+                step === TOTAL_STEPS || (step === 1 && ob.stage === 'child_only')
+                  ? t(lang, 'onbFinish')
+                  : t(lang, 'onbContinue')
+              }
+              onPress={ob.next}
+              style={{ flex: 1, borderRadius: RADII.pill }}
+            />
+          </View>
         </View>
       </View>
     </View>

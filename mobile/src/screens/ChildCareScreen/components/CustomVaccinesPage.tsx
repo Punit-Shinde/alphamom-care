@@ -73,7 +73,7 @@ export function CustomVaccinesPage({
         <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="info" />
         {customItems.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.customVaccine} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           customItems.map((v: any) => (

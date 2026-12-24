@@ -7,12 +7,12 @@ import { configureFonts, MD3LightTheme, type MD3Theme } from 'react-native-paper
 // `lightest` is for large surfaces (alerts, stat tiles); `lighter` for buttons, badges and borders.
 export const PALETTE = {
   info: {
-    lightest: '#E9FBF9',
-    lighter: '#CAFDF5',
-    light: '#61F3F3',
-    main: '#00B8D9',
-    dark: '#006C9C',
-    darker: '#003768',
+    lightest: '#E6FAF8',
+    lighter: '#CCF6F4',
+    light: '#5CE1E6',
+    main: '#14B5C0',
+    dark: '#149BA6',
+    darker: '#1F7177',
   },
   success: {
     lightest: '#EBFAEC',
@@ -58,10 +58,10 @@ export const PALETTE = {
 };
 
 export const COLORS = {
-  pastelTeal: '#5BB5B5',
-  deepTeal: '#2B6E70',
-  softAqua: '#EEF8F6',
-  aquaBorder: '#B7E4DF',
+  pastelTeal: '#14B5C0',
+  deepTeal: '#149BA6',
+  softAqua: '#E6FAF8',
+  aquaBorder: '#B2E5E2',
   peach: '#FFD8BE',
   peachDeep: '#C96A3B',
   lightPink: '#FBE2E6',
@@ -70,7 +70,7 @@ export const COLORS = {
   lavenderBorder: '#DDD0F8',
   lavenderDeep: '#6D4AA6',
   cream: '#FFF9F4',
-  appBg: '#F0F8FF',
+  appBg: '#EFF9FA',
   cardBg: '#FFFFFF',
   ink: PALETTE.grey[800],
   inkMuted: PALETTE.grey[600],

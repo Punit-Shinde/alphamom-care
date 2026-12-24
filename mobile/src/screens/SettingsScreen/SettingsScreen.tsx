@@ -13,7 +13,7 @@ import {
   ConfirmDialog,
   InfoNotice,
   KeyboardAwareScrollView,
-  // PrimaryButton, // LOCAL-ONLY: only the hidden logout button used it
+  PrimaryButton,
 } from '../../components/CommonUI';
 import { showAppAlert } from '../../components/CommonUI/appAlertStore';
 import { t, type Language } from '../../i18n/translations';
@@ -199,18 +199,18 @@ export function SettingsScreen({
     }
   };
 
-  // LOCAL-ONLY: logout hidden, like login and registration. Restore with server mode.
-  // const handleLogout = async () => {
-  //   try {
-  //     await apiRequest('/auth/logout', { method: 'POST' });
-  //   } catch {
-  //     // ignore
-  //   }
-  //   await cancelAllScheduledMedicineNotifications().catch(() => {});
-  //   await clearAuthToken();
-  //   clearTabSessionState();
-  //   onLoggedOut();
-  // };
+  const handleLogout = async () => {
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    await cancelAllScheduledMedicineNotifications().catch(() => {});
+    await clearCareReminders();
+    await clearAuthToken();
+    clearTabSessionState();
+    onLoggedOut();
+  };
 
   const handleDeleteAccount = () => {
     setProfileModalOpen(false);
@@ -321,9 +321,7 @@ export function SettingsScreen({
       {/* 5. GET HELP CARD: app tours and Ask Alphi */}
       <HelpCard lang={lang} onOpen={() => setHelpOpen(true)} />
 
-      {/* LOCAL-ONLY: logout hidden, like login and registration. Restore with server mode.
       <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} style={{ width: '100%', marginBottom: 16 }} />
-      */}
 
       {/* EDIT PROFILE MODAL */}
       <EditProfileModal

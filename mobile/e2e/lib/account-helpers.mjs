@@ -8,18 +8,25 @@ const E2E_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const TMP_DIR = path.join(E2E_DIR, 'scratch', 'acct', 'tmp');
 fs.mkdirSync(TMP_DIR, { recursive: true });
 
-/** Opens the app on the register screen (fresh context). */
+/** Opens the app on the register screen (fresh context, stepping past Welcome if shown). */
 export async function openRegister(page) {
   await page.goto(BASE_URL);
-  await page.getByText(/^(Full Name|पूरा नाम)$/).first().waitFor({ timeout: 180_000 });
-  await settle(page, 800);
+  const getStarted = page.getByText(/^(Get Started|शुरू करें|सुरुवात करा)$/).filter({ visible: true }).first();
+  const fullName = page.getByText(/^(Full Name \*|पूरा नाम \*|पूर्ण नाव \*)$/).first();
+  await getStarted.or(fullName).waitFor({ timeout: 180_000 });
+  await settle(page, 600);
+  if ((await getStarted.count()) > 0) {
+    await getStarted.click();
+    await fullName.waitFor({ timeout: 15_000 });
+    await settle(page, 500);
+  }
 }
 
 /** Registers but leaves the first-run tour on screen (for the tour checks). */
 export async function registerKeepTour(page, { name = 'Tara Tour', mobile = '9123456780' } = {}) {
   await openRegister(page);
-  await fill(page, 'Full Name', name);
-  await fill(page, 'Mobile Number (India +91)', mobile);
+  await fill(page, 'Full Name *', name);
+  await fill(page, 'Mobile Number (India +91) *', mobile);
   await tap(page, 'Continue');
   await acceptTerms(page);
   await page.getByLabel('Notifications', { exact: false }).first().waitFor({ timeout: 30_000 });

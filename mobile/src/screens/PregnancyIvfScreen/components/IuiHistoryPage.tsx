@@ -48,7 +48,7 @@ export function IuiHistoryPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {iuiCycles.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.period} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.iuiCare} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           iuiCycles.map((c) => (

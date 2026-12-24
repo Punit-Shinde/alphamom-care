@@ -743,6 +743,25 @@ async function executeOfflineRequest<T = any>(
     } as T;
   }
 
+  // Local-only login: signs back into an existing account on this device by mobile number.
+  if (pathname === '/auth/local-login' && method === 'POST') {
+    const mobile = normalizeMobile(String(body.mobile || ''));
+    const userId = db.usersByMobile[mobile];
+    if (!userId || !db.userData[userId]) {
+      throw new ApiError('No account found on this device for this mobile number. Please sign up first.', 404);
+    }
+    ensurePhaseFieldsLocal(db.userData[userId]);
+    const token = `offline_${makeId()}`;
+    db.tokens[token] = userId;
+    await saveDb(db);
+    return { token, user: db.userData[userId].user } as T;
+  }
+
+  // Local-only account count check (non-sensitive): lets Welcome know whether accounts exist on device.
+  if (pathname === '/auth/local-status' && method === 'GET') {
+    return { hasLocalAccounts: Object.keys(db.usersByMobile || {}).length > 0 } as T;
+  }
+
   // Local-only registration: name, mobile and consent, no OTP. A mobile already registered on
   // this phone signs back in to its own records instead of creating a second account.
   if (pathname === '/auth/local-register' && method === 'POST') {

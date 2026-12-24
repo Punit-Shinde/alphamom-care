@@ -16,6 +16,7 @@ export function setApiLanguage(lang: Language): void {
 
 /** Known on-phone error messages (offlineApi.ts) and the translated text to show instead. */
 const OFFLINE_ERROR_KEYS: [RegExp, TranslationKey][] = [
+  [/No account found on this device/i, 'errNoLocalAccount'],
   [/not found\.?$/i, 'errNotFound'],
   [/^Explicit DPDP data consent/i, 'errConsentRequired'],
   [/already registered on this device/i, 'errAlreadyRegistered'],

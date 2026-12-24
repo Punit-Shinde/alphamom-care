@@ -46,7 +46,7 @@ export function PregHistoryPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {historyList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.pregnancy} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.pregHistory} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           historyList.map((hp: any, idx: number) => (

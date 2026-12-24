@@ -83,7 +83,7 @@ export function AllMedicinesSubPage({
       if (list.length === 0) {
         nodes.push(
           <Card key={`mg-empty-${key}`} style={{ marginBottom: 10 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.medSchedule} title={t(lang, 'noItemsYet')} compact />
           </Card>
         );
       } else {
