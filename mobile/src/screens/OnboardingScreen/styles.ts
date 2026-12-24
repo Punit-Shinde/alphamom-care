@@ -6,21 +6,34 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.deepTeal,
   },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+  },
   heroSection: {
+    flex: 1,
+    minHeight: 224,
     paddingHorizontal: 20,
-    paddingBottom: 20,
+    paddingBottom: 22,
     zIndex: 1,
   },
   heroInner: {
+    flex: 1,
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
+    justifyContent: 'space-between',
   },
   heroTopBar: {
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+  },
+  heroTopSpacer: {
+    width: 38,
+    height: 38,
   },
   heroBackBtn: {
     width: 38,
@@ -33,6 +46,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepBadge: {
+    minWidth: 94,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.2)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.32)',
@@ -44,6 +60,7 @@ export const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.bold,
     fontSize: 12,
     color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
   },
   progressTrack: {
     flexDirection: 'row',
@@ -64,7 +81,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     marginTop: 16,
-    minHeight: 74,
+    minHeight: 108,
   },
   heroCopy: {
     flex: 1,
@@ -97,29 +114,23 @@ export const styles = StyleSheet.create({
     marginTop: 5,
   },
 
-  // Rounded White Bottom Sheet
+  // Rounded White Bottom Sheet (hugs content cleanly like Login/Sign up)
   sheet: {
-    flex: 1,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    overflow: 'hidden',
+    paddingHorizontal: 20,
+    paddingTop: 24,
     zIndex: 2,
     ...SHADOWS.z16,
   },
-  scroll: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 16,
+  sheetInner: {
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
   },
   step3Group: {
-    marginTop: 4,
+    marginBottom: 4,
   },
   setupPanel: {
     backgroundColor: PALETTE.grey[50],
@@ -152,17 +163,9 @@ export const styles = StyleSheet.create({
     marginTop: 4,
   },
   footer: {
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: PALETTE.grey[200],
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
-  footerInner: {
     flexDirection: 'row',
     gap: 12,
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
+    marginTop: 10,
+    paddingTop: 8,
   },
 });

@@ -1,10 +1,10 @@
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
 
 /**
- * Reusable pill-tab bar for sub-navigation inside screens, replacing multi-tap modal dropdowns.
- * The labels are spread evenly: the same space between two labels as from the edge to the first
- * and last one. When they don't fit, the bar scrolls sideways.
+ * Reusable pill-tab bar for sub-navigation inside screens.
+ * Tabs expand evenly to fill the track edge-to-edge without shrinking labels,
+ * and scroll horizontally when options exceed available width.
  */
 export function SegmentedTabs({
   options,
@@ -13,11 +13,11 @@ export function SegmentedTabs({
   scrollable = false,
   style,
 }: {
-  options: Array<{ value: string; label: string }>;
+  options: { value: string; label: string }[];
   value: string;
   onChange: (val: string) => void;
   scrollable?: boolean;
-  /** Kept for older callers: every tab bar is now spread evenly */
+  /** Kept for older callers */
   centered?: boolean;
   style?: ViewStyle;
 }) {
@@ -26,16 +26,14 @@ export function SegmentedTabs({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.segScrollInner,
-          styles.segScrollEven,
-        ]}
+        contentContainerStyle={styles.segScrollInner}
       >
         {options.map((opt) => {
           const active = opt.value === value;
           return (
             <TouchableOpacity
               key={opt.value}
+              activeOpacity={0.82}
               onPress={() => onChange(opt.value)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
@@ -56,20 +54,8 @@ export function SegmentedTabs({
 }
 
 const styles = StyleSheet.create({
-  segScrollInner: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  // Same space between two labels as at both ends. Between two labels there are two button
-  // paddings (2 x 14) and the 6 gap; at an end the bar's 4 padding + 1 border + this 15 + one
-  // button padding (14) make the same 34, plus the even share of free space on both
-  segScrollEven: {
-    flexGrow: 1,
-    justifyContent: 'space-evenly',
-    paddingHorizontal: 15,
-  },
   segTabsWrap: {
-    backgroundColor: PALETTE.grey[100],
+    backgroundColor: PALETTE.grey[200],
     padding: 4,
     borderRadius: RADII.pill,
     borderWidth: 1,
@@ -79,24 +65,33 @@ const styles = StyleSheet.create({
   segTabsStretch: {
     width: '100%',
   },
+  segScrollInner: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    gap: 4,
+  },
   segTabBtn: {
+    flexGrow: 1,
+    flexShrink: 0,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    minHeight: 36,
+    minHeight: 38,
     borderRadius: RADII.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   segTabBtnActive: {
     backgroundColor: COLORS.deepTeal,
+    ...SHADOWS.z4,
   },
   segTabTxt: {
-    fontFamily: FONT_FAMILY.bold,
-    fontSize: 12.5,
+    fontFamily: FONT_FAMILY.semiBold,
+    fontSize: 13,
     color: PALETTE.grey[700],
     textAlign: 'center',
   },
   segTabTxtActive: {
+    fontFamily: FONT_FAMILY.bold,
     color: '#FFFFFF',
   },
 });

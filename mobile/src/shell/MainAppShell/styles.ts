@@ -76,8 +76,6 @@ export const styles = StyleSheet.create({
     marginHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 30,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     shadowColor: '#0F2A2E',
     shadowOpacity: 0.12,
     shadowRadius: 14,
@@ -101,7 +99,6 @@ export const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 6,
   },
-  // Pill highlight behind the active icon; paired with the tab label below
   // Round highlight behind the selected tab's icon
   navIconWrap: {
     width: 32,
@@ -177,7 +174,7 @@ export const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderColor: COLORS.aquaBorder,
     borderLeftWidth: 4,
-    borderLeftColor: '#2B6E70',
+    borderLeftColor: COLORS.deepTeal,
   },
   drawerItemRead: {
     backgroundColor: '#EEF8F6',

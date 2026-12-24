@@ -1,9 +1,17 @@
 import React, { useEffect } from 'react';
-import { BackHandler, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import {
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { InfoNotice, PrimaryButton } from '../../components/CommonUI';
+import { InfoNotice, PrimaryButton, useKeyboardHeight } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { RADII } from '../../theme';
 import { TealHeroBackdrop } from '../AuthScreen/components/AuthHeroHeader';
@@ -27,6 +35,7 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
+  const kbHeight = useKeyboardHeight();
   // Android back goes to the previous step instead of leaving the app
   const { step, back } = ob;
   useEffect(() => {
@@ -60,106 +69,113 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
       <StatusBar style="light" />
       <TealHeroBackdrop />
 
-      {/* Teal Hero Header */}
-      <View style={[styles.heroSection, { paddingTop: topInset + 10 }]}>
-        <View style={styles.heroInner}>
-          <View style={styles.heroTopBar}>
-            {step > 1 ? (
-              <TouchableOpacity
-                onPress={back}
-                accessibilityRole="button"
-                accessibilityLabel={t(lang, 'back')}
-                style={styles.heroBackBtn}
-              >
-                <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
-              </TouchableOpacity>
-            ) : (
-              <View />
-            )}
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepText}>
-                {t(lang, 'onbStepOf').replace('{n}', String(step)).replace('{total}', String(TOTAL_STEPS))}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.progressTrack}>
-            {Array.from({ length: TOTAL_STEPS }, (_, i) => (
-              <View key={i} style={[styles.progressSeg, i < step && styles.progressSegOn]} />
-            ))}
-          </View>
-
-          <View style={styles.heroTextRow}>
-            <View style={styles.heroCopy}>
-              {step === 1 && firstName ? (
-                <Text style={styles.welcome}>{t(lang, 'onbWelcome').replace('{name}', firstName)}</Text>
-              ) : null}
-              <Text style={styles.title}>{heroTitle}</Text>
-              <Text style={styles.subtitle}>{heroSub}</Text>
-            </View>
-            <View pointerEvents="none" style={styles.heroMotif}>
-              <AuthHeaderMotifSvg width={140} height={106} />
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* Overlapping White Bottom Sheet */}
-      <View style={styles.sheet}>
-        {/* Keyed by step: each step opens at its top */}
+      <KeyboardAvoidingView
+        style={{ flex: 1, zIndex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={Platform.OS === 'ios'}
+      >
         <ScrollView
           key={step}
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.scrollContent, kbHeight > 0 ? { paddingBottom: 120 } : null]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
+          bounces={false}
         >
-          {step === 1 ? (
-            <StagePicker lang={lang} stage={ob.stage} onChange={ob.chooseStage} />
-          ) : step === 2 ? (
-            <SetupStep lang={lang} ob={ob} />
-          ) : (
-            <View accessibilityRole="radiogroup" style={styles.step3Group}>
-              <ChoiceCard
-                icon="happy-outline"
-                title={t(lang, 'yes')}
-                subtitle={t(lang, 'onbChildYesSub')}
-                selected={ob.hasChildren === true}
-                onPress={() => ob.setHasChildren(true)}
-              />
-              <ChoiceCard
-                icon="close-circle-outline"
-                title={t(lang, 'no')}
-                subtitle={t(lang, 'onbChildNoSub')}
-                selected={ob.hasChildren === false}
-                onPress={() => ob.setHasChildren(false)}
-              />
-            </View>
-          )}
-          {ob.error ? <InfoNotice text={ob.error} tone="error" /> : null}
-        </ScrollView>
+          {/* Teal Hero Header */}
+          <View style={[styles.heroSection, { paddingTop: topInset + 10 }]}>
+            <View style={styles.heroInner}>
+              <View>
+                <View style={styles.heroTopBar}>
+                  {step > 1 ? (
+                    <TouchableOpacity
+                      onPress={back}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(lang, 'back')}
+                      style={styles.heroBackBtn}
+                    >
+                      <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={styles.heroTopSpacer} />
+                  )}
+                  <View style={styles.stepBadge}>
+                    <Text style={styles.stepText}>
+                      {t(lang, 'onbStepOf').replace('{n}', String(step)).replace('{total}', String(TOTAL_STEPS))}
+                    </Text>
+                  </View>
+                </View>
 
-        <View style={[styles.footer, { paddingBottom: bottomInset + 14 }]}>
-          <View style={styles.footerInner}>
-            <PrimaryButton
-              label={t(lang, 'skip')}
-              tone="cancel"
-              onPress={ob.skip}
-              style={{ flex: 1, borderRadius: RADII.pill }}
-            />
-            <PrimaryButton
-              label={
-                step === TOTAL_STEPS || (step === 1 && ob.stage === 'child_only')
-                  ? t(lang, 'onbFinish')
-                  : t(lang, 'onbContinue')
-              }
-              onPress={ob.next}
-              style={{ flex: 1, borderRadius: RADII.pill }}
-            />
+                <View style={styles.progressTrack}>
+                  {Array.from({ length: TOTAL_STEPS }, (_, i) => (
+                    <View key={i} style={[styles.progressSeg, i < step && styles.progressSegOn]} />
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.heroTextRow}>
+                <View style={styles.heroCopy}>
+                  {step === 1 && firstName ? (
+                    <Text style={styles.welcome}>{t(lang, 'onbWelcome').replace('{name}', firstName)}</Text>
+                  ) : null}
+                  <Text style={styles.title}>{heroTitle}</Text>
+                  <Text style={styles.subtitle}>{heroSub}</Text>
+                </View>
+                <View pointerEvents="none" style={styles.heroMotif}>
+                  <AuthHeaderMotifSvg width={140} height={106} />
+                </View>
+              </View>
+            </View>
           </View>
-        </View>
-      </View>
+
+          {/* Overlapping White Bottom Sheet (hugs content cleanly at the bottom) */}
+          <View style={[styles.sheet, { paddingBottom: Math.max(bottomInset, 14) + 12 }]}>
+            <View style={styles.sheetInner}>
+              {step === 1 ? (
+                <StagePicker lang={lang} stage={ob.stage} onChange={ob.chooseStage} />
+              ) : step === 2 ? (
+                <SetupStep lang={lang} ob={ob} />
+              ) : (
+                <View accessibilityRole="radiogroup" style={styles.step3Group}>
+                  <ChoiceCard
+                    icon="happy-outline"
+                    title={t(lang, 'yes')}
+                    subtitle={t(lang, 'onbChildYesSub')}
+                    selected={ob.hasChildren === true}
+                    onPress={() => ob.setHasChildren(true)}
+                  />
+                  <ChoiceCard
+                    icon="close-circle-outline"
+                    title={t(lang, 'no')}
+                    subtitle={t(lang, 'onbChildNoSub')}
+                    selected={ob.hasChildren === false}
+                    onPress={() => ob.setHasChildren(false)}
+                  />
+                </View>
+              )}
+              {ob.error ? <InfoNotice text={ob.error} tone="error" /> : null}
+
+              <View style={styles.footer}>
+                <PrimaryButton
+                  label={t(lang, 'skip')}
+                  tone="cancel"
+                  onPress={ob.skip}
+                  style={{ flex: 1, borderRadius: RADII.pill }}
+                />
+                <PrimaryButton
+                  label={
+                    step === TOTAL_STEPS || (step === 1 && ob.stage === 'child_only')
+                      ? t(lang, 'onbFinish')
+                      : t(lang, 'onbContinue')
+                  }
+                  onPress={ob.next}
+                  style={{ flex: 1, borderRadius: RADII.pill }}
+                />
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ILLUSTRATIONS } from '../CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
-import { pickImageAssetAsUri } from './pickImageAssetAsUri';
+import { PhotoAdjustModal } from './PhotoAdjustModal';
+import { pickImageAssetWithSource } from './pickImageAssetAsUri';
 import { ProfileAvatar } from './ProfileAvatar';
-import type { AvatarPresetOption } from './utils';
+import { PRESET_MAP, type AvatarPresetOption } from './utils';
 
 /**
  * Reusable photo upload + illustration selector grid for Add/Edit Profile and Add/Edit Child modals.
@@ -27,11 +29,18 @@ export function AvatarPickerSection({
 }) {
   const effectiveValue = value || defaultPresetId;
   const fallbackImg = presets[0]?.imageSource || ILLUSTRATIONS.childCare;
+  const isCustomPhoto = Boolean(effectiveValue) && !PRESET_MAP[effectiveValue];
+  // Keeps the uncropped full-frame URI during the current edit session so Adjust can pan/zoom freely
+  const [rawSourceUri, setRawSourceUri] = useState<string | null>(null);
+  const [adjustOpen, setAdjustOpen] = useState(false);
 
   const handleUpload = async () => {
     try {
-      const picked = await pickImageAssetAsUri();
-      if (picked) onChange(picked);
+      const picked = await pickImageAssetWithSource();
+      if (picked) {
+        setRawSourceUri(picked.sourceUri);
+        onChange(picked.uri);
+      }
     } catch {
       // ignore cancelled/failed picker gently
     }
@@ -41,12 +50,25 @@ export function AvatarPickerSection({
     <View style={styles.pickerWrap}>
       <Text style={styles.pickerLabel}>{label}</Text>
       <View style={styles.previewRow}>
-        <ProfileAvatar
-          value={effectiveValue}
-          size={58}
-          borderRadius={16}
-          fallback={fallbackImg}
-        />
+        <TouchableOpacity
+          activeOpacity={isCustomPhoto ? 0.8 : 1}
+          disabled={!isCustomPhoto}
+          onPress={() => setAdjustOpen(true)}
+          accessibilityRole={isCustomPhoto ? 'button' : undefined}
+          accessibilityLabel={isCustomPhoto ? t(lang, 'adjustPhotoTitle') : undefined}
+        >
+          <ProfileAvatar
+            value={effectiveValue}
+            size={58}
+            borderRadius={16}
+            fallback={fallbackImg}
+          />
+          {isCustomPhoto ? (
+            <View style={styles.previewEditBadge}>
+              <Ionicons name="crop" size={11} color="#FFFFFF" />
+            </View>
+          ) : null}
+        </TouchableOpacity>
         <View style={styles.previewBtns}>
           <TouchableOpacity
             activeOpacity={0.8}
@@ -57,10 +79,24 @@ export function AvatarPickerSection({
             <Ionicons name="cloud-upload-outline" size={15} color={COLORS.deepTeal} />
             <Text style={styles.uploadBtnTxt}>{t(lang, 'uploadPhotoBtn')}</Text>
           </TouchableOpacity>
+          {isCustomPhoto ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setAdjustOpen(true)}
+              accessibilityRole="button"
+              style={styles.uploadBtn}
+            >
+              <Ionicons name="crop-outline" size={15} color={COLORS.deepTeal} />
+              <Text style={styles.uploadBtnTxt}>{t(lang, 'adjustPhotoBtn')}</Text>
+            </TouchableOpacity>
+          ) : null}
           {effectiveValue !== defaultPresetId ? (
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => onChange(defaultPresetId)}
+              onPress={() => {
+                setRawSourceUri(null);
+                onChange(defaultPresetId);
+              }}
               accessibilityRole="button"
               style={styles.resetBtn}
             >
@@ -69,6 +105,17 @@ export function AvatarPickerSection({
           ) : null}
         </View>
       </View>
+
+      <PhotoAdjustModal
+        visible={adjustOpen}
+        lang={lang}
+        sourceUri={rawSourceUri || (isCustomPhoto ? effectiveValue : null)}
+        onCancel={() => setAdjustOpen(false)}
+        onApply={(croppedUri) => {
+          setAdjustOpen(false);
+          onChange(croppedUri);
+        }}
+      />
 
       <Text style={styles.illusRowLabel}>{t(lang, 'chooseIllustrationLabel')}</Text>
       <ScrollView
@@ -82,7 +129,10 @@ export function AvatarPickerSection({
             <TouchableOpacity
               key={preset.id}
               activeOpacity={0.82}
-              onPress={() => onChange(preset.id)}
+              onPress={() => {
+                setRawSourceUri(null);
+                onChange(preset.id);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={t(lang, preset.labelKey)}
@@ -129,6 +179,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginBottom: 10,
+  },
+  previewEditBadge: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.deepTeal,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   previewBtns: {
     flex: 1,

@@ -34,7 +34,7 @@ export function AppHeader({
   return (
     <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
       <View style={styles.headerBrand}>
-        <AlphaMomLogo size={36} variant="mark" />
+        <AlphaMomLogo size={44} variant="mark" />
         <View style={styles.headerTitles}>
           <Text style={styles.topTitle} numberOfLines={1}>
             {t(lang, 'appName')}

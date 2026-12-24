@@ -6,5 +6,6 @@ export {
 } from './utils';
 export { BabyAvatarSvg } from './BabyAvatarSvg';
 export { ProfileAvatar } from './ProfileAvatar';
-export { pickImageAssetAsUri } from './pickImageAssetAsUri';
+export { pickImageAssetAsUri, pickImageAssetWithSource } from './pickImageAssetAsUri';
+export { PhotoAdjustModal } from './PhotoAdjustModal';
 export { AvatarPickerSection } from './AvatarPickerSection';
