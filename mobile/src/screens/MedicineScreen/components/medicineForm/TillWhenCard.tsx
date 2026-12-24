@@ -5,8 +5,7 @@ import { t, type Language } from '../../../../i18n/translations';
 import { addDays, getTodayIstDate } from '@shared/dateUtils';
 import { COURSE_LENGTHS, courseLengthOf, endDateFor, startChoiceOf } from '../../formPresets';
 import type { MedicineFormController } from '../../hooks/useMedicineForm';
-import { FieldError, FormCard, IconChip } from './parts';
-import { fs } from './styles';
+import { FieldError, FormCard, IconChip, formStyles as fs } from '../../../../components/FormKit';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 

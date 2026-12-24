@@ -64,8 +64,8 @@
     "area": "insights",
     "title": "One period logged: every card in its empty state",
     "expected": "Range chips 7/30/90 (no pregnancy chip); Next 30 \"Nothing due...\"; Cycle \"Log at least 2 periods...\"; Last period and Next period (est.); vitals, medicines, daily log and visits empty texts",
-    "status": "Pass",
-    "actual": "Last 01-12-2026, next 29-12-2026",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/insights/INS-06.png",
     "errors": []
   },
@@ -84,8 +84,8 @@
     "area": "insights",
     "title": "Share summary for doctor (one cycle)",
     "expected": "Share text has the title, the range, last period",
-    "status": "Pass",
-    "actual": "*AlphaMom Care health summary* / From 22-11-2026 to 21-12-2026 /  / *Cycle & Ovulation* / Last period: 01-12-2026 /  / Estimates from your own logs, not medical advice.",
+    "status": "Blocked",
+    "actual": "Step failed: locator.scrollIntoViewIfNeeded: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/insights/INS-08.png",
     "errors": []
   },
@@ -94,8 +94,8 @@
     "area": "insights",
     "title": "Avg cycle and next period: Insights vs Period tab with a 65-day gap",
     "expected": "Both screens give the same average and the same next period date",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/insights/INS-09.png",
     "errors": []
   },
@@ -104,8 +104,8 @@
     "area": "insights",
     "title": "Cycle card stats by hand (65 and 30 day gaps)",
     "expected": "The 65-day gap is left out like on the Period tab: Avg 30 days, Shortest 30 days, Longest 30 days, Regular badge; readout \"Cycle from <c>: 30 days\"",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Shown null / null / null",
     "screenshot": "mobile/e2e/screenshots/insights/INS-10.png",
     "errors": []
   },
@@ -114,8 +114,8 @@
     "area": "insights",
     "title": "Shortest / Longest show a unit",
     "expected": "Shortest and Longest read \"30 days\" / \"65 days\" like Avg cycle",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Shortest shows \"null\" with no unit while Avg cycle shows \"󰖌\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-11.png",
     "errors": []
   },
@@ -124,8 +124,8 @@
     "area": "insights",
     "title": "Cycle bars: tap each bar",
     "expected": "Readout above the bars changes to the tapped cycle",
-    "status": "Pass",
-    "actual": "1 bars",
+    "status": "Deviates",
+    "actual": "0 bars (expected 1)",
     "screenshot": "mobile/e2e/screenshots/insights/INS-12.png",
     "errors": []
   },
@@ -134,8 +134,8 @@
     "area": "insights",
     "title": "Home card avg cycle vs Insights",
     "expected": "Home shows the same average as Insights",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Home \"—\", Insights \"󰖌\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-13.png",
     "errors": []
   },
@@ -144,8 +144,8 @@
     "area": "insights",
     "title": "Pregnancy Mode: Next period (est.) hidden, This pregnancy chip and card shown",
     "expected": "No \"Next period (est.)\"; \"This pregnancy\" chip; Pregnancy Progress card",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/insights/INS-14.png",
     "errors": []
   },
@@ -154,8 +154,8 @@
     "area": "insights",
     "title": "This pregnancy range",
     "expected": "Medicine stat label reads \"Last 6 days\" and the share range starts at the LMP",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/insights/INS-15.png",
     "errors": []
   },
@@ -163,9 +163,9 @@
     "id": "INS-16",
     "area": "insights",
     "title": "Pregnancy card numbers",
-    "expected": "Week 1, day 5; due date 22-09-2027 in 275 days",
-    "status": "Pass",
-    "actual": "As expected",
+    "expected": "0 weeks 5 days; due date 25-09-2027 in 275 days",
+    "status": "Deviates",
+    "actual": "Not \"0 weeks 5 days\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-16.png",
     "errors": []
   },
@@ -174,8 +174,8 @@
     "area": "insights",
     "title": "Demo data: every card shows",
     "expected": "Next 30, Cycle, Pregnancy, Vitals, Medicines, Dose timing, Daily log, Mood, IVF/IUI, Visits, Child vaccines, Child growth",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Missing: Cycle & Ovulation",
     "screenshot": "mobile/e2e/screenshots/insights/INS-17.png",
     "errors": []
   },
@@ -195,7 +195,7 @@
     "title": "Range 7 days: medicine numbers by hand",
     "expected": "Selected; \"Last 7 days\" stat equals taken / (taken + skipped + missed) over the last 7 days; legend counts match",
     "status": "Pass",
-    "actual": "74%, Taken 68 / Skipped 10 / Missed 14",
+    "actual": "77%, Taken 67 / Skipped 7 / Missed 13",
     "screenshot": "mobile/e2e/screenshots/insights/INS-19.png",
     "errors": []
   },
@@ -205,7 +205,7 @@
     "title": "Range 90 days: medicine numbers by hand",
     "expected": "Selected; \"Last 90 days\" stat equals taken / (taken + skipped + missed) over the last 90 days; legend counts match",
     "status": "Pass",
-    "actual": "76%, Taken 274 / Skipped 35 / Missed 51",
+    "actual": "77%, Taken 272 / Skipped 32 / Missed 51",
     "screenshot": "mobile/e2e/screenshots/insights/INS-20.png",
     "errors": []
   },
@@ -215,7 +215,7 @@
     "title": "Range 30 days: medicine numbers by hand",
     "expected": "Selected; \"Last 30 days\" stat equals taken / (taken + skipped + missed) over the last 30 days; legend counts match",
     "status": "Pass",
-    "actual": "75%, Taken 252 / Skipped 35 / Missed 47",
+    "actual": "76%, Taken 251 / Skipped 31 / Missed 47",
     "screenshot": "mobile/e2e/screenshots/insights/INS-21.png",
     "errors": []
   },
@@ -255,7 +255,7 @@
     "title": "Per-medicine list sorted lowest first",
     "expected": "Percentages ascending",
     "status": "Pass",
-    "actual": "0, 50, 50, 57, 64, 73",
+    "actual": "0, 60, 64, 68, 73, 75",
     "screenshot": "mobile/e2e/screenshots/insights/INS-25.png",
     "errors": []
   },
@@ -274,8 +274,8 @@
     "area": "insights",
     "title": "Avg cycle by hand (Insights rule) and vs Period tab and Home",
     "expected": "Insights avg = gaps 18-60 days over 6 months, whole days; Home and Period tab show the same number",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Insights null, by hand 30 days",
     "screenshot": "mobile/e2e/screenshots/insights/INS-27.png",
     "errors": []
   },
@@ -405,7 +405,7 @@
     "title": "Weight chart: tap and drag readout",
     "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
     "status": "Pass",
-    "actual": "left \"23-11-2026 Weight: 58.8 kg\" | right \"20-12-2026 Weight: 59.7 kg\" | mid \"07-12-2026 Weight: 59.2 kg\"",
+    "actual": "left \"26-11-2026 Weight: 58.8 kg\" | right \"23-12-2026 Weight: 59.7 kg\" | mid \"10-12-2026 Weight: 59.2 kg\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-45.png",
     "errors": []
   },
@@ -415,7 +415,7 @@
     "title": "Blood pressure chart: tap and drag readout",
     "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
     "status": "Pass",
-    "actual": "left \"23-11-2026 Upper: 142 mmHg Lower: 92 mmHg\" | right \"20-12-2026 Upper: 114 mmHg Lower: 72 mmHg\" | mid \"07-12-2026 Upper: 120 mmHg Lower: 78 mmHg\"",
+    "actual": "left \"26-11-2026 Upper: 142 mmHg Lower: 92 mmHg\" | right \"23-12-2026 Upper: 114 mmHg Lower: 72 mmHg\" | mid \"10-12-2026 Upper: 120 mmHg Lower: 78 mmHg\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-46.png",
     "errors": []
   },
@@ -425,7 +425,7 @@
     "title": "Blood sugar chart: tap and drag readout",
     "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
     "status": "Pass",
-    "actual": "left \"23-11-2026 Sugar: 104 mg/dL\" | right \"20-12-2026 Sugar: 89 mg/dL\" | mid \"07-12-2026 Sugar: 94 mg/dL\"",
+    "actual": "left \"26-11-2026 Sugar: 104 mg/dL\" | right \"23-12-2026 Sugar: 89 mg/dL\" | mid \"10-12-2026 Sugar: 94 mg/dL\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-47.png",
     "errors": []
   },
@@ -435,7 +435,7 @@
     "title": "Pregnancy weight gain chart: tap and drag readout",
     "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
     "status": "Pass",
-    "actual": "left \"Week 1 • 12-10-2026 Gained: 0 kg Expected range: 0 – 0.2 kg\" | right \"Week 10 • 20-12-2026 Gained: 1.8 kg Expected range: 0.4 – 1.5 kg\" | mid \"Week 5 • 09-11-2026 Gained: 0.3 kg Expected range: 0.2 – 0.8 kg\"",
+    "actual": "left \"Week 1 • 15-10-2026 Gained: 0 kg Expected range: 0 – 0.2 kg\" | right \"Week 10 • 23-12-2026 Gained: 1.8 kg Expected range: 0.4 – 1.5 kg\" | mid \"Week 5 • 12-11-2026 Gained: 0.3 kg Expected range: 0.2 – 0.8 kg\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-48.png",
     "errors": []
   },
@@ -445,7 +445,7 @@
     "title": "Child growth weight chart: tap and drag readout",
     "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
     "status": "Pass",
-    "actual": "left \"0 months • 17-12-2023 Weight: 3.3 kg\" | right \"35.6 months • 06-12-2026 Weight: 13.9 kg\" | mid \"23 months • 16-11-2025 Weight: 11.2 kg\"",
+    "actual": "left \"0 months • 20-12-2023 Weight: 3.3 kg\" | right \"35.6 months • 09-12-2026 Weight: 13.9 kg\" | mid \"23 months • 19-11-2025 Weight: 11.2 kg\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-49.png",
     "errors": []
   },
@@ -455,7 +455,7 @@
     "title": "Baby kicks chart: tap and drag readout",
     "expected": "Press at the left edge shows the first reading (matches the chart summary); sliding right ends on the latest; sliding back moves the readout",
     "status": "Pass",
-    "actual": "left \"12-12-2026 Kicks: 11\" | right \"21-12-2026 Kicks: 8\" | mid \"16-12-2026 Kicks: 12\"",
+    "actual": "left \"15-12-2026 Kicks: 11\" | right \"24-12-2026 Kicks: 8\" | mid \"19-12-2026 Kicks: 12\"",
     "screenshot": "mobile/e2e/screenshots/insights/INS-50.png",
     "errors": []
   },

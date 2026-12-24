@@ -229,13 +229,19 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       <ChildProfileModal lang={lang} form={childForm} />
 
       {/* CUSTOM VACCINE MODAL */}
-      <CustomVaccineModal lang={lang} form={vaxForm} />
+      <CustomVaccineModal
+        lang={lang}
+        form={vaxForm}
+        vaxData={vaxData}
+        childDob={childDob}
+        childHospital={selectedChild?.hospitalName}
+      />
 
       {/* MARK COMPLETED MODAL */}
-      <CompleteVaccineModal lang={lang} form={completeForm} />
+      <CompleteVaccineModal lang={lang} form={completeForm} vaxData={vaxData} childHospital={selectedChild?.hospitalName} />
 
       {/* ADD GROWTH MEASUREMENT MODAL */}
-      <GrowthMeasurementModal lang={lang} form={growthForm} />
+      <GrowthMeasurementModal lang={lang} form={growthForm} growthData={growthData} />
 
       <ConfirmDialog
         visible={Boolean(vaxForm.deleteVaxTargetId)}

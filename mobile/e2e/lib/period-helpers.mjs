@@ -1,11 +1,10 @@
 // Helpers for the period and insights specs (see BRIEF.md).
-import { goTab, tap, settle, screenText, pickDateInOpenCalendar, clickLikeFinger } from './qa.mjs';
+import { openAdminTools, goTab, tap, settle, screenText, pickDateInOpenCalendar, clickLikeFinger } from './qa.mjs';
 
-/** Account > Privacy & Backup > Load sample data. The Load click blocks the page for a few seconds. */
+/** Account > Advanced & Demo Tools > Load sample data. The Load click blocks the page for a few seconds. */
 export async function loadDemo(page) {
   await goTab(page, 'Account');
-  await tap(page, 'Privacy & Backup');
-  await tap(page, 'Advanced & Demo Tools');
+  await openAdminTools(page);
   await tap(page, 'Load sample data (last 6 months)');
   await settle(page, 600);
   await page.getByText('Load', { exact: true }).filter({ visible: true }).last().click({ timeout: 90_000 });

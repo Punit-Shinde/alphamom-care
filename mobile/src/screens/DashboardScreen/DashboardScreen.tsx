@@ -149,7 +149,7 @@ export function DashboardScreen({
   const handleDoseAction = async (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string; takenAt?: string }
   ) => {
     setSafetyMsg(null);
     try {
@@ -162,6 +162,7 @@ export function DashboardScreen({
       if (opts?.skipScope) body.skipScope = opts.skipScope;
       if (opts?.skipUntilDate) body.skipUntilDate = opts.skipUntilDate;
       if (opts?.skipUntilTime) body.skipUntilTime = opts.skipUntilTime;
+      if (opts?.takenAt) body.takenAt = opts.takenAt;
       const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body,
@@ -350,9 +351,9 @@ export function DashboardScreen({
           setSnoozeTarget(null);
           if (dose) await handleDoseAction(dose, 'snooze', { snoozeMinutes: minutes });
         }}
-        onConfirmLateTaken={async (dose) => {
+        onConfirmLateTaken={async (dose, takenAt) => {
           setLateTakenTarget(null);
-          if (dose) await handleDoseAction(dose, 'taken');
+          if (dose) await handleDoseAction(dose, 'taken', { takenAt });
         }}
       />
     </>

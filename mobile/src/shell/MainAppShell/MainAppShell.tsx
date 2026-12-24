@@ -497,6 +497,11 @@ export function MainAppShell({
         lang={lang}
         activeTab={activeTab}
         overlayOpen={overlayOpen}
+        insightsOpen={insightsOpen}
+        openInsights={() => {
+          closeOverlays();
+          setAiState({ insightsOpen: true });
+        }}
         hideDock={hideDock}
         bottomInset={bottomInset}
         closeOverlays={closeOverlays}

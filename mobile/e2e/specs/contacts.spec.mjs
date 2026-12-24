@@ -12,8 +12,9 @@ import {
   screenText,
   hasText,
   todayIst,
-  pickDate,
   dismissTour,
+  pickQuickDateField,
+  fillStepper,
 } from '../lib/qa.mjs';
 import { userDb, fmtDate, addDaysIso, trackOpenedUrls, openedUrls, clearOpened } from '../lib/home-helpers.mjs';
 import { createMergedQA } from '../lib/home-helpers.mjs';
@@ -69,6 +70,17 @@ async function cardButton(page, text, button) {
   await settle(page, 400);
 }
 
+/** Fills the vitals form: weight, blood pressure "top/bottom" (two steppers) and sugar. */
+async function fillVitals(page, { w, bp, s }) {
+  if (w !== undefined) await fillStepper(page, 'vitals-weight', w);
+  if (bp !== undefined) {
+    const [top = '', bottom = ''] = bp.split('/');
+    await fillStepper(page, 'vitals-bp-top', top);
+    await fillStepper(page, 'vitals-bp-bottom', bottom);
+  }
+  if (s !== undefined) await fillStepper(page, 'vitals-sugar', s);
+}
+
 async function chipActive(page, label) {
   // active chips are deep teal with white bold text
   const el = page.getByText(label, { exact: true }).filter({ visible: true }).last();
@@ -106,8 +118,9 @@ test('contacts: notes and vitals', async ({ page }) => {
 
   await qa.check('CON-04', 'Add form defaults', 'Category Period selected, date today, mood chips shown', async () => {
     const txt = await screenText(page);
-    const vals = await page.locator('input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
-    qa.expect(vals.includes(fmtDate(TODAY)), `Date ${vals.join(' | ')}`);
+    // The date is the "Today" chip (the typed box only shows for another day)
+    const today = await page.locator('[data-testid="note-date-today"]').filter({ visible: true }).last().evaluate((el) => el.getAttribute('aria-selected'));
+    qa.expect(today === 'true', `Today chip selected: ${today}`);
     qa.expect(txt.includes('How are you feeling?'), 'Mood chips not shown for Period');
     for (const m of ['Calm', 'Happy', 'Tired', 'Anxious', 'Irritable', 'Emotional']) qa.expect(txt.includes(m), `Mood "${m}" missing`);
   });
@@ -244,7 +257,7 @@ test('contacts: notes and vitals', async ({ page }) => {
   await qa.check('CON-16', 'Note date in the future', 'A note can be dated ahead (e.g. for the next visit) or the picker blocks it; whichever, the card shows the stored date', async () => {
     await tap(page, '+ Add Note');
     const d = addDaysIso(TODAY, 10);
-    const ok = await pickDate(page, 'Date', d);
+    const ok = await pickQuickDateField(page, 'note-date', 'Date', d);
     await fill(page, 'Note Details *', 'Future dated');
     await tap(page, 'Save');
     await settle(page, 600);
@@ -308,14 +321,15 @@ test('contacts: notes and vitals', async ({ page }) => {
   });
 
   await qa.check('CON-32', 'Vitals date cannot be in the future', 'Tomorrow is disabled in the picker', async () => {
-    const ok = await pickDate(page, 'Date', addDaysIso(TODAY, 1));
+    const ok = await pickQuickDateField(page, 'vitals-date', 'Date', addDaysIso(TODAY, 1));
     qa.expect(!ok, 'Future date accepted');
   });
 
   await qa.check('CON-33', 'Save every vitals field', 'Saved; card shows date, weight, BP, sugar and notes', async () => {
-    await fill(page, 'Weight (kg)', '62.5');
-    await fill(page, 'Blood Pressure (e.g., 118/76)', '118/76');
-    await fill(page, 'Blood Sugar (mg/dL)', '95');
+    // The "Today" chip puts the date back after the calendar test above
+    await page.locator('[data-testid="vitals-date-today"]').filter({ visible: true }).last().click();
+    await fillVitals(page, { w: '62.5', bp: '118/76', s: '95' });
+    await tap(page, 'Notes'); // opens the closed Notes section
     await fill(page, 'Notes', 'Fasting reading');
     await tap(page, 'Save');
     await settle(page, 600);
@@ -341,10 +355,8 @@ test('contacts: notes and vitals', async ({ page }) => {
     await qa.check(id, `Impossible vitals: ${title}`, 'Refused with a message; nothing saved', async () => {
       const before = ((await userDb(page)).motherHealthRecords || []).length;
       await tap(page, '+ Add Health Record');
-      await fill(page, 'Weight (kg)', v.w || '');
-      await fill(page, 'Blood Pressure (e.g., 118/76)', v.bp || '');
-      await fill(page, 'Blood Sugar (mg/dL)', v.s || '');
-      await fill(page, 'Notes', '');
+      // The boxes take digits only, so "abc" / "hello" arrive empty and the save is refused as empty
+      await fillVitals(page, { w: v.w || '', bp: v.bp || '', s: v.s || '' });
       await tap(page, 'Save');
       await settle(page, 500);
       const after = ((await userDb(page)).motherHealthRecords || []).length;
@@ -355,7 +367,7 @@ test('contacts: notes and vitals', async ({ page }) => {
 
   await qa.check('CON-41', 'Reopen the form after Cancel', 'Form opens empty, not with the cancelled values', async () => {
     await tap(page, '+ Add Health Record');
-    await fill(page, 'Weight (kg)', '70');
+    await fillStepper(page, 'vitals-weight', '70');
     await tap(page, 'Cancel');
     await tap(page, '+ Add Health Record');
     const vals = await page.locator('input, textarea').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
@@ -373,8 +385,8 @@ test('contacts: notes and vitals', async ({ page }) => {
     await page.getByText('Edit', { exact: true }).filter({ visible: true }).first().click();
     await settle(page, 500);
     const vals = await page.locator('input, textarea').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
-    qa.expect(vals.includes('62.5') && vals.includes('118/76'), `Edit form opened with ${vals.filter(Boolean).join(' | ')}`);
-    await fill(page, 'Weight (kg)', '63');
+    qa.expect(vals.includes('62.5') && vals.includes('118') && vals.includes('76'), `Edit form opened with ${vals.filter(Boolean).join(' | ')}`);
+    await fillStepper(page, 'vitals-weight', '63');
     await tap(page, 'Save');
     await settle(page, 600);
     const after = (await userDb(page)).motherHealthRecords;
@@ -424,7 +436,8 @@ test('contacts: doctors, pharmacy, family', async ({ page }) => {
 
   await qa.check('CON-52', 'Save a doctor with every field', 'Card: Dr. name, specialty, clinic, address, notes, email; Call / WhatsApp / Open Maps buttons', async () => {
     await fill(page, 'Doctor Name *', 'Kavita Rao');
-    await fill(page, 'Specialty (e.g., Gynecologist)', 'Gynecologist');
+    // Specialty is a one-tap chip (testIDs render as data-testid on web); shown as "Gynaecologist"
+    await page.getByTestId('doc-spec-Gynecologist').filter({ visible: true }).last().click();
     await fill(page, 'Clinic or Hospital Name', 'Rao Clinic');
     await fill(page, 'Phone Number (Tap to Call)', '9876543210');
     await fill(page, 'WhatsApp', '');
@@ -434,7 +447,7 @@ test('contacts: doctors, pharmacy, family', async ({ page }) => {
     await tap(page, 'Save');
     await settle(page, 600);
     const txt = await screenText(page);
-    const missing = ['Dr. Kavita Rao', 'Gynecologist', 'Rao Clinic', 'MG Road, Pune', 'Mon-Sat 10-1', 'Call', 'WhatsApp', 'Open Maps'].filter((s) => !txt.includes(s));
+    const missing = ['Dr. Kavita Rao', 'Gynaecologist', 'Rao Clinic', 'MG Road, Pune', 'Mon-Sat 10-1', 'Call', 'WhatsApp', 'Open Maps'].filter((s) => !txt.includes(s));
     qa.expect(missing.length === 0, `Missing: ${missing.join(', ')}`);
     qa.expect(txt.includes('kavita@example.com'), 'Saved email is not shown anywhere on the card');
   });

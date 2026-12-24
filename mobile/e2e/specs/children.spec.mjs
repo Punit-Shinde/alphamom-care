@@ -30,6 +30,10 @@ import {
   toggleJe,
   jeTicked,
   chooseGender,
+  chooseBlood,
+  pickTypedDate,
+  quickDate,
+  quickDateValue,
   addChild,
   fillChildForm,
   childChip,
@@ -101,7 +105,7 @@ test('children: new account, profile form and validation', async ({ page }) => {
 
   await qa.check('CHILD-03', 'Name of spaces only, DOB set', 'Name error, nothing saved', async () => {
     await fill(page, 'Child Name *', '    ');
-    await pickDate(page, 'Date of Birth *', plusDays(TODAY, -10));
+    await pickTypedDate(page, 'Date of Birth *', plusDays(TODAY, -10));
     await tap(page, 'Save');
     const t = await screenText(page);
     qa.expect(t.includes('Child name is required.'), 'Spaces accepted as a name');
@@ -109,22 +113,22 @@ test('children: new account, profile form and validation', async ({ page }) => {
   });
 
   await qa.check('CHILD-04', 'DOB picker: tomorrow', 'Tomorrow is disabled (future birth dates blocked)', async () => {
-    const ok = await pickDate(page, 'Date of Birth *', plusDays(TODAY, 1));
+    const ok = await pickTypedDate(page, 'Date of Birth *', plusDays(TODAY, 1));
     qa.expect(!ok, 'A future DOB could be picked');
   });
 
-  await qa.check('CHILD-05', 'Gender dropdown', 'Offers Female, Male, Other', async () => {
-    await tap(page, 'Gender (Optional)');
-    const t = await screenText(page);
-    const tail = t.slice(t.lastIndexOf('Gender (Optional)'));
-    qa.expect(/Female\s+Male\s+Other/.test(tail), `Options: ${tail.slice(0, 120)}`);
-    await tap(page, 'Male');
+  await qa.check('CHILD-05', 'Gender tiles', 'Offers Female, Male, Other as one-tap tiles', async () => {
+    for (const g of ['female', 'male', 'other']) {
+      qa.expect((await page.getByTestId(`child-gender-${g}`).filter({ visible: true }).count()) === 1, `No ${g} tile`);
+    }
+    await chooseGender(page, 'Male');
+    const on = await page.getByTestId('child-gender-male').first().getAttribute('aria-selected');
+    qa.expect(on === 'true', 'Male not chosen after a tap');
   });
 
-  for (const [id, val] of [['CHILD-06', '0'], ['CHILD-07', '30'], ['CHILD-08', 'abc'], ['CHILD-09', '-2']]) {
+  for (const [id, val] of [['CHILD-06', '0'], ['CHILD-07', '30']]) {
     await qa.check(id, `Birth weight "${val}" kg`, 'Weight error shown, nothing saved', async () => {
       await fill(page, 'Child Name *', 'Weight Test');
-      await openAdvanced(page);
       await fill(page, 'Birth Weight (kg)', val);
       await tap(page, 'Save');
       const t = await screenText(page);
@@ -134,9 +138,18 @@ test('children: new account, profile form and validation', async ({ page }) => {
     });
   }
 
+  // The − / + box takes only digits and a point: letters and a minus sign never reach the form
+  for (const [id, val] of [['CHILD-08', 'abc'], ['CHILD-09', '-2']]) {
+    await qa.check(id, `Birth weight typed "${val}"`, 'The box keeps no letters or minus sign', async () => {
+      await fill(page, 'Birth Weight (kg)', val);
+      const v = await fieldInput(page, 'Birth Weight (kg)').inputValue();
+      qa.expect(!/[a-z-]/i.test(v), `Box holds "${v}"`);
+      await fill(page, 'Birth Weight (kg)', '');
+    });
+  }
+
   for (const [id, val] of [['CHILD-10', '10'], ['CHILD-11', '200']]) {
     await qa.check(id, `Birth height "${val}" cm`, 'Height error shown, nothing saved', async () => {
-      await openAdvanced(page);
       await fill(page, 'Birth Height (cm)', val);
       await tap(page, 'Save');
       const t = await screenText(page);
@@ -146,13 +159,17 @@ test('children: new account, profile form and validation', async ({ page }) => {
     });
   }
 
-  await qa.check('CHILD-12', 'Advanced section "filled" badge', 'Counts the filled advanced fields (3 after weight, blood group, JE)', async () => {
-    await openAdvanced(page);
+  await qa.check('CHILD-12', 'Doctor & medical details "filled" badge', 'Counts the filled closed fields (3 after pediatrician, history, JE; weight and blood group are outside)', async () => {
     await fill(page, 'Birth Weight (kg)', '3.1');
-    await fill(page, 'Blood Group (Optional)', 'A+');
+    await chooseBlood(page, 'A+');
+    await openAdvanced(page);
+    await fill(page, 'Pediatrician Name', 'Dr. Badge');
+    await fill(page, 'Medical History (Optional)', 'None');
     await toggleJe(page);
     const t = await screenText(page);
     qa.expect(/\n3 filled\n/.test(t), `Badge: ${(t.match(/\n\d+ filled\n/) || ['none'])[0].trim()}`);
+    await fill(page, 'Pediatrician Name', '');
+    await fill(page, 'Medical History (Optional)', '');
     qa.expect(await jeTicked(page), 'JE box not ticked');
     await toggleJe(page);
     qa.expect(!(await jeTicked(page)), 'JE box did not untick');
@@ -250,7 +267,7 @@ test('children: new account, profile form and validation', async ({ page }) => {
   await qa.check('CHILD-19', `Very old DOB (oldest year in the picker, ${OLD})`, 'Blocked or warned: a 25-year-old is not a child for the infant schedule', async () => {
     await openAddChild(page);
     await fill(page, 'Child Name *', 'Old Date');
-    const ok = await pickDate(page, 'Date of Birth *', OLD);
+    const ok = await pickTypedDate(page, 'Date of Birth *', OLD);
     if (!ok) {
       await tap(page, 'Cancel');
       return `${OLD} not selectable`;
@@ -271,8 +288,7 @@ test('children: new account, profile form and validation', async ({ page }) => {
   await qa.check('CHILD-150', 'Birth weight 20 kg and birth height 120 cm', 'Refused: not possible at birth (the server copy allows at most 10 kg / 80 cm)', async () => {
     await openAddChild(page);
     await fill(page, 'Child Name *', 'Big Baby');
-    await pickDate(page, 'Date of Birth *', plusDays(TODAY, -2));
-    await openAdvanced(page);
+    await pickTypedDate(page, 'Date of Birth *', plusDays(TODAY, -2));
     await fill(page, 'Birth Weight (kg)', '20');
     await fill(page, 'Birth Height (cm)', '120');
     await tap(page, 'Save');
@@ -375,18 +391,20 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     await tapInCard(page, 'BCG', '✓ Mark Completed');
     const t = await screenText(page);
     qa.expect(t.includes('Mark Completed: BCG'), 'Dialog title missing');
-    const d = await fieldInput(page, 'Actual Vaccination Date').inputValue();
+    const d = await quickDateValue(page, 'vax-done-date', 'Actual Vaccination Date');
     qa.expect(d === dmy(TODAY), `Date field "${d}"`);
-    qa.expect(/\n2 filled\n/.test(t), 'Clinic / doctor not prefilled from the profile');
+    const clinic = await fieldInput(page, 'Vaccination Centre / Hospital').inputValue();
+    qa.expect(clinic === 'Sahyadri', `Clinic "${clinic}" not prefilled from the profile`);
+    qa.expect(/\n1 filled\n/.test(t), 'Doctor not prefilled from the profile');
   });
 
   await qa.check('CHILD-51', 'Vaccine given date: tomorrow', 'Disabled in the picker', async () => {
-    const ok = await pickDate(page, 'Actual Vaccination Date', plusDays(TODAY, 1));
+    const ok = await quickDate(page, 'vax-done-date', 'Actual Vaccination Date', plusDays(TODAY, 1));
     qa.expect(!ok, 'A future date could be picked');
   });
 
   await qa.check('CHILD-52', 'Vaccine given date before the child was born', 'Disabled (or refused on save)', async () => {
-    const ok = await pickDate(page, 'Actual Vaccination Date', plusDays(dob, -5));
+    const ok = await quickDate(page, 'vax-done-date', 'Actual Vaccination Date', plusDays(dob, -5));
     if (!ok) return 'Disabled';
     await tap(page, 'Save');
     await settle(page, 700);
@@ -407,7 +425,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
       if (await hasText(page, 'Mark Completed: BCG')) await cancelDialog(page);
       await tapInCard(page, 'BCG', '✓ Mark Completed');
     }
-    const ok = await pickDate(page, 'Actual Vaccination Date', dob);
+    const ok = await quickDate(page, 'vax-done-date', 'Actual Vaccination Date', dob);
     qa.expect(ok, 'DOB not selectable');
     await tap(page, 'Save');
     await settle(page, 700);
@@ -431,10 +449,9 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     await tapInCard(page, 'BCG', 'Edit');
     const t = await screenText(page);
     qa.expect(t.includes('Edit vaccination: BCG'), 'Title not "Edit vaccination"');
-    const d0 = await fieldInput(page, 'Actual Vaccination Date').inputValue();
+    const d0 = await quickDateValue(page, 'vax-done-date', 'Actual Vaccination Date');
     qa.expect(d0 === dmy(dob), `Edit form date "${d0}" (saved ${dmy(dob)})`);
-    await pickDate(page, 'Actual Vaccination Date', plusDays(dob, 30));
-    await tap(page, 'Additional Clinic Details');
+    await quickDate(page, 'vax-done-date', 'Actual Vaccination Date', plusDays(dob, 30));
     await fill(page, 'Vaccination Centre / Hospital', 'City PHC');
     await tap(page, 'Save');
     await settle(page, 700);
@@ -497,17 +514,18 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
   });
 
   await qa.check('CHILD-63', 'Custom vaccine form defaults', 'Dose "Dose 1", date today, clinic/doctor from profile', async () => {
+    // The dose box shows the number; it is saved as "Dose 1"
     const dose = await fieldInput(page, 'Recommended Dose Number *').inputValue();
-    const date = await fieldInput(page, 'Recommended Vaccination Date *').inputValue();
-    qa.expect(dose === 'Dose 1', `Dose "${dose}"`);
+    const date = await quickDateValue(page, 'cv-date', 'Recommended Vaccination Date *');
+    qa.expect(dose === '1', `Dose "${dose}"`);
     qa.expect(date === dmy(TODAY), `Date "${date}"`);
   });
 
   await qa.check('CHILD-64', 'Custom vaccine reminder date after the vaccine date', 'Refused (a reminder after the dose is useless)', async () => {
     await fill(page, 'Vaccine Name *', 'Typhoid');
-    await pickDate(page, 'Recommended Vaccination Date *', plusDays(TODAY, 10));
+    await quickDate(page, 'cv-date', 'Recommended Vaccination Date *', plusDays(TODAY, 10));
     await tap(page, 'Advanced Clinic & Reminder Details');
-    const ok = await pickDate(page, 'Reminder Date', plusDays(TODAY, 20));
+    const ok = await quickDate(page, 'cv-reminder', 'Reminder Date', plusDays(TODAY, 20));
     if (!ok) {
       // Disabled in the picker (maxDate = the vaccine date): save with the default reminder
       await tap(page, 'Save');
@@ -539,7 +557,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     const nm = await fieldInput(page, 'Vaccine Name *').inputValue();
     qa.expect(nm === 'Typhoid', `Name "${nm}"`);
     await fill(page, 'Vaccine Name *', 'Typhoid Conjugate');
-    await fill(page, 'Recommended Dose Number *', 'Dose 2');
+    await fill(page, 'Recommended Dose Number *', '2');
     await fill(page, "Child's Age at Vaccination *", '7 months');
     await tap(page, 'Save');
     await settle(page, 600);
@@ -586,7 +604,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     await tapInCard(page, 'Typhoid Conjugate (Dose 2)', 'Edit date given');
     const t = await screenText(page);
     qa.expect(t.includes('Actual Vaccination Date'), 'No date given field');
-    const ok = await pickDate(page, 'Actual Vaccination Date', plusDays(TODAY, -1));
+    const ok = await quickDate(page, 'vax-done-date', 'Actual Vaccination Date', plusDays(TODAY, -1));
     qa.expect(ok, 'Could not pick yesterday');
     await tap(page, 'Save');
     await settle(page, 700);
@@ -604,7 +622,6 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
 
   await qa.check('CHILD-58', 'Mark not done: the dialog says what happens to the clinic (custom vaccine)', 'The dialog says the clinic is kept, and after undo the clinic field still holds it', async () => {
     await tapInCard(page, 'Typhoid Conjugate (Dose 2)', '✓ Mark Completed');
-    await tap(page, 'Additional Clinic Details');
     await fill(page, 'Vaccination Centre / Hospital', 'Undo Test Clinic');
     await tap(page, 'Save');
     await settle(page, 700);
@@ -701,7 +718,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
   await qa.check('CHILD-79', 'Edit child DOB one month earlier', 'Pending due dates move by a month; completed ones keep their date; age updates', async () => {
     const nd = plusMonths(dob, -1);
     await tap(page, 'Edit', { nth: 'first' });
-    await pickDate(page, 'Date of Birth *', nd);
+    await pickTypedDate(page, 'Date of Birth *', nd);
     await tap(page, 'Save');
     await settle(page, 900);
     const h = await selectedHeader(page);
@@ -719,8 +736,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     await tap(page, 'Edit', { nth: 'first' });
     await fill(page, 'Child Name *', 'Riya Renamed');
     await chooseGender(page, 'Other');
-    await openAdvanced(page);
-    await fill(page, 'Blood Group (Optional)', 'O-');
+    await chooseBlood(page, 'O-');
     await tap(page, 'Save');
     await settle(page, 900);
     const h = await selectedHeader(page);
@@ -783,7 +799,18 @@ test('children: growth, WHO chart, milestones, visits', async ({ page }) => {
     if (!open || c !== 1) qa.deviates(`Saved an empty record (count ${c}); no error`);
   });
 
-  const extremes = [['CHILD-94', '0', ''], ['CHILD-95', '-5', ''], ['CHILD-96', '500', ''], ['CHILD-97', '', '-40'], ['CHILD-98', 'abc', '']];
+  // The − / + boxes take only digits and a point: a minus sign or letters never reach the save
+  for (const [id, label, typed] of [['CHILD-95', 'Weight (kg)', '-5'], ['CHILD-97', 'Height (cm)', '-40'], ['CHILD-98', 'Weight (kg)', 'abc']]) {
+    await qa.check(id, `Growth: ${label} typed "${typed}"`, 'The box keeps no letters or minus sign', async () => {
+      if (!(await hasText(page, 'Add Height / Weight'))) await tap(page, '+ Add');
+      await fill(page, label, typed);
+      const v = await fieldInput(page, label).inputValue();
+      await fill(page, label, '');
+      qa.expect(!/[a-z-]/i.test(v), `Box holds "${v}"`);
+    });
+  }
+
+  const extremes = [['CHILD-94', '0', ''], ['CHILD-96', '500', '']];
   for (const [id, w, h] of extremes) {
     await qa.check(id, `Growth: weight "${w}" height "${h}"`, 'Refused with an error (as the birth weight field does); nothing saved', async () => {
       if (!(await hasText(page, 'Add Height / Weight'))) await tap(page, '+ Add');
@@ -847,7 +874,7 @@ test('children: growth, WHO chart, milestones, visits', async ({ page }) => {
 
   await qa.check('CHILD-101', 'Growth date before the child was born', 'Blocked', async () => {
     await tap(page, '+ Add');
-    const ok = await pickDate(page, 'Date', plusDays(dob, -20));
+    const ok = await quickDate(page, 'growth-date', 'Date', plusDays(dob, -20));
     if (!ok) {
       await cancelDialog(page);
       return 'Disabled';
@@ -862,7 +889,7 @@ test('children: growth, WHO chart, milestones, visits', async ({ page }) => {
 
   await qa.check('CHILD-102', 'Growth date tomorrow', 'Disabled in the picker', async () => {
     await tap(page, '+ Add');
-    const ok = await pickDate(page, 'Date', plusDays(TODAY, 1));
+    const ok = await quickDate(page, 'growth-date', 'Date', plusDays(TODAY, 1));
     await cancelDialog(page);
     qa.expect(!ok, 'Future date pickable');
   });
@@ -882,7 +909,7 @@ test('children: growth, WHO chart, milestones, visits', async ({ page }) => {
   await qa.check('CHILD-104', 'Add two valid measurements (1 and 3 months)', 'Both listed newest first; count 2', async () => {
     for (const [d, w, h] of [[plusMonths(mdob, 1), '4.4', '54'], [plusMonths(mdob, 3), '5.9', '60.2']]) {
       await tap(page, '+ Add');
-      await pickDate(page, 'Date', d);
+      await quickDate(page, 'growth-date', 'Date', d);
       await fill(page, 'Weight (kg)', w);
       await fill(page, 'Height (cm)', h);
       await tap(page, 'Save');
@@ -901,7 +928,7 @@ test('children: growth, WHO chart, milestones, visits', async ({ page }) => {
 
   await qa.check('CHILD-105', 'Growth form after a save', 'Opens with today\'s date again (not the last date used)', async () => {
     await tap(page, '+ Add');
-    const d = await fieldInput(page, 'Date').inputValue();
+    const d = await quickDateValue(page, 'growth-date', 'Date');
     await cancelDialog(page);
     qa.expect(d === dmy(TODAY), `Date field "${d}"`);
   });
@@ -954,9 +981,9 @@ test('children: growth, WHO chart, milestones, visits', async ({ page }) => {
   });
 
   await qa.check('CHILD-110', 'Developmental Milestones page', '7 age bands from 0–3 Months to 2–5 Years; breadcrumb back', async () => {
-    const c = await cardCount(page, 'Developmental Milestones (Informational)');
+    const c = await cardCount(page, 'Developmental Milestones');
     qa.expect(c === 7, `Count ${c}`);
-    await openSub(page, 'Developmental Milestones (Informational)');
+    await openSub(page, 'Developmental Milestones');
     const t = await screenText(page);
     for (const s of ['0–3 Months', '4–6 Months', '7–9 Months', '10–12 Months', '13–18 Months', '19–24 Months', '2–5 Years', 'Social smile • Follows faces/objects • Lifts head briefly on tummy']) {
       qa.expect(t.includes(s), `Missing ${s}`);

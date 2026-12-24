@@ -8,8 +8,7 @@ import { translateDoseUnit } from '../../doseUnits';
 import { nameSuggestions, quantityStep } from '../../formPresets';
 import type { MedicineFormController } from '../../hooks/useMedicineForm';
 import { MEDICINE_FORMS, OTHER_UNITS, UNIT_CHOICES_FOR_FORM } from '../../utils';
-import { FieldError, FormCard, IconChip, IconTile, QuantityStepper } from './parts';
-import { fs } from './styles';
+import { FieldError, FormCard, IconChip, IconTile, QuantityStepper, formStyles as fs } from '../../../../components/FormKit';
 
 const MAIN_FORMS = ['Tablet', 'Syrup', 'Injection', 'Drops'];
 const MORE_FORMS = MEDICINE_FORMS.filter((x) => !MAIN_FORMS.includes(x));

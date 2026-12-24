@@ -46,7 +46,7 @@ export function JourneyStrip({
           <Text style={styles.journeyTitle}>
             {gestationalAgeOf(lang, data.pregnancySummary)} • {t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}
           </Text>
-          <Text style={styles.journeySub} numberOfLines={2}>
+          <Text style={styles.journeySub} numberOfLines={3}>
             {(() => {
               // Week guide in the app language (the summary's weeklyInfo is English only)
               const info = getWeeklyDevelopment(Number(data.pregnancySummary.gestationalWeek) || 1, lang);

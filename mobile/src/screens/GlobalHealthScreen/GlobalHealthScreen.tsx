@@ -4,21 +4,16 @@ import { apiRequest } from '../../api/client';
 import {
   Card,
   ConfirmDialog,
-  DialogHeader,
   EmptyState,
-  FormModal,
   ILLUSTRATIONS,
-  InfoNotice,
-  LabeledInput,
-  PrimaryButton,
   SubPageHeader,
 } from '../../components/CommonUI';
-import { DatePickerField } from '../../components/DateTimePickers';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { checkVitals, InputError } from '@shared/inputRules';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
+import { lastVitals, VitalsFormModal } from './components/VitalsFormModal';
 
 export function GlobalHealthScreen({
   lang,
@@ -180,55 +175,38 @@ export function GlobalHealthScreen({
         )}
       </ScrollView>
 
-      <FormModal
+      <VitalsFormModal
+        lang={lang}
         visible={modalOpen}
-        onRequestClose={() => setModalOpen(false)}
-        header={
-          <DialogHeader
-            title={editingId ? t(lang, 'editHealthRecord') : t(lang, 'globalHealthTitle')}
-            subtitle={t(lang, 'globalHealthSub')}
-          />
-        }
-        footer={
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
-            <PrimaryButton label={t(lang, 'save')} onPress={saveRecord} style={{ flex: 1 }} />
-          </View>
-        }
-      >
-        {err ? <InfoNotice text={err} tone="error" /> : null}
-        <DatePickerField label={t(lang, 'date')} value={date} onChange={setDate} maxDate={getTodayIstDate()} />
-        <LabeledInput
-          label={t(lang, 'weightKgLabel')}
-          value={weightKg}
-          onChangeText={(v) => {
+        editing={Boolean(editingId)}
+        f={{
+          date,
+          setDate,
+          weightKg,
+          setWeightKg: (v) => {
             setWeightKg(v);
             setFieldErrs((p) => ({ ...p, weightKg: undefined }));
-          }}
-          error={fieldErrs.weightKg}
-          keyboardType="numeric"
-        />
-        <LabeledInput
-          label={t(lang, 'bloodPressureLabel')}
-          value={bloodPressure}
-          onChangeText={(v) => {
+          },
+          bloodPressure,
+          setBloodPressure: (v) => {
             setBloodPressure(v);
             setFieldErrs((p) => ({ ...p, bloodPressure: undefined }));
-          }}
-          error={fieldErrs.bloodPressure}
-        />
-        <LabeledInput
-          label={t(lang, 'bloodSugarLabel')}
-          value={bloodSugar}
-          onChangeText={(v) => {
+          },
+          bloodSugar,
+          setBloodSugar: (v) => {
             setBloodSugar(v);
             setFieldErrs((p) => ({ ...p, bloodSugar: undefined }));
-          }}
-          error={fieldErrs.bloodSugar}
-          keyboardType="numeric"
-        />
-        <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} multiline />
-      </FormModal>
+          },
+          notes,
+          setNotes,
+        }}
+        // Other days only: editing a record starts from the readings before it, not from itself
+        last={lastVitals(records.filter((r) => r.id !== editingId))}
+        err={err}
+        fieldErrs={fieldErrs}
+        onClose={() => setModalOpen(false)}
+        onSave={saveRecord}
+      />
 
       <ConfirmDialog
         visible={Boolean(deleteId)}

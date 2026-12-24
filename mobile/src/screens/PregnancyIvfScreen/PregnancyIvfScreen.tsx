@@ -351,7 +351,7 @@ export function PregnancyIvfScreen({
       )}
 
       {/* LOG MILESTONE / HEALTH / SCAN MODAL */}
-      <PregLogModal lang={lang} logs={logs} />
+      <PregLogModal lang={lang} logs={logs} healthRecords={globalHealthRecords} />
 
       {/* START NEW PREGNANCY MODAL (Protected against accidental overwrite) */}
       <ActivatePregnancyModal lang={lang} logs={logs} />

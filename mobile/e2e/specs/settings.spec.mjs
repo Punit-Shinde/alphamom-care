@@ -3,7 +3,7 @@
 // and the app mode (journey) picked in Edit Profile.
 import fs from 'node:fs';
 import { test } from '@playwright/test';
-import { register, tap, fill, pickDate, screenText, hasText, todayIst, settle, BASE_URL } from '../lib/qa.mjs';
+import { register, tap, fill, pickDate, screenText, hasText, todayIst, settle, BASE_URL, openAdminTools } from '../lib/qa.mjs';
 import {
   createAreaQA, openCard, goAccount, fieldValue, selectOption, loadDemo, writeTmp, TMP_DIR, goTabMain,
   goTab,
@@ -316,13 +316,14 @@ test('settings: demo account, formats, notifications, backup', async ({ page }) 
   });
 
   // ---- Privacy & Backup
-  await qa.check('SET-35', 'Privacy & Backup card', 'Privacy notes, Download backup, Restore, View Terms, Advanced & Demo Tools', async () => {
+  await qa.check('SET-35', 'Privacy & Backup card', 'Privacy notes, Download backup, Restore, View Terms; no Advanced & Demo Tools (admin only)', async () => {
     await goAccount(page);
     await openCard(page, 'Privacy & Backup');
     const txt = await screenText(page);
-    const need = ['Download Data Backup (JSON)', 'Restore from Backup (JSON)', 'View Terms and Conditions', 'Advanced & Demo Tools'];
+    const need = ['Download Data Backup (JSON)', 'Restore from Backup (JSON)', 'View Terms and Conditions'];
     const miss = need.filter((x) => !txt.includes(x));
     qa.expect(miss.length === 0, `Missing ${miss.join(', ')}`);
+    qa.expect(!txt.includes('Advanced & Demo Tools'), 'Advanced & Demo Tools shows without the admin unlock');
   });
 
   await qa.check('SET-36', 'View Terms and Conditions', 'Terms dialog with the full text and Close', async () => {
@@ -337,8 +338,7 @@ test('settings: demo account, formats, notifications, backup', async ({ page }) 
     await goTabMain(page, 'Meds & Care');
     const before = (await screenText(page)).match(/All Medicines\nDoses, schedules & reminders\n(\d+)/)?.[1];
     await goAccount(page);
-    await openCard(page, 'Privacy & Backup');
-    if (!(await hasText(page, 'Load sample data (last 6 months)', { exact: true }))) await tap(page, 'Advanced & Demo Tools');
+    await openAdminTools(page);
     await tap(page, 'Load sample data (last 6 months)');
     qa.expect(await hasText(page, /It adds a new set each time/), 'No confirm text');
     await tap(page, 'Cancel');

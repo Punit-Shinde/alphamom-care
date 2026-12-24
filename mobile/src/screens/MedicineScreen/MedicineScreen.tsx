@@ -378,9 +378,9 @@ export function MedicineScreen({
           setSnoozeTarget(null);
           void handleDoseAction(dose, 'snooze', { snoozeMinutes: minutes });
         }}
-        onConfirmLateTaken={(dose) => {
+        onConfirmLateTaken={(dose, takenAt) => {
           setLateTakenTarget(null);
-          void handleDoseAction(dose, 'taken');
+          void handleDoseAction(dose, 'taken', { takenAt });
         }}
       />
 

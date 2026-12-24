@@ -27,6 +27,18 @@ export const styles = StyleSheet.create({
   askLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 10, borderRadius: RADII.pill, backgroundColor: COLORS.softAqua },
   askLinkTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
   block: { marginTop: 14 },
+  // Chart card header: title + actions, then badge, then the card's tabs, then a divider
+  cardHead: { paddingBottom: 12, marginBottom: 12, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },
+  cardHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { flex: 1, fontFamily: FONT_FAMILY.bold, fontSize: 17, lineHeight: 23, color: COLORS.ink },
+  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // Badge first, then the subtitle, both under the title on the left
+  cardSubRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6 },
+  cardSub: { flexShrink: 1, fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[700] },
+  detailsBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 10, borderRadius: RADII.pill, backgroundColor: COLORS.softAqua },
+  detailsBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  // Second chart in a card
+  chartSection: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: PALETTE.grey[200] },
   tipTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
   // Ask Alphi button at the end of the page
   stickyWrap: { alignItems: 'center', marginTop: 8 },

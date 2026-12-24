@@ -144,8 +144,8 @@
     "area": "help",
     "title": "Open Get help from Account",
     "expected": "Breadcrumb Account > Get help; seven tours, Replay all tours, Ask Alphi card",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Missing Pregnancy",
     "screenshot": "mobile/e2e/screenshots/help/HELP-20.png",
     "errors": []
   },
@@ -214,8 +214,8 @@
     "area": "help",
     "title": "Replay tour \"Pregnancy\"",
     "expected": "Opens Pregnancy and plays the tour from step 1; every step correct",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: Row Pregnancy not found on Get help",
     "screenshot": "mobile/e2e/screenshots/help/HELP-27.png",
     "errors": []
   },
@@ -254,8 +254,8 @@
     "area": "help",
     "title": "Replay all tours",
     "expected": "Plays all seven tours in order, opening each page",
-    "status": "Pass",
-    "actual": "Played: home, alphi, fertility, pregnancy, children, medicines, settings",
+    "status": "Deviates",
+    "actual": "A tour still shows after the last one",
     "screenshot": "mobile/e2e/screenshots/help/HELP-31.png",
     "errors": []
   },

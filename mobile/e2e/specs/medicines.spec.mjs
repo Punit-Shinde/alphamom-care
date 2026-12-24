@@ -10,6 +10,8 @@ import {
   fieldInput,
   pickDate,
   pickTime,
+  pickQuickDateField,
+  pickQuickTimeField,
   screenText,
   hasText,
   settle,
@@ -874,11 +876,11 @@ test('medicines: dose actions and lists', async ({ page }) => {
     await M.openSub(page, "Today's Medicines");
     await tapIn(doseCard(page, 'Calcium', tt('23:45')), 'Skip');
     await tap(page, 'Custom time');
-    const ok = await pickDate(page, 'Skip until date', addDays(TODAY, 2));
+    const ok = await pickQuickDateField(page, 'skip-until-date', 'Skip until date', addDays(TODAY, 2));
     qa.expect(ok, 'Date not pickable');
     await tap(page, 'Confirm Skip');
     qa.expect(await hasText(page, 'Please pick both a date and a time.'), 'No message without a time');
-    await pickTime(page, 'Skip until time', '12:00');
+    await pickQuickTimeField(page, 'skip-until-time', '12:00');
     await tap(page, 'Confirm Skip');
     const ds = await dosesOf(page, 'Calcium');
     const lim = addDays(TODAY, 2);
@@ -892,7 +894,7 @@ test('medicines: dose actions and lists', async ({ page }) => {
     await M.openSub(page, "Today's Medicines");
     await tapIn(doseCard(page, 'Zinc', tt('23:50')), 'Skip');
     await tap(page, 'Custom time');
-    const ok = await pickDate(page, 'Skip until date', addDays(TODAY, -1));
+    const ok = await pickQuickDateField(page, 'skip-until-date', 'Skip until date', addDays(TODAY, -1));
     await closeAnyDialog(page);
     qa.expect(!ok, 'Yesterday could be picked');
   });

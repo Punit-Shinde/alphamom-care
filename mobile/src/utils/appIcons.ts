@@ -60,6 +60,61 @@ export const APP_ICONS = {
   date_start: { name: 'calendar-start', color: TEAL },
   date_end: { name: 'flag-checkered', color: TEAL },
   ongoing: { name: 'infinity', color: TEAL },
+  // Appointment types (keys are the stored English types, see AppointmentsModal/utils.ts)
+  appt_Gynecologist: { name: 'gender-female', color: PINK },
+  'appt_IVF Specialist': { name: 'flask-outline', color: PURPLE },
+  'appt_IUI Treatment': { name: 'water-plus-outline', color: PURPLE },
+  'appt_Embryo Transfer': { name: 'egg-outline', color: PURPLE },
+  'appt_Pregnancy Checkups': { name: 'human-pregnant', color: PINK },
+  'appt_Ultrasound and Scans': { name: 'monitor-eye', color: BLUE },
+  'appt_Blood Tests': { name: 'test-tube', color: RED },
+  appt_Pediatrician: { name: 'baby-face-outline', color: BLUE },
+  'appt_Vaccination Appointments': { name: 'shield-check-outline', color: '#7E22CE' },
+  'appt_Other Doctor Appointments': { name: 'stethoscope', color: '#E04A14' },
+  // People and body
+  gender_female: { name: 'gender-female', color: PINK },
+  gender_male: { name: 'gender-male', color: BLUE },
+  gender_other: { name: 'gender-non-binary', color: PURPLE },
+  blood_group: { name: 'water-outline', color: RED },
+  weight: { name: 'scale-bathroom', color: TEAL },
+  height: { name: 'human-male-height', color: TEAL },
+  blood_pressure: { name: 'heart-pulse', color: RED },
+  blood_sugar: { name: 'water-percent', color: AMBER },
+  birthday: { name: 'cake-variant-outline', color: PINK },
+  doctor: { name: 'doctor', color: BLUE },
+  dentist: { name: 'tooth-outline', color: BLUE },
+  clinic: { name: 'hospital-building', color: BLUE },
+  phone: { name: 'phone-outline', color: TEAL },
+  email: { name: 'email-outline', color: TEAL },
+  address: { name: 'map-marker-outline', color: TEAL },
+  note: { name: 'note-text-outline', color: TEAL },
+  family: { name: 'account-group-outline', color: TEAL },
+  reminder: { name: 'bell-ring-outline', color: AMBER },
+  scan_report: { name: 'monitor-eye', color: BLUE },
+  lab_test: { name: 'test-tube', color: RED },
+  embryo: { name: 'egg-outline', color: PURPLE },
+  transfer_fresh: { name: 'sprout', color: GREEN },
+  transfer_frozen: { name: 'snowflake', color: BLUE },
+  pregnancy: { name: 'human-pregnant', color: PINK },
+  result_positive: { name: 'plus-circle-outline', color: GREEN },
+  result_negative: { name: 'minus-circle-outline', color: GREY },
+  result_waiting: { name: 'timer-sand', color: AMBER },
+  flag: { name: 'flag-outline', color: TEAL },
+  // Period symptoms (keys are the stored symptom words)
+  symp_cramps: { name: 'lightning-bolt-outline', color: PINK },
+  symp_backache: { name: 'human-handsdown', color: PINK },
+  symp_bloating: { name: 'stomach', color: PINK },
+  symp_headache: { name: 'head-alert-outline', color: PINK },
+  symp_fatigue: { name: 'battery-low', color: PINK },
+  symp_mood_swings: { name: 'emoticon-confused-outline', color: PINK },
+  symp_nausea: { name: 'emoticon-sick-outline', color: PINK },
+  // Moods in care notes
+  mood_calm: { name: 'spa-outline', color: GREEN },
+  mood_happy: { name: 'emoticon-happy-outline', color: GREEN },
+  mood_tired: { name: 'sleep', color: PURPLE },
+  mood_anxious: { name: 'head-heart-outline', color: AMBER },
+  mood_irritable: { name: 'emoticon-angry-outline', color: RED },
+  mood_emotional: { name: 'emoticon-cry-outline', color: BLUE },
   // Actions
   pause: { name: 'pause-circle-outline', color: AMBER },
   resume: { name: 'play-circle-outline', color: GREEN },
@@ -82,6 +137,12 @@ export function timeOfDayIcon(hhmm: string): AppIconName {
   if (h >= 12 && h < 16) return 'time_afternoon';
   if (h >= 16 && h < 20) return 'time_evening';
   return 'time_night';
+}
+
+/** The icon of an appointment type; an unknown type gets the general doctor icon. */
+export function appointmentTypeIcon(type: string): AppIconName {
+  const key = `appt_${type}` as AppIconName;
+  return key in APP_ICONS ? key : 'appt_Other Doctor Appointments';
 }
 
 /** The icon of a medicine form; an unknown form gets the "other" icon. */

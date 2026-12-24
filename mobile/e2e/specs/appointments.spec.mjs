@@ -12,12 +12,11 @@ import {
   screenText,
   hasText,
   todayIst,
-  pickDate,
-  pickTime,
+  pickTimeInOpenClock,
   dismissTour,
   closeDialogs,
 } from '../lib/qa.mjs';
-import { loadDemo, userDb, fmtDate, addDaysIso, calendarDots, accordionHeaders, selectOption } from '../lib/home-helpers.mjs';
+import { loadDemo, userDb, fmtDate, addDaysIso, calendarDots, accordionHeaders } from '../lib/home-helpers.mjs';
 import { createMergedQA } from '../lib/home-helpers.mjs';
 
 const TODAY = todayIst();
@@ -82,19 +81,53 @@ async function openDay(page, iso) {
 }
 
 async function expandAdvanced(page) {
-  await tap(page, 'Advanced Clinic & Reminder Options');
+  await tap(page, 'More details');
   await settle(page, 300);
+}
+
+/** Taps the one-tap chip with this testID (testIDs render as data-testid on web). */
+async function tapId(page, id) {
+  await page.getByTestId(id).filter({ visible: true }).last().click();
+  await settle(page, 250);
+}
+
+/** testIDs of the chosen chips whose testID starts with `prefix` (e.g. "appt-type-"). */
+async function chosen(page, prefix) {
+  return page
+    .locator(`[data-testid^="${prefix}"][aria-selected="true"]`)
+    .evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.getAttribute('data-testid')));
+}
+
+/** Text of the chosen chips whose testID starts with `prefix`. */
+async function chosenText(page, prefix) {
+  return page
+    .locator(`[data-testid^="${prefix}"][aria-selected="true"]`)
+    .evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.innerText.trim()));
+}
+
+/** Date: Today / Tomorrow chip, else "Pick date" and type it in the date box. */
+async function setApptDate(page, iso) {
+  if (iso === TODAY) return tapId(page, 'appt-date-today').then(() => true);
+  if (iso === addDaysIso(TODAY, 1)) return tapId(page, 'appt-date-tomorrow').then(() => true);
+  await tapId(page, 'appt-date-pick');
+  await fill(page, 'Date *', fmtDate(iso));
+  return true;
+}
+
+/** Time: one of the one-tap times, else "Other time" and the clock. */
+async function setApptTime(page, hhmm) {
+  const chip = page.getByTestId(`appt-time-${hhmm}`).filter({ visible: true });
+  if (await chip.count()) return tapId(page, `appt-time-${hhmm}`);
+  await tapId(page, 'appt-time-other');
+  await pickTimeInOpenClock(page, hhmm);
 }
 
 /** Fills the open appointment form. */
 async function fillAppt(page, a) {
-  if (a.type) await selectOption(page, 'Appointment Type', a.type);
+  if (a.type) await tapId(page, `appt-type-${a.type}`);
   if (a.doctor != null) await fill(page, 'Doctor Name *', a.doctor);
-  if (a.date) {
-    const ok = await pickDate(page, 'Date *', a.date);
-    if (!ok) throw new Error(`Date ${a.date} not pickable`);
-  }
-  if (a.time) await pickTime(page, 'Time *', a.time);
+  if (a.date) await setApptDate(page, a.date);
+  if (a.time) await setApptTime(page, a.time);
   if (a.clinic || a.purpose || a.notes) {
     await expandAdvanced(page);
     if (a.clinic) await fill(page, 'Clinic or Hospital Name', a.clinic);
@@ -121,11 +154,11 @@ test('appointments: new account', async ({ page }) => {
     await settle(page, 600);
     const txt = await screenText(page);
     qa.expect(txt.includes('Add Appointment'), 'Form not open');
-    const vals = await page.locator('input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
-    qa.expect(vals.includes('Gynecologist'), `Type not Gynecologist: ${vals.join(' | ')}`);
-    qa.expect(vals.includes(fmtDate(TODAY)), `Date not today: ${vals.join(' | ')}`);
-    qa.expect(vals.some((v) => /10:30/.test(v)), `Time not 10:30: ${vals.join(' | ')}`);
-    return vals.filter(Boolean).join(' | ');
+    const vals = [...(await chosen(page, 'appt-type-')), ...(await chosen(page, 'appt-date-')), ...(await chosen(page, 'appt-time-'))];
+    qa.expect(vals.includes('appt-type-Gynecologist'), `Type not Gynecologist: ${vals.join(' | ')}`);
+    qa.expect(vals.includes('appt-date-today'), `Date not today: ${vals.join(' | ')}`);
+    qa.expect(vals.includes('appt-time-10:30'), `Time not 10:30: ${vals.join(' | ')}`);
+    return vals.join(' | ');
   });
 
   await qa.check('APPT-02', 'Save with an empty doctor name', '"Doctor name is required." shown; nothing saved', async () => {
@@ -144,20 +177,15 @@ test('appointments: new account', async ({ page }) => {
     qa.expect(txt.includes('Doctor name is required.') && (db.appointments || []).length === 0, 'Spaces accepted');
   });
 
-  await qa.check('APPT-04', 'Appointment Type dropdown lists every type', 'All 10 types offered', async () => {
-    await tap(page, 'Appointment Type');
-    await settle(page, 300);
-    const txt = await screenText(page);
-    const missing = TYPES.filter((t) => !txt.includes(t));
-    await tap(page, 'Cancel');
+  await qa.check('APPT-04', 'Type chips list every type', 'All 10 types offered as one-tap chips', async () => {
+    const missing = [];
+    for (const tp of TYPES) if ((await page.getByTestId(`appt-type-${tp}`).filter({ visible: true }).count()) === 0) missing.push(tp);
     qa.expect(missing.length === 0, `Missing: ${missing.join(', ')}`);
   });
 
   await qa.check('APPT-05', 'Reminder Timing options', 'Four choices, all ticked by default: 5, 4, 3 days before, Appointment day', async () => {
-    await expandAdvanced(page);
-    const vals = await page.locator('input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
-    const rem = vals.find((v) => v.includes('days before')) || '';
-    qa.expect(/5 days before, 4 days before, 3 days before, Appointment day/.test(rem), `Reminder field "${rem}"`);
+    const rem = await chosen(page, 'appt-rem-');
+    qa.expect(JSON.stringify(rem) === JSON.stringify(['appt-rem-5', 'appt-rem-4', 'appt-rem-3', 'appt-rem-0']), `Reminder chips on: ${rem.join(', ')}`);
   });
 
   await qa.check('APPT-06', 'Cancel the form', 'Nothing saved', async () => {
@@ -213,7 +241,7 @@ test('appointments: new account', async ({ page }) => {
   await qa.check('APPT-20', 'Default type when adding from Meds & Care', 'Type field shows a real type (one of the 10); saving keeps a known type', async () => {
     await openApptList(page);
     await tap(page, '+ Add Appointment');
-    const vals = await page.locator('input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
+    const vals = await chosen(page, 'appt-type-');
     await fill(page, 'Doctor Name *', 'Default Type Doc');
     await tap(page, 'Save');
     await settle(page, 700);
@@ -247,7 +275,8 @@ test('appointments: new account', async ({ page }) => {
     await row.locator('xpath=..').getByText('Edit', { exact: true }).click();
     await settle(page, 600);
     const vals = await page.locator('input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
-    qa.expect(vals.includes('Type 0') && vals.includes('Gynecologist'), `Prefill ${vals.join(' | ')}`);
+    const type = await chosen(page, 'appt-type-');
+    qa.expect(vals.includes('Type 0') && type.includes('appt-type-Gynecologist'), `Prefill ${vals.join(' | ')} | ${type.join(', ')}`);
     const nd = addDaysIso(TODAY, 20);
     await fillAppt(page, { date: nd, time: '18:05' });
     await tap(page, 'Save');
@@ -310,7 +339,7 @@ test('appointments: new account', async ({ page }) => {
     await openApptList(page);
     await tap(page, '+ Add Appointment');
     const d = addDaysIso(TODAY, -3);
-    const picked = await pickDate(page, 'Date *', d);
+    const picked = await setApptDate(page, d);
     if (!picked) return 'Past dates are disabled in the picker';
     await fill(page, 'Doctor Name *', 'Past Doc');
     await tap(page, 'Save');
@@ -331,7 +360,7 @@ test('appointments: new account', async ({ page }) => {
   await qa.check('APPT-29', 'Past time today', 'An appointment earlier today is refused, warned, or at least not reminded as upcoming', async () => {
     await openApptList(page);
     await tap(page, '+ Add Appointment');
-    await pickTime(page, 'Time *', '00:05');
+    await setApptTime(page, '00:05');
     await fill(page, 'Doctor Name *', 'Early Doc');
     const warned = (await screenText(page)).includes('already passed');
     await tap(page, 'Save');
@@ -373,10 +402,7 @@ test('appointments: new account', async ({ page }) => {
     await openApptList(page);
     await tap(page, '+ Add Appointment');
     await fill(page, 'Doctor Name *', 'Rem Doc');
-    await expandAdvanced(page);
-    await tap(page, 'Reminder Timing');
-    for (const s of ['5 days before', '4 days before', '3 days before']) await page.getByText(s, { exact: true }).filter({ visible: true }).last().click();
-    await tap(page, 'Done');
+    for (const o of [5, 4, 3]) await tapId(page, `appt-rem-${o}`);
     await tap(page, 'Save');
     await settle(page, 700);
     const [a] = await apptByDoctor(page, 'Rem Doc');
@@ -387,10 +413,7 @@ test('appointments: new account', async ({ page }) => {
   await qa.check('APPT-32', 'Reminder Timing: untick everything', 'Either refused, or saved with no reminders and shown as such (not a blank "Reminder Timing:")', async () => {
     await tap(page, '+ Add Appointment');
     await fill(page, 'Doctor Name *', 'NoRem Doc');
-    await expandAdvanced(page);
-    await tap(page, 'Reminder Timing');
-    for (const s of ['5 days before', '4 days before', '3 days before', 'Appointment day']) await page.getByText(s, { exact: true }).filter({ visible: true }).last().click();
-    await tap(page, 'Done');
+    for (const o of [5, 4, 3, 0]) await tapId(page, `appt-rem-${o}`);
     await tap(page, 'Save');
     await settle(page, 700);
     const [a] = await apptByDoctor(page, 'NoRem Doc');
@@ -467,7 +490,7 @@ test('appointments: new account', async ({ page }) => {
     await tap(page, 'Save');
     const err = await screenText(page);
     qa.expect(err.includes('Doctor name is required.'), 'No error when no doctor picked');
-    await selectOption(page, 'Doctor *', 'Dr. Saved Sharma (Sharma Clinic)');
+    await tap(page, 'Dr. Saved Sharma (Sharma Clinic)');
     await tap(page, 'Save');
     await settle(page, 700);
     const [a] = await apptByDoctor(page, 'Saved Sharma');
@@ -476,7 +499,7 @@ test('appointments: new account', async ({ page }) => {
 
   await qa.check('APPT-37', 'Saved doctor picker: Other doctor', 'Choosing "Other doctor (type name)" shows the Doctor Name field and saves the typed name', async () => {
     await tap(page, '+ Add Appointment');
-    await selectOption(page, 'Doctor *', 'Other doctor (type name)');
+    await tapId(page, 'appt-doc-other');
     qa.expect(await hasText(page, 'Doctor Name *', { exact: true }), 'Name field not shown');
     await fill(page, 'Doctor Name *', 'Typed Other');
     await tap(page, 'Save');
@@ -488,9 +511,9 @@ test('appointments: new account', async ({ page }) => {
     const row = page.getByText('Dr. Saved Sharma', { exact: true }).filter({ visible: true }).first();
     await row.locator('xpath=..').getByText('Edit', { exact: true }).click();
     await settle(page, 800);
-    const vals = await page.locator('input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
+    const vals = await chosenText(page, 'appt-doc-');
     await tap(page, 'Cancel');
-    qa.expect(vals.some((v) => v.startsWith('Dr. Saved Sharma')), `Picker shows ${vals.join(' | ')}`);
+    qa.expect(vals.some((v) => v.startsWith('Dr. Saved Sharma')), `Chosen doctor chip: ${vals.join(' | ')}`);
   });
 });
 
@@ -541,10 +564,10 @@ test('appointments: children (demo data)', async ({ page }) => {
     const [first, second] = Object.keys(ids);
     await openVisits(first);
     await tap(page, '+ Schedule Visit');
-    const vals = await page.locator('input').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.value));
-    qa.expect(vals.includes('Pediatrician'), `Type ${vals.join(' | ')}`);
-    const dd = page.getByText('Doctor *', { exact: true }).filter({ visible: true });
-    if (await dd.count()) await selectOption(page, 'Doctor *', 'Other doctor (type name)');
+    const vals = await chosen(page, 'appt-type-');
+    qa.expect(vals.includes('appt-type-Pediatrician'), `Type ${vals.join(' | ')}`);
+    const other = page.getByTestId('appt-doc-other').filter({ visible: true });
+    if (await other.count()) await tapId(page, 'appt-doc-other');
     await fillAppt(page, { doctor: 'Kid Visit', date: addDaysIso(TODAY, 6), time: '10:00' });
     await tap(page, 'Save');
     await settle(page, 700);
@@ -598,7 +621,7 @@ test('appointments: children (demo data)', async ({ page }) => {
     const row = page.getByText('Dr. Kid Visit', { exact: true }).filter({ visible: true }).first();
     await row.locator('xpath=..').getByText('Edit', { exact: true }).click();
     await settle(page, 600);
-    await pickTime(page, 'Time *', '12:30');
+    await setApptTime(page, '12:30');
     await tap(page, 'Save');
     await settle(page, 700);
     const [a] = await apptByDoctor(page, 'Kid Visit');

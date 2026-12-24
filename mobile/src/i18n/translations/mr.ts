@@ -461,7 +461,7 @@ export const mr: Translations = {
   addMeasurement: 'उंची / वजन ॲड करा',
   heightCmLabel: 'उंची (cm)',
   additionalNotesTitle: 'जास्तीच्या नोट्स',
-  devMilestonesTitle: 'डेव्हलपमेंट माइलस्टोन्स (माहितीसाठी)',
+  devMilestonesTitle: 'डेव्हलपमेंट माइलस्टोन्स',
   deleteCustomVaxConfirm: 'ही कस्टम लस डिलीट करायची का?',
 
   editProfile: 'प्रोफाइल एडिट करा',
@@ -643,7 +643,7 @@ export const mr: Translations = {
   customVaxShortSub: 'पालकांनी ॲड केलेल्या लसी',
   timelineShortSub: 'क्रमाने लसींच्या तारखा',
   growthShortSub: 'WHO ०–६० महिने ग्रोथ',
-  devMilestonesSub: 'वयानुसार महत्त्वाचे माइलस्टोन्स',
+  devMilestonesSub: 'वयानुसार, फक्त माहितीसाठी',
   appointmentsSub: 'ठरलेल्या डॉक्टर अपॉइंटमेंट',
   ivfHistorySub: 'IVF सायकल व टप्पे',
   transferSub: 'ट्रान्सफर व बीटा hCG गाइड',

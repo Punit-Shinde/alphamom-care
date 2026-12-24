@@ -471,7 +471,7 @@ export const en = {
   addMeasurement: 'Add Height / Weight',
   heightCmLabel: 'Height (cm)',
   additionalNotesTitle: 'Additional Notes',
-  devMilestonesTitle: 'Developmental Milestones (Informational)',
+  devMilestonesTitle: 'Developmental Milestones',
   deleteCustomVaxConfirm: 'Delete this custom vaccine?',
 
   // Account & Security
@@ -655,7 +655,7 @@ export const en = {
   customVaxShortSub: 'Added manually by parents',
   timelineShortSub: 'Chronological vaccine dates',
   growthShortSub: 'WHO 0–60 month progress',
-  devMilestonesSub: 'Age-wise milestone guide',
+  devMilestonesSub: 'Age-wise guide, for information only',
   appointmentsSub: 'Scheduled doctor visits',
   ivfHistorySub: 'Stimulation, retrieval & transfer',
   transferSub: 'Transfer & beta hCG tracker',

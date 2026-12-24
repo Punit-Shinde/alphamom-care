@@ -16,6 +16,8 @@ import {
   stubShare,
   sharedPayloads,
 } from '../lib/period-helpers.mjs';
+// Pregnancy / IVF / IUI date fields are typed or quick date fields (no tap on the label)
+import { pickDate as pickPregDate } from '../lib/preg-helpers.mjs';
 
 const T = todayIst();
 const START = 'Period Start Date *';
@@ -373,7 +375,7 @@ test('insights: one cycle, outlier cycles, pregnancy mode', async ({ page }) => 
 
   await qa.check('INS-14', 'Pregnancy Mode: Next period (est.) hidden, This pregnancy chip and card shown', 'No "Next period (est.)"; "This pregnancy" chip; Pregnancy Progress card', async () => {
     await goTab(page, 'Pregnancy');
-    qa.expect(await pickDateNth(page, 'Last Menstrual Period (LMP)', 'last', c), 'LMP');
+    qa.expect(await pickPregDate(page, 'Last Menstrual Period (LMP)', c), 'LMP');
     await tapC(page, 'Activate Pregnancy Mode');
     await settle(page, 1500);
     await openInsights(page);

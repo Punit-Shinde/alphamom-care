@@ -2,7 +2,20 @@
 // way as shared/src/pregnancyEngine.ts, by hand, so the app's numbers can be checked against them.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createQA, RESULTS_DIR, fieldInput, tap, settle, screenText, goTab, todayIst, clickLikeFinger } from './qa.mjs';
+import {
+  createQA,
+  RESULTS_DIR,
+  fieldInput,
+  tap,
+  settle,
+  screenText,
+  goTab,
+  todayIst,
+  clickLikeFinger,
+  pickDate as pickDateByLabel,
+  pickDateInOpenCalendar,
+  pickTimeInOpenClock,
+} from './qa.mjs';
 
 /**
  * createQA() starts an empty results file per call. A spec with several test() blocks would keep
@@ -47,29 +60,133 @@ export function expectedProgress(lmp, today = todayIst()) {
 
 // ---------------------------------------------------------------- form controls
 
-/** Value shown in a read-only picker field (date or dropdown) or text input with this label. */
+/**
+ * The pregnancy, IVF and IUI forms have no dropdowns: one-tap chips / tiles, steppers and quick
+ * dates (Today / Yesterday / Pick date). These map a field's label to the testIDs of its control
+ * (testID renders as data-testid on web), so the specs keep using labels.
+ */
+const QUICK_DATES = {
+  'Pregnancy Confirmation / Start Date': 'preg-start-date',
+  Date: 'preg-log-date',
+  'IVF Treatment Start Date': 'ivf-start-date',
+  'Egg Retrieval Date': 'ivf-egg-date',
+  'Transfer Date': 'ivf-transfer-date',
+  'Beta-hCG Blood Test Reminder (Date)': 'ivf-betahcg-date',
+  'Ovarian Stimulation Start Date': 'ivf-stim-date',
+  'IUI Treatment Start Date': 'iui-start-date',
+  'Trigger Injection Date': 'iui-trigger-date',
+  'IUI Procedure Date': 'iui-proc-date',
+  'Pregnancy Test Reminder Date': 'iui-test-date',
+};
+const CHIP_GROUPS = {
+  'Embryo Age Selection': ['preg-embryo-age-', 'ivf-embryo-age-'],
+  'Transfer Type': ['ivf-transfer-type-'],
+  'Pregnancy Test / Beta-hCG Result': ['ivf-result-'],
+  'Pregnancy Test Result': ['iui-result-'],
+  'Trigger Injection Time': ['iui-trigger-time-'],
+  'Scan Type': ['scan-type-'],
+};
+
+/** The visible container with this testID, or null. */
+async function visibleById(page, id) {
+  const loc = page.locator(`[data-testid="${id}"]`).filter({ visible: true });
+  return (await loc.count()) ? loc.last() : null;
+}
+
+/** The visible chips / tiles of the group labelled `label`, or null when it is not a chip group. */
+async function chipsOf(page, label) {
+  for (const prefix of CHIP_GROUPS[label] || []) {
+    const loc = page.locator(`[data-testid^="${prefix}"]`).filter({ visible: true });
+    if (await loc.count()) return loc;
+  }
+  return null;
+}
+
+/** A chosen chip is filled deep teal; a chosen tile is soft aqua (FormKit styles). */
+const isChosen = (el) => ['rgb(43, 110, 112)', 'rgb(238, 248, 246)'].includes(getComputedStyle(el).backgroundColor);
+
+/**
+ * Value shown in the field with this label: a text or typed date box, the chosen chip of a chip
+ * group, or the date of a quick date field ('' when none is chosen).
+ */
 export async function inputVal(page, label) {
+  const chips = await chipsOf(page, label);
+  if (chips) {
+    for (const el of await chips.all()) if (await el.evaluate(isChosen)) return (await el.innerText()).trim();
+    return '';
+  }
+  const box = QUICK_DATES[label] ? await visibleById(page, QUICK_DATES[label]) : null;
+  if (box) {
+    const typed = box.locator('input');
+    if (await typed.count()) return typed.first().inputValue();
+    for (const p of ['today', 'yesterday', 'tomorrow']) {
+      const chip = box.locator(`[data-testid="${QUICK_DATES[label]}-${p}"]`);
+      if ((await chip.count()) && (await chip.evaluate(isChosen))) return fmt(todayIst({ today: 0, yesterday: -1, tomorrow: 1 }[p]));
+    }
+    return '';
+  }
   const inp = fieldInput(page, label);
   if ((await inp.count()) === 0) return null;
   return inp.inputValue();
 }
 
-/** Opens the dropdown labelled `label` and picks `option` (by visible text). */
+/** Picks `option` (by visible text) in the chip group labelled `label` (or the old dropdown). */
 export async function choose(page, label, option) {
+  const chips = await chipsOf(page, label);
+  if (chips) {
+    await clickLikeFinger(chips.filter({ hasText: option }).first());
+    await settle(page, 300);
+    return;
+  }
   await tap(page, label);
   await settle(page, 300);
   await tap(page, option);
   await settle(page, 300);
 }
 
-/** Lists the option texts of the dropdown labelled `label`, then closes it. */
+/** The option texts of the chip group labelled `label`, one per line. */
 export async function dropdownOptions(page, label) {
-  await tap(page, label);
+  const chips = await chipsOf(page, label);
+  if (!chips) return '';
+  return (await chips.allInnerTexts()).map((x) => x.trim()).join('\n');
+}
+
+/**
+ * Picks a date on the calendar of the field labelled `label`: a quick date field opens its typed
+ * box with "Pick date" first; a typed date box opens the calendar from its icon. False when the
+ * day is disabled (outside the field's min / max).
+ */
+export async function pickDate(page, label, iso) {
+  const id = QUICK_DATES[label];
+  const box = id ? await visibleById(page, id) : null;
+  if (box) {
+    await clickLikeFinger(box.locator(`[data-testid="${id}-pick"]`));
+    await settle(page, 300);
+  }
+  const scope = box || page;
+  const icon = scope.getByRole('button', { name: label, exact: true }).filter({ visible: true });
+  if (await icon.count()) {
+    await clickLikeFinger(icon.last());
+    await settle(page, 300);
+    return pickDateInOpenCalendar(page, iso);
+  }
+  return pickDateByLabel(page, label, iso);
+}
+
+/** A time from the quick time chips of the field labelled `label`, or "Other time" and the clock. */
+export async function pickTime(page, label, hhmm) {
+  const chips = await chipsOf(page, label);
+  const prefix = (CHIP_GROUPS[label] || [])[0];
+  if (!chips || !prefix) throw new Error(`No quick time field "${label}"`);
+  const preset = page.locator(`[data-testid="${prefix}${hhmm}"]`).filter({ visible: true });
+  if (await preset.count()) {
+    await clickLikeFinger(preset.last());
+    await settle(page, 300);
+    return;
+  }
+  await clickLikeFinger(page.locator(`[data-testid="${prefix}other"]`).filter({ visible: true }).last());
   await settle(page, 300);
-  // The list sits under the dialog header (label + "Select an option" subtitle) and above Cancel
-  const txt = await page.evaluate(() => document.body.innerText);
-  await tap(page, 'Cancel');
-  return txt;
+  await pickTimeInOpenClock(page, hhmm);
 }
 
 /** Clicks the visible button / text matching a regex (last match). */

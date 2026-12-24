@@ -1,7 +1,7 @@
 // Pregnancy sub-tab of the Pregnancy page: the 4 ways to start Pregnancy Mode, the tracker,
 // logs, edit dates, one active pregnancy, end / restart and history. See BRIEF.md.
 import { test } from '@playwright/test';
-import { register, goTab, tap, fill, pickDate, screenText, hasText, todayIst, settle, cancelDialog, clickLikeFinger, fieldInput } from '../lib/qa.mjs';
+import { register, goTab, tap, fill, screenText, hasText, todayIst, settle, cancelDialog, clickLikeFinger, fieldInput } from '../lib/qa.mjs';
 import {
   resetResults,
   createAreaQA,
@@ -10,6 +10,7 @@ import {
   expectedProgress,
   inputVal,
   choose,
+  pickDate,
   trackerState,
   homeState,
   userData,
@@ -489,7 +490,8 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
     await openPregTab(page);
     await tap(page, 'Ultrasound & Scan Records');
     await tap(page, '+ Add Scan Record');
-    await fill(page, 'Scan Type (e.g., Dating, NT, TIFFA)', 'NT Scan');
+    // One-tap chip: saved as "NT Scan"
+    await choose(page, 'Scan Type', 'NT scan');
     await fill(page, 'Findings / Notes', 'NT 1.2 mm, normal');
     await tap(page, 'Save');
     await settle(page, 800);
@@ -518,18 +520,19 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
     return 'Refused with "Enter at least one value."';
   });
 
-  await qa.check('PREG-40', "Mother's Health Record: weight 'abc', sugar 9999", 'Non-numbers and impossible values refused', async () => {
+  // The weight stepper takes digits only, so an impossible number stands in for 'abc'
+  await qa.check('PREG-40', "Mother's Health Record: weight 500, sugar 9999", 'Impossible values refused with the reason next to the field', async () => {
     await openPregTab(page);
     await tap(page, "Mother's Health Record");
     await tap(page, '+ Add Health Record');
-    await fill(page, 'Weight (kg)', 'abc');
+    await fill(page, 'Weight (kg)', '500');
     await fill(page, 'Blood Sugar (mg/dL)', '9999');
     await tap(page, 'Save');
     await settle(page, 800);
     const txt = await screenText(page);
     const refused = /Weight must be a number/.test(txt);
     if (refused) await cancelDialog(page);
-    qa.expect(!txt.includes('Weight (kg): abc'), 'Saved and listed as "Weight (kg): abc", Blood Sugar 9999');
+    qa.expect(!txt.includes('Weight (kg): 500'), 'Saved and listed as "Weight (kg): 500", Blood Sugar 9999');
     qa.expect(refused, 'No message saying why it was refused');
   });
 
@@ -538,7 +541,9 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
     await tap(page, "Mother's Health Record");
     await tap(page, '+ Add Health Record');
     await fill(page, 'Weight (kg)', '62.5');
-    await fill(page, 'Blood Pressure (e.g., 118/76)', '118/76');
+    // Two steppers, saved together as "118/76"
+    await fill(page, 'Blood pressure: top number', '118');
+    await fill(page, 'Blood pressure: bottom number', '76');
     await fill(page, 'Blood Sugar (mg/dL)', '95');
     await tap(page, 'Save');
     await settle(page, 800);

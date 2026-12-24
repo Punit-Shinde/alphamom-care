@@ -125,7 +125,7 @@
     "title": "Quick prompt chip sends its question and Alphi answers",
     "expected": "Question shown as a user bubble, then a reply",
     "status": "Pass",
-    "actual": "Reply: [Mock AI, dev only] • your medicine list: showing active • your medicine records: windowDays 30, from 2026-11-22, to 202",
+    "actual": "Reply: [Mock AI, dev only] • your medicine list: showing active • your medicine records: windowDays 30, from 2026-11-25, to 202",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-13.png",
     "errors": []
   },
@@ -185,7 +185,7 @@
     "title": "History list shows the chat with its title and count",
     "expected": "Previous chats: title = first question, \"N messages · Open now\"",
     "status": "Pass",
-    "actual": "   Previous chats show my notes 21/12/2026 · 04:27 pm · 8 messages · Open now  ",
+    "actual": "   Previous chats show my notes 24/12/2026 · 11:06 am · 8 messages · Open now  ",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-19.png",
     "errors": []
   },
@@ -255,7 +255,7 @@
     "title": "Pick \"7 days\": save card shows every field",
     "expected": "folic acid (5 mg), 1 Tablet • Tablet • By mouth, Twice daily • After food • today → today+6, 9:00 AM and 9:00 PM chips",
     "status": "Pass",
-    "actual": "A few quick questions before I add this: Review Before Adding • Medicines & Care folic acid (5 mg) 1 Tablet • Tablet • By mouth (swallow) Twice Daily • After Food • 21-12-2026 → 27-12-2026 Reminder Frequency Once Daily T",
+    "actual": "A few quick questions before I add this: Review Before Adding • Medicines & Care folic acid (5 mg) 1 Tablet • Tablet • By mouth (swallow) Twice Daily • After Food • 24-12-2026 → 30-12-2026 Reminder Frequency Once Daily T",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-32.png",
     "errors": []
   },
@@ -355,7 +355,7 @@
     "title": "Saved medicine on Home",
     "expected": "Home Care Calendar / doses include Folvite",
     "status": "Pass",
-    "actual": "Pending Doses 1 Folvite • 08:30 PM • Night ",
+    "actual": "As expected",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-42.png",
     "errors": []
   },
@@ -454,8 +454,8 @@
     "area": "alphi",
     "title": "Save period: shown on the Period page",
     "expected": "Cycle starting yesterday with Medium flow on Period",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-53.png",
     "errors": []
   },
@@ -535,7 +535,7 @@
     "title": "Appointment card date in the past",
     "expected": "Same as the appointment form (past dates allowed there too)",
     "status": "Pass",
-    "actual": "Past date 16-12-2026 accepted, as in the appointment form",
+    "actual": "Past date 19-12-2026 accepted, as in the appointment form",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-61.png",
     "errors": []
   },
@@ -665,7 +665,7 @@
     "title": "Daily log extreme value (water 9999)",
     "expected": "Box limits the value or an error is shown",
     "status": "Pass",
-    "actual": "Box kept 9999; iew Before Adding • Daily Log Date: 21-12-2026 ✎ Sleep must be a number from 0 to 24 hours.  Done Cancel Confirm & Add ",
+    "actual": "Box kept 9999; iew Before Adding • Daily Log Date: 24-12-2026 ✎ Sleep must be a number from 0 to 24 hours.  Done Cancel Confirm & Add ",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-74.png",
     "errors": []
   },
@@ -785,7 +785,7 @@
     "title": "Dose skip: \"skipped progesterone today\"",
     "expected": "Card \"Mark as skipped\" or a dose question",
     "status": "Pass",
-    "actual": " Review Before Adding: Review Before Adding • Medicine dose Progesterone • 11:00 PM • Bedtime Mark as skipped Cancel Confirm & Add ",
+    "actual": " A few quick questions before I add this:  Which dose of progesterone? Progesterone 200 mg • 03:00 PM  Progesterone 200 mg • 11:00 PM  Other… Skip Cancel ",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-93.png",
     "errors": []
   },
@@ -795,7 +795,7 @@
     "title": "Vaccine: \"Aarohi got her BCG today\"",
     "expected": "BCG for Aarohi shown to confirm (or the due list to pick from); dates in the app format",
     "status": "Pass",
-    "actual": " A few quick questions before I add this:  Which vaccine was given? BCG (Birth Dose) is already marked as given for Aarohi on 05-06-2026. Typhoid conjugate (Dose 1) • 16-12-2026  Influenza (Dose 1) • 10-01-2027  MR-1 ",
+    "actual": " A few quick questions before I add this:  Which vaccine was given? BCG (Birth Dose) is already marked as given for Aarohi on 08-06-2026. Typhoid conjugate (Dose 1) • 19-12-2026  Influenza (Dose 1) • 13-01-2027  MR-1 ",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-94.png",
     "errors": []
   },
@@ -904,8 +904,8 @@
     "area": "alphi",
     "title": "Redirect cards open the right page",
     "expected": "delete medicine → All Medicines; cancel appointment → Doctor Appointments; add baby → Children; change language → Account; edit period → Period",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "edit my period from yesterday: no redirect card ( Period tracking is turned off for you, so I have not saved anything. To use it,)",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-105.png",
     "errors": []
   },
@@ -914,8 +914,8 @@
     "area": "alphi",
     "title": "Redirect card layout",
     "expected": "Card fills the reply width; the Open button on one line",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-106.png",
     "errors": []
   },
@@ -975,7 +975,7 @@
     "title": "App in Hindi: save card labels translated",
     "expected": "Card title, labels, buttons in Hindi",
     "status": "Pass",
-    "actual": " जोड़ने से पहले जाँच लें: जोड़ने से पहले जाँच लें • डॉक्टर अपॉइंटमेंट Dr. mehta 22-12-2026 • 11:00 AM • सुबह गायनेकोलॉजिस्ट (Gynecologist) तारीख: 22-12-2026 ✎ समय: 11:00 AM • सुबह ✎  बदलें रद्द करें ",
+    "actual": " जोड़ने से पहले जाँच लें: जोड़ने से पहले जाँच लें • डॉक्टर अपॉइंटमेंट Dr. mehta 25-12-2026 • 11:00 AM • सुबह गायनेकोलॉजिस्ट (Gynecologist) तारीख: 25-12-2026 ✎ समय: 11:00 AM • सुबह ✎  बदलें रद्द करें ",
     "screenshot": "mobile/e2e/screenshots/alphi/ALPHI-115.png",
     "errors": []
   },

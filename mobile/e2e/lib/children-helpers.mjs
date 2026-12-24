@@ -1,6 +1,6 @@
 // Helpers for the Children area specs. The expected vaccine schedule is written out here by hand
 // (from the MoHFW / NHM Maharashtra UIP table) so the app's own schedule code is checked, not reused.
-import { tap, fill, pickDate, goTab, screenText, settle, clickLikeFinger, todayIst } from './qa.mjs';
+import { openAdminTools, tap, fill, fieldInput, pickDateInOpenCalendar, goTab, screenText, settle, clickLikeFinger, todayIst } from './qa.mjs';
 
 // ---------------------------------------------------------------------------------------------
 // Date math, done independently of shared/src/dateUtils
@@ -117,9 +117,10 @@ export async function openAddChild(page) {
   await page.getByText('Add Child Profile', { exact: true }).first().waitFor({ timeout: 8000 });
 }
 
+/** The closed "Doctor & medical details" part of the child form (pediatrician, hospital, history, JE). */
 export async function openAdvanced(page) {
-  const w = page.getByText('Birth Weight (kg)', { exact: true }).filter({ visible: true });
-  if ((await w.count()) === 0) await tap(page, 'Advanced Birth & Medical Details');
+  const w = page.getByText('Pediatrician Name', { exact: true }).filter({ visible: true });
+  if ((await w.count()) === 0) await tap(page, 'Doctor & medical details');
 }
 
 /** The JE checkbox row is a plain touchable; returns whether it is ticked after the tap. */
@@ -137,9 +138,40 @@ export async function jeTicked(page) {
   return row.evaluate((el) => (el.parentElement?.innerText || '').includes('✓'));
 }
 
+/** Gender is a row of tiles (Female / Male / Other); tapping the chosen one again clears it. */
 export async function chooseGender(page, label) {
-  await tap(page, 'Gender (Optional)');
-  await tap(page, label);
+  await clickLikeFinger(page.getByTestId(`child-gender-${label.toLowerCase()}`).filter({ visible: true }).last());
+  await settle(page, 200);
+}
+
+/** Blood group chips: A+, A-, B+, B-, AB+, AB-, O+, O- (saved with a plain hyphen). */
+export async function chooseBlood(page, group) {
+  await clickLikeFinger(page.getByTestId(`child-blood-${group}`).filter({ visible: true }).last());
+  await settle(page, 200);
+}
+
+/** A typeable date field: opens its calendar by the icon button (named like the field) and picks. */
+export async function pickTypedDate(page, label, iso) {
+  await clickLikeFinger(page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).last());
+  await settle(page, 300);
+  return pickDateInOpenCalendar(page, iso);
+}
+
+/** A quick date field (testID `id`): "Pick date", then the calendar. False when the day is disabled. */
+export async function quickDate(page, id, label, iso) {
+  await clickLikeFinger(page.getByTestId(`${id}-pick`).filter({ visible: true }).last());
+  await settle(page, 200);
+  return pickTypedDate(page, label, iso);
+}
+
+/** The date a quick date field holds, as DD-MM-YYYY: the chosen chip, or the typed box. */
+export async function quickDateValue(page, id, label) {
+  for (const [p, off] of [['today', 0], ['yesterday', -1], ['tomorrow', 1]]) {
+    const chip = page.getByTestId(`${id}-${p}`).filter({ visible: true });
+    if ((await chip.count()) && (await chip.first().getAttribute('aria-selected')) === 'true') return dmy(todayIst(off));
+  }
+  const box = fieldInput(page, label);
+  return (await box.count()) ? box.inputValue() : '';
 }
 
 /** Fills and saves the child form. Leaves the form open if the app refuses to save. */
@@ -153,14 +185,15 @@ export async function addChild(page, { name, dob, gender, je, weight, height, bl
 export async function fillChildForm(page, { name, dob, gender, je, weight, height, blood, ped, hosp, history } = {}) {
   if (name != null) await fill(page, 'Child Name *', name);
   if (dob) {
-    const ok = await pickDate(page, 'Date of Birth *', dob);
+    const ok = await pickTypedDate(page, 'Date of Birth *', dob);
     if (!ok) throw new Error(`DOB ${dob} not selectable`);
   }
   if (gender) await chooseGender(page, gender);
-  if (weight != null || height != null || blood || ped || hosp || history || je) await openAdvanced(page);
+  // Birth weight / height are − / + boxes and blood group chips, always shown
   if (weight != null) await fill(page, 'Birth Weight (kg)', weight);
   if (height != null) await fill(page, 'Birth Height (cm)', height);
-  if (blood) await fill(page, 'Blood Group (Optional)', blood);
+  if (blood) await chooseBlood(page, blood);
+  if (ped || hosp || history || je) await openAdvanced(page);
   if (ped) await fill(page, 'Pediatrician Name', ped);
   if (hosp) await fill(page, 'Hospital Details', hosp);
   if (history) await fill(page, 'Medical History (Optional)', history);
@@ -267,8 +300,7 @@ export function createChildQA(page) {
 /** loadDemoData with a pause before "Load" (the confirm dialog fades in). */
 export async function loadDemo(page) {
   await goTab(page, 'Account');
-  await tap(page, 'Privacy & Backup');
-  await tap(page, 'Advanced & Demo Tools');
+  await openAdminTools(page);
   await tap(page, 'Load sample data (last 6 months)');
   await settle(page, 1200);
   const btn = page.getByText('Load', { exact: true }).filter({ visible: true }).last();

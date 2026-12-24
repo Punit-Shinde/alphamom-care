@@ -1,7 +1,7 @@
 // Helpers for the home, appointments and contacts specs (see BRIEF.md).
 import fs from 'node:fs';
 import path from 'node:path';
-import { goTab, tap, settle, screenText, createQA, RESULTS_DIR } from './qa.mjs';
+import { openAdminTools, goTab, tap, settle, screenText, createQA, RESULTS_DIR } from './qa.mjs';
 
 /**
  * createQA() merges rows by id into results/<area>.json. reset: true (the spec file's first
@@ -13,11 +13,10 @@ export function createMergedQA(page, area, { reset = false } = {}) {
   return createQA(page, area);
 }
 
-/** Account > Privacy & Backup > Load sample data. The Load click blocks the page for a few seconds. */
+/** Account > Advanced & Demo Tools > Load sample data. The Load click blocks the page for a few seconds. */
 export async function loadDemo(page) {
   await goTab(page, 'Account');
-  await tap(page, 'Privacy & Backup');
-  await tap(page, 'Advanced & Demo Tools');
+  await openAdminTools(page);
   await tap(page, 'Load sample data (last 6 months)');
   await settle(page, 600);
   await page.getByText('Load', { exact: true }).filter({ visible: true }).last().click({ timeout: 90_000 });

@@ -41,8 +41,8 @@ export function UtilitiesFooter({
                 <Ionicons name="document-text-outline" size={18} color={COLORS.deepTeal} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'careNotesTitle')}</Text>
-                <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'addNoteBtn')}</Text>
+                <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'homeUtilNotes')}</Text>
+                <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'homeUtilNotesSub')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
             </TouchableOpacity>
@@ -59,8 +59,8 @@ export function UtilitiesFooter({
                 <Ionicons name="pulse-outline" size={18} color={COLORS.pinkDeep} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'globalHealthTitle')}</Text>
-                <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'globalHealthSub')}</Text>
+                <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'homeUtilVitals')}</Text>
+                <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'homeUtilVitalsSub')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
             </TouchableOpacity>
@@ -78,8 +78,8 @@ export function UtilitiesFooter({
           >
             <Image source={ILLUSTRATIONS.doctorAvatar} style={styles.utilityThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
-              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'doctorsClinicsTitle')}</Text>
-              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'contactPageTitle')}</Text>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'homeUtilDoctors')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'homeUtilDoctorsSub')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
           </TouchableOpacity>
@@ -92,8 +92,8 @@ export function UtilitiesFooter({
           >
             <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
-              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
-              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'contactPageTitle')}</Text>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'homeUtilPharmacy')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'homeUtilPharmacySub')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
           </TouchableOpacity>
@@ -137,8 +137,8 @@ export function UtilitiesFooter({
           >
             <Image source={ILLUSTRATIONS.pharmacy} style={styles.utilityThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
-              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'yourPharmacyTitle')}</Text>
-              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'contactPageTitle')}</Text>
+              <Text style={styles.utilityTitle} numberOfLines={2}>{t(lang, 'homeUtilPharmacy')}</Text>
+              <Text style={styles.utilitySub} numberOfLines={2}>{t(lang, 'homeUtilPharmacySub')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.deepTeal} />
           </TouchableOpacity>

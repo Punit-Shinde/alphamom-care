@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { forgetScroll } from '../../../components/CommonUI';
 import { TourTarget } from '../../../components/Tour';
 import { resetTabPages } from '../../../preferences/tabSessionState';
-import type { Language } from '../../../i18n/translations';
+import { t, type Language } from '../../../i18n/translations';
 import type { MainTab } from '../../../screens/DashboardScreen';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
@@ -18,6 +18,8 @@ export function BottomNav({
   lang,
   activeTab,
   overlayOpen,
+  insightsOpen,
+  openInsights,
   hideDock,
   bottomInset,
   closeOverlays,
@@ -27,6 +29,9 @@ export function BottomNav({
   activeTab: MainTab;
   /** A full-screen page opened from a tab (Doctors, Pharmacy, Care Notes, Health, Insights). */
   overlayOpen: boolean;
+  /** Health Insights is open: its button shows as the selected one */
+  insightsOpen: boolean;
+  openInsights: () => void;
   hideDock: boolean;
   bottomInset: number;
   closeOverlays: () => void;
@@ -75,6 +80,28 @@ export function BottomNav({
               </TourTarget>
             );
           })}
+          {/* Health Insights & Trends: always there, after the tabs (it opens over them like a page) */}
+          <View style={styles.navTarget}>
+            <TouchableOpacity
+              testID="nav-insights"
+              onPress={openInsights}
+              style={styles.navBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t(lang, 'tab_insights' as any)}
+              accessibilityState={{ selected: insightsOpen }}
+            >
+              <View style={[styles.navIconWrap, insightsOpen && styles.navIconActive]}>
+                <Ionicons
+                  name={insightsOpen ? 'stats-chart' : 'stats-chart-outline'}
+                  size={20}
+                  color={insightsOpen ? COLORS.deepTeal : COLORS.inkMuted}
+                />
+              </View>
+              <Text style={[styles.navText, insightsOpen && styles.navTextActive]} numberOfLines={1}>
+                {t(lang, 'tab_insights' as any)}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </TourTarget>
     </View>

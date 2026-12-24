@@ -3,8 +3,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { AppIcon, LabeledInput } from '../../../../components/CommonUI';
 import { t, type Language } from '../../../../i18n/translations';
 import type { MedicineFormController } from '../../hooks/useMedicineForm';
-import { FieldError, IconChip } from './parts';
-import { fs } from './styles';
+import { FieldError, IconChip, formStyles as fs } from '../../../../components/FormKit';
 
 /** Me (Mom) / Child at the top of the form; for a child, her children's names in one tap. */
 export function WhoSwitch({

@@ -8,7 +8,7 @@ import {
   ILLUSTRATIONS,
   SectionTitle,
 } from '../../../components/CommonUI';
-import { formatChildAge, t, type Language } from '../../../i18n/translations';
+import { t, type Language } from '../../../i18n/translations';
 import { styles } from '../styles';
 
 export function ChildProfilesCard({
@@ -60,19 +60,14 @@ export function ChildProfilesCard({
                     borderRadius={7}
                     fallback={ILLUSTRATIONS.childCare}
                   />
-                  {/* A long name is cut short so the age stays visible */}
+                  {/* Name only: the age is on the child's card below */}
                   <Text
                     numberOfLines={1}
                     ellipsizeMode="tail"
-                    style={[styles.childChipTxt, active && styles.childChipTxtActive, { maxWidth: 150 }]}
+                    style={[styles.childChipTxt, active && styles.childChipTxtActive, { maxWidth: 220 }]}
                   >
                     {ch.name}
                   </Text>
-                  {formatChildAge(lang, ch.dob) ? (
-                    <Text style={[styles.childChipTxt, active && styles.childChipTxtActive]}>
-                      ({formatChildAge(lang, ch.dob)})
-                    </Text>
-                  ) : null}
                 </View>
               </TouchableOpacity>
             );

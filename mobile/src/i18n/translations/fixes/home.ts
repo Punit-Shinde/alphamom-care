@@ -2,6 +2,15 @@ import { defineStrings } from './define';
 
 export const homeStrings = defineStrings({
   en: {
+    // Home shortcut cards: short labels of about the same length, so the cards line up
+    homeUtilNotes: 'My Notes',
+    homeUtilNotesSub: 'Add a note',
+    homeUtilVitals: 'Health Vitals',
+    homeUtilVitalsSub: 'BP & weight',
+    homeUtilDoctors: 'Doctors',
+    homeUtilDoctorsSub: 'Your doctors',
+    homeUtilPharmacy: 'Pharmacy',
+    homeUtilPharmacySub: 'Your chemist',
     apptForChild: 'For {name}',
     apptPastWarning: 'This date and time has already passed. Check them before saving.',
     apptNoReminder: 'No reminder',
@@ -12,6 +21,14 @@ export const homeStrings = defineStrings({
     editHealthRecord: 'Edit Health Record',
   },
   hi: {
+    homeUtilNotes: 'मेरे नोट्स',
+    homeUtilNotesSub: 'नोट जोड़ें',
+    homeUtilVitals: 'हेल्थ वाइटल्स',
+    homeUtilVitalsSub: 'BP और वजन',
+    homeUtilDoctors: 'डॉक्टर',
+    homeUtilDoctorsSub: 'आपके डॉक्टर',
+    homeUtilPharmacy: 'फ़ार्मेसी',
+    homeUtilPharmacySub: 'आपका केमिस्ट',
     apptForChild: '{name} के लिए',
     apptPastWarning: 'यह तारीख और समय बीत चुका है। सेव करने से पहले इन्हें जाँच लें।',
     apptNoReminder: 'कोई रिमाइंडर नहीं',
@@ -22,6 +39,14 @@ export const homeStrings = defineStrings({
     editHealthRecord: 'हेल्थ रिकॉर्ड बदलें',
   },
   mr: {
+    homeUtilNotes: 'माझ्या नोट्स',
+    homeUtilNotesSub: 'नोट जोडा',
+    homeUtilVitals: 'हेल्थ नोंदी',
+    homeUtilVitalsSub: 'BP आणि वजन',
+    homeUtilDoctors: 'डॉक्टर',
+    homeUtilDoctorsSub: 'तुमचे डॉक्टर',
+    homeUtilPharmacy: 'फार्मसी',
+    homeUtilPharmacySub: 'तुमचा केमिस्ट',
     apptForChild: '{name} साठी',
     apptPastWarning: 'ही तारीख आणि वेळ निघून गेली आहे. सेव्ह करण्यापूर्वी ती तपासा.',
     apptNoReminder: 'रिमाइंडर नाही',

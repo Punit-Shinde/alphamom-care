@@ -155,7 +155,7 @@ export function OutcomeBar({ taken, skipped, missed }: { taken: number; skipped:
 
 function cellColor(c: DayDoseCell) {
   const total = c.taken + c.skipped + c.missed;
-  if (!total) return PALETTE.grey[200];
+  if (!total) return PALETTE.grey[300];
   const ratio = c.taken / total;
   if (ratio === 1) return PALETTE.success.main;
   if (ratio >= 0.75) return PALETTE.success.light;
@@ -163,19 +163,66 @@ function cellColor(c: DayDoseCell) {
   return PALETTE.error.light;
 }
 
-/** 4 rows x 7 days heatmap of dose outcomes, oldest top-left. */
-export function DoseHeatmap({ cells }: { cells: DayDoseCell[] }) {
+/** Weekday name for a yyyy-mm-dd date ("Mon", "सोम"). */
+function weekdayShort(iso: string, lang: 'en' | 'hi' | 'mr') {
+  const [y, m, d] = iso.split('-').map(Number);
+  try {
+    const loc = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-GB';
+    return new Intl.DateTimeFormat(loc, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 4 rows x 7 days heatmap of dose outcomes, oldest top-left. Each day shows its date number (the
+ * date range is in the title above), weekdays on top; tapping a day says what happened.
+ */
+export function DoseHeatmap({
+  cells,
+  lang,
+  describe,
+}: {
+  cells: DayDoseCell[];
+  lang: 'en' | 'hi' | 'mr';
+  /** Line under the grid for a tapped day ("24 Dec: Taken 3 • Missed 1") */
+  describe: (c: DayDoseCell) => string;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
   const weeks: DayDoseCell[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const picked = cells.find((c) => c.date === selected) ?? null;
   return (
-    <View style={{ gap: 4 }} accessibilityElementsHidden>
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {(weeks[0] ?? []).map((c) => (
+          <Text key={c.date} style={styles.heatDay}>
+            {weekdayShort(c.date, lang)}
+          </Text>
+        ))}
+      </View>
       {weeks.map((w, wi) => (
         <View key={wi} style={{ flexDirection: 'row', gap: 4 }}>
-          {w.map((c) => (
-            <View key={c.date} style={[styles.heatCell, { backgroundColor: cellColor(c) }]} />
-          ))}
+          {w.map((c) => {
+            const label = String(Number(c.date.slice(8, 10)));
+            const on = selected === c.date;
+            return (
+              <Pressable
+                key={c.date}
+                onPress={() => setSelected(on ? null : c.date)}
+                accessibilityRole="button"
+                accessibilityLabel={describe(c)}
+                style={[styles.heatCell, { backgroundColor: cellColor(c) }, on && styles.heatCellOn]}
+              >
+                <Text style={styles.heatTxt} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       ))}
+      {picked ? <Text style={styles.heatReadout}>{describe(picked)}</Text> : null}
     </View>
   );
 }
@@ -230,7 +277,11 @@ const styles = StyleSheet.create({
     borderColor: PALETTE.grey[500],
   },
   targetTxt: { position: 'absolute', right: 0, fontFamily: FONT_FAMILY.semiBold, fontSize: 10, color: PALETTE.grey[600] },
-  heatCell: { flex: 1, aspectRatio: 1, borderRadius: 4, maxHeight: 30 },
+  heatCell: { flex: 1, height: 34, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  heatCellOn: { borderWidth: 2, borderColor: COLORS.ink },
+  heatTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.ink },
+  heatDay: { flex: 1, textAlign: 'center', fontFamily: FONT_FAMILY.semiBold, fontSize: 10.5, color: PALETTE.grey[600] },
+  heatReadout: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.ink, marginTop: 4 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot: { width: 9, height: 9, borderRadius: 3 },

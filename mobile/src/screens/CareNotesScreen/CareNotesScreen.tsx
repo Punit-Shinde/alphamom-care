@@ -4,24 +4,17 @@ import { apiRequest } from '../../api/client';
 import {
   Card,
   ConfirmDialog,
-  DialogHeader,
   EmptyState,
-  FormModal,
-  InfoNotice,
-  LabeledInput,
   PillBadge,
-  PrimaryButton,
   SubPageHeader,
 } from '../../components/CommonUI';
-import { DatePickerField } from '../../components/DateTimePickers';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
+import { NoteFormModal, type NoteCategory as FormCategory } from './components/NoteFormModal';
 
-type NoteCategory = 'all' | 'period' | 'mood' | 'doctor_visit' | 'general';
-
-const MOOD_KEYS = ['calm', 'happy', 'tired', 'anxious', 'irritable', 'emotional'] as const;
+type NoteCategory = 'all' | FormCategory;
 
 export function CareNotesScreen({
   lang,
@@ -43,6 +36,7 @@ export function CareNotesScreen({
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [err, setErr] = useState('');
+  const [contentErr, setContentErr] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -81,6 +75,7 @@ export function CareNotesScreen({
     setTitle('');
     setContent('');
     setErr('');
+    setContentErr('');
     setModalOpen(true);
   };
 
@@ -92,14 +87,17 @@ export function CareNotesScreen({
     setTitle(n.title || '');
     setContent(n.content || '');
     setErr('');
+    setContentErr('');
     setModalOpen(true);
   };
 
   const saveNote = async () => {
+    // Shown under the note box, next to what needs fixing
     if (!content.trim()) {
-      setErr(t(lang, 'errNoteDetails'));
+      setContentErr(t(lang, 'errNoteDetails'));
       return;
     }
+    setContentErr('');
     setErr('');
     try {
       const body = {
@@ -120,6 +118,22 @@ export function CareNotesScreen({
     } catch (e: any) {
       setErr(e?.message || t(lang, 'errSaveNote'));
     }
+  };
+
+  const noteForm = {
+    category,
+    setCategory,
+    noteDate,
+    setNoteDate,
+    moodTag,
+    setMoodTag,
+    title,
+    setTitle,
+    content,
+    setContent: (v: string) => {
+      setContent(v);
+      if (v.trim()) setContentErr('');
+    },
   };
 
   const visibleNotes = filterCat === 'all' ? notes : notes.filter((n) => n.category === filterCat);
@@ -207,69 +221,16 @@ export function CareNotesScreen({
         )}
       </ScrollView>
 
-      <FormModal
+      <NoteFormModal
+        lang={lang}
         visible={modalOpen}
-        onRequestClose={() => setModalOpen(false)}
-        header={
-          <DialogHeader
-            title={editingNote ? t(lang, 'edit') : t(lang, 'addNoteBtn')}
-            subtitle={t(lang, 'careNotesSub')}
-          />
-        }
-        footer={
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
-            <PrimaryButton label={t(lang, 'save')} onPress={saveNote} style={{ flex: 1 }} />
-          </View>
-        }
-      >
-        {err ? <InfoNotice text={err} tone="error" /> : null}
-        <View style={styles.chipRow}>
-          {(
-            [
-              { key: 'period', label: t(lang, 'noteCatPeriod') },
-              { key: 'mood', label: t(lang, 'noteCatMood') },
-              { key: 'doctor_visit', label: t(lang, 'noteCatDoctor') },
-              { key: 'general', label: t(lang, 'noteCatGeneral') },
-            ] as const
-          ).map((opt) => {
-            const active = category === opt.key;
-            return (
-              <TouchableOpacity
-                key={opt.key}
-                activeOpacity={0.78}
-                onPress={() => setCategory(opt.key)}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{opt.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <DatePickerField label={t(lang, 'date')} value={noteDate} onChange={setNoteDate} />
-        {category === 'mood' || category === 'period' ? (
-          <>
-            <Text style={styles.fieldLabel}>{t(lang, 'moodTagLabel')}</Text>
-            <View style={styles.chipRow}>
-              {MOOD_KEYS.map((mk) => {
-                const active = moodTag === mk;
-                return (
-                  <TouchableOpacity
-                    key={mk}
-                    activeOpacity={0.78}
-                    onPress={() => setMoodTag(active ? '' : mk)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{t(lang, `mood_${mk}` as any)}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </>
-        ) : null}
-        <LabeledInput label={t(lang, 'noteTitleLabel')} value={title} onChangeText={setTitle} voice />
-        <LabeledInput label={`${t(lang, 'noteContentLabel')} *`} value={content} onChangeText={setContent} multiline />
-      </FormModal>
+        editing={Boolean(editingNote)}
+        f={noteForm}
+        err={err}
+        contentErr={contentErr}
+        onClose={() => setModalOpen(false)}
+        onSave={saveNote}
+      />
 
       <ConfirmDialog
         visible={Boolean(deleteId)}
@@ -319,7 +280,6 @@ const styles = StyleSheet.create({
   actRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   actBtn: { flex: 1, paddingVertical: 8, borderRadius: RADII.sm, alignItems: 'center' },
   actTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -331,5 +291,4 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
   chipTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: PALETTE.grey[700] },
   chipTxtActive: { color: '#FFFFFF', fontFamily: FONT_FAMILY.bold },
-  fieldLabel: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.ink, marginBottom: 6 },
 });

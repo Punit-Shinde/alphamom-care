@@ -68,7 +68,7 @@ export function AttentionSubPage({
   handleDoseAction: (
     dose: any,
     action: 'taken' | 'snooze' | 'skip' | 'missed',
-    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string }
+    opts?: { snoozeMinutes?: number; notes?: string; skipScope?: 'single' | 'today' | 'until_date'; skipUntilDate?: string; skipUntilTime?: string; takenAt?: string }
   ) => Promise<void>;
   setSkipTarget: (dose: any) => void;
   setSnoozeTarget: (dose: any) => void;
@@ -364,9 +364,9 @@ export function AttentionSubPage({
           setSnoozeTarget(null);
           if (dose) await handleDoseAction(dose, 'snooze', { snoozeMinutes: minutes });
         }}
-        onConfirmLateTaken={async (dose) => {
+        onConfirmLateTaken={async (dose, takenAt) => {
           setLateTakenTarget(null);
-          if (dose) await handleDoseAction(dose, 'taken');
+          if (dose) await handleDoseAction(dose, 'taken', { takenAt });
         }}
       />
     </View>

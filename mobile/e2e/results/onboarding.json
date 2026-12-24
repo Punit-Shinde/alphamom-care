@@ -65,7 +65,7 @@
     "title": "Answer No and Finish",
     "expected": "App opens: Home, Period tab, Meds & Care; no Child tab",
     "status": "Pass",
-    "actual": "Home, Periods, Meds & Care",
+    "actual": "20-12-2026, 21-12-2026, 22-12-2026, 23-12-2026, 24-12-2026, 25-12-2026, 26-12-2026, Home, Periods, Meds & Care, Insights",
     "screenshot": "mobile/e2e/screenshots/onboarding/ONB-07.png",
     "errors": []
   },
@@ -115,7 +115,7 @@
     "title": "Skip the setup, Yes to a child, Finish",
     "expected": "Tabs: Home, Period, Child, Meds & Care",
     "status": "Pass",
-    "actual": "Home, Periods, Children, Meds & Care",
+    "actual": "Home, Periods, Children, Meds & Care, Insights",
     "screenshot": "mobile/e2e/screenshots/onboarding/ONB-12.png",
     "errors": []
   },
@@ -155,7 +155,7 @@
     "title": "Continue, No, Finish",
     "expected": "Middle tab is the IVF / IUI one; no Period tab; \"Now: Trying to conceive · IVF\"",
     "status": "Pass",
-    "actual": "Home, IVF, Meds & Care",
+    "actual": "27-12-2026, 28-12-2026, 29-12-2026, 30-12-2026, 31-12-2026, Home, IVF, Meds & Care, Insights",
     "screenshot": "mobile/e2e/screenshots/onboarding/ONB-16.png",
     "errors": []
   },
@@ -194,8 +194,8 @@
     "area": "onboarding",
     "title": "Pregnant, Natural, LMP 60 days ago",
     "expected": "Saved; Pregnancy tab shows week 9; \"Now: I'm pregnant · Natural\"",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Week 9 not shown",
     "screenshot": "mobile/e2e/screenshots/onboarding/ONB-20.png",
     "errors": []
   },
@@ -235,7 +235,7 @@
     "title": "Just my child / family meds",
     "expected": "Finish right away; tabs Home, Child, Meds & Care; no Period / Pregnancy",
     "status": "Pass",
-    "actual": "Home, Children, Meds & Care",
+    "actual": "Home, Children, Meds & Care, Insights",
     "screenshot": "mobile/e2e/screenshots/onboarding/ONB-24.png",
     "errors": []
   },

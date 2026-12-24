@@ -59,7 +59,8 @@ export function PharmacyMapPreview({ lang, onPress }: { lang: Language; onPress:
       <View style={styles.mapFooterBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
           <Ionicons name="navigate-circle" size={18} color={COLORS.deepTeal} />
-          <Text style={styles.mapFooterText} numberOfLines={1}>
+          {/* Full address on up to 2 lines, not cut short */}
+          <Text style={[styles.mapFooterText, { flexShrink: 1 }]} numberOfLines={2}>
             {PHARMACY_INFO.area}
           </Text>
         </View>

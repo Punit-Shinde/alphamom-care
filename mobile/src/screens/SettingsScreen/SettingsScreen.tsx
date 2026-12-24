@@ -38,6 +38,8 @@ import { DisclaimerModal } from './components/DisclaimerModal';
 import { EditProfileModal } from './components/EditProfileModal';
 import { NotificationSettingsCard } from './components/NotificationSettingsCard';
 import { PrivacyBackupCard } from './components/PrivacyBackupCard';
+import { AdvancedToolsCard } from './components/AdvancedToolsCard';
+import { useAdminTools } from '../../preferences/adminTools';
 import { ProfilePrefsCard } from './components/ProfilePrefsCard';
 import { RestoreBackupModal } from './components/RestoreBackupModal';
 import { useBackupRestore } from './hooks/useBackupRestore';
@@ -69,6 +71,7 @@ export function SettingsScreen({
   const [email, setEmail] = useState(user?.email || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || 'preset:mom_hero');
   const [statusMsg, setStatusMsg] = useState('');
+  const adminTools = useAdminTools();
   const [disclaimerOpen, setDisclaimerOpen] = useState(false);
   const [nameError, setNameError] = useState('');
   const {
@@ -292,15 +295,22 @@ export function SettingsScreen({
         setRestoreFileLabel={setRestoreFileLabel}
         setRestoreOpen={setRestoreOpen}
         setDisclaimerOpen={setDisclaimerOpen}
-        appMode={appMode}
-        setModeState={setModeState}
-        serverUrl={serverUrl}
-        setServerUrl={setServerUrl}
-        setStatusMsg={setStatusMsg}
-        demoStep={demoStep}
-        demoMsg={demoMsg}
-        setDemoConfirmOpen={setDemoConfirmOpen}
       />
+
+      {/* Admin only (7 taps on the version in About): sample data */}
+      {adminTools ? (
+        <AdvancedToolsCard
+          lang={lang}
+          appMode={appMode}
+          setModeState={setModeState}
+          serverUrl={serverUrl}
+          setServerUrl={setServerUrl}
+          setStatusMsg={setStatusMsg}
+          demoStep={demoStep}
+          demoMsg={demoMsg}
+          setDemoConfirmOpen={setDemoConfirmOpen}
+        />
+      ) : null}
 
       {/* 4. ABOUT CARD */}
       <AboutCard

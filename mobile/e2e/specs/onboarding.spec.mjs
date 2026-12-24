@@ -17,6 +17,9 @@ import {
   ONB,
 } from '../lib/qa.mjs';
 import { clippedTexts, englishLeftovers } from '../lib/account-helpers.mjs';
+import { pickTypedDate } from '../lib/children-helpers.mjs';
+// Pregnancy / IVF / IUI date fields are typed or quick date fields (no tap on the label)
+import { pickDate as pickPregDate } from '../lib/preg-helpers.mjs';
 import { L, registerInLang, navLabels, goTabMatching, stepText, loggedPeriodStarts } from '../lib/onboarding-helpers.mjs';
 
 const finishWith = async (page, hasChildren) => {
@@ -215,7 +218,7 @@ test('onboarding: pregnant after IVF (transfer date)', async ({ page }) => {
   });
 
   await qa.check('ONB-19', 'Transfer 20 days ago, Continue, Finish', 'Pregnancy saved; Pregnancy tab shows it; "Now: I\'m pregnant · IVF"', async () => {
-    qa.expect(await pickDate(page, 'Transfer Date', todayIst(-20)), 'Day disabled');
+    qa.expect(await pickPregDate(page, 'Transfer Date', todayIst(-20)), 'Day disabled');
     await tap(page, 'Continue');
     await finishWith(page, false);
     const now = await phaseNow(page);
@@ -235,7 +238,7 @@ test('onboarding: pregnant naturally, then the conflict prompt', async ({ page }
     await tap(page, ONB.stages.pregnancy);
     await tap(page, 'Continue');
     qa.expect(await hasText(page, 'From Last Period (LMP)', { exact: true }), 'Form not on LMP');
-    qa.expect(await pickDate(page, 'Last Menstrual Period (LMP)', todayIst(-60)), 'Day disabled');
+    qa.expect(await pickPregDate(page, 'Last Menstrual Period (LMP)', todayIst(-60)), 'Day disabled');
     await tap(page, 'Continue');
     qa.expect(await hasText(page, ONB.childTitle), 'Did not move on');
     await finishWith(page, false);
@@ -368,7 +371,7 @@ test('onboarding: My Phase & Modules switching back and forth', async ({ page })
   await qa.check('ONB-31', 'Add child from the offer', 'Child form opens; saving shows the Child tab with the child', async () => {
     await tap(page, 'Add child');
     await fill(page, 'Child Name *', 'Mira');
-    const ok = await pickDate(page, 'Date of Birth *', todayIst(-200));
+    const ok = await pickTypedDate(page, 'Date of Birth *', todayIst(-200));
     qa.expect(ok, 'DOB day disabled');
     await tap(page, 'Save');
     await settle(page, 1000);

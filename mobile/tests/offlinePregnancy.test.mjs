@@ -156,3 +156,28 @@ test('offline: an ongoing medicine keeps its end date a year ahead; strength may
   assert.equal(med.status, 'active');
   assert.equal(med.endDate, addDays(today, 364));
 });
+
+test('offline: a "taken at" time before the dose was due or in the future is ignored', async () => {
+  const token = await newUser('9876500188');
+  const today = getTodayIstDate();
+  const made = await api('/medicines', {
+    method: 'POST',
+    token,
+    body: {
+      medicineName: 'Iron', strength: '', form: 'Tablet', quantityValue: '1', quantityUnit: 'Tablet',
+      foodInstruction: 'after_food', frequencyType: 'once_daily', reminderTimes: ['23:59'],
+      startDate: today, endDate: addDays(today, 3),
+    },
+  });
+  const list = await api('/medicines/doses/today', { token });
+  const dose = (list.doses ?? list).find((d) => d.medicineId === made.medicine.id);
+  if (!dose) return; // created after 23:59: nothing open today
+  // Due at 23:59 today, so an hour ago is before it was due, and tomorrow is in the future
+  for (const takenAt of [new Date(Date.now() - 3600_000).toISOString(), new Date(Date.now() + 86_400_000).toISOString()]) {
+    const before = Date.now();
+    await api(`/medicines/doses/${dose.id}/action`, { method: 'POST', token, body: { action: 'taken', takenAt } });
+    const after = (await api('/medicines/doses/today', { token }));
+    const saved = (after.doses ?? after).find((d) => d.id === dose.id);
+    assert.ok(Date.parse(saved.actionAt) >= before - 1000, 'stamped now, not the given time');
+  }
+});

@@ -418,16 +418,80 @@ export async function goTab(page, label) {
   await dismissTour(page);
 }
 
-/** Account > Privacy & Backup > Load sample data. Waits until the app says it is loaded. */
+/**
+ * Account > Advanced & Demo Tools, opened, with the Load sample data button showing. The card is
+ * admin only: when Account doesn't show it, admin tools are turned on first by tapping the
+ * version in About 7 times.
+ */
+export async function openAdminTools(page) {
+  const load = page.getByText('Load sample data (last 6 months)', { exact: true }).filter({ visible: true });
+  if (await load.count()) return;
+  const card = page.getByText('Advanced & Demo Tools', { exact: true }).filter({ visible: true });
+  if (!(await card.count())) {
+    await tap(page, 'About AlphaMom Care');
+    const v = page.getByTestId('about-version');
+    await v.waitFor({ timeout: 10_000 });
+    for (let i = 0; i < 7; i++) await v.click();
+    await page.getByText(/Admin tools are on/).first().waitFor({ timeout: 5000 });
+    await goTab(page, 'Account');
+  }
+  await tap(page, 'Advanced & Demo Tools');
+}
+
+/** Account > Advanced & Demo Tools > Load sample data. Waits until the app says it is loaded. */
 export async function loadDemoData(page) {
   await goTab(page, 'Account');
-  await tap(page, 'Privacy & Backup');
-  await tap(page, 'Advanced & Demo Tools');
+  await openAdminTools(page);
   await tap(page, 'Load sample data (last 6 months)');
   // Wait for the confirm dialog before pressing its Load button
   await page.getByText(/This adds a full sample set/).first().waitFor({ timeout: 10_000 });
   await settle(page, 500);
-  await tap(page, 'Load');
+  // The page freezes while the sample data is written, so the click can time out although it
+  // landed: don't wait on it, wait for the "loaded" message instead
+  await page
+    .getByText('Load', { exact: true })
+    .filter({ visible: true })
+    .last()
+    .click({ timeout: 60_000, noWaitAfter: true })
+    .catch(() => {});
   await page.getByText(/Sample data loaded/).first().waitFor({ timeout: 120_000 });
   await settle(page, 800);
+}
+
+/**
+ * Quick date field (FormKit QuickDateField, testID `id`): taps "Pick date" when the typed box is
+ * hidden, then opens the calendar from the box's calendar button (labelled `label`) and picks `iso`.
+ * Returns false when the day is disabled.
+ */
+export async function pickQuickDateField(page, id, label, iso) {
+  const pick = page.locator(`[data-testid="${id}-pick"]`).filter({ visible: true });
+  if (await pick.count()) {
+    await clickLikeFinger(pick.last());
+    await settle(page, 300);
+  }
+  await page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).last().click();
+  await settle(page, 400);
+  return pickDateInOpenCalendar(page, iso);
+}
+
+/** Quick time field (FormKit QuickTimeField, testID `id`): a preset chip when there is one, else the clock. */
+export async function pickQuickTimeField(page, id, hhmm) {
+  const chip = page.locator(`[data-testid="${id}-${hhmm}"]`).filter({ visible: true });
+  if (await chip.count()) {
+    await clickLikeFinger(chip.last());
+    await settle(page);
+    return;
+  }
+  await clickLikeFinger(page.locator(`[data-testid="${id}-other"]`).filter({ visible: true }).last());
+  await settle(page, 300);
+  await pickTimeInOpenClock(page, hhmm);
+}
+
+/** Types a number into a − n + stepper (FormKit NumberStepper, testID `id`); '' empties it. */
+export async function fillStepper(page, id, value) {
+  const input = page.locator(`[data-testid="${id}"] input`).filter({ visible: true }).last();
+  await input.click({ force: true });
+  await input.fill('');
+  if (value !== '' && value != null) await input.fill(String(value));
+  await settle(page, 150);
 }

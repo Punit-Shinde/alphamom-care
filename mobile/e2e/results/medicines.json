@@ -1,645 +1,5 @@
 [
   {
-    "id": "MED-01",
-    "area": "medicines",
-    "title": "Meds & Care root on a new account",
-    "expected": "Medicines segment shows Today's Medicines 0, All Medicines 0, Medicine History 0, Authorized Family Members (Coming soon)",
-    "status": "Pass",
-    "actual": "Cards shown; Today count 0",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-01.png",
-    "errors": []
-  },
-  {
-    "id": "MED-02",
-    "area": "medicines",
-    "title": "Empty sub-pages on a new account",
-    "expected": "Today, All Medicines (Active/Paused/Completed) and History each show the empty state",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-02.png",
-    "errors": []
-  },
-  {
-    "id": "MED-03",
-    "area": "medicines",
-    "title": "Save the add form with every required field empty",
-    "expected": "An error under each required field (name, strength, end date, food, reminder time) and nothing saved",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-03.png",
-    "errors": []
-  },
-  {
-    "id": "MED-04",
-    "area": "medicines",
-    "title": "Reminder Frequency choices",
-    "expected": "Exactly the 15 schedules of shared/medicineSchedule.ts, no \"Every 15 Days\"",
-    "status": "Pass",
-    "actual": "15 schedules",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-04.png",
-    "errors": []
-  },
-  {
-    "id": "MED-05",
-    "area": "medicines",
-    "title": "Medicine Form choices",
-    "expected": "Tablet, Capsule, Syrup, Injection, Drops, Powder, Sachet, Other",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-05.png",
-    "errors": []
-  },
-  {
-    "id": "MED-06",
-    "area": "medicines",
-    "title": "Food Instruction has no preselection",
-    "expected": "Field empty on open; Before Food, After Food, No Food Instruction offered",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-06.png",
-    "errors": []
-  },
-  {
-    "id": "MED-07",
-    "area": "medicines",
-    "title": "Reminder times start empty",
-    "expected": "No reminder time chip is pre-filled",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-07.png",
-    "errors": []
-  },
-  {
-    "id": "MED-08",
-    "area": "medicines",
-    "title": "Route of administration choices",
-    "expected": "Optional, By mouth, Dissolve, Injection, Skin, Drops, Inhaler, Vaginal, Rectal, Other way",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-08.png",
-    "errors": []
-  },
-  {
-    "id": "MED-09",
-    "area": "medicines",
-    "title": "Journey Phase Tag choices and default",
-    "expected": "Default follows the active journey (Planning -> Period & Fertility); every option is a readable, translated label",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-09.png",
-    "errors": []
-  },
-  {
-    "id": "MED-10",
-    "area": "medicines",
-    "title": "Each Medicine Form sets the quantity unit",
-    "expected": "Tablet -> 1 Tablet; Capsule -> Capsule; Syrup -> ml; Injection -> Injection; Drops -> Drop; Powder -> Scoop; Sachet -> Sachet; Other -> a typed unit and \"Custom Medicine Form *\"",
-    "status": "Pass",
-    "actual": "Units: {\"Capsule\":\"Capsule\",\"Syrup\":\"ml\",\"Injection\":\"Injection\",\"Drops\":\"Drop\",\"Powder\":\"Scoop\",\"Sachet\":\"Sachet\",\"Other\":\"Custom Quantity / Unit\",\"otherField\":true,\"Tablet\":\"1 Tablet\"}",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-10.png",
-    "errors": []
-  },
-  {
-    "id": "MED-11",
-    "area": "medicines",
-    "title": "Tablet quantity choices",
-    "expected": "1, 2, 3, 4 Tablet and Custom Quantity / Unit; Custom shows value + unit fields",
-    "status": "Pass",
-    "actual": "1 Tablet, 2 Tablets, 3 Tablets, 4 Tablets, Custom Quantity / Unit",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-11.png",
-    "errors": []
-  },
-  {
-    "id": "MED-12",
-    "area": "medicines",
-    "title": "Medicine Form Other with no typed form",
-    "expected": "Error \"Please specify the custom medicine form.\" and nothing saved",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-12.png",
-    "errors": []
-  },
-  {
-    "id": "MED-13",
-    "area": "medicines",
-    "title": "Medicine Form Other with typed form",
-    "expected": "Saves; All Medicines shows the typed form (\"Pessary\")",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-13.png",
-    "errors": []
-  },
-  {
-    "id": "MED-14",
-    "area": "medicines",
-    "title": "End date before start date",
-    "expected": "An end date earlier than the start date cannot be picked; moving start after end clears end and Save asks for an end date",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-14.png",
-    "errors": []
-  },
-  {
-    "id": "MED-15",
-    "area": "medicines",
-    "title": "Past start date",
-    "expected": "Allowed; no dose is created before today and History gets no \"missed\" rows for the past days",
-    "status": "Pass",
-    "actual": "6 doses from 2026-12-21",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-15.png",
-    "errors": []
-  },
-  {
-    "id": "MED-16",
-    "area": "medicines",
-    "title": "Reminder times: add several, duplicate, remove",
-    "expected": "Times sort; adding the same time again does not add a second chip; tapping a chip removes it",
-    "status": "Pass",
-    "actual": "Chips 08:15 AM, 09:00 PM -> 08:15 AM",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-16.png",
-    "errors": []
-  },
-  {
-    "id": "MED-17",
-    "area": "medicines",
-    "title": "Twice Daily with one time; Three Times Daily with two",
-    "expected": "Errors \"add at least 2 / 3 reminder times\", nothing saved",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-17.png",
-    "errors": []
-  },
-  {
-    "id": "MED-18",
-    "area": "medicines",
-    "title": "Two Times a Week: a third day, then only one day",
-    "expected": "A third day is refused with a message; saving with one day shows the error next to the field (in view) and nothing is saved",
-    "status": "Pass",
-    "actual": "Third day refused (Mon, Thu); one day: error shown in view",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-18.png",
-    "errors": []
-  },
-  {
-    "id": "MED-19",
-    "area": "medicines",
-    "title": "Custom Times Per Week with no day",
-    "expected": "Error and nothing saved",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-19.png",
-    "errors": []
-  },
-  {
-    "id": "MED-20",
-    "area": "medicines",
-    "title": "Custom Date-Based Schedule with no date",
-    "expected": "Error and nothing saved",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-20.png",
-    "errors": []
-  },
-  {
-    "id": "MED-21",
-    "area": "medicines",
-    "title": "Validation errors are translated sentences",
-    "expected": "Schedule errors (two days a week, no weekday, no date) come from the translation files like the other form errors",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-21.png",
-    "errors": []
-  },
-  {
-    "id": "MED-22",
-    "area": "medicines",
-    "title": "Interval below the minimum",
-    "expected": "Custom Alternate-Day Interval of 1 is refused with an error (engine requires >= 2)",
-    "status": "Pass",
-    "actual": "Error shown, not saved",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-22.png",
-    "errors": []
-  },
-  {
-    "id": "MED-23",
-    "area": "medicines",
-    "title": "Extreme and invalid quantity",
-    "expected": "Quantity -5, 0 or 99999 per dose is refused with an error",
-    "status": "Pass",
-    "actual": "Refused",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-23.png",
-    "errors": []
-  },
-  {
-    "id": "MED-24",
-    "area": "medicines",
-    "title": "Very long medicine name (300 characters)",
-    "expected": "Either limited with a message, or saved and shown wrapped without breaking the layout",
-    "status": "Pass",
-    "actual": "Saved 300 characters, no length limit; wraps on screen",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-24.png",
-    "errors": []
-  },
-  {
-    "id": "MED-25",
-    "area": "medicines",
-    "title": "Medicine for a Child with no child profile",
-    "expected": "Without children, a child name must be typed: saving with it empty shows an error and nothing is saved",
-    "status": "Pass",
-    "actual": "Refused",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-25.png",
-    "errors": []
-  },
-  {
-    "id": "MED-26",
-    "area": "medicines",
-    "title": "Medicine for a Child, typed name",
-    "expected": "Saves; All Medicines card and Today show the child name",
-    "status": "Pass",
-    "actual": "Who is this medicine for? Riya",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-26.png",
-    "errors": []
-  },
-  {
-    "id": "MED-27",
-    "area": "medicines",
-    "title": "Strength \"Don't know\"",
-    "expected": "Tapping it fills and locks the field, clears its error; saved strength is \"Don't know\"",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-27.png",
-    "errors": []
-  },
-  {
-    "id": "MED-28",
-    "area": "medicines",
-    "title": "Every route of administration saves and shows",
-    "expected": "Each route (incl. Vaginal, Rectal, Other way with typed text) is shown on the card",
-    "status": "Pass",
-    "actual": "9 routes shown",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-28.png",
-    "errors": []
-  },
-  {
-    "id": "MED-29",
-    "area": "medicines",
-    "title": "Edit form opens with saved values",
-    "expected": "Title \"Edit Medicine\", no Scan button, name / strength / food / frequency / time / \"Other way\" text prefilled",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-29.png",
-    "errors": []
-  },
-  {
-    "id": "MED-30",
-    "area": "medicines",
-    "title": "Typing a route name in \"Other way\"",
-    "expected": "Typed text stays as typed (e.g. \"vaginal ring\")",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-30.png",
-    "errors": []
-  },
-  {
-    "id": "MED-31",
-    "area": "medicines",
-    "title": "Cancel on the add form",
-    "expected": "Closes; nothing saved",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-31.png",
-    "errors": []
-  },
-  {
-    "id": "MED-32",
-    "area": "medicines",
-    "title": "Ended course goes to Completed",
-    "expected": "Start 10 days ago, end yesterday: saved into Completed with no Edit / Pause, only Delete",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-32.png",
-    "errors": []
-  },
-  {
-    "id": "MED-33",
-    "area": "medicines",
-    "title": "Reminder time already past today",
-    "expected": "A time earlier than now creates no dose today, but does tomorrow",
-    "status": "Pass",
-    "actual": "Time 15:44: today 0, tomorrow 1",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-33.png",
-    "errors": []
-  },
-  {
-    "id": "MED-34",
-    "area": "medicines",
-    "title": "More than 12 reminder times",
-    "expected": "The 13th time is refused with \"You can add at most 12 reminder times.\"",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-34.png",
-    "errors": []
-  },
-  {
-    "id": "MED-35",
-    "area": "medicines",
-    "title": "\"Scan prescription or bill\" on web",
-    "expected": "Opens Alphi; on web it says Alphi needs the Android app (browser-only)",
-    "status": "Pass",
-    "actual": "Alphi sheet: \"Not available in this version\" (web build)",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-35.png",
-    "errors": []
-  },
-  {
-    "id": "MED-36",
-    "area": "medicines",
-    "title": "Authorized Family Members",
-    "expected": "Shows \"Family sharing is coming soon\" with OK",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-36.png",
-    "errors": []
-  },
-  {
-    "id": "MED-37",
-    "area": "medicines",
-    "title": "Care segment",
-    "expected": "Doctor Appointments, Doctors & Clinics, Your Pharmacy; \"+ Add\" opens a new appointment",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-37.png",
-    "errors": []
-  },
-  {
-    "id": "MED-38",
-    "area": "medicines",
-    "title": "Care: Doctors & Clinics shortcut and back",
-    "expected": "Opens the doctors page; back returns to Meds & Care > Care",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-38.png",
-    "errors": []
-  },
-  {
-    "id": "MED-39",
-    "area": "medicines",
-    "title": "Care: Your Pharmacy shortcut",
-    "expected": "Opens the pharmacy page (Saksham Medical) with call / WhatsApp actions",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-39.png",
-    "errors": []
-  },
-  {
-    "id": "MED-40",
-    "area": "medicines",
-    "title": "Schedule: Once Daily",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "41 days: 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-40.png",
-    "errors": []
-  },
-  {
-    "id": "MED-41",
-    "area": "medicines",
-    "title": "Schedule: Twice Daily",
-    "expected": "Doses on exactly the expected days from today for 40 days, 2 per day",
-    "status": "Pass",
-    "actual": "41 days: 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-41.png",
-    "errors": []
-  },
-  {
-    "id": "MED-42",
-    "area": "medicines",
-    "title": "Schedule: Three Times Daily",
-    "expected": "Doses on exactly the expected days from today for 40 days, 3 per day",
-    "status": "Pass",
-    "actual": "41 days: 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-42.png",
-    "errors": []
-  },
-  {
-    "id": "MED-43",
-    "area": "medicines",
-    "title": "Schedule: Custom Times Per Day",
-    "expected": "Doses on exactly the expected days from today for 40 days, 4 per day",
-    "status": "Pass",
-    "actual": "41 days: 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-43.png",
-    "errors": []
-  },
-  {
-    "id": "MED-44",
-    "area": "medicines",
-    "title": "Schedule: Once a Week",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "6 days: 2026-12-21, 2026-12-28, 2027-01-04, 2027-01-11, 2027-01-18 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-44.png",
-    "errors": []
-  },
-  {
-    "id": "MED-45",
-    "area": "medicines",
-    "title": "Schedule: Two Times a Week",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "12 days: 2026-12-21, 2026-12-24, 2026-12-28, 2026-12-31, 2027-01-04 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-45.png",
-    "errors": []
-  },
-  {
-    "id": "MED-46",
-    "area": "medicines",
-    "title": "Schedule: Custom Times Per Week",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "18 days: 2026-12-21, 2026-12-23, 2026-12-25, 2026-12-28, 2026-12-30 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-46.png",
-    "errors": []
-  },
-  {
-    "id": "MED-47",
-    "area": "medicines",
-    "title": "Schedule: Alternate Days",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "21 days: 2026-12-21, 2026-12-23, 2026-12-25, 2026-12-27, 2026-12-29 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-47.png",
-    "errors": []
-  },
-  {
-    "id": "MED-48",
-    "area": "medicines",
-    "title": "Schedule: Custom Alternate-Day Interval",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "14 days: 2026-12-21, 2026-12-24, 2026-12-27, 2026-12-30, 2027-01-02 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-48.png",
-    "errors": []
-  },
-  {
-    "id": "MED-49",
-    "area": "medicines",
-    "title": "Schedule: Every 21 Days",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "2 days: 2026-12-21, 2027-01-11",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-49.png",
-    "errors": []
-  },
-  {
-    "id": "MED-50",
-    "area": "medicines",
-    "title": "Schedule: Custom Number of Days",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "9 days: 2026-12-21, 2026-12-26, 2026-12-31, 2027-01-05, 2027-01-10 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-50.png",
-    "errors": []
-  },
-  {
-    "id": "MED-51",
-    "area": "medicines",
-    "title": "Schedule: Once a Month",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "2 days: 2026-12-25, 2027-01-25",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-51.png",
-    "errors": []
-  },
-  {
-    "id": "MED-52",
-    "area": "medicines",
-    "title": "Schedule: Custom Times Per Month",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "4 days: 2026-12-28, 2027-01-01, 2027-01-15, 2027-01-28",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-52.png",
-    "errors": []
-  },
-  {
-    "id": "MED-53",
-    "area": "medicines",
-    "title": "Schedule: Custom Date-Based Schedule",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "2 days: 2026-12-23, 2026-12-26",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-53.png",
-    "errors": []
-  },
-  {
-    "id": "MED-54",
-    "area": "medicines",
-    "title": "Schedule: Custom Interval-Based Schedule (Every N Days)",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "11 days: 2026-12-21, 2026-12-25, 2026-12-29, 2027-01-02, 2027-01-06 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-54.png",
-    "errors": []
-  },
-  {
-    "id": "MED-55",
-    "area": "medicines",
-    "title": "Schedule: Custom Interval-Based Schedule (Active / Rest Days)",
-    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
-    "status": "Pass",
-    "actual": "25 days: 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-26, 2026-12-27 ...",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-55.png",
-    "errors": []
-  },
-  {
-    "id": "MED-56",
-    "area": "medicines",
-    "title": "Schedule: Custom Interval-Based, every 8 hours",
-    "expected": "Starts at the first reminder time and repeats every 8 hours across days",
-    "status": "Pass",
-    "actual": "2026-12-21 22:00, 2026-12-22 06:00, 2026-12-22 14:00, 2026-12-22 22:00",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-56.png",
-    "errors": []
-  },
-  {
-    "id": "MED-57",
-    "area": "medicines",
-    "title": "Once a Week with the default days",
-    "expected": "A \"Once a Week\" medicine is taken once a week: one day only",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-57.png",
-    "errors": []
-  },
-  {
-    "id": "MED-58",
-    "area": "medicines",
-    "title": "Once a Month with the prefilled days",
-    "expected": "Prefilled day(s) match a once-a-month schedule (a single day, the start day or what the field shows)",
-    "status": "Pass",
-    "actual": "As expected",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-58.png",
-    "errors": []
-  },
-  {
-    "id": "MED-59",
-    "area": "medicines",
-    "title": "Today's Medicines lists every dose due today",
-    "expected": "Count on the root card = doses listed = doses in the store for today; grouped under Night",
-    "status": "Pass",
-    "actual": "22 doses today",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-59.png",
-    "errors": []
-  },
-  {
-    "id": "MED-60",
-    "area": "medicines",
-    "title": "Home Pending Doses matches Today's Medicines",
-    "expected": "Home \"Pending Doses\" = number of pending doses on Today",
-    "status": "Pass",
-    "actual": "22 pending",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-60.png",
-    "errors": []
-  },
-  {
-    "id": "MED-61",
-    "area": "medicines",
-    "title": "Care Calendar day page for today",
-    "expected": "Medicine section count = doses scheduled that day (store)",
-    "status": "Pass",
-    "actual": "22 doses: F Custom Day, F Every 8h, F Three Daily, F Twice Daily, F Once Daily, F Once Week, F Two Week, F Custom Week",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-61.png",
-    "errors": []
-  },
-  {
-    "id": "MED-62",
-    "area": "medicines",
-    "title": "Care Calendar day page for today+1",
-    "expected": "Medicine section count = doses scheduled that day (store)",
-    "status": "Pass",
-    "actual": "14 doses: F Every 8h, F Custom Day, F Three Daily, F Twice Daily, F Once Daily, F Cycle 3-2",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-62.png",
-    "errors": []
-  },
-  {
-    "id": "MED-63",
-    "area": "medicines",
-    "title": "Care Calendar day page for today+2",
-    "expected": "Medicine section count = doses scheduled that day (store)",
-    "status": "Pass",
-    "actual": "17 doses: F Every 8h, F Custom Day, F Three Daily, F Twice Daily, F Once Daily, F Custom Week, F Alternate, F Dates",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-63.png",
-    "errors": []
-  },
-  {
-    "id": "MED-64",
-    "area": "medicines",
-    "title": "Care Calendar day page for today+5",
-    "expected": "Medicine section count = doses scheduled that day (store)",
-    "status": "Pass",
-    "actual": "16 doses: F Every 8h, F Custom Day, F Three Daily, F Twice Daily, F Once Daily, F Every 5, F Dates, F Cycle 3-2",
-    "screenshot": "mobile/e2e/screenshots/medicines/MED-64.png",
-    "errors": []
-  },
-  {
     "id": "MED-70",
     "area": "medicines",
     "title": "Taken in the app",
@@ -830,12 +190,652 @@
     "errors": []
   },
   {
+    "id": "MED-01",
+    "area": "medicines",
+    "title": "Meds & Care root on a new account",
+    "expected": "Medicines segment shows Today's Medicines 0, All Medicines 0, Medicine History 0, Authorized Family Members (Coming soon)",
+    "status": "Pass",
+    "actual": "Cards shown; Today count 0",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-01.png",
+    "errors": []
+  },
+  {
+    "id": "MED-02",
+    "area": "medicines",
+    "title": "Empty sub-pages on a new account",
+    "expected": "Today, All Medicines (Active/Paused/Completed) and History each show the empty state",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-02.png",
+    "errors": []
+  },
+  {
+    "id": "MED-03",
+    "area": "medicines",
+    "title": "Save the add form with every required field empty",
+    "expected": "An error under each required field (name, strength, end date, food, reminder time) and nothing saved",
+    "status": "Deviates",
+    "actual": "Missing errors: Enter the strength / Please select an end date. / Please add at least 1 reminder time.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-03.png",
+    "errors": []
+  },
+  {
+    "id": "MED-04",
+    "area": "medicines",
+    "title": "Reminder Frequency choices",
+    "expected": "Exactly the 15 schedules of shared/medicineSchedule.ts, no \"Every 15 Days\"",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-04.png",
+    "errors": []
+  },
+  {
+    "id": "MED-05",
+    "area": "medicines",
+    "title": "Medicine Form choices",
+    "expected": "Tablet, Capsule, Syrup, Injection, Drops, Powder, Sachet, Other",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-05.png",
+    "errors": []
+  },
+  {
+    "id": "MED-06",
+    "area": "medicines",
+    "title": "Food Instruction has no preselection",
+    "expected": "Field empty on open; Before Food, After Food, No Food Instruction offered",
+    "status": "Blocked",
+    "actual": "Step failed: locator.inputValue: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-06.png",
+    "errors": []
+  },
+  {
+    "id": "MED-07",
+    "area": "medicines",
+    "title": "Reminder times start empty",
+    "expected": "No reminder time chip is pre-filled",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-07.png",
+    "errors": []
+  },
+  {
+    "id": "MED-08",
+    "area": "medicines",
+    "title": "Route of administration choices",
+    "expected": "Optional, By mouth, Dissolve, Injection, Skin, Drops, Inhaler, Vaginal, Rectal, Other way",
+    "status": "Deviates",
+    "actual": "Got: By mouth (swallow), Dissolve in mouth / water, Injection, Apply on skin (cream / gel), Eye / Ear / Nose drops, Inhaler / Spray, Vaginal (tablet / gel / pessary), Rectal (suppository), Other way, Brand Name (Optional), Brand Name (Optional), Medicine Category (Optional), Medicine Category (Optional), Doctor Name (Optional), Doctor Name (Optional), Notes, Notes",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-08.png",
+    "errors": []
+  },
+  {
+    "id": "MED-09",
+    "area": "medicines",
+    "title": "Journey Phase Tag choices and default",
+    "expected": "Default follows the active journey (Planning -> Period & Fertility); every option is a readable, translated label",
+    "status": "Blocked",
+    "actual": "Step failed: locator.inputValue: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-09.png",
+    "errors": []
+  },
+  {
+    "id": "MED-10",
+    "area": "medicines",
+    "title": "Each Medicine Form sets the quantity unit",
+    "expected": "Tablet -> 1 Tablet; Capsule -> Capsule; Syrup -> ml; Injection -> Injection; Drops -> Drop; Powder -> Scoop; Sachet -> Sachet; Other -> a typed unit and \"Custom Medicine Form *\"",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-10.png",
+    "errors": []
+  },
+  {
+    "id": "MED-11",
+    "area": "medicines",
+    "title": "Tablet quantity choices",
+    "expected": "1, 2, 3, 4 Tablet and Custom Quantity / Unit; Custom shows value + unit fields",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-11.png",
+    "errors": []
+  },
+  {
+    "id": "MED-12",
+    "area": "medicines",
+    "title": "Medicine Form Other with no typed form",
+    "expected": "Error \"Please specify the custom medicine form.\" and nothing saved",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-12.png",
+    "errors": []
+  },
+  {
+    "id": "MED-13",
+    "area": "medicines",
+    "title": "Medicine Form Other with typed form",
+    "expected": "Saves; All Medicines shows the typed form (\"Pessary\")",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-13.png",
+    "errors": []
+  },
+  {
+    "id": "MED-14",
+    "area": "medicines",
+    "title": "End date before start date",
+    "expected": "An end date earlier than the start date cannot be picked; moving start after end clears end and Save asks for an end date",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-14.png",
+    "errors": []
+  },
+  {
+    "id": "MED-15",
+    "area": "medicines",
+    "title": "Past start date",
+    "expected": "Allowed; no dose is created before today and History gets no \"missed\" rows for the past days",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-15.png",
+    "errors": []
+  },
+  {
+    "id": "MED-16",
+    "area": "medicines",
+    "title": "Reminder times: add several, duplicate, remove",
+    "expected": "Times sort; adding the same time again does not add a second chip; tapping a chip removes it",
+    "status": "Deviates",
+    "actual": "Chips: ",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-16.png",
+    "errors": []
+  },
+  {
+    "id": "MED-17",
+    "area": "medicines",
+    "title": "Twice Daily with one time; Three Times Daily with two",
+    "expected": "Errors \"add at least 2 / 3 reminder times\", nothing saved",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-17.png",
+    "errors": []
+  },
+  {
+    "id": "MED-18",
+    "area": "medicines",
+    "title": "Two Times a Week: a third day, then only one day",
+    "expected": "A third day is refused with a message; saving with one day shows the error next to the field (in view) and nothing is saved",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-18.png",
+    "errors": []
+  },
+  {
+    "id": "MED-19",
+    "area": "medicines",
+    "title": "Custom Times Per Week with no day",
+    "expected": "Error and nothing saved",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-19.png",
+    "errors": []
+  },
+  {
+    "id": "MED-20",
+    "area": "medicines",
+    "title": "Custom Date-Based Schedule with no date",
+    "expected": "Error and nothing saved",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-20.png",
+    "errors": []
+  },
+  {
+    "id": "MED-21",
+    "area": "medicines",
+    "title": "Validation errors are translated sentences",
+    "expected": "Schedule errors (two days a week, no weekday, no date) come from the translation files like the other form errors",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-21.png",
+    "errors": []
+  },
+  {
+    "id": "MED-22",
+    "area": "medicines",
+    "title": "Interval below the minimum",
+    "expected": "Custom Alternate-Day Interval of 1 is refused with an error (engine requires >= 2)",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-22.png",
+    "errors": []
+  },
+  {
+    "id": "MED-23",
+    "area": "medicines",
+    "title": "Extreme and invalid quantity",
+    "expected": "Quantity -5, 0 or 99999 per dose is refused with an error",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-23.png",
+    "errors": []
+  },
+  {
+    "id": "MED-24",
+    "area": "medicines",
+    "title": "Very long medicine name (300 characters)",
+    "expected": "Either limited with a message, or saved and shown wrapped without breaking the layout",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-24.png",
+    "errors": []
+  },
+  {
+    "id": "MED-25",
+    "area": "medicines",
+    "title": "Medicine for a Child with no child profile",
+    "expected": "Without children, a child name must be typed: saving with it empty shows an error and nothing is saved",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-25.png",
+    "errors": []
+  },
+  {
+    "id": "MED-26",
+    "area": "medicines",
+    "title": "Medicine for a Child, typed name",
+    "expected": "Saves; All Medicines card and Today show the child name",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-26.png",
+    "errors": []
+  },
+  {
+    "id": "MED-27",
+    "area": "medicines",
+    "title": "Strength \"Don't know\"",
+    "expected": "Tapping it fills and locks the field, clears its error; saved strength is \"Don't know\"",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-27.png",
+    "errors": []
+  },
+  {
+    "id": "MED-28",
+    "area": "medicines",
+    "title": "Every route of administration saves and shows",
+    "expected": "Each route (incl. Vaginal, Rectal, Other way with typed text) is shown on the card",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-28.png",
+    "errors": []
+  },
+  {
+    "id": "MED-29",
+    "area": "medicines",
+    "title": "Edit form opens with saved values",
+    "expected": "Title \"Edit Medicine\", no Scan button, name / strength / food / frequency / time / \"Other way\" text prefilled",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 5000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-29.png",
+    "errors": []
+  },
+  {
+    "id": "MED-30",
+    "area": "medicines",
+    "title": "Typing a route name in \"Other way\"",
+    "expected": "Typed text stays as typed (e.g. \"vaginal ring\")",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 5000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-30.png",
+    "errors": []
+  },
+  {
+    "id": "MED-31",
+    "area": "medicines",
+    "title": "Cancel on the add form",
+    "expected": "Closes; nothing saved",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-31.png",
+    "errors": []
+  },
+  {
+    "id": "MED-32",
+    "area": "medicines",
+    "title": "Ended course goes to Completed",
+    "expected": "Start 10 days ago, end yesterday: saved into Completed with no Edit / Pause, only Delete",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-32.png",
+    "errors": []
+  },
+  {
+    "id": "MED-33",
+    "area": "medicines",
+    "title": "Reminder time already past today",
+    "expected": "A time earlier than now creates no dose today, but does tomorrow",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-33.png",
+    "errors": []
+  },
+  {
+    "id": "MED-34",
+    "area": "medicines",
+    "title": "More than 12 reminder times",
+    "expected": "The 13th time is refused with \"You can add at most 12 reminder times.\"",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-34.png",
+    "errors": []
+  },
+  {
+    "id": "MED-35",
+    "area": "medicines",
+    "title": "\"Scan prescription or bill\" on web",
+    "expected": "Opens Alphi; on web it says Alphi needs the Android app (browser-only)",
+    "status": "Pass",
+    "actual": "Alphi sheet: \"Not available in this version\" (web build)",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-35.png",
+    "errors": []
+  },
+  {
+    "id": "MED-36",
+    "area": "medicines",
+    "title": "Authorized Family Members",
+    "expected": "Shows \"Family sharing is coming soon\" with OK",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-36.png",
+    "errors": []
+  },
+  {
+    "id": "MED-37",
+    "area": "medicines",
+    "title": "Care segment",
+    "expected": "Doctor Appointments, Doctors & Clinics, Your Pharmacy; \"+ Add\" opens a new appointment",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-37.png",
+    "errors": []
+  },
+  {
+    "id": "MED-38",
+    "area": "medicines",
+    "title": "Care: Doctors & Clinics shortcut and back",
+    "expected": "Opens the doctors page; back returns to Meds & Care > Care",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-38.png",
+    "errors": []
+  },
+  {
+    "id": "MED-39",
+    "area": "medicines",
+    "title": "Care: Your Pharmacy shortcut",
+    "expected": "Opens the pharmacy page (Saksham Medical) with call / WhatsApp actions",
+    "status": "Pass",
+    "actual": "As expected",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-39.png",
+    "errors": []
+  },
+  {
+    "id": "MED-40",
+    "area": "medicines",
+    "title": "Schedule: Once Daily",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-40.png",
+    "errors": []
+  },
+  {
+    "id": "MED-41",
+    "area": "medicines",
+    "title": "Schedule: Twice Daily",
+    "expected": "Doses on exactly the expected days from today for 40 days, 2 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-41.png",
+    "errors": []
+  },
+  {
+    "id": "MED-42",
+    "area": "medicines",
+    "title": "Schedule: Three Times Daily",
+    "expected": "Doses on exactly the expected days from today for 40 days, 3 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-42.png",
+    "errors": []
+  },
+  {
+    "id": "MED-43",
+    "area": "medicines",
+    "title": "Schedule: Custom Times Per Day",
+    "expected": "Doses on exactly the expected days from today for 40 days, 4 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-43.png",
+    "errors": []
+  },
+  {
+    "id": "MED-44",
+    "area": "medicines",
+    "title": "Schedule: Once a Week",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-44.png",
+    "errors": []
+  },
+  {
+    "id": "MED-45",
+    "area": "medicines",
+    "title": "Schedule: Two Times a Week",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-45.png",
+    "errors": []
+  },
+  {
+    "id": "MED-46",
+    "area": "medicines",
+    "title": "Schedule: Custom Times Per Week",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-46.png",
+    "errors": []
+  },
+  {
+    "id": "MED-47",
+    "area": "medicines",
+    "title": "Schedule: Alternate Days",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-47.png",
+    "errors": []
+  },
+  {
+    "id": "MED-48",
+    "area": "medicines",
+    "title": "Schedule: Custom Alternate-Day Interval",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-48.png",
+    "errors": []
+  },
+  {
+    "id": "MED-49",
+    "area": "medicines",
+    "title": "Schedule: Every 21 Days",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-49.png",
+    "errors": []
+  },
+  {
+    "id": "MED-50",
+    "area": "medicines",
+    "title": "Schedule: Custom Number of Days",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-50.png",
+    "errors": []
+  },
+  {
+    "id": "MED-51",
+    "area": "medicines",
+    "title": "Schedule: Once a Month",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-51.png",
+    "errors": []
+  },
+  {
+    "id": "MED-52",
+    "area": "medicines",
+    "title": "Schedule: Custom Times Per Month",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-52.png",
+    "errors": []
+  },
+  {
+    "id": "MED-53",
+    "area": "medicines",
+    "title": "Schedule: Custom Date-Based Schedule",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-53.png",
+    "errors": []
+  },
+  {
+    "id": "MED-54",
+    "area": "medicines",
+    "title": "Schedule: Custom Interval-Based Schedule (Every N Days)",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-54.png",
+    "errors": []
+  },
+  {
+    "id": "MED-55",
+    "area": "medicines",
+    "title": "Schedule: Custom Interval-Based Schedule (Active / Rest Days)",
+    "expected": "Doses on exactly the expected days from today for 40 days, 1 per day",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-55.png",
+    "errors": []
+  },
+  {
+    "id": "MED-56",
+    "area": "medicines",
+    "title": "Schedule: Custom Interval-Based, every 8 hours",
+    "expected": "Starts at the first reminder time and repeats every 8 hours across days",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-56.png",
+    "errors": []
+  },
+  {
+    "id": "MED-57",
+    "area": "medicines",
+    "title": "Once a Week with the default days",
+    "expected": "A \"Once a Week\" medicine is taken once a week: one day only",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-57.png",
+    "errors": []
+  },
+  {
+    "id": "MED-58",
+    "area": "medicines",
+    "title": "Once a Month with the prefilled days",
+    "expected": "Prefilled day(s) match a once-a-month schedule (a single day, the start day or what the field shows)",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-58.png",
+    "errors": []
+  },
+  {
+    "id": "MED-59",
+    "area": "medicines",
+    "title": "Today's Medicines lists every dose due today",
+    "expected": "Count on the root card = doses listed = doses in the store for today; grouped under Night",
+    "status": "Pass",
+    "actual": "0 doses today",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-59.png",
+    "errors": []
+  },
+  {
+    "id": "MED-60",
+    "area": "medicines",
+    "title": "Home Pending Doses matches Today's Medicines",
+    "expected": "Home \"Pending Doses\" = number of pending doses on Today",
+    "status": "Deviates",
+    "actual": "Home null, Today pending 0",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-60.png",
+    "errors": []
+  },
+  {
+    "id": "MED-61",
+    "area": "medicines",
+    "title": "Care Calendar day page for today",
+    "expected": "Medicine section count = doses scheduled that day (store)",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-61.png",
+    "errors": []
+  },
+  {
+    "id": "MED-62",
+    "area": "medicines",
+    "title": "Care Calendar day page for today+1",
+    "expected": "Medicine section count = doses scheduled that day (store)",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-62.png",
+    "errors": []
+  },
+  {
+    "id": "MED-63",
+    "area": "medicines",
+    "title": "Care Calendar day page for today+2",
+    "expected": "Medicine section count = doses scheduled that day (store)",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-63.png",
+    "errors": []
+  },
+  {
+    "id": "MED-64",
+    "area": "medicines",
+    "title": "Care Calendar day page for today+5",
+    "expected": "Medicine section count = doses scheduled that day (store)",
+    "status": "Blocked",
+    "actual": "Step failed: locator.waitFor: Timeout 8000ms exceeded.",
+    "screenshot": "mobile/e2e/screenshots/medicines/MED-64.png",
+    "errors": []
+  },
+  {
     "id": "MED-90",
     "area": "medicines",
     "title": "Root counts with demo data",
     "expected": "Today's / All / History counts = the lists they open",
     "status": "Pass",
-    "actual": "Today 17, All 18, History 365",
+    "actual": "Today 16, All 18, History 360",
     "screenshot": "mobile/e2e/screenshots/medicines/MED-90.png",
     "errors": []
   },
@@ -854,8 +854,8 @@
     "area": "medicines",
     "title": "Home Pending Doses vs Today (demo)",
     "expected": "Home pending = pending + snoozed doses today",
-    "status": "Pass",
-    "actual": "6",
+    "status": "Deviates",
+    "actual": "Home null, store 10",
     "screenshot": "mobile/e2e/screenshots/medicines/MED-92.png",
     "errors": []
   },
@@ -864,8 +864,8 @@
     "area": "medicines",
     "title": "Home Missed Doses vs History",
     "expected": "Home \"Missed Doses\" count = missed doses of active medicines (History / Health Insights)",
-    "status": "Pass",
-    "actual": "43",
+    "status": "Deviates",
+    "actual": "Home shows null, store has 44 missed doses for active medicines (dashboard keeps only the first 10)",
     "screenshot": "mobile/e2e/screenshots/medicines/MED-93.png",
     "errors": []
   },
@@ -875,7 +875,7 @@
     "title": "Health Insights adherence vs History (demo, 30 days)",
     "expected": "Insights Taken / Skipped / Missed = History rows of the last 30 days",
     "status": "Pass",
-    "actual": "{\"taken\":252,\"skipped\":35,\"missed\":47}",
+    "actual": "{\"taken\":251,\"skipped\":31,\"missed\":47}",
     "screenshot": "mobile/e2e/screenshots/medicines/MED-94.png",
     "errors": []
   },
@@ -884,8 +884,8 @@
     "area": "medicines",
     "title": "Medicine for a demo child",
     "expected": "Child chip lists the demo children; saved medicine shows the child name on the card and on Today",
-    "status": "Pass",
-    "actual": "Who is this medicine for? Vihaan",
+    "status": "Blocked",
+    "actual": "Step failed: locator.inputValue: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/medicines/MED-95.png",
     "errors": []
   },
@@ -895,7 +895,7 @@
     "title": "All Medicines groups (demo)",
     "expected": "Active / Paused / Completed counts = stored statuses; each group opens",
     "status": "Pass",
-    "actual": "15/2/2",
+    "actual": "14/2/2",
     "screenshot": "mobile/e2e/screenshots/medicines/MED-96.png",
     "errors": []
   },

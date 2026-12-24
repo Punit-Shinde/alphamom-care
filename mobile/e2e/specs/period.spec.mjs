@@ -1,6 +1,6 @@
 // Period & Fertility tab: setup form, cycles, predictions, Home Care Calendar, pause in Pregnancy / IVF / IUI.
 import { test } from '@playwright/test';
-import { createQA, register, goTab, tap, fill, screenText, hasText, todayIst, settle, closeDialogs, pickDateInOpenCalendar, clickLikeFinger } from '../lib/qa.mjs';
+import { createQA, register, goTab, tap, fill, screenText, hasText, todayIst, settle, closeDialogs, pickDateInOpenCalendar, clickLikeFinger, pickQuickDateField } from '../lib/qa.mjs';
 import {
   inputValues,
   pickDateNth,
@@ -15,6 +15,8 @@ import {
   sharedQA,
   tapC,
 } from '../lib/period-helpers.mjs';
+// Pregnancy / IVF / IUI date fields are typed or quick date fields (no tap on the label)
+import { pickDate as pickPregDate } from '../lib/preg-helpers.mjs';
 
 const T = todayIst();
 const START = 'Period Start Date *';
@@ -78,7 +80,7 @@ async function legend(page, label) {
 async function activatePregnancy(page, lmp) {
   await goTab(page, 'Pregnancy');
   await tapC(page, 'Pregnancy', { nth: 'first' }).catch(() => {});
-  const ok = await pickDateNth(page, 'Last Menstrual Period (LMP)', 'last', lmp);
+  const ok = await pickPregDate(page, 'Last Menstrual Period (LMP)', lmp);
   if (!ok) throw new Error('LMP date could not be picked');
   await tapC(page, 'Activate Pregnancy Mode');
   await settle(page, 1200);
@@ -465,7 +467,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   await qa.check('PER-32', 'Edit: future start date is blocked', 'Tomorrow disabled in the edit start calendar', async () => {
     await page.getByText('Edit', { exact: true }).filter({ visible: true }).first().click();
     await settle(page, 400);
-    const ok = await pickDateNth(page, START, 'last', addDays(T, 1));
+    const ok = await pickQuickDateField(page, 'period-start', START, addDays(T, 1));
     qa.expect(!ok, 'Future start accepted');
     await tapC(page, 'Cancel');
   });
@@ -474,7 +476,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
     await page.getByText('Edit', { exact: true }).filter({ visible: true }).first().click();
     await settle(page, 400);
     const future = addDays(T, 20);
-    const ok = await pickDateNth(page, END, 'last', future);
+    const ok = await pickQuickDateField(page, 'period-end', END, future);
     if (!ok) {
       await tapC(page, 'Cancel');
       return 'Future end blocked';
@@ -495,14 +497,15 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
     if (!(await hasText(page, 'Add End Date')) && !(await hasText(page, 'Edit'))) await tapC(page, 'Logged Period History');
     await page.getByText('Edit', { exact: true }).filter({ visible: true }).first().click();
     await settle(page, 400);
-    await page.getByLabel(`Clear ${END}`).filter({ visible: true }).last().click();
+    // "Still going" leaves the end date empty
+    await page.locator('[data-testid="period-end-ongoing"]').filter({ visible: true }).last().click();
     await settle(page, 300);
     await tapC(page, 'Save');
     const txt = await screenText(page);
     qa.expect(txt.includes(`${fmt(c1)} → End date not set`), `Row: ${txt.split('\n').find((l) => l.startsWith(fmt(c1))) || 'missing'}`);
     qa.expect(await hasText(page, 'Add End Date'), 'No Add End Date button');
     await tapC(page, 'Add End Date');
-    qa.expect(await pickDateNth(page, END, 'last', addDays(c1, 4)), 'end');
+    qa.expect(await pickQuickDateField(page, 'period-end', END, addDays(c1, 4)), 'end');
     await tapC(page, 'Save');
   });
 
@@ -511,7 +514,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
     const edits = page.getByText('Edit', { exact: true }).filter({ visible: true });
     await edits.nth(1).click();
     await settle(page, 400);
-    qa.expect(await pickDateNth(page, END, 'last', addDays(c1, -1)), 'end');
+    qa.expect(await pickQuickDateField(page, 'period-end', END, addDays(c1, -1)), 'end');
     await tapC(page, 'Save');
     let txt = await screenText(page);
     const saved = txt.includes(`${fmt(c2)} → ${fmt(addDays(c1, -1))}`);
@@ -527,7 +530,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
     const before = (await screenText(page)).split('\n').filter((l) => / → /.test(l)).length;
     await tapC(page, '+ Log Past Cycle');
     qa.expect(await hasText(page, 'Log Period Start / End'), 'Log dialog not open');
-    qa.expect(await pickDateNth(page, START, 'last', addDays(c1, 2)), 'start');
+    qa.expect(await pickQuickDateField(page, 'period-start', START, addDays(c1, 2)), 'start');
     await tapC(page, 'Save');
     const txt = await screenText(page);
     const after = txt.split('\n').filter((l) => / → /.test(l)).length;
@@ -546,8 +549,8 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
     await tapC(page, 'Logged Period History');
     const before = (await screenText(page)).split('\n').filter((l) => / → /.test(l)).length;
     await tapC(page, '+ Log Past Cycle');
-    qa.expect(await pickDateNth(page, START, 'last', c3), 'start');
-    qa.expect(await pickDateNth(page, END, 'last', addDays(c3, 4)), 'end');
+    qa.expect(await pickQuickDateField(page, 'period-start', START, c3), 'start');
+    qa.expect(await pickQuickDateField(page, 'period-end', END, addDays(c3, 4)), 'end');
     await tapC(page, 'Save');
     const txt = await screenText(page);
     const after = txt.split('\n').filter((l) => / → /.test(l)).length;
@@ -559,7 +562,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   await qa.check('PER-40', 'Log Past Cycle dialog: Cancel', 'Dialog closes, nothing saved', async () => {
     const before = (await screenText(page)).split('\n').filter((l) => / → /.test(l)).length;
     await tapC(page, '+ Log Past Cycle');
-    await pickDateNth(page, START, 'last', addDays(T, -200));
+    await pickQuickDateField(page, 'period-start', START, addDays(T, -200));
     await tapC(page, 'Cancel');
     const after = (await screenText(page)).split('\n').filter((l) => / → /.test(l)).length;
     qa.expect(after === before && !(await hasText(page, 'Log Period Start / End')), `Rows ${before} → ${after}`);
@@ -745,7 +748,7 @@ for (const mode of ['IVF', 'IUI']) {
       await tapC(page, mode, { nth: 'first' });
       await tapC(page, '+ Log Cycle Event');
       // A cycle now needs at least one date (PREG fixes): it starts today
-      qa.expect(await pickDateNth(page, `${mode} Treatment Start Date`, 'last', T), 'start date');
+      qa.expect(await pickPregDate(page, `${mode} Treatment Start Date`, T), 'start date');
       await tapC(page, mode === 'IVF' ? 'Save IVF Cycle' : 'Save IUI Cycle');
       await settle(page, 1000);
       await goTab(page, 'Period');

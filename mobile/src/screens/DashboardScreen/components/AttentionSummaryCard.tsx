@@ -4,6 +4,7 @@ import { AppIcon, Card, IconLabel, OwnerChip, PillBadge, SectionTitle } from '..
 import { medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
 import { ai } from '../../../ai/i18n';
 import { istMinutesNow } from '../../../ai/store';
+import { getTodayIstDate } from '@shared/dateUtils';
 import { t, translateFoodInstruction, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS, PALETTE } from '../../../theme';
@@ -12,7 +13,10 @@ import { childOwner, doseAmountLine, doseOwner, medicineTitle } from '../../../u
 import { styles } from '../styles';
 
 type Section = 'pending' | 'missed' | 'vaccines';
-const AUTO_MS = 6000;
+/** Time on each card before the carousel moves on */
+const AUTO_MS = 4000;
+/** Most dots shown; with more cards the dots slide along with the current one */
+const MAX_DOTS = 8;
 
 const nowHHMM = () => {
   const m = istMinutesNow();
@@ -56,11 +60,18 @@ export function AttentionSummaryCard({
   const [busyId, setBusyId] = useState<string | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const items = attentionQueue(pendingDoses, missedDoses, upcomingVaccinations, nowHHMM());
+  const items = attentionQueue(pendingDoses, missedDoses, upcomingVaccinations, nowHHMM(), getTodayIstDate());
   const pageCount = Math.max(1, items.length);
   const safePage = Math.min(activePage, pageCount - 1);
   // With a child's dose in the list, every dose card says whose it is
-  const anyChild = items.some((i) => i.kind === 'vaccine' || doseOwner(lang, i.dose).key !== 'self');
+  const anyChild = items.some((i) => i.kind === 'vaccine' || (i.kind !== 'olderMissed' && doseOwner(lang, i.dose).key !== 'self'));
+  // "See all" in the header opens the list of the card on screen
+  const current = items[safePage];
+  const currentSection: Section =
+    !current || current.kind === 'pending' ? 'pending' : current.kind === 'vaccine' ? 'vaccines' : 'missed';
+  // Window of dots around the current card
+  const dotStart = Math.max(0, Math.min(safePage - Math.floor(MAX_DOTS / 2), items.length - MAX_DOTS));
+  const dots = items.slice(dotStart, dotStart + MAX_DOTS).map((_, i) => dotStart + i);
 
   // The list got shorter (a dose was marked): stay on the same position, which is now the next card
   useEffect(() => {
@@ -113,15 +124,24 @@ export function AttentionSummaryCard({
     </TouchableOpacity>
   );
 
-  const renderItem = (item: AttentionItem, idx: number) => {
-    const counter = items.length > 1 ? `${idx + 1}/${items.length}` : '';
+  const renderItem = (item: AttentionItem) => {
+    if (item.kind === 'olderMissed') {
+      return (
+        <View style={[styles.attSlide, { backgroundColor: PALETTE.error.lightest, borderColor: PALETTE.error.lighter }]}>
+          {head('status_missed', t(lang, 'missedDoses'), PALETTE.error.darker)}
+          <Text style={styles.attTitle}>
+            {item.count === 1 ? ai(lang, 'attEarlierOne') : ai(lang, 'attEarlierN', { n: item.count })}
+          </Text>
+          <View style={styles.doseActions}>{btn('open', ai(lang, 'attSeeAll'), () => openAttentionSubPage('missed'), 'secondary')}</View>
+        </View>
+      );
+    }
     if (item.kind === 'vaccine') {
       const v = item.vaccine;
       const missed = v.status === 'missed';
       return (
         <View style={[styles.attSlide, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}>
-          {head('vaccine', t(lang, 'vaccineDueLabel'), COLORS.deepTeal, counter, 'vaccines')}
-          {v.childName ? <OwnerChip owner={childOwner(v.childId, v.childName)} /> : null}
+          {head('vaccine', t(lang, 'vaccineDueLabel'), COLORS.deepTeal, v.childName ? <OwnerChip owner={childOwner(v.childId, v.childName)} /> : null)}
           <Text style={styles.attTitle} numberOfLines={2}>
             {v.vaccineName}
           </Text>
@@ -147,8 +167,7 @@ export function AttentionSummaryCard({
             : { backgroundColor: PALETTE.warning.lightest, borderColor: PALETTE.warning.lighter },
         ]}
       >
-        {head(missed ? 'status_missed' : 'status_pending', label, accent, counter, missed ? 'missed' : 'pending')}
-        {anyChild ? <OwnerChip owner={doseOwner(lang, d)} /> : null}
+        {head(missed ? 'status_missed' : 'status_pending', label, accent, anyChild ? <OwnerChip owner={doseOwner(lang, d)} /> : null)}
         <IconLabel
           icon={medicineFormIcon(d.form)}
           size={20}
@@ -181,24 +200,15 @@ export function AttentionSummaryCard({
     );
   };
 
-  /** Kind of card, its place in the list, and the arrow to the full list of that kind. */
-  const head = (icon: AppIconName, label: string, accent: string, counter: string, section: Section) => (
+  /** Kind of card (missed, due now, vaccine). Its place in the list and "See all" are in the card header; whose it is sits top right. */
+  const head = (icon: AppIconName, label: string, accent: string, owner?: React.ReactNode) => (
     <View style={styles.attHead}>
       <AppIcon name={icon} size={18} color={accent} />
       <Text style={[styles.attKind, { color: accent }]} numberOfLines={1}>
         {label}
       </Text>
-      {counter ? <Text style={[styles.attCounter, { color: accent }]}>{counter}</Text> : null}
-      <TouchableOpacity
-        onPress={() => openAttentionSubPage(section)}
-        accessibilityRole="button"
-        accessibilityLabel={ai(lang, 'attSeeAll')}
-        hitSlop={8}
-        style={styles.attArrow}
-      >
-        <Text style={[styles.attSeeAll, { color: accent }]}>{ai(lang, 'attSeeAll')}</Text>
-        <AppIcon name="open" size={18} color={accent} />
-      </TouchableOpacity>
+      {/* Whose it is: top right of the card */}
+      {owner ? <View style={styles.attOwner}>{owner}</View> : null}
     </View>
   );
 
@@ -206,7 +216,29 @@ export function AttentionSummaryCard({
     <Card style={styles.attentionCard}>
       <SectionTitle
         title={t(lang, 'needsAttentionToday')}
-        right={allCaughtUp ? <PillBadge icon="all_done" label={t(lang, 'allCaughtUpToday')} tone="success" /> : undefined}
+        right={
+          allCaughtUp ? (
+            <PillBadge icon="all_done" label={t(lang, 'allCaughtUpToday')} tone="success" />
+          ) : items.length > 0 ? (
+            <View style={styles.attHeadRight}>
+              {items.length > 1 ? (
+                <Text style={styles.attCounter} accessibilityLabel={`${safePage + 1} / ${items.length}`}>
+                  {safePage + 1}/{items.length}
+                </Text>
+              ) : null}
+              <TouchableOpacity
+                onPress={() => openAttentionSubPage(currentSection)}
+                accessibilityRole="button"
+                hitSlop={8}
+                style={styles.attArrow}
+                testID="attention-see-all"
+              >
+                <Text style={styles.attSeeAll}>{ai(lang, 'attSeeAll')}</Text>
+                <AppIcon name="open" size={18} color={COLORS.deepTeal} />
+              </TouchableOpacity>
+            </View>
+          ) : undefined
+        }
       />
 
       {items.length === 0 ? (
@@ -238,10 +270,12 @@ export function AttentionSummaryCard({
             {pageWidth > 0
               ? items.map((item, idx) => (
                   <View
-                    key={item.kind === 'vaccine' ? `v-${item.vaccine.id}` : `${item.kind}-${item.dose.id}`}
+                    key={
+                      item.kind === 'vaccine' ? `v-${item.vaccine.id}` : item.kind === 'olderMissed' ? 'older-missed' : `${item.kind}-${item.dose.id}`
+                    }
                     style={{ width: pageWidth }}
                   >
-                    {renderItem(item, idx)}
+                    {renderItem(item)}
                   </View>
                 ))
               : null}
@@ -251,8 +285,20 @@ export function AttentionSummaryCard({
 
       {items.length > 1 ? (
         <View style={styles.carouselDots}>
-          {items.slice(0, 8).map((_, idx) => (
-            <View key={idx} style={[styles.carouselDot, idx === Math.min(safePage, 7) && styles.carouselDotActive]} />
+          {dots.map((idx) => (
+            <TouchableOpacity
+              key={idx}
+              onPress={() => {
+                setActivePage(idx);
+                scrollRef.current?.scrollTo({ x: idx * pageWidth, animated: true });
+                setTimerKey((k) => k + 1);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${idx + 1} / ${items.length}`}
+              hitSlop={6}
+            >
+              <View style={[styles.carouselDot, idx === safePage && styles.carouselDotActive]} />
+            </TouchableOpacity>
           ))}
         </View>
       ) : null}

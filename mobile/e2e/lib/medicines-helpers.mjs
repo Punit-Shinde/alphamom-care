@@ -1,5 +1,5 @@
 // Helpers for the Meds & Care QA specs (medicines area). Built on lib/qa.mjs.
-import {
+import { openAdminTools, 
   tap,
   fill,
   goTab,
@@ -266,8 +266,7 @@ export { todayIst };
 /** Account > Privacy & Backup > Load sample data (the Load click blocks the page a few seconds). */
 export async function loadDemo(page) {
   await goTab(page, 'Account');
-  await tap(page, 'Privacy & Backup');
-  await tap(page, 'Advanced & Demo Tools');
+  await openAdminTools(page);
   await tap(page, 'Load sample data (last 6 months)');
   await settle(page, 600);
   await page.getByText('Load', { exact: true }).filter({ visible: true }).last().click({ timeout: 90_000 });

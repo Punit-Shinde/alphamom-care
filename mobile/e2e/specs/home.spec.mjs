@@ -28,6 +28,9 @@ import {
   legendSelected,
 } from '../lib/home-helpers.mjs';
 import { createMergedQA } from '../lib/home-helpers.mjs';
+import { pickTypedDate } from '../lib/children-helpers.mjs';
+// Pregnancy / IVF / IUI date fields are typed or quick date fields (no tap on the label)
+import { pickDate as pickPregDate } from '../lib/preg-helpers.mjs';
 
 const TODAY = todayIst();
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -570,7 +573,7 @@ test('home: journey modes', async ({ page }) => {
     await tap(page, 'IVF');
     await tap(page, '+ Log Cycle Event');
     const start = addDaysIso(TODAY, -10);
-    if (!(await pickDate(page, 'IVF Treatment Start Date', start))) throw new Error('start date not pickable');
+    if (!(await pickPregDate(page, 'IVF Treatment Start Date', start))) throw new Error('start date not pickable');
     await page.getByText('Fertility Clinic Details', { exact: true }).filter({ visible: true }).last().click({ force: true });
     await page.keyboard.type('Sunrise IVF');
     await tap(page, 'Save IVF Cycle');
@@ -1016,8 +1019,8 @@ test('home: IUI strip', async ({ page }) => {
     await tap(page, '+ Log Cycle Event');
     const start = addDaysIso(TODAY, -6);
     const proc = addDaysIso(TODAY, -1);
-    if (!(await pickDate(page, 'IUI Treatment Start Date', start))) throw new Error('start date not pickable');
-    if (!(await pickDate(page, 'IUI Procedure Date', proc))) throw new Error('procedure date not pickable');
+    if (!(await pickPregDate(page, 'IUI Treatment Start Date', start))) throw new Error('start date not pickable');
+    if (!(await pickPregDate(page, 'IUI Procedure Date', proc))) throw new Error('procedure date not pickable');
     await tap(page, 'Save IUI Cycle');
     await settle(page, 800);
     await homeTop(page);
@@ -1044,7 +1047,7 @@ test('home: child care strip', async ({ page }) => {
     await dismissTour(page);
     await tap(page, '+ Add');
     await fill(page, 'Child Name *', 'Mira');
-    if (!(await pickDate(page, 'Date of Birth *', addDaysIso(TODAY, -40)))) throw new Error('DOB not pickable');
+    if (!(await pickTypedDate(page, 'Date of Birth *', addDaysIso(TODAY, -40)))) throw new Error('DOB not pickable');
     await tap(page, 'Save');
     await settle(page, 1200);
     await homeTop(page);

@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 
 export const fs = StyleSheet.create({
   card: {

@@ -155,7 +155,7 @@
     "title": "Note date in the future",
     "expected": "A note can be dated ahead (e.g. for the next visit) or the picker blocks it; whichever, the card shows the stored date",
     "status": "Pass",
-    "actual": "Future date allowed; stored 2026-12-31",
+    "actual": "Future date allowed; stored 2027-01-03",
     "screenshot": "mobile/e2e/screenshots/contacts/CON-16.png",
     "errors": []
   },

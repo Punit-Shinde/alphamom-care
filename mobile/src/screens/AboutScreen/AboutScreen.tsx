@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, Text, View } from 'react-native';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { getAppMode, type AppMode } from '../../api/client';
@@ -8,6 +8,7 @@ import { formatBytes, LITE_MODEL_ID } from '../../ai/model/catalog';
 import { useModelState } from '../../ai/model/modelRuntime';
 import { AlphaMomLogo, Card, KeyboardAwareScrollView, SectionTitle, SubPageHeader } from '../../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../../i18n/translations';
+import { ADMIN_TAPS, isAdminToolsOn, setAdminTools } from '../../preferences/adminTools';
 import { COLORS } from '../../theme';
 import { styles } from './styles';
 
@@ -16,6 +17,23 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
   const [mode, setMode] = useState<AppMode | null>(null);
   const model = useModelState();
   const version = Constants.expoConfig?.version ?? '1.0.0';
+  // Hidden admin switch: 7 quick taps on the version turn admin tools on (or off again)
+  const [taps, setTaps] = useState<{ n: number; at: number }>({ n: 0, at: 0 });
+  const [adminMsg, setAdminMsg] = useState('');
+  const onVersionTap = () => {
+    const now = Date.now();
+    const n = now - taps.at < 1500 ? taps.n + 1 : 1;
+    if (n >= ADMIN_TAPS) {
+      const on = !isAdminToolsOn();
+      void setAdminTools(on);
+      setAdminMsg(t(lang, on ? 'adminTurnedOn' : 'adminTurnedOff'));
+      setTaps({ n: 0, at: 0 });
+      return;
+    }
+    setTaps({ n, at: now });
+    // Like Android's developer options: say how many taps are left only near the end
+    setAdminMsg(n >= 3 && !isAdminToolsOn() ? t(lang, 'adminTapsLeft').replace('{n}', String(ADMIN_TAPS - n)) : '');
+  };
 
   useEffect(() => {
     void getAppMode().then(setMode);
@@ -60,7 +78,10 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
             <AlphaMomLogo size={72} variant="mark" />
             <Text style={styles.appName}>{t(lang, 'appName')}</Text>
             <Text style={styles.tagline}>{t(lang, 'tagline')}</Text>
-            <Text style={styles.versionPill}>v{version}</Text>
+            <Pressable onPress={onVersionTap} hitSlop={10} testID="about-version">
+              <Text style={styles.versionPill}>v{version}</Text>
+            </Pressable>
+            {adminMsg ? <Text style={styles.tagline}>{adminMsg}</Text> : null}
           </View>
           <Text style={styles.body}>{t(lang, 'aboutBody')}</Text>
         </Card>

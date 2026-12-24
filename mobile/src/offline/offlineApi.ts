@@ -1595,6 +1595,12 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
       dose.notes = body.notes;
     }
     dose.actionAt = now;
+    // Taken late: the time she says she took it (not before the dose was due, never in the future)
+    if (dose.status === 'taken' && typeof body.takenAt === 'string') {
+      const at = Date.parse(body.takenAt);
+      const due = Date.parse(`${dose.scheduledDate}T${dose.scheduledTime}:00+05:30`);
+      if (Number.isFinite(at) && at <= Date.now() && (!Number.isFinite(due) || at >= due)) dose.actionAt = new Date(at).toISOString();
+    }
 
     if (dose.status === 'skipped' && body.skipScope && body.skipScope !== 'single') {
       const doseDate = dose.scheduledDate;

@@ -3,6 +3,8 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 
 /**
  * Reusable pill-tab bar for sub-navigation inside screens, replacing multi-tap modal dropdowns.
+ * The labels are spread evenly: the same space between two labels as from the edge to the first
+ * and last one. When they don't fit, the bar scrolls sideways.
  */
 export function SegmentedTabs({
   options,
@@ -15,6 +17,8 @@ export function SegmentedTabs({
   value: string;
   onChange: (val: string) => void;
   scrollable?: boolean;
+  /** Kept for older callers: every tab bar is now spread evenly */
+  centered?: boolean;
   style?: ViewStyle;
 }) {
   return (
@@ -24,7 +28,7 @@ export function SegmentedTabs({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[
           styles.segScrollInner,
-          !scrollable && styles.segScrollGrow,
+          styles.segScrollEven,
         ]}
       >
         {options.map((opt) => {
@@ -35,11 +39,7 @@ export function SegmentedTabs({
               onPress={() => onChange(opt.value)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              style={[
-                styles.segTabBtn,
-                !scrollable && styles.segTabBtnGrow,
-                active && styles.segTabBtnActive,
-              ]}
+              style={[styles.segTabBtn, active && styles.segTabBtnActive]}
             >
               <Text
                 style={[styles.segTabTxt, active && styles.segTabTxtActive]}
@@ -60,8 +60,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
-  segScrollGrow: {
+  // Same space between two labels as at both ends. Between two labels there are two button
+  // paddings (2 x 14) and the 6 gap; at an end the bar's 4 padding + 1 border + this 15 + one
+  // button padding (14) make the same 34, plus the even share of free space on both
+  segScrollEven: {
     flexGrow: 1,
+    justifyContent: 'space-evenly',
+    paddingHorizontal: 15,
   },
   segTabsWrap: {
     backgroundColor: PALETTE.grey[100],
@@ -81,10 +86,6 @@ const styles = StyleSheet.create({
     borderRadius: RADII.pill,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  segTabBtnGrow: {
-    flexGrow: 1,
-    flexShrink: 0,
   },
   segTabBtnActive: {
     backgroundColor: COLORS.deepTeal,

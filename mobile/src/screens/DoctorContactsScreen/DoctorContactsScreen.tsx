@@ -12,22 +12,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../../api/client';
-import {
-  Card,
-  ConfirmDialog,
-  DialogHeader,
-  EmptyState,
-  FormModal,
-  ILLUSTRATIONS,
-  InfoNotice,
-  LabeledInput,
-  PrimaryButton,
-  SubPageHeader,
-} from '../../components/CommonUI';
+import { Card, ConfirmDialog, EmptyState, ILLUSTRATIONS, showAppAlert, SubPageHeader } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
-import { showAppAlert } from '../../components/CommonUI';
-import { isValidEmail, isValidPhone } from '@shared/inputRules';
+import { DoctorFormModal } from './components/DoctorFormModal';
+import { specialtyLabel } from './components/specialties';
 
 export function DoctorContactsScreen({
   lang,
@@ -41,16 +30,6 @@ export function DoctorContactsScreen({
   const [doctors, setDoctors] = useState<any[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDoc, setEditingDoc] = useState<any | null>(null);
-  const [doctorName, setDoctorName] = useState('');
-  const [specialty, setSpecialty] = useState('');
-  const [clinicOrHospital, setClinicOrHospital] = useState('');
-  const [phone, setPhone] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [email, setEmail] = useState('');
-  const [address, setAddress] = useState('');
-  const [notes, setNotes] = useState('');
-  const [err, setErr] = useState('');
-  const [fieldErrs, setFieldErrs] = useState<{ phone?: string; whatsapp?: string; email?: string }>({});
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -82,74 +61,18 @@ export function DoctorContactsScreen({
     };
   }, []);
 
+  // A new key on each open starts the form fresh from the doctor being edited (or empty)
+  const [formKey, setFormKey] = useState(0);
   const openAdd = () => {
     setEditingDoc(null);
-    setDoctorName('');
-    setSpecialty('');
-    setClinicOrHospital('');
-    setPhone('');
-    setWhatsapp('');
-    setEmail('');
-    setAddress('');
-    setNotes('');
-    setErr('');
-    setFieldErrs({});
+    setFormKey((k) => k + 1);
     setModalOpen(true);
   };
 
   const openEdit = (d: any) => {
     setEditingDoc(d);
-    setDoctorName(d.doctorName || '');
-    setSpecialty(d.specialty || '');
-    setClinicOrHospital(d.clinicOrHospital || '');
-    setPhone(d.phone || '');
-    setWhatsapp(d.whatsapp || '');
-    setEmail(d.email || '');
-    setAddress(d.address || '');
-    setNotes(d.notes || '');
-    setErr('');
-    setFieldErrs({});
+    setFormKey((k) => k + 1);
     setModalOpen(true);
-  };
-
-  const saveDoctor = async () => {
-    if (!doctorName.trim()) {
-      setErr(t(lang, 'errDoctorNameRequired'));
-      return;
-    }
-    // Same rules as the save (checkDoctorContact), shown under each field
-    const errs = {
-      phone: phone.trim() && !isValidPhone(phone.trim()) ? t(lang, 'inputPhoneInvalid') : undefined,
-      whatsapp: whatsapp.trim() && !isValidPhone(whatsapp.trim()) ? t(lang, 'inputPhoneInvalid') : undefined,
-      email: email.trim() && !isValidEmail(email.trim()) ? t(lang, 'inputEmailInvalid') : undefined,
-    };
-    setFieldErrs(errs);
-    if (errs.phone || errs.whatsapp || errs.email) {
-      setErr('');
-      return;
-    }
-    setErr('');
-    try {
-      const body = {
-        doctorName: doctorName.trim(),
-        specialty: specialty.trim(),
-        clinicOrHospital: clinicOrHospital.trim(),
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim(),
-        email: email.trim(),
-        address: address.trim(),
-        notes: notes.trim(),
-      };
-      if (editingDoc?.id) {
-        await apiRequest(`/doctors/${editingDoc.id}`, { method: 'PUT', body });
-      } else {
-        await apiRequest('/doctors', { method: 'POST', body });
-      }
-      setModalOpen(false);
-      await loadDoctors();
-    } catch (e: any) {
-      setErr(e?.message || t(lang, 'errSaveDoctor'));
-    }
   };
 
   const callDoc = async (num: string, name: string) => {
@@ -208,7 +131,7 @@ export function DoctorContactsScreen({
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.docName}>Dr. {d.doctorName}</Text>
-                  {d.specialty ? <Text style={styles.meta}>{d.specialty}</Text> : null}
+                  {d.specialty ? <Text style={styles.meta}>{specialtyLabel(lang, d.specialty)}</Text> : null}
                   {d.clinicOrHospital ? <Text style={styles.meta}>{d.clinicOrHospital}</Text> : null}
                 </View>
                 <TouchableOpacity onPress={() => openEdit(d)} style={styles.iconBtn}>
@@ -263,59 +186,14 @@ export function DoctorContactsScreen({
         )}
       </ScrollView>
 
-      <FormModal
+      <DoctorFormModal
+        key={formKey}
+        lang={lang}
         visible={modalOpen}
-        onRequestClose={() => setModalOpen(false)}
-        header={
-          <DialogHeader
-            title={editingDoc ? t(lang, 'editDoctorBtn') : t(lang, 'addDoctorBtn')}
-            subtitle={t(lang, 'doctorContactsSub')}
-          />
-        }
-        footer={
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
-            <PrimaryButton label={t(lang, 'save')} onPress={saveDoctor} style={{ flex: 1 }} />
-          </View>
-        }
-      >
-        {err ? <InfoNotice text={err} tone="error" /> : null}
-        <LabeledInput label={`${t(lang, 'doctorName')} *`} value={doctorName} onChangeText={setDoctorName} placeholder={t(lang, 'phDoctorSurname')} />
-        <LabeledInput label={t(lang, 'doctorSpecialtyLabel')} value={specialty} onChangeText={setSpecialty} />
-        <LabeledInput label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} />
-        <LabeledInput
-          label={t(lang, 'phoneNumberLabel')}
-          value={phone}
-          onChangeText={(v) => {
-            setPhone(v);
-            setFieldErrs((p) => ({ ...p, phone: undefined }));
-          }}
-          error={fieldErrs.phone}
-          keyboardType="phone-pad"
-        />
-        <LabeledInput
-          label="WhatsApp"
-          value={whatsapp}
-          onChangeText={(v) => {
-            setWhatsapp(v);
-            setFieldErrs((p) => ({ ...p, whatsapp: undefined }));
-          }}
-          error={fieldErrs.whatsapp}
-          keyboardType="phone-pad"
-        />
-        <LabeledInput
-          label={t(lang, 'emailLabel')}
-          value={email}
-          onChangeText={(v) => {
-            setEmail(v);
-            setFieldErrs((p) => ({ ...p, email: undefined }));
-          }}
-          error={fieldErrs.email}
-          keyboardType="email-address"
-        />
-        <LabeledInput label={t(lang, 'addressLabel')} value={address} onChangeText={setAddress} multiline />
-        <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} multiline />
-      </FormModal>
+        editingDoc={editingDoc}
+        onClose={() => setModalOpen(false)}
+        onSaved={loadDoctors}
+      />
 
       <ConfirmDialog
         visible={Boolean(deleteId)}

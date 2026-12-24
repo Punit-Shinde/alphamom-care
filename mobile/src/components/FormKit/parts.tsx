@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { AppIcon } from '../../../../components/CommonUI';
-import type { AppIconName } from '../../../../utils/appIcons';
+import { AppIcon } from '../CommonUI';
+import type { AppIconName } from '../../utils/appIcons';
 import { fs } from './styles';
 
 /** A numbered card of the form, with an optional badge on the right of its title. */
@@ -57,6 +57,7 @@ export function IconChip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
+      aria-selected={on}
       style={[fs.chip, on && fs.chipOn]}
     >
       {icon ? <AppIcon name={icon} size={16} color={on ? '#FFFFFF' : undefined} /> : null}
@@ -85,6 +86,7 @@ export function IconTile({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
+      aria-selected={on}
       style={[fs.tile, on && fs.tileOn]}
     >
       <AppIcon name={icon} size={24} />
@@ -100,7 +102,10 @@ export function FieldError({ text }: { text?: string }) {
   return text ? <Text style={fs.error}>{text}</Text> : null;
 }
 
-/** Amount per dose: − value +, and the value can also be typed (½, 1 1/2, 2.5). */
+/**
+ * A number with − and + (and typed: ½, 1 1/2, 2.5). Starts from `startFrom` when empty, so a
+ * weight starts at her last weight, not at zero.
+ */
 export function QuantityStepper({
   title,
   subtitle,
@@ -109,26 +114,39 @@ export function QuantityStepper({
   onChange,
   minusLabel,
   plusLabel,
+  min,
+  max,
+  startFrom,
+  testID,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   value: string;
   step: number;
   onChange: (v: string) => void;
   minusLabel: string;
   plusLabel: string;
+  /** Lowest value − goes to (default: one step) */
+  min?: number;
+  max?: number;
+  /** Where − / + start when the box is empty */
+  startFrom?: number;
+  testID?: string;
 }) {
   const n = Number(value);
+  const lo = min ?? step;
   const bump = (d: number) => {
-    const base = Number.isFinite(n) ? n : 1;
-    const next = Math.max(step, Math.round((base + d) / step) * step);
+    const base = value.trim() !== '' && Number.isFinite(n) ? n : (startFrom ?? lo) - d;
+    let next = Math.round((base + d) / step) * step;
+    next = Math.max(lo, next);
+    if (max != null) next = Math.min(max, next);
     onChange(String(Number(next.toFixed(2))));
   };
   return (
-    <View style={fs.qtyBox}>
+    <View style={fs.qtyBox} testID={testID}>
       <View style={{ flex: 1 }}>
         <Text style={fs.qtyTitle}>{title}</Text>
-        <Text style={fs.qtySub}>{subtitle}</Text>
+        {subtitle ? <Text style={fs.qtySub}>{subtitle}</Text> : null}
       </View>
       <View style={fs.qtyCtrl}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={minusLabel} onPress={() => bump(-step)} style={fs.qtyBtn}>
@@ -150,6 +168,57 @@ export function QuantityStepper({
           <AppIcon name="add" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
+    </View>
+  );
+}
+
+/** A labelled group of one-tap choices (chips, or big tiles), single or multiple choice. */
+export function ChipGroup<V extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  tiles = false,
+  error,
+  testIDPrefix,
+}: {
+  label?: string;
+  options: { value: V; label: string; icon?: AppIconName }[];
+  /** One value, or a list for several choices */
+  value: V | V[] | null | undefined;
+  onChange: (v: V) => void;
+  tiles?: boolean;
+  error?: string;
+  testIDPrefix?: string;
+}) {
+  const on = (v: V) => (Array.isArray(value) ? value.includes(v) : value === v);
+  return (
+    <View>
+      {label ? <Text style={fs.label}>{label}</Text> : null}
+      <View style={tiles ? [fs.row, { marginBottom: 12, flexWrap: 'wrap' }] : fs.wrap}>
+        {options.map((o) =>
+          tiles && o.icon ? (
+            <IconTile
+              key={o.value}
+              testID={testIDPrefix ? `${testIDPrefix}-${o.value}` : undefined}
+              icon={o.icon}
+              label={o.label}
+              on={on(o.value)}
+              onPress={() => onChange(o.value)}
+            />
+          ) : (
+            <IconChip
+              key={o.value}
+              testID={testIDPrefix ? `${testIDPrefix}-${o.value}` : undefined}
+              icon={o.icon}
+              label={o.label}
+              on={on(o.value)}
+              onPress={() => onChange(o.value)}
+            />
+          )
+        )}
+      </View>
+      <FieldError text={error} />
     </View>
   );
 }

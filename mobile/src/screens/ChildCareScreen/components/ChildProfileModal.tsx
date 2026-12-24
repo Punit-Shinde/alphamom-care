@@ -9,14 +9,27 @@ import {
   InfoNotice,
   LabeledInput,
   PrimaryButton,
-  SelectDropdown,
 } from '../../../components/CommonUI';
 import { DatePickerField } from '../../../components/DateTimePickers';
+import { ChipGroup, FieldError, FormCard, IconChip, NumberStepper, formStyles as fs } from '../../../components/FormKit';
 import { t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import { CHILD_NAME_MAX, type ChildProfileForm } from '../hooks/useChildProfileForm';
 import { styles } from '../styles';
 
+type Gender = 'female' | 'male' | 'other';
+
+/** Saved as typed before ("B+"), so the chips keep that plain form; the label shows a real minus. */
+const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+const bloodLabel = (g: string) => g.replace('-', '−');
+/** "b +ve", "O−" and "o-" all match their chip */
+const normBlood = (g: string) =>
+  g.trim().toUpperCase().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(/\+VE$/, '+').replace(/-VE$/, '-');
+
+/**
+ * Add / Edit Child: photo, then two cards (the child, at birth) with one-tap gender and blood
+ * group and − / + for the birth numbers. Doctor, hospital and history stay closed at the end.
+ */
 export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildProfileForm }) {
   const {
     childModalOpen,
@@ -55,6 +68,11 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
   const dobAge = /^\d{4}-\d{2}-\d{2}$/.test(cDob) ? ageFromDob(cDob, getTodayIstDate()) : null;
   const dobVeryOld = Boolean(dobAge && dobAge.months >= 16 * 12);
 
+  // A blood group saved in another spelling ("B positive") keeps its own chip, so it is not lost
+  const bloodChoice = BLOOD_GROUPS.find((g) => g === normBlood(cBlood)) ?? cBlood.trim();
+  const bloodOptions = [...BLOOD_GROUPS, ...(bloodChoice && !BLOOD_GROUPS.includes(bloodChoice) ? [bloodChoice] : [])];
+  const moreFilled = [cPed, cHosp, cHist].filter((x) => x.trim()).length + (cJeEndemic ? 1 : 0);
+
   return (
     <FormModal
       visible={childModalOpen}
@@ -86,65 +104,101 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
         defaultPresetId="preset:baby_classic"
         onChange={setCAvatarUrl}
       />
-      <LabeledInput
-        label={`${t(lang, 'childName')} *`}
-        value={cName}
-        maxLength={CHILD_NAME_MAX}
-        error={childErrors.cName}
-        onChangeText={(val) => {
-          setCName(val);
-          if (val.trim()) setChildErrors((p) => ({ ...p, cName: '' }));
-        }}
-      />
-      <DatePickerField
-        label={`${t(lang, 'dob')} *`}
-        maxDate={getTodayIstDate()}
-        value={cDob}
-        error={childErrors.cDob}
-        onChange={(val) => {
-          setCDob(val);
-          if (val) setChildErrors((p) => ({ ...p, cDob: '' }));
-        }}
-      />
-      {dobVeryOld ? <InfoNotice text={t(lang, 'childDobOldWarning')} tone="warning" /> : null}
-      <SelectDropdown
-        label={t(lang, 'gender')}
-        value={cGender}
-        options={[
-          { value: 'female', label: t(lang, 'genderFemale') },
-          { value: 'male', label: t(lang, 'genderMale') },
-          { value: 'other', label: t(lang, 'genderOther') },
-        ]}
-        onChange={(v) => setCGender(v as 'female' | 'male' | 'other')}
-      />
-      <CollapsibleSection
-        title={t(lang, 'advBirthDetails')}
-        subtitle={t(lang, 'advBirthDetailsSub')}
-        badgeText={`${[cWeight, cHeight, cBlood, cPed, cHosp, cHist].filter((x) => x.trim()).length + (cJeEndemic ? 1 : 0)} ${t(lang, 'filledSuffix')}`}
-      >
+
+      <FormCard step={1} title={t(lang, 'childCardAbout')}>
         <LabeledInput
-          label={t(lang, 'birthWeight')}
-          value={cWeight}
-          error={childErrors.cWeight}
+          label={`${t(lang, 'childName')} *`}
+          value={cName}
+          maxLength={CHILD_NAME_MAX}
+          error={childErrors.cName}
           onChangeText={(val) => {
+            setCName(val);
+            if (val.trim()) setChildErrors((p) => ({ ...p, cName: '' }));
+          }}
+        />
+        {/* Typed or picked: a birthday can be years back, so no Today / Yesterday chips here */}
+        <DatePickerField
+          typeable
+          invalidText={t(lang, 'dateTypedInvalid')}
+          label={`${t(lang, 'dob')} *`}
+          maxDate={getTodayIstDate()}
+          value={cDob}
+          error={childErrors.cDob}
+          onChange={(val) => {
+            setCDob(val);
+            if (val) setChildErrors((p) => ({ ...p, cDob: '' }));
+          }}
+        />
+        {dobVeryOld ? <InfoNotice text={t(lang, 'childDobOldWarning')} tone="warning" /> : null}
+        <ChipGroup<Gender>
+          tiles
+          label={t(lang, 'gender')}
+          testIDPrefix="child-gender"
+          options={[
+            { value: 'female', label: t(lang, 'genderFemale'), icon: 'gender_female' },
+            { value: 'male', label: t(lang, 'genderMale'), icon: 'gender_male' },
+            { value: 'other', label: t(lang, 'genderOther'), icon: 'gender_other' },
+          ]}
+          value={cGender || null}
+          // Optional: tapping the chosen one again clears it
+          onChange={(v) => setCGender(cGender === v ? '' : v)}
+        />
+      </FormCard>
+
+      <FormCard step={2} title={t(lang, 'childCardBirth')}>
+        <NumberStepper
+          testID="child-weight"
+          title={t(lang, 'birthWeight')}
+          value={cWeight}
+          step={0.1}
+          min={0.3}
+          max={10}
+          startFrom={3}
+          minusLabel={t(lang, 'qtyLess')}
+          plusLabel={t(lang, 'qtyMore')}
+          onChange={(val) => {
             setCWeight(val);
             setChildErrors((p) => ({ ...p, cWeight: '' }));
           }}
-          keyboardType="decimal-pad"
-          placeholder={t(lang, 'phWeightKg')}
         />
-        <LabeledInput
-          label={t(lang, 'birthHeight')}
+        <FieldError text={childErrors.cWeight} />
+        <NumberStepper
+          testID="child-height"
+          title={t(lang, 'birthHeight')}
           value={cHeight}
-          error={childErrors.cHeight}
-          onChangeText={(val) => {
+          step={0.5}
+          min={20}
+          max={80}
+          startFrom={50}
+          minusLabel={t(lang, 'qtyLess')}
+          plusLabel={t(lang, 'qtyMore')}
+          onChange={(val) => {
             setCHeight(val);
             setChildErrors((p) => ({ ...p, cHeight: '' }));
           }}
-          keyboardType="decimal-pad"
-          placeholder={t(lang, 'phHeightCm')}
         />
-        <LabeledInput label={t(lang, 'bloodGroup')} value={cBlood} onChangeText={setCBlood} />
+        <FieldError text={childErrors.cHeight} />
+        <Text style={fs.label}>{t(lang, 'bloodGroup')}</Text>
+        <View style={fs.wrap}>
+          {bloodOptions.map((g) => (
+            <IconChip
+              key={g}
+              testID={`child-blood-${g}`}
+              icon="blood_group"
+              label={bloodLabel(g)}
+              on={bloodChoice === g}
+              // Optional: tapping the chosen one again clears it
+              onPress={() => setCBlood(bloodChoice === g ? '' : g)}
+            />
+          ))}
+        </View>
+      </FormCard>
+
+      <CollapsibleSection
+        title={t(lang, 'childMoreTitle')}
+        subtitle={t(lang, 'childMoreSub')}
+        badgeText={`${moreFilled} ${t(lang, 'filledSuffix')}`}
+      >
         <LabeledInput label={t(lang, 'pediatrician')} value={cPed} onChangeText={setCPed} />
         <LabeledInput label={t(lang, 'hospitalDetailsLabel')} value={cHosp} onChangeText={setCHosp} voice />
         <LabeledInput label={t(lang, 'medicalHistoryOpt')} value={cHist} onChangeText={setCHist} multiline />

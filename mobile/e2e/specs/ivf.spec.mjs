@@ -2,7 +2,7 @@
 // field and choice, Log Cycle Event, transfer timeline, test results (Positive starts Pregnancy
 // Mode), close, history, impossible dates, and the paused Period predictions. See BRIEF.md.
 import { test } from '@playwright/test';
-import { register, goTab, tap, fill, pickDate, pickTime, screenText, hasText, todayIst, settle, cancelDialog, clickLikeFinger } from '../lib/qa.mjs';
+import { register, goTab, tap, fill, screenText, hasText, todayIst, settle, cancelDialog, clickLikeFinger } from '../lib/qa.mjs';
 import {
   resetResults,
   createAreaQA,
@@ -11,6 +11,9 @@ import {
   expectedProgress,
   inputVal,
   choose,
+  dropdownOptions,
+  pickDate,
+  pickTime,
   trackerState,
   homeState,
   userData,
@@ -110,14 +113,9 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
     return JSON.stringify(v);
   });
 
-  await qa.check('IVF-04', 'Dropdown choices', 'Transfer Type: Fresh / Frozen; Embryo Age: Day 3 / Day 5; Result: Pending / Positive / Negative', async () => {
+  await qa.check('IVF-04', 'One-tap choices', 'Transfer Type: Fresh / Frozen; Embryo Age: Day 3 / Day 5; Result: Pending / Positive / Negative', async () => {
     await newIvfForm(page);
-    const read = async (label) => {
-      await tap(page, label);
-      const t = await screenText(page);
-      await tap(page, 'Cancel');
-      return t.slice(t.lastIndexOf('Choose an option below'));
-    };
+    const read = (label) => dropdownOptions(page, label);
     const a = await read('Transfer Type');
     const b = await read('Embryo Age Selection');
     const c = await read('Pregnancy Test / Beta-hCG Result');
@@ -198,14 +196,14 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
     qa.expect(!ok, 'Beta-hCG 2 days before the transfer was accepted');
   });
 
-  await qa.check('IVF-12', 'Eggs Retrieved "abc", Embryos Frozen "-3"', 'Refused with an error, nothing saved', async () => {
+  // The count steppers take digits only, so a part count and one above 100 stand in for "abc" and "-3"
+  await qa.check('IVF-12', 'Eggs Retrieved "2.5", Embryos Frozen "150"', 'Refused with an error, nothing saved', async () => {
     const before = (await ivfCycles(page)).length;
     await newIvfForm(page);
     await pickDate(page, 'IVF Treatment Start Date', addDays(T(), -3));
     await fill(page, 'Fertility Clinic Details', 'Bad Numbers Clinic');
-    await tap(page, 'Advanced Medical & Lab Details');
-    await fill(page, 'Eggs Retrieved Count', 'abc');
-    await fill(page, 'Embryos Frozen Count', '-3');
+    await fill(page, 'Eggs Retrieved Count', '2.5');
+    await fill(page, 'Embryos Frozen Count', '150');
     await tap(page, 'Save IVF Cycle');
     await settle(page, 900);
     const after = await ivfCycles(page);
@@ -261,7 +259,8 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
     ];
     const missing = want.filter((s) => !card.includes(s));
     qa.expect(missing.length === 0, `Missing on the card: ${missing.join(' | ')}`);
-    qa.expect(badge === '9', `Advanced badge said "${badge} filled" with 9 fields filled`);
+    // The two counts are steppers in the Egg retrieval card; transfer details moved into the section
+    qa.expect(badge === '8', `Advanced badge said "${badge} filled" with 8 fields filled`);
   });
 
   await qa.check('IVF-14', 'Wording of the history card', 'Labels read naturally (not "Add Follicle Monitoring Record (date)" form-button text) and are translated', async () => {
@@ -530,13 +529,10 @@ test('ivf: IUI cycles', async ({ page }) => {
       test: await inputVal(page, 'Pregnancy Test Reminder Date'),
       result: await inputVal(page, 'Pregnancy Test Result'),
     };
-    await tap(page, 'Pregnancy Test Result');
-    const list = await screenText(page);
-    await tap(page, 'Cancel');
+    const l = await dropdownOptions(page, 'Pregnancy Test Result');
     await cancelDialog(page);
     qa.expect(v.start === '' && v.proc === '' && v.test === '', `Pre-filled: ${JSON.stringify(v)}`);
     qa.expect(v.result === 'Pending', `Result "${v.result}"`);
-    const l = list.slice(list.lastIndexOf('Choose an option below'));
     qa.expect(/Pending/.test(l) && /Positive/.test(l) && /Negative/.test(l), `Choices: ${l}`);
   });
 
@@ -546,7 +542,6 @@ test('ivf: IUI cycles', async ({ page }) => {
     const proc = await pickDate(page, 'IUI Procedure Date', addDays(T(), -25));
     await pickDate(page, 'IUI Procedure Date', addDays(T(), -6));
     const test = await pickDate(page, 'Pregnancy Test Reminder Date', addDays(T(), -8));
-    await tap(page, 'Advanced Monitoring & Trigger Details');
     const trig = await pickDate(page, 'Trigger Injection Date', addDays(T(), -25));
     await cancelDialog(page);
     qa.expect(!proc && !test && !trig, `Accepted: ${[proc && 'procedure before start', test && 'test before procedure', trig && 'trigger before start'].filter(Boolean).join(', ')}`);
@@ -555,7 +550,6 @@ test('ivf: IUI cycles', async ({ page }) => {
   await qa.check('IVF-36', 'Trigger date after the IUI procedure', 'Disabled (the trigger shot comes 24–36 h before the IUI)', async () => {
     await newIuiForm(page);
     await pickDate(page, 'IUI Procedure Date', addDays(T(), -6));
-    await tap(page, 'Advanced Monitoring & Trigger Details');
     const ok = await pickDate(page, 'Trigger Injection Date', addDays(T(), -2));
     await cancelDialog(page);
     qa.expect(!ok, 'A trigger 4 days after the procedure was accepted');
@@ -582,7 +576,7 @@ test('ivf: IUI cycles', async ({ page }) => {
     await fill(page, 'Clinic or Hospital Name', 'Cloudnine');
     await fill(page, 'Doctor Name', 'Rao');
     await pickDate(page, 'IUI Procedure Date', proc);
-    await tap(page, 'Advanced Monitoring & Trigger Details');
+    await tap(page, 'Monitoring notes');
     await fill(page, 'Add Follicle Monitoring Record', '1 follicle 19mm');
     await fill(page, 'Add Ovulation Monitoring', 'LH surge');
     await pickDate(page, 'Trigger Injection Date', trig);
@@ -596,7 +590,8 @@ test('ivf: IUI cycles', async ({ page }) => {
     const want = [`IUI Cycle Started: ${fmt(start)}`, `Trigger Injection: ${fmt(trig)}`, `IUI Procedure: ${fmt(proc)}`, `Pregnancy Test Reminder: ${fmt(addDays(proc, 14))}`];
     const missing = want.filter((s) => !card.includes(s));
     qa.expect(missing.length === 0, `Missing: ${missing.join(' | ')}`);
-    qa.expect(badge === '3', `Badge "${badge} filled" with 3 filled`);
+    // Only the two notes are in the closed section (trigger date and time are in card 2)
+    qa.expect(badge === '2', `Badge "${badge} filled" with 2 filled`);
   });
 
   await qa.check('IVF-39', 'IUI history shows what was logged', 'Doctor, follicle and ovulation notes and trigger time are visible on the card', async () => {
@@ -619,7 +614,6 @@ test('ivf: IUI cycles', async ({ page }) => {
     qa.expect(await hasText(page, 'Trigger, procedure date & test result'), 'Subtitle not updated');
     await tap(page, '+ Log Cycle Event');
     const c = await inputVal(page, 'Clinic or Hospital Name');
-    await tap(page, 'Advanced Monitoring & Trigger Details');
     const tm = await inputVal(page, 'Trigger Injection Time');
     const txt = await screenText(page);
     await cancelDialog(page);

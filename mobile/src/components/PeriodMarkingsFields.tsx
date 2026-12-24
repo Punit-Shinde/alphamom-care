@@ -2,6 +2,7 @@ import { CYCLE_LENGTH_RANGE } from '@shared/pregnancyEngine';
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LabeledInput } from './CommonUI';
+import { IconChip, formStyles as fs } from './FormKit';
 import { t, type Language } from '../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../theme';
 
@@ -155,44 +156,36 @@ export function PeriodMarkingsFields({
 
   return (
     <View style={styles.section}>
-      <Text style={styles.label}>{t(lang, 'periodFlowLabel')}</Text>
-      <View style={styles.chipRow}>
+      <Text style={fs.label}>{t(lang, 'periodFlowLabel')}</Text>
+      <View style={fs.wrap}>
         {PERIOD_FLOW_OPTIONS.map((opt) => {
           const active = flowIntensity === opt.value;
           return (
-            <TouchableOpacity
+            <IconChip
               key={opt.value}
-              activeOpacity={0.78}
+              testID={`period-flow-${opt.value}`}
+              icon="period"
+              label={t(lang, opt.labelKey)}
+              on={active}
+              // Tapping the chosen flow again clears it (it is optional)
               onPress={() => setFlowIntensity(active ? '' : opt.value)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={[styles.chip, active && styles.chipPinkActive]}
-            >
-              <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{t(lang, opt.labelKey)}</Text>
-            </TouchableOpacity>
+            />
           );
         })}
       </View>
 
-      <Text style={styles.label}>{t(lang, 'periodSymptomsLabel')}</Text>
-      <View style={styles.chipRow}>
-        {PERIOD_SYMPTOM_KEYS.map((key) => {
-          const active = symptoms.includes(key);
-          return (
-            <TouchableOpacity
-              key={key}
-              activeOpacity={0.78}
-              onPress={() => toggleSymptom(key)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>
-                {t(lang, `symp_${key}` as any)}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+      <Text style={fs.label}>{t(lang, 'periodSymptomsLabel')}</Text>
+      <View style={fs.wrap}>
+        {PERIOD_SYMPTOM_KEYS.map((key) => (
+          <IconChip
+            key={key}
+            testID={`period-symptom-${key}`}
+            icon={`symp_${key}`}
+            label={t(lang, `symp_${key}` as any)}
+            on={symptoms.includes(key)}
+            onPress={() => toggleSymptom(key)}
+          />
+        ))}
       </View>
 
       <LabeledInput
@@ -251,10 +244,6 @@ const styles = StyleSheet.create({
   chipActive: {
     backgroundColor: COLORS.deepTeal,
     borderColor: COLORS.deepTeal,
-  },
-  chipPinkActive: {
-    backgroundColor: COLORS.pinkDeep,
-    borderColor: COLORS.pinkDeep,
   },
   chipTxt: {
     fontFamily: FONT_FAMILY.semiBold,

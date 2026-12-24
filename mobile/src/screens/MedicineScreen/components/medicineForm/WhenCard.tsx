@@ -6,8 +6,7 @@ import { timeOfDayIcon, type AppIconName } from '../../../../utils/appIcons';
 import { DAILY_COUNTS, SCHEDULE_TABS, TAB_FREQUENCIES, dailyCountOf, tabOfFrequency, type ScheduleTab } from '../../formPresets';
 import type { MedicineFormController } from '../../hooks/useMedicineForm';
 import { WEEKDAYS } from '../../utils';
-import { FieldError, FormCard, IconChip } from './parts';
-import { fs } from './styles';
+import { FieldError, FormCard, IconChip, formStyles as fs } from '../../../../components/FormKit';
 
 const TAB_ICON: Record<ScheduleTab, AppIconName> = {
   daily: 'sched_daily',

@@ -5,7 +5,7 @@
     "title": "Add Appointment from Home + Log",
     "expected": "Form \"Add Appointment\", type Gynecologist (planning), date = selected day, time 10:30 AM, doctor name field",
     "status": "Pass",
-    "actual": "Gynecologist | 21-12-2026 | 10:30 AM",
+    "actual": "appt-type-Gynecologist | appt-date-today | appt-time-10:30",
     "screenshot": "mobile/e2e/screenshots/appointments/APPT-01.png",
     "errors": []
   },
@@ -32,8 +32,8 @@
   {
     "id": "APPT-04",
     "area": "appointments",
-    "title": "Appointment Type dropdown lists every type",
-    "expected": "All 10 types offered",
+    "title": "Type chips list every type",
+    "expected": "All 10 types offered as one-tap chips",
     "status": "Pass",
     "actual": "As expected",
     "screenshot": "mobile/e2e/screenshots/appointments/APPT-04.png",
@@ -224,8 +224,8 @@
     "area": "appointments",
     "title": "Edit from the calendar day page",
     "expected": "Form titled \"Edit\" prefilled; change purpose; saved",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Day page not refreshed",
     "screenshot": "mobile/e2e/screenshots/appointments/APPT-24.png",
     "errors": []
   },
@@ -234,8 +234,8 @@
     "area": "appointments",
     "title": "Delete from the day page: Cancel",
     "expected": "Confirm \"Delete this doctor appointment?\"; Cancel keeps it",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/appointments/APPT-25.png",
     "errors": []
   },
@@ -244,8 +244,8 @@
     "area": "appointments",
     "title": "Delete from the day page",
     "expected": "Removed from storage, day page and calendar",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Blocked",
+    "actual": "Step failed: locator.click: Timeout 10000ms exceeded.",
     "screenshot": "mobile/e2e/screenshots/appointments/APPT-26.png",
     "errors": []
   },
@@ -265,7 +265,7 @@
     "title": "Past date",
     "expected": "A past date either is refused with a message or is saved as a past visit without an upcoming reminder",
     "status": "Pass",
-    "actual": "Saved silently for 18-12-2026 (no warning that the date is past)",
+    "actual": "Saved silently for 21-12-2026 (no warning that the date is past)",
     "screenshot": "mobile/e2e/screenshots/appointments/APPT-28.png",
     "errors": []
   },
@@ -364,8 +364,8 @@
     "area": "appointments",
     "title": "Edit an appointment of a saved doctor",
     "expected": "Edit form preselects the saved doctor in the picker",
-    "status": "Pass",
-    "actual": "As expected",
+    "status": "Deviates",
+    "actual": "Chosen doctor chip: 󰩂\nDr. Saved Sharma (Sharma Clinic)",
     "screenshot": "mobile/e2e/screenshots/appointments/APPT-38.png",
     "errors": []
   },

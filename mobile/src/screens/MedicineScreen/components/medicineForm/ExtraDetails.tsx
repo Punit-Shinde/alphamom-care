@@ -4,8 +4,7 @@ import { CollapsibleSection, LabeledInput } from '../../../../components/CommonU
 import { t, translateRouteOfAdmin, type Language } from '../../../../i18n/translations';
 import { ALLOWED_ROUTES_OF_ADMINISTRATION, LEGACY_ROUTES_OF_ADMINISTRATION } from '@shared/medicineSchedule';
 import type { MedicineFormController } from '../../hooks/useMedicineForm';
-import { IconChip } from './parts';
-import { fs } from './styles';
+import { IconChip, formStyles as fs } from '../../../../components/FormKit';
 
 const CONTEXTS = [
   { value: 'general', key: 'medCtxGeneral' },

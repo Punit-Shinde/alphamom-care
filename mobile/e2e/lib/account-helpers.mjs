@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE_URL, settle, tap, fieldInput, clickLikeFinger, acceptTerms, fill, screenText } from './qa.mjs';
+import { BASE_URL, openAdminTools, settle, tap, fieldInput, clickLikeFinger, acceptTerms, fill, screenText } from './qa.mjs';
 
 const E2E_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TMP_DIR = path.join(E2E_DIR, 'scratch', 'acct', 'tmp');
@@ -190,10 +190,7 @@ export function createAreaQA(page, area) {
  */
 export async function loadDemo(page) {
   await goAccount(page);
-  await openCard(page, 'Privacy & Backup');
-  if (!(await page.getByText('Load sample data (last 6 months)', { exact: true }).filter({ visible: true }).count())) {
-    await tap(page, 'Advanced & Demo Tools');
-  }
+  await openAdminTools(page);
   await tap(page, 'Load sample data (last 6 months)');
   await page.getByText('Load', { exact: true }).filter({ visible: true }).last().click({ timeout: 60_000, noWaitAfter: true }).catch(() => {});
   await page.getByText(/Sample data loaded/).first().waitFor({ timeout: 180_000 });

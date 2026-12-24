@@ -10,6 +10,13 @@ import { phaseStrings } from './phase';
 import { onboardingStrings } from './onboarding';
 import { tabsStrings } from './tabs';
 import { transitionsStrings } from './transitions';
+import { formsStrings } from './forms';
+import { formsAppointmentStrings } from './formsAppointment';
+import { formsChildStrings } from './formsChild';
+import { formsPregnancyStrings } from './formsPregnancy';
+import { formsPeriodStrings } from './formsPeriod';
+import { formsMiscStrings } from './formsMisc';
+import { adminStrings } from './admin';
 
 const groups = [
   accountStrings,
@@ -24,6 +31,13 @@ const groups = [
   onboardingStrings,
   tabsStrings,
   transitionsStrings,
+  formsStrings,
+  formsAppointmentStrings,
+  formsChildStrings,
+  formsPregnancyStrings,
+  formsPeriodStrings,
+  formsMiscStrings,
+  adminStrings,
 ] as const;
 
 type Merge<G> = G extends readonly [infer H, ...infer R]
