@@ -1,5 +1,9 @@
-import { onTabSessionClear } from '../../preferences/tabSessionState';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { isPending } from '../../stores/operations';
+import { useFields, field } from '../../stores/useFields';
+import { RequestState } from '../../components/RequestState';
+import { useStore } from 'zustand';
+import { sessionResource } from '../../stores/resource';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   BackHandler,
   RefreshControl,
@@ -39,11 +43,7 @@ import { UtilitiesFooter } from './components/UtilitiesFooter';
 import { usePhaseProfile } from '../../state/useActiveMode';
 import { isModuleVisible } from '@shared/phaseProfile';
 
-let sessionDashCache: any = null;
-// Another user signing in on this phone must never see these records
-onTabSessionClear(() => {
-  sessionDashCache = null;
-});
+const dashboard = sessionResource<any>();
 
 export type MainTab = 'home' | 'fertility' | 'pregnancy' | 'medicines' | 'children' | 'settings';
 
@@ -68,30 +68,35 @@ export function DashboardScreen({
   onOpenHealth?: () => void;
   onJourneySynced?: (journey: string) => void;
 }) {
-  const [data, setData] = useState<any>(() => sessionDashCache);
-  const [loading, setLoading] = useState(() => !sessionDashCache);
-  const [refreshing, setRefreshing] = useState(false);
-  const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
-  const [calendarRefresh, setCalendarRefresh] = useState(0);
+  const { data, status } = useStore(dashboard);
+  const loading = status === 'loading' || status === 'idle';
+  const refreshing = status === 'refreshing';
+  const [{ safetyMsg, calendarRefresh }, { safetyMsg: setSafetyMsg, calendarRefresh: setCalendarRefresh }] = useFields(() => ({ safetyMsg: field<string | null>(null), calendarRefresh: 0 }));
   const [subPage, setSubPage] = useSessionState<'home' | 'attention' | 'calendarDay'>('home_sub_page', 'home');
   const [expandedAttention, setExpandedAttention] = useSessionState<'pending' | 'missed' | 'vaccines' | null>(
     'home_attention_section',
     null
   );
-  const [skipTarget, setSkipTarget] = useState<any>(null);
-  const [snoozeTarget, setSnoozeTarget] = useState<any>(null);
-  const [lateTakenTarget, setLateTakenTarget] = useState<any>(null);
+  const [{ skipTarget, snoozeTarget, lateTakenTarget }, {
+    skipTarget: setSkipTarget,
+    snoozeTarget: setSnoozeTarget,
+    lateTakenTarget: setLateTakenTarget,
+  }] = useFields(() => ({
+    skipTarget: field<any>(null),
+    snoozeTarget: field<any>(null),
+    lateTakenTarget: field<any>(null),
+  }));
   const attentionScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   /** Back from a sub page or another tab, Home opens where it was left. */
   const { scrollRef: homeScrollRef, ...homeScroll } = useRememberedScroll('tab:home');
   const { formatDate, formatTime } = useDateTimePrefs();
   const userJourneyRef = useRef<string | undefined>(user?.activeJourney);
-  userJourneyRef.current = user?.activeJourney;
+  useEffect(() => { userJourneyRef.current = user?.activeJourney; }, [user?.activeJourney]);
   // Her phase: Vaccines Due only with a child, Avg cycle only on the Periods stages
   const profile = usePhaseProfile();
   const showVaccines = isModuleVisible(profile, 'children');
   const onJourneySyncedRef = useRef(onJourneySynced);
-  onJourneySyncedRef.current = onJourneySynced;
+  useEffect(() => { onJourneySyncedRef.current = onJourneySynced; }, [onJourneySynced]);
 
   useEffect(() => {
     if (subPage === 'home') return;
@@ -100,33 +105,27 @@ export function DashboardScreen({
       return true;
     });
     return () => sub.remove();
-  }, [subPage]);
+  }, [subPage, setSubPage]);
 
   const loadDashboard = useCallback(async () => {
-    try {
-      const dash = await apiRequest('/dashboard');
-      sessionDashCache = dash;
-      setData(dash);
+    if (!await dashboard.run(() => apiRequest('/dashboard'))) return;
+    const dash = dashboard.getState().data;
+    if (!dash) return;
 
-      // Keep the app's copy of the journey she picked in step with the stored one. The mode
-      // (pregnancy, IVF...) is shown from dash.activeJourney and never saved as her pick.
-      const stored = dash?.storedJourney ?? dash?.activeJourney;
-      if (stored && stored !== userJourneyRef.current) {
-        onJourneySyncedRef.current?.(stored);
-      }
-
-      for (const dose of dash.pendingMedicineDoses || []) {
-        scheduleMedicineLocalNotification(dose).catch(() => {});
-      }
-      // Has medicine alarms: make sure they may ring on the exact minute (asks once)
-      if ((dash.pendingMedicineDoses || []).length) void ensureExactAlarmPermission();
-      // Reminders still in the tray for doses already taken, skipped or marked missed go away
-      dismissStaleDoseNotifications((dash.pendingMedicineDoses || []).map((d: any) => d.id)).catch(() => {});
-    } catch {
-      // handled cleanly
-    } finally {
-      setLoading(false);
+    // Keep the app's copy of the journey she picked in step with the stored one. The mode
+    // (pregnancy, IVF...) is shown from dash.activeJourney and never saved as her pick.
+    const stored = dash?.storedJourney ?? dash?.activeJourney;
+    if (stored && stored !== userJourneyRef.current) {
+      onJourneySyncedRef.current?.(stored);
     }
+
+    for (const dose of dash.pendingMedicineDoses || []) {
+      scheduleMedicineLocalNotification(dose).catch(() => {});
+    }
+    // Has medicine alarms: make sure they may ring on the exact minute (asks once)
+    if ((dash.pendingMedicineDoses || []).length) void ensureExactAlarmPermission();
+    // Reminders still in the tray for doses already taken, skipped or marked missed go away
+    dismissStaleDoseNotifications((dash.pendingMedicineDoses || []).map((d: any) => d.id)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -140,10 +139,8 @@ export function DashboardScreen({
   });
 
   const onRefresh = async () => {
-    setRefreshing(true);
     await loadDashboard();
     setCalendarRefresh((n) => n + 1);
-    setRefreshing(false);
   };
 
   const handleDoseAction = async (
@@ -163,6 +160,7 @@ export function DashboardScreen({
       if (opts?.skipUntilDate) body.skipUntilDate = opts.skipUntilDate;
       if (opts?.skipUntilTime) body.skipUntilTime = opts.skipUntilTime;
       if (opts?.takenAt) body.takenAt = opts.takenAt;
+      if (isPending('POST', `/medicines/doses/${dose.id}/action`)) return;
       const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body,
@@ -224,6 +222,7 @@ export function DashboardScreen({
     onCloseDaySubPage: () => setSubPage('home'),
   });
 
+  if (!data && status === "error") return <RequestState status={status} retry={loadDashboard} />;
   if ((loading && !data) || !cal.loaded) {
     return (
       <View style={styles.loaderCenter}>
@@ -262,6 +261,7 @@ export function DashboardScreen({
   if (subPage === 'calendarDay') {
     return (
       <View style={styles.container}>
+        <RequestState status={cal.calendarStatus} retry={onRefresh} />
         <CalendarDaySubPage cal={cal} onBack={() => setSubPage('home')} />
         <HomeCalendarModals cal={cal} />
       </View>
@@ -270,6 +270,8 @@ export function DashboardScreen({
 
   return (
     <>
+      {status === "error" && <RequestState status={status} retry={loadDashboard} />}
+      {['partial', 'error'].includes(cal.calendarStatus) && <RequestState status={cal.calendarStatus} retry={onRefresh} />}
       <ScrollView
         ref={homeScrollRef}
         {...homeScroll}

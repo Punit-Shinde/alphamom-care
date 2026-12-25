@@ -12,7 +12,7 @@ const DEBOUNCE_MS = 300;
  */
 export function useDoseChangeRefresh(reload: () => void) {
   const reloadRef = useRef(reload);
-  reloadRef.current = reload;
+  useEffect(() => { reloadRef.current = reload; }, [reload]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;

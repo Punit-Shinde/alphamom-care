@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React, { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import * as Speech from 'expo-speech';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,14 +35,14 @@ export function speakableText(text: string): string {
 
 /** Reads an Alphi answer aloud with the phone's own offline voice; tap again to stop. */
 export function SpeakButton({ id, text, lang }: { id: string; text: string; lang: Language }) {
-  const [on, setOn] = useState(speakingId === id);
+  const [{ on }, { on: setOn }] = useFields(() => ({ on: speakingId === id }));
   useEffect(() => {
     const l = (now: string) => setOn(now === id);
     listeners.add(l);
     return () => {
       listeners.delete(l);
     };
-  }, [id]);
+  }, [id, setOn]);
   // Closing the chat (unmounting the answer that is speaking) stops it
   useEffect(
     () => () => {

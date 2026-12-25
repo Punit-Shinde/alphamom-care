@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { useFields } from '../../../../stores/useFields';
+import React, { useEffect } from "react";
 import {
   Easing,
   cancelAnimation,
@@ -57,12 +58,12 @@ export function useBotMotion({
 
   // Mount only the layers this pose uses (plus the outgoing pose's while it fades out), so
   // hidden parts cost nothing per frame.
-  const [shown, setShown] = useState(MASK[pose]);
+  const [{ shown }, { shown: setShown }] = useFields(() => ({ shown: MASK[pose] }));
   useEffect(() => {
     setShown((prev) => prev | MASK[pose]);
     const t = setTimeout(() => setShown(MASK[pose]), reduce ? 0 : 300);
     return () => clearTimeout(t);
-  }, [pose, reduce]);
+  }, [pose, reduce, setShown]);
   const rig = React.useMemo<Rig>(
     () => ({ shown, blend, p: propProgress, k }),
     [shown, blend, propProgress, k],
@@ -71,15 +72,15 @@ export function useBotMotion({
   // Pose blend: parts cross-fade, head springs to its tilt
   useEffect(() => {
     if (to.value !== MASK[pose]) {
-      from.value = mix.value >= 0.5 ? to.value : from.value;
-      to.value = MASK[pose];
-      mix.value = 0;
-      mix.value = withTiming(1, { duration: reduce ? 0 : 240 });
+      from.set(mix.value >= 0.5 ? to.value : from.value);
+      to.set(MASK[pose]);
+      mix.set(0);
+      mix.set(withTiming(1, { duration: reduce ? 0 : 240 }));
     }
     const tilt = HEAD_TILT[pose] ?? 0;
-    headRotate.value = reduce
+    headRotate.set(reduce
       ? tilt
-      : withSpring(tilt, { damping: 12, stiffness: 120 });
+      : withSpring(tilt, { damping: 12, stiffness: 120 }));
   }, [pose, reduce, from, to, mix, headRotate]);
 
   // Continuous loops per pose; stopped in the background and when motion is reduced
@@ -94,12 +95,12 @@ export function useBotMotion({
     ];
     all.forEach((v) => cancelAnimation(v));
     if (!animate) {
-      hoverY.value = withTiming(0, { duration: 150 });
-      bodyScale.value = 1;
-      leftArmRotate.value = withTiming(0, { duration: 150 });
-      rightArmRotate.value = withTiming(0, { duration: 150 });
-      eyeScaleY.value = 1;
-      propProgress.value = 0.35; // effects held at a calm frame
+      hoverY.set(withTiming(0, { duration: 150 }));
+      bodyScale.set(1);
+      leftArmRotate.set(withTiming(0, { duration: 150 }));
+      rightArmRotate.set(withTiming(0, { duration: 150 }));
+      eyeScaleY.set(1);
+      propProgress.set(0.35); // effects held at a calm frame
       return;
     }
 
@@ -110,7 +111,7 @@ export function useBotMotion({
       withSequence(withTiming(rest, { duration: 180, easing: sine }), loop);
 
     const bob = (v: SharedValue<number>, amp: number, ms: number) => {
-      v.value = fromRest(
+      v.set(fromRest(
         0,
         withRepeat(
           withSequence(
@@ -119,10 +120,10 @@ export function useBotMotion({
           ),
           -1,
         ),
-      );
+      ));
     };
     if (pose === "milestone") {
-      hoverY.value = fromRest(
+      hoverY.set(fromRest(
         0,
         withRepeat(
           withSequence(
@@ -132,13 +133,12 @@ export function useBotMotion({
           ),
           -1,
         ),
-      );
+      ));
     } else if (pose === "alert") bob(hoverY, -4, 300);
     else if (pose === "sleeping") bob(hoverY, -3, 1800);
     else bob(hoverY, -6, 1300);
 
-    bodyScale.value =
-      pose === "alert"
+    bodyScale.set(pose === "alert"
         ? fromRest(
             1,
             withRepeat(
@@ -149,28 +149,28 @@ export function useBotMotion({
               -1,
             ),
           )
-        : withTiming(1, { duration: 200 });
+        : withTiming(1, { duration: 200 }));
 
     const sway = (v: SharedValue<number>, amp: number, ms: number) => {
-      v.value = withRepeat(
+      v.set(withRepeat(
         withSequence(
           withTiming(amp, { duration: ms, easing: sine }),
           withTiming(-amp, { duration: ms, easing: sine }),
         ),
         -1,
         true,
-      );
+      ));
     };
     if (pose === "waving") {
       sway(leftArmRotate, 3, 1600);
-      rightArmRotate.value = withRepeat(
+      rightArmRotate.set(withRepeat(
         withSequence(
           withTiming(-12, { duration: 340, easing: sine }),
           withTiming(10, { duration: 340, easing: sine }),
         ),
         -1,
         true,
-      );
+      ));
     } else if (pose === "milestone") {
       sway(leftArmRotate, 6, 260);
       sway(rightArmRotate, -6, 260);
@@ -180,14 +180,14 @@ export function useBotMotion({
       pose === "thinking" ||
       pose === "analyzing"
     ) {
-      leftArmRotate.value = withSpring(0);
-      rightArmRotate.value = withSpring(0);
+      leftArmRotate.set(withSpring(0));
+      rightArmRotate.set(withSpring(0));
     } else {
       sway(leftArmRotate, 3, 1600);
       sway(rightArmRotate, -3, 1600);
     }
 
-    eyeScaleY.value = BLINKS[pose]
+    eyeScaleY.set(BLINKS[pose]
       ? fromRest(
           1,
           withRepeat(
@@ -198,16 +198,16 @@ export function useBotMotion({
             -1,
           ),
         )
-      : withTiming(1, { duration: 120 });
+      : withTiming(1, { duration: 120 }));
 
-    propProgress.value = 0;
-    propProgress.value = withRepeat(
+    propProgress.set(0);
+    propProgress.set(withRepeat(
       withTiming(1, {
         duration: pose === "sleeping" ? 3200 : 2400,
         easing: Easing.linear,
       }),
       -1,
-    );
+    ));
 
     return () => all.forEach((v) => cancelAnimation(v));
   }, [

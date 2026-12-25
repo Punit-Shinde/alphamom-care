@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields, field } from '../../../../stores/useFields';
+import React, { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { MedicineDraftData } from '../../../../ai/actions/draftTypes';
 import { apiRequest } from '../../../../api/client';
@@ -32,14 +33,14 @@ export function DraftOwnerChips({
   disabled?: boolean;
   onChange: (next: MedicineDraftData) => void;
 }) {
-  const [children, setChildren] = useState<{ id: string; name: string }[]>([]);
+  const [{ children }, { children: setChildren }] = useFields(() => ({ children: field<{ id: string; name: string }[]>([]) }));
   useEffect(() => {
     let alive = true;
     void loadChildren().then((list) => alive && setChildren(list));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [setChildren]);
 
   const isChild = medicine.forMemberType === 'child';
   if (!children.length) return null;

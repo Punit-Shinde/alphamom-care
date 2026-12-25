@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { useCallback, useEffect } from 'react';
 import { getStoredValue, setStoredValue } from '../api/client';
 import { t, type Language } from '../i18n/translations';
 import { getDetailedTimeTag } from '../utils/listOrder';
@@ -99,45 +100,39 @@ const formatTimeTagHelper = (value: string | null | undefined, fmt: TimeFormatPr
   return `${formatTimeByPref(value, fmt)} • ${t(lang, tagKey)}`;
 };
 
-const DateTimePrefsContext = createContext<DateTimePrefsContextValue>({
-  dateFormat: DEFAULT_DATE_FORMAT,
-  timeFormat: DEFAULT_TIME_FORMAT,
-  setDateFormat: async () => {},
-  setTimeFormat: async () => {},
-  formatDate: (v) => formatDateByPref(v, DEFAULT_DATE_FORMAT),
-  formatTime: (v) => formatTimeByPref(v, DEFAULT_TIME_FORMAT),
-  formatTimeWithSlot: (v, lang) => formatTimeTagHelper(v, DEFAULT_TIME_FORMAT, lang),
-  formatDateTime: (v) => formatDateTimeByPref(v, DEFAULT_DATE_FORMAT, DEFAULT_TIME_FORMAT),
-});
+const useFormats = create<{ dateFormat: DateFormatPref; timeFormat: TimeFormatPref }>(() => ({
+  dateFormat: DEFAULT_DATE_FORMAT, timeFormat: DEFAULT_TIME_FORMAT,
+}));
 
-export function DateTimePrefsProvider({ children }: { children: React.ReactNode }) {
-  const [dateFormat, setDateFmtState] = useState<DateFormatPref>(DEFAULT_DATE_FORMAT);
-  const [timeFormat, setTimeFmtState] = useState<TimeFormatPref>(DEFAULT_TIME_FORMAT);
-
+export function useInitDateTimePrefs() {
   useEffect(() => {
     getStoredValue(DATE_FMT_KEY)
       .then((val) => {
         if (val === 'DD-MM-YYYY' || val === 'MM-DD-YYYY' || val === 'YYYY-MM-DD') {
-          setDateFmtState(val);
+          useFormats.setState({ dateFormat: val });
         }
       })
       .catch(() => {});
     getStoredValue(TIME_FMT_KEY)
       .then((val) => {
         if (val === '12h' || val === '24h') {
-          setTimeFmtState(val);
+          useFormats.setState({ timeFormat: val });
         }
       })
       .catch(() => {});
   }, []);
+}
+
+export function useDateTimePrefs(): DateTimePrefsContextValue {
+  const { dateFormat, timeFormat } = useFormats();
 
   const setDateFormat = useCallback(async (fmt: DateFormatPref) => {
-    setDateFmtState(fmt);
+    useFormats.setState({ dateFormat: fmt });
     await setStoredValue(DATE_FMT_KEY, fmt);
   }, []);
 
   const setTimeFormat = useCallback(async (fmt: TimeFormatPref) => {
-    setTimeFmtState(fmt);
+    useFormats.setState({ timeFormat: fmt });
     await setStoredValue(TIME_FMT_KEY, fmt);
   }, []);
 
@@ -161,24 +156,5 @@ export function DateTimePrefsProvider({ children }: { children: React.ReactNode 
     [dateFormat, timeFormat]
   );
 
-  return (
-    <DateTimePrefsContext.Provider
-      value={{
-        dateFormat,
-        timeFormat,
-        setDateFormat,
-        setTimeFormat,
-        formatDate,
-        formatTime,
-        formatTimeWithSlot,
-        formatDateTime,
-      }}
-    >
-      {children}
-    </DateTimePrefsContext.Provider>
-  );
-}
-
-export function useDateTimePrefs(): DateTimePrefsContextValue {
-  return useContext(DateTimePrefsContext);
+  return { dateFormat, timeFormat, setDateFormat, setTimeFormat, formatDate, formatTime, formatTimeWithSlot, formatDateTime };
 }

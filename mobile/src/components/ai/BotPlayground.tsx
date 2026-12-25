@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Modal,
   PanResponder,
@@ -64,10 +65,9 @@ export function BotPlayground({ lang, visible, onClose }: { lang: Language; visi
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   /** The pose picked below; none at first, and Alphi idles until one is picked. */
-  const [mood, setMood] = useState<BotMood | null>(null);
+  const [{ mood }, { mood: setMood }] = useFields(() => ({ mood: field<BotMood | null>(null) }));
   /** A short reaction pose shown over the picked mood (e.g. cheering while lifted). */
-  const [reaction, setReaction] = useState<BotMood | null>(null);
-  const [say, setSay] = useState<Say | null>(null);
+  const [{ reaction, say }, { reaction: setReaction, say: setSay }] = useFields(() => ({ reaction: field<BotMood | null>(null), say: field<Say | null>(null) }));
   const botSize = Math.round(Math.min(width * 0.55, height * 0.26, 300));
 
   const lift = useSharedValue(0);

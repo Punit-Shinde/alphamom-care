@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { RequestState } from '../../components/RequestState';
+import { useList, healthList } from '../../stores/lists';
+import React, { useEffect } from 'react';
 import { BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
@@ -25,18 +28,29 @@ export function GlobalHealthScreen({
   onBack: () => void;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const [records, setRecords] = useState<any[]>([]);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [date, setDate] = useState(getTodayIstDate());
-  const [weightKg, setWeightKg] = useState('');
-  const [bloodPressure, setBloodPressure] = useState('');
-  const [bloodSugar, setBloodSugar] = useState('');
-  const [notes, setNotes] = useState('');
-  const [err, setErr] = useState('');
-  const [fieldErrs, setFieldErrs] = useState<{ weightKg?: string; bloodPressure?: string; bloodSugar?: string }>({});
+  const { rows: records, ready, status, reload: loadRecords } = useList(healthList);
+  const [{ modalOpen, date, weightKg, bloodPressure, bloodSugar, notes, err }, {
+    modalOpen: setModalOpen,
+    date: setDate,
+    weightKg: setWeightKg,
+    bloodPressure: setBloodPressure,
+    bloodSugar: setBloodSugar,
+    notes: setNotes,
+    err: setErr,
+  }] = useFields(() => ({
+    modalOpen: false,
+    date: getTodayIstDate(),
+    weightKg: '',
+    bloodPressure: '',
+    bloodSugar: '',
+    notes: '',
+    err: '',
+  }));
+  const [{ fieldErrs }, { fieldErrs: setFieldErrs }] = useFields(() => ({
+    fieldErrs: field<{ weightKg?: string; bloodPressure?: string; bloodSugar?: string }>({}),
+  }));
   // The record being edited; null when adding a new one
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [{ editingId, deleteId }, { editingId: setEditingId, deleteId: setDeleteId }] = useFields(() => ({ editingId: field<string | null>(null), deleteId: field<string | null>(null) }));
   const deleteTarget = records.find((r) => r.id === deleteId);
 
   /** Opens the form empty (new record) or filled from a record (edit). */
@@ -71,26 +85,6 @@ export function GlobalHealthScreen({
     return () => sub.remove();
   }, [onBack]);
 
-  const loadRecords = useCallback(async () => {
-    try {
-      const res = await apiRequest<{ records: any[] }>('/health-records');
-      setRecords(res.records || []);
-    } catch {
-      // handled cleanly
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    apiRequest<{ records: any[] }>('/health-records')
-      .then((res) => {
-        if (active) setRecords(res.records || []);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const saveRecord = async () => {
     if (!weightKg.trim() && !bloodPressure.trim() && !bloodSugar.trim() && !notes.trim()) {
@@ -148,7 +142,8 @@ export function GlobalHealthScreen({
           onPress: () => openForm(),
         }}
       />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+      <RequestState status={status} retry={loadRecords} />
+      {ready && <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {records.length === 0 ? (
           <Card>
             <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'noItemsYet')} compact />
@@ -175,7 +170,7 @@ export function GlobalHealthScreen({
             </View>
           ))
         )}
-      </ScrollView>
+      </ScrollView>}
 
       <VitalsFormModal
         lang={lang}

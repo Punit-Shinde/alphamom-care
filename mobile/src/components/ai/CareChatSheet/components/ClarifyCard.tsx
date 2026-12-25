@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ChatMessage } from '../../../../ai/chat/useCareChat';
@@ -19,8 +20,7 @@ export function ClarifyCard({
   const c = message.clarify!;
   const asIs = t(lang, 'clarifyAsIs');
   const options = [...c.options, { label: asIs, question: c.original }];
-  const [typing, setTyping] = useState(false);
-  const [text, setText] = useState('');
+  const [{ typing, text }, { typing: setTyping, text: setText }] = useFields(() => ({ typing: false, text: '' }));
   const locked = Boolean(c.chosen);
   /** Own words: added to the original question, so Alphi still knows what was asked. */
   const sendOwn = () => {

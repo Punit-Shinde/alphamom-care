@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import {
   cancelMedicineLocalNotifications,
@@ -86,55 +88,129 @@ export function useMedicineForm({
 }) {
   const lang = useLanguage();
   // Add / Edit Manual Medicine Form Modal
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [medicineName, setMedicineName] = useState('');
-  const [brandName, setBrandName] = useState('');
-  const [category, setCategory] = useState('');
+  const [{ formOpen, editingId, medicineName, brandName, category }, {
+    formOpen: setFormOpen,
+    editingId: setEditingId,
+    medicineName: setMedicineName,
+    brandName: setBrandName,
+    category: setCategory,
+  }] = useFields(() => ({
+    formOpen: false,
+    editingId: field<string | null>(null),
+    medicineName: '',
+    brandName: '',
+    category: '',
+  }));
   // Strength is optional: left empty when she does not know it
-  const [strength, setStrength] = useState('');
-  const [form, setForm] = useState<string>('Tablet');
-  const [customForm, setCustomForm] = useState('');
-  const [routeOfAdministration, setRouteOfAdministration] = useState('');
-  const [tabletChoice, setTabletChoice] = useState<string>('1 Tablet');
-  const [quantityValue, setQuantityValue] = useState('1');
-  const [quantityUnit, setQuantityUnit] = useState('Tablet');
+  const [{
+    strength,
+    form,
+    customForm,
+    routeOfAdministration,
+    tabletChoice,
+    quantityValue,
+    quantityUnit,
+  }, {
+    strength: setStrength,
+    form: setForm,
+    customForm: setCustomForm,
+    routeOfAdministration: setRouteOfAdministration,
+    tabletChoice: setTabletChoice,
+    quantityValue: setQuantityValue,
+    quantityUnit: setQuantityUnit,
+  }] = useFields(() => ({
+    strength: '',
+    form: field<string>('Tablet'),
+    customForm: '',
+    routeOfAdministration: '',
+    tabletChoice: field<string>('1 Tablet'),
+    quantityValue: '1',
+    quantityUnit: 'Tablet',
+  }));
   /** The unit is typed by the user (Custom Units / Other), so typing "ml" there does not switch the choice */
-  const [customUnit, setCustomUnit] = useState(false);
+  const [{ customUnit }, { customUnit: setCustomUnit }] = useFields(() => ({ customUnit: false }));
   /** "Other way" chosen for How to Take: the text box stays even when the typed text matches a route word */
-  const [routeOtherMode, setRouteOtherMode] = useState(false);
-  const [startDate, setStartDate] = useState(getTodayIstDate());
-  const [endDate, setEndDate] = useState(() => addDays(getTodayIstDate(), 6));
+  const [{ routeOtherMode, startDate, endDate }, { routeOtherMode: setRouteOtherMode, startDate: setStartDate, endDate: setEndDate }] = useFields(() => ({
+    routeOtherMode: false,
+    startDate: getTodayIstDate(),
+    endDate: addDays(getTodayIstDate(), 6),
+  }));
   /** No end date for her: saved with an end a year ahead that renews itself */
-  const [ongoing, setOngoing] = useState(false);
+  const [{ ongoing }, { ongoing: setOngoing }] = useFields(() => ({ ongoing: false }));
   // Food Instruction starts unselected so she picks it herself
-  const [foodInstruction, setFoodInstruction] = useState<'before_food' | 'after_food' | 'no_instruction' | null>(null);
-  const [frequencyType, setFrequencyType] = useState<string>('once_daily');
+  const [{ foodInstruction, frequencyType }, { foodInstruction: setFoodInstruction, frequencyType: setFrequencyType }] = useFields(() => ({
+    foodInstruction: field<'before_food' | 'after_food' | 'no_instruction' | null>(null),
+    frequencyType: field<string>('once_daily'),
+  }));
   // Reminder times start filled for the number of doses, shown as "check these" until she touches one
-  const [reminderTimes, setReminderTimesState] = useState<string[]>(defaultTimesFor(1));
-  const [timesAutoFilled, setTimesAutoFilled] = useState(true);
-  const [clockAddOpen, setClockAddOpen] = useState(false);
+  const [{ reminderTimes, timesAutoFilled, clockAddOpen }, {
+    reminderTimes: setReminderTimesState,
+    timesAutoFilled: setTimesAutoFilled,
+    clockAddOpen: setClockAddOpen,
+  }] = useFields(() => ({
+    reminderTimes: field<string[]>(defaultTimesFor(1)),
+    timesAutoFilled: true,
+    clockAddOpen: false,
+  }));
   /** The reminder time being changed on the clock (null: the clock adds a new one) */
-  const [timeEditIndex, setTimeEditIndex] = useState<number | null>(null);
-  const [customCalOpen, setCustomCalOpen] = useState(false);
-  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([1, 4]);
-  const [intervalDays, setIntervalDays] = useState('3');
-  const [customIntervalMode, setCustomIntervalMode] = useState<'days' | 'hours' | 'cycle'>('days');
-  const [intervalHours, setIntervalHours] = useState('12');
-  const [activeDays, setActiveDays] = useState('21');
-  const [restDays, setRestDays] = useState('7');
-  const [monthDaysText, setMonthDaysText] = useState('1,15');
-  const [customDatesText, setCustomDatesText] = useState('');
-  const [doctorName, setDoctorName] = useState('');
-  const [notes, setNotes] = useState('');
-  const [journeyContext, setJourneyContext] = useState(() => journeyToMedContext(activeJourney));
-  const [forMemberType, setForMemberType] = useState<'self' | 'child'>(() =>
-    activeJourney === 'child_care' ? 'child' : 'self'
-  );
-  const [forMemberId, setForMemberId] = useState('');
-  const [forMemberName, setForMemberName] = useState('');
-  const [formError, setFormError] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [{
+    timeEditIndex,
+    customCalOpen,
+    selectedWeekdays,
+    intervalDays,
+    customIntervalMode,
+    intervalHours,
+    activeDays,
+    restDays,
+    monthDaysText,
+    customDatesText,
+    doctorName,
+    notes,
+    journeyContext,
+    forMemberType,
+    forMemberId,
+    forMemberName,
+    formError,
+    fieldErrors,
+  }, {
+    timeEditIndex: setTimeEditIndex,
+    customCalOpen: setCustomCalOpen,
+    selectedWeekdays: setSelectedWeekdays,
+    intervalDays: setIntervalDays,
+    customIntervalMode: setCustomIntervalMode,
+    intervalHours: setIntervalHours,
+    activeDays: setActiveDays,
+    restDays: setRestDays,
+    monthDaysText: setMonthDaysText,
+    customDatesText: setCustomDatesText,
+    doctorName: setDoctorName,
+    notes: setNotes,
+    journeyContext: setJourneyContext,
+    forMemberType: setForMemberType,
+    forMemberId: setForMemberId,
+    forMemberName: setForMemberName,
+    formError: setFormError,
+    fieldErrors: setFieldErrors,
+  }] = useFields(() => ({
+    timeEditIndex: field<number | null>(null),
+    customCalOpen: false,
+    selectedWeekdays: field<number[]>([1, 4]),
+    intervalDays: '3',
+    customIntervalMode: field<'days' | 'hours' | 'cycle'>('days'),
+    intervalHours: '12',
+    activeDays: '21',
+    restDays: '7',
+    monthDaysText: '1,15',
+    customDatesText: '',
+    doctorName: '',
+    notes: '',
+    journeyContext: journeyToMedContext(activeJourney),
+    forMemberType: field<'self' | 'child'>(activeJourney === 'child_care' ? 'child' : 'self'),
+    forMemberId: '',
+    forMemberName: '',
+    formError: '',
+    fieldErrors: field<Record<string, string>>({}),
+  }));
 
   /** A time she set or removed herself: the times are hers now, not the filled-in ones */
   const setReminderTimes = (next: string[]) => {
@@ -469,22 +545,25 @@ export function useMedicineForm({
         forMemberName: forMemberType === 'self' ? '' : forMemberName,
       };
 
+      let incomplete = false;
+      const warn = () => { incomplete = true; };
       if (editingId) {
         const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>(`/medicines/${editingId}`, {
           method: 'PUT',
           body: payload,
         });
-        await cancelMedicineLocalNotifications(editingId).catch(() => {});
-        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses);
+        await cancelMedicineLocalNotifications(editingId).catch(warn);
+        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(warn);
       } else {
         const res = await apiRequest<{ upcomingDoses: any[]; medicine: any }>('/medicines', {
           method: 'POST',
           body: payload,
         });
-        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses);
+        await scheduleUpcomingMedicineDoses(res.medicine, res.upcomingDoses).catch(warn);
       }
       setFormOpen(false);
       resetForm();
+      if (incomplete) showAppAlert({ title: t(lang, 'reminderUpdateFailed') });
       await loadAll();
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';

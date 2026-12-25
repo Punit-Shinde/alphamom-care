@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ManageDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
@@ -40,9 +41,7 @@ function question(lang: Language, m: ManageDraftData, formatDate: (iso: string) 
 export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lang: Language; onUpdate: (next: PendingDraft) => void }) {
   const m = draft.manage!;
   const { formatDate, formatTime } = useDateTimePrefs();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [now, setNow] = useState(() => Date.now());
+  const [{ busy, err, now }, { busy: setBusy, err: setErr, now: setNow }] = useFields(() => ({ busy: false, err: '', now: Date.now() }));
   const undoOpen = draft.status === 'added' && !!m.undo && !m.undone && !!m.undoUntil && now < m.undoUntil;
 
   // The countdown on Undo; stops when the window closes
@@ -50,7 +49,7 @@ export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lan
     if (!undoOpen) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [undoOpen]);
+  }, [undoOpen, setNow]);
 
   const confirm = async () => {
     setBusy(true);

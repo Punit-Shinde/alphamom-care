@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { AndroidAudioContentType, AndroidAudioUsage, AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import { getCachedNotificationPrefs, getNotificationPrefs } from '../preferences/notificationPrefs';
 import { apiRequest, getStoredLanguage } from '../api/client';
 import { doseWithForm, medicineWithStrength, t, translateFoodInstruction, TRANSLATIONS } from '../i18n/translations';
@@ -49,31 +50,31 @@ export async function initializeNotifications(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('alphamom-reminders', {
       name: t(lang, 'notifChannelReminders'),
-      importance: Notifications.AndroidImportance.MAX,
+      importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#14B5C0',
     });
     await Notifications.setNotificationChannelAsync(MEDICINE_ALARM_CHANNEL, {
       name: t(lang, 'notifChannelAlarms'),
       description: t(lang, 'notifChannelAlarmsDesc'),
-      importance: Notifications.AndroidImportance.MAX,
+      importance: AndroidImportance.MAX,
       sound: ALARM_SOUND,
       audioAttributes: {
-        usage: Notifications.AndroidAudioUsage.ALARM,
-        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+        usage: AndroidAudioUsage.ALARM,
+        contentType: AndroidAudioContentType.SONIFICATION,
       },
       vibrationPattern: [0, 800, 400, 800, 400, 800],
       bypassDnd: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
       lightColor: '#14B5C0',
     });
     await Notifications.setNotificationChannelAsync(MEDICINE_SILENT_CHANNEL, {
       name: t(lang, 'notifChannelSilent'),
       description: t(lang, 'notifChannelSilentDesc'),
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
       sound: null,
       vibrationPattern: [0, 800, 400, 800],
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
       lightColor: '#14B5C0',
     });
   }

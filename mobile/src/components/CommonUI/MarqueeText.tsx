@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -21,9 +22,7 @@ const PAUSE_MS = 1800;
  * lines instead of moving.
  */
 export function MarqueeText({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
-  const [boxW, setBoxW] = useState(0);
-  const [textW, setTextW] = useState(0);
-  const [reduce, setReduce] = useState(false);
+  const [{ boxW, textW, reduce }, { boxW: setBoxW, textW: setTextW, reduce: setReduce }] = useFields(() => ({ boxW: 0, textW: 0, reduce: false }));
   const x = useSharedValue(0);
 
   useEffect(() => {
@@ -36,7 +35,7 @@ export function MarqueeText({ text, style }: { text: string; style?: StyleProp<T
       alive = false;
       sub?.remove?.();
     };
-  }, []);
+  }, [setReduce]);
 
   const overflow = boxW > 0 && textW > boxW + 1 ? textW - boxW : 0;
   useEffect(() => {

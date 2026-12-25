@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import { getDisclaimerText } from '@shared/content/disclaimerI18n';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
@@ -19,12 +20,11 @@ import { showAppAlert } from '../../components/CommonUI/appAlertStore';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import {
-  DEFAULT_NOTIFICATION_PREFS,
+  useNotificationPrefs,
   getNotificationPrefs,
   updateNotificationPrefs,
-  type NotificationPrefs,
 } from '../../preferences/notificationPrefs';
-import { clearTabSessionState, useSessionState } from '../../preferences/tabSessionState';
+import { useSessionState } from '../../preferences/tabSessionState';
 import { useModelState } from '../../ai/model/modelRuntime';
 import { AboutScreen } from '../AboutScreen';
 import { AboutCard } from './components/AboutCard';
@@ -66,14 +66,21 @@ export function SettingsScreen({
   onReplayAllTours: () => void;
 }) {
   const aiModel = useModelState();
-  const [fullName, setFullName] = useState(user?.fullName || '');
-  const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || 'preset:mom_hero');
-  const [statusMsg, setStatusMsg] = useState('');
+  const [{ fullName, dateOfBirth, email, avatarUrl, statusMsg }, {
+    fullName: setFullName,
+    dateOfBirth: setDateOfBirth,
+    email: setEmail,
+    avatarUrl: setAvatarUrl,
+    statusMsg: setStatusMsg,
+  }] = useFields(() => ({
+    fullName: user?.fullName || '',
+    dateOfBirth: user?.dateOfBirth || '',
+    email: user?.email || '',
+    avatarUrl: user?.avatarUrl || 'preset:mom_hero',
+    statusMsg: '',
+  }));
   const adminTools = useAdminTools();
-  const [disclaimerOpen, setDisclaimerOpen] = useState(false);
-  const [nameError, setNameError] = useState('');
+  const [{ disclaimerOpen, nameError }, { disclaimerOpen: setDisclaimerOpen, nameError: setNameError }] = useFields(() => ({ disclaimerOpen: false, nameError: '' }));
   const {
     backupPreview,
     setBackupPreview,
@@ -96,17 +103,22 @@ export function SettingsScreen({
     handlePickBackupFile,
     handleRestoreBackup,
   } = useBackupRestore({ setStatusMsg, onChangeLang, onUserUpdated });
-  const [serverUrl, setServerUrl] = useState('');
-  const [appMode, setModeState] = useState<AppMode>('offline');
-  const [deleteAccOpen, setDeleteAccOpen] = useState(false);
+  const [{ serverUrl, appMode, deleteAccOpen }, { serverUrl: setServerUrl, appMode: setModeState, deleteAccOpen: setDeleteAccOpen }] = useFields(() => ({ serverUrl: '', appMode: field<AppMode>('offline'), deleteAccOpen: false }));
   // Kept per session like other tabs' sub pages, so the header and nav can close them (resetTabPages)
   const [aboutOpen, setAboutOpen] = useSessionState('settings:aboutOpen', false);
   const [helpOpen, setHelpOpen] = useSessionState('settings:helpOpen', false);
   const [phaseOpen, setPhaseOpen] = useSessionState('settings:phaseOpen', false);
-  const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
-  const [demoStep, setDemoStep] = useState<string | null>(null);
-  const [demoMsg, setDemoMsg] = useState('');
-  const [profileModalOpen, setProfileModalOpenRaw] = useState(false);
+  const [{ demoConfirmOpen, demoStep, demoMsg, profileModalOpen }, {
+    demoConfirmOpen: setDemoConfirmOpen,
+    demoStep: setDemoStep,
+    demoMsg: setDemoMsg,
+    profileModalOpen: setProfileModalOpenRaw,
+  }] = useFields(() => ({
+    demoConfirmOpen: false,
+    demoStep: field<string | null>(null),
+    demoMsg: '',
+    profileModalOpen: false,
+  }));
   const setProfileModalOpen: React.Dispatch<React.SetStateAction<boolean>> = (next) => {
     const open = typeof next === 'function' ? next(profileModalOpen) : next;
     if (open) {
@@ -117,7 +129,7 @@ export function SettingsScreen({
     }
     setProfileModalOpenRaw(open);
   };
-  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
+  const notifPrefs = useNotificationPrefs();
 
   const executeLoadDemoData = async () => {
     setDemoConfirmOpen(false);
@@ -137,32 +149,32 @@ export function SettingsScreen({
   useEffect(() => {
     getAppMode().then(setModeState).catch(() => {});
     getApiBaseUrl().then(setServerUrl).catch(() => {});
-    getNotificationPrefs().then(setNotifPrefs).catch(() => {});
-  }, []);
+    getNotificationPrefs().catch(() => {});
+  }, [setModeState, setServerUrl]);
 
   const handleNotifToggle = async (
     key: 'medicineAlarms' | 'appointmentAlerts' | 'vaccinationAlerts' | 'alarmSound',
     nextVal: boolean
   ) => {
-    const updated = await updateNotificationPrefs({ [key]: nextVal });
-    setNotifPrefs(updated);
+    const warn = () => setStatusMsg(t(lang, 'reminderUpdateFailed'));
+    await updateNotificationPrefs({ [key]: nextVal });
     if (key === 'medicineAlarms') {
       if (!nextVal) {
-        await cancelAllScheduledMedicineNotifications().catch(() => {});
+        await cancelAllScheduledMedicineNotifications().catch(warn);
       } else {
-        await initializeNotifications().catch(() => {});
+        await initializeNotifications().catch(warn);
         // Switched back on: bring back the reminders that were cancelled when it was turned off
-        await rearmAllUpcomingMedicineDoses().catch(() => {});
+        await rearmAllUpcomingMedicineDoses().catch(warn);
         void ensureExactAlarmPermission(true);
       }
     }
     if (key === 'appointmentAlerts' || key === 'vaccinationAlerts') {
-      if (nextVal) await initializeNotifications().catch(() => {});
-      await syncCareReminders().catch(() => {});
+      if (nextVal) await initializeNotifications().catch(warn);
+      await syncCareReminders().catch(warn);
     }
     // Reminders already set keep the sound they were made with: re-arm them with the new setting
     if (key === 'alarmSound') {
-      await rescheduleMedicineAlarmsForSoundChange().catch(() => {});
+      await rescheduleMedicineAlarmsForSoundChange().catch(warn);
     }
   };
 
@@ -208,7 +220,6 @@ export function SettingsScreen({
     await cancelAllScheduledMedicineNotifications().catch(() => {});
     await clearCareReminders();
     await clearAuthToken();
-    clearTabSessionState();
     onLoggedOut();
   };
 
@@ -223,7 +234,6 @@ export function SettingsScreen({
     await cancelAllScheduledMedicineNotifications().catch(() => {});
     await clearCareReminders();
     await clearAuthToken();
-    clearTabSessionState();
     onLoggedOut();
   };
 
@@ -281,7 +291,6 @@ export function SettingsScreen({
       <NotificationSettingsCard
         lang={lang}
         notifPrefs={notifPrefs}
-        setNotifPrefs={setNotifPrefs}
         handleNotifToggle={handleNotifToggle}
         setStatusMsg={setStatusMsg}
       />

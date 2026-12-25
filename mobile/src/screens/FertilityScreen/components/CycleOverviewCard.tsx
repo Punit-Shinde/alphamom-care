@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import React, { useEffect } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -35,10 +36,10 @@ export function CycleOverviewCard({
   setOverviewExplain: (value: 'avgCycle' | 'entries' | 'pattern' | null) => void;
   saveCycleSettings: (cycleLen?: number) => void;
 }) {
-  const [editCycleLen, setEditCycleLen] = useState<number>(fertility?.profile?.avgCycleLength || 28);
+  const [{ editCycleLen }, { editCycleLen: setEditCycleLen }] = useFields(() => ({ editCycleLen: field<number>(fertility?.profile?.avgCycleLength || 28) }));
   useEffect(() => {
     setEditCycleLen(fertility?.profile?.avgCycleLength || 28);
-  }, [fertility?.profile?.avgCycleLength]);
+  }, [fertility?.profile?.avgCycleLength, setEditCycleLen]);
   return (
     <Card>
       <SectionTitle

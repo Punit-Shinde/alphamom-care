@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { ClockPickerModal } from '../DateTimePickers';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
@@ -30,7 +31,7 @@ export function QuickTimeField({
   testID?: string;
 }) {
   const { formatTime } = useDateTimePrefs();
-  const [open, setOpen] = useState(false);
+  const [{ open }, { open: setOpen }] = useFields(() => ({ open: false }));
   const custom = Boolean(value) && !presets.includes(value);
   return (
     <View testID={testID}>

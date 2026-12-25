@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { LabeledInput } from '../../../../components/CommonUI';
 import { t, type Language } from '../../../../i18n/translations';
@@ -23,7 +24,7 @@ export function WhatCard({
   f: MedicineFormController;
   medicines: any[];
 }) {
-  const [showMore, setShowMore] = useState(() => MORE_FORMS.includes(f.form as any));
+  const [{ showMore }, { showMore: setShowMore }] = useFields(() => ({ showMore: MORE_FORMS.includes(f.form as any) }));
   const suggestions = nameSuggestions(medicines, f.forMemberType, f.forMemberId);
   const unitIsTyped = f.customUnit || !(OTHER_UNITS as readonly string[]).includes(f.quantityUnit);
   const isTablet = f.form === 'Tablet';

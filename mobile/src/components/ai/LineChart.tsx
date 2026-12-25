@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { PanResponder, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Stop, Text as SvgText } from 'react-native-svg';
 import { FONT_FAMILY, PALETTE } from '../../theme';
@@ -92,8 +93,7 @@ export function LineChart({
   /** One line under the chart telling how to use it */
   hint?: string;
 }) {
-  const [width, setWidth] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [{ width, selected }, { width: setWidth, selected: setSelected }] = useFields(() => ({ width: 0, selected: field<number | null>(null) }));
 
   const dataSeries = series.filter((s) => !s.reference && s.points.length > 0);
   // The readout snaps to real readings; with none, to the guide lines' points

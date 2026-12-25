@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { PendingDraft } from '../../../../ai/actions/draftTypes';
@@ -18,9 +19,7 @@ const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g
 export function PregScanCard({ draft, lang, onUpdate }: { draft: PendingDraft; lang: Language; onUpdate: (next: PendingDraft) => void }) {
   const s = draft.pregScan!;
   const { formatDate } = useDateTimePrefs();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [eddNote, setEddNote] = useState('');
+  const [{ busy, err, eddNote }, { busy: setBusy, err: setErr, eddNote: setEddNote }] = useFields(() => ({ busy: false, err: '', eddNote: '' }));
   const set = (patch: Partial<typeof s>) => onUpdate({ ...draft, pregScan: { ...s, ...patch } });
 
   const save = async () => {

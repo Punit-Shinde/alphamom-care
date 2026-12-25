@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { t, useLanguage } from '../../i18n/translations';
@@ -23,7 +24,7 @@ export function CollapsibleSection({
   children: React.ReactNode;
 }) {
   const lang = useLanguage();
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [{ expanded }, { expanded: setExpanded }] = useFields(() => ({ expanded: defaultExpanded }));
   const formScroll = useFormScroll();
 
   return (
@@ -76,7 +77,7 @@ export function CollapsibleList<T>({
   renderItem: (item: T, index: number) => React.ReactNode;
 }) {
   const lang = useLanguage();
-  const [expanded, setExpanded] = useState(false);
+  const [{ expanded }, { expanded: setExpanded }] = useFields(() => ({ expanded: false }));
   const visible = expanded ? items : items.slice(0, limit);
   return (
     <>

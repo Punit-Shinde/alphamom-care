@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFields, field } from '../stores/useFields';
+import React, { useCallback, useEffect } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { apiRequest } from '../api/client';
 import { DialogHeader, FormModal, ILLUSTRATIONS, InfoNotice, PillBadge, PrimaryButton } from './CommonUI';
@@ -91,14 +92,25 @@ export function NotificationDetailDialog({
 }) {
   const { formatDate, formatTimeWithSlot, formatDateTime } = useDateTimePrefs();
   const profile = usePhaseProfile();
-  const [loading, setLoading] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [dose, setDose] = useState<any | null>(null);
-  const [vaccine, setVaccine] = useState<any | null>(null);
-  const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
-  const [snoozeTarget, setSnoozeTarget] = useState<any | null>(null);
-  const [skipTarget, setSkipTarget] = useState<any | null>(null);
-  const [missedTarget, setMissedTarget] = useState<any | null>(null);
+  const [{ loading, loadFailed, dose, vaccine, safetyMsg, snoozeTarget, skipTarget, missedTarget }, {
+    loading: setLoading,
+    loadFailed: setLoadFailed,
+    dose: setDose,
+    vaccine: setVaccine,
+    safetyMsg: setSafetyMsg,
+    snoozeTarget: setSnoozeTarget,
+    skipTarget: setSkipTarget,
+    missedTarget: setMissedTarget,
+  }] = useFields(() => ({
+    loading: false,
+    loadFailed: false,
+    dose: field<any | null>(null),
+    vaccine: field<any | null>(null),
+    safetyMsg: field<string | null>(null),
+    snoozeTarget: field<any | null>(null),
+    skipTarget: field<any | null>(null),
+    missedTarget: field<any | null>(null),
+  }));
 
   const refs = notification ? notificationRefs(notification) : null;
 
@@ -115,14 +127,14 @@ export function NotificationDetailDialog({
     } finally {
       setLoading(false);
     }
-  }, [notification]);
+  }, [notification, setDose, setLoadFailed, setLoading, setVaccine]);
 
   useEffect(() => {
     setDose(null);
     setVaccine(null);
     setSafetyMsg(null);
     void load();
-  }, [load]);
+  }, [load, setDose, setSafetyMsg, setVaccine]);
 
   if (!notification || !refs) return null;
 

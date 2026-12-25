@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React from 'react';
 import { View } from 'react-native';
 import { DialogHeader, FormModal, InfoNotice, PrimaryButton } from '../CommonUI';
 import { ChipGroup } from '../FormKit';
@@ -27,16 +28,13 @@ export function LateTakenModal({
   onClose: () => void;
   onConfirm: (dose: any, takenAt?: string) => void | Promise<void>;
 }) {
-  const [when, setWhen] = useState<When>('now');
-  // A new dose starts at "Just now" again (state reset by key, not in an effect)
-  const [forId, setForId] = useState<string | null>(null);
-  if (target && target.id !== forId) {
-    setForId(target.id);
-    setWhen('now');
-  }
+  if (!target) return null;
+  return <DoseTimeForm key={target.id} {...{ lang, target, onClose, onConfirm }} />;
+}
 
+function DoseTimeForm({ lang, target, onClose, onConfirm }: React.ComponentProps<typeof LateTakenModal>) {
+  const [{ when, now }, { when: setWhen }] = useFields(() => ({ when: field<When>('now'), now: Date.now() }));
   const due = dueMs(target);
-  const now = Date.now();
   // Only choices after the dose was due: "1 hour ago" for a dose due 20 minutes ago is not offered
   const choices = (['now', 'min30', 'hour1', 'due'] as When[]).filter(
     (w) => w === 'now' || w === 'due' || !Number.isFinite(due) || now - MINUTES_AGO[w] * 60_000 >= due
@@ -44,7 +42,7 @@ export function LateTakenModal({
   const takenAt = (): string | undefined => {
     if (when === 'now') return undefined;
     if (when === 'due') return Number.isFinite(due) ? new Date(due).toISOString() : undefined;
-    return new Date(now - MINUTES_AGO[when] * 60_000).toISOString();
+    return new Date(Date.now() - MINUTES_AGO[when] * 60_000).toISOString();
   };
 
   return (
@@ -58,7 +56,7 @@ export function LateTakenModal({
           <PrimaryButton
             label={t(lang, 'lateTakenConfirm')}
             onPress={() => {
-              if (target) onConfirm(target, takenAt());
+              if (target) return onConfirm(target, takenAt());
             }}
             style={{ flex: 1 }}
           />

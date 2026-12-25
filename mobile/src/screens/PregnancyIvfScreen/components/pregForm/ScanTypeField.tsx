@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { LabeledInput } from '../../../../components/CommonUI';
 import { FieldError, IconChip, formStyles as fs } from '../../../../components/FormKit';
@@ -25,7 +26,7 @@ export function ScanTypeField({
   onChange: (v: string) => void;
   error?: string;
 }) {
-  const [otherOpen, setOtherOpen] = useState(false);
+  const [{ otherOpen }, { otherOpen: setOtherOpen }] = useFields(() => ({ otherOpen: false }));
   const preset = SCANS.find((s) => s.value === value.trim());
   // A saved name that is not one of the chips is shown in the box, as typed
   const showOther = !preset && (otherOpen || Boolean(value.trim()));

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
@@ -52,8 +53,7 @@ export function ColumnChart({
   /** Fixed top of the scale (100 for percentages) */
   yMax?: number;
 }) {
-  const [width, setWidth] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [{ width, selected }, { width: setWidth, selected: setSelected }] = useFields(() => ({ width: 0, selected: field<number | null>(null) }));
   const n = categories.length;
   if (n === 0 || series.length === 0) return null;
 
@@ -189,7 +189,7 @@ export function DonutChart({
   size?: number;
   formatValue?: (v: number, total: number) => string;
 }) {
-  const [selected, setSelected] = useState<number | null>(null);
+  const [{ selected }, { selected: setSelected }] = useFields(() => ({ selected: field<number | null>(null) }));
   const shown = slices.filter((s) => s.value > 0);
   const total = shown.reduce((a, s) => a + s.value, 0);
   const stroke = 22;

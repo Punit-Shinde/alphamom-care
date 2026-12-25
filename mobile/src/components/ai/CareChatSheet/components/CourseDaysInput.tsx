@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React, { useEffect, useRef } from 'react';
 import { TextInput, type StyleProp, type TextStyle } from 'react-native';
 
 /**
@@ -21,13 +22,13 @@ export function CourseDaysInput({
   style?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
 }) {
-  const [text, setText] = useState(String(value));
+  const [{ text }, { text: setText }] = useFields(() => ({ text: String(value) }));
   const focused = useRef(false);
 
   // A change from outside (another chip, a new draft) shows when she is not typing here
   useEffect(() => {
     if (!focused.current) setText(String(value));
-  }, [value]);
+  }, [value, setText]);
 
   return (
     <TextInput

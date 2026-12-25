@@ -1,13 +1,10 @@
-import React, { createContext, useContext } from 'react';
+import { en } from './en';
+import { hi } from './hi';
+import { mr } from './mr';
+export { useAppLanguage as useLanguage } from '../../stores/app';
 import { ageFromDob, getTodayIstDate } from '@shared/dateUtils';
 
 export type Language = 'en' | 'hi' | 'mr';
-
-export const LanguageContext = createContext<Language>('en');
-
-export function useLanguage(): Language {
-  return useContext(LanguageContext);
-}
 
 export const LANGUAGE_LABELS: Record<Language, string> = {
   en: 'English',
@@ -15,9 +12,6 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   mr: 'मराठी (Marathi)',
 };
 
-import { en } from './en';
-import { hi } from './hi';
-import { mr } from './mr';
 
 export const TRANSLATIONS: Record<Language, typeof en> = { en, hi, mr };
 

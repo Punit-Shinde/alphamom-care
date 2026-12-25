@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React, { useEffect, useRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -53,8 +54,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const quickPrompts = quickPromptKeys(phase, { hour: istHour, modelUsable: modelUsable || isMockAiEnabled() }).map((k) =>
     k.startsWith('tr_') ? t(lang, k as any) : ai(lang, k as AiKey)
   );
-  const [input, setInput] = useState('');
-  const [showHistory, setShowHistory] = useState(false);
+  const [{ input, showHistory }, { input: setInput, showHistory: setShowHistory }] = useFields(() => ({ input: '', showHistory: false }));
   const dictation = useVoiceDictation();
   /** The text in the box came from dictation (typing over it makes it typed text again). */
   const dictatedRef = useRef(false);
@@ -68,7 +68,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
 
   // The chat is always open: cards, instant answers, scan and voice need no model (decide.ts).
   // The setup panel shows only when she asks for it from the quick-mode bar.
-  const [showSetup, setShowSetup] = useState(false);
+  const [{ showSetup }, { showSetup: setShowSetup }] = useFields(() => ({ showSetup: false }));
   const liveMood = useAiState(deriveBotMood);
   // Alphi stands above the sheet (never inside it) and shows what the chat is doing.
   const botMood: BotMood = chat.busy

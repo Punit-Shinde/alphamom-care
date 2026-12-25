@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { DayDoseCell } from '../../ai/tools/healthTools';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
@@ -25,7 +26,7 @@ export function BarSparkline({
   showValues?: boolean;
   describe?: (index: number) => string;
 }) {
-  const [selected, setSelected] = useState<number | null>(null);
+  const [{ selected }, { selected: setSelected }] = useFields(() => ({ selected: field<number | null>(null) }));
   if (values.length === 0) return null;
   const max = Math.max(...values);
   const min = Math.min(...values);
@@ -98,7 +99,7 @@ export function TargetBars({
   describe?: (index: number) => string;
   xTitle?: string;
 }) {
-  const [selected, setSelected] = useState<number | null>(null);
+  const [{ selected }, { selected: setSelected }] = useFields(() => ({ selected: field<number | null>(null) }));
   if (values.length === 0) return null;
   const top = Math.max(target * 1.2, ...values);
   const targetY = (target / top) * height;
@@ -188,7 +189,7 @@ export function DoseHeatmap({
   /** Line under the grid for a tapped day ("24 Dec: Taken 3 • Missed 1") */
   describe: (c: DayDoseCell) => string;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [{ selected }, { selected: setSelected }] = useFields(() => ({ selected: field<string | null>(null) }));
   const weeks: DayDoseCell[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   const picked = cells.find((c) => c.date === selected) ?? null;

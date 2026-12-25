@@ -16,8 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PaperProvider } from 'react-native-paper';
 import { setApiLanguage } from './src/api/client';
 import { AlphaMomLoader, AppAlertHost } from './src/components/CommonUI';
-import { LanguageContext } from './src/i18n/translations';
-import { DateTimePrefsProvider } from './src/preferences/dateTimePrefs';
+import { useInitDateTimePrefs } from './src/preferences/dateTimePrefs';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { MainAppShell } from './src/shell/MainAppShell';
@@ -25,6 +24,7 @@ import { useAppBootstrap } from './src/shell/useAppBootstrap';
 import { COLORS, PAPER_THEME } from './src/theme';
 
 export default function App() {
+  useInitDateTimePrefs();
   const [fontsLoaded, fontError] = useFonts({
     PublicSans_400Regular,
     PublicSans_600SemiBold,
@@ -66,58 +66,54 @@ export default function App() {
           ),
         }}
       >
-        <DateTimePrefsProvider>
-          <LanguageContext.Provider value={lang}>
-          {booting || (!fontsLoaded && !fontError) ? (
-            <View style={styles.center}>
-              <AlphaMomLoader label="AlphaMom Care" showText={false} />
-            </View>
-          ) : !user ? (
-            <>
-              <StatusBar style="light" />
-              <AuthScreen
-                lang={lang}
-                onChangeLang={handleChangeLang}
-                onAuthenticated={(u) => {
-                  setUser(u);
-                  if (u.language) handleChangeLang(u.language);
-                  setActiveTab('home');
-                }}
-              />
-            </>
-          ) : user.onboardingCompleted === false ? (
-            // New account (or one whose onboarding is not done): stage, setup, child, then the app.
-            // Gated on the saved user, never on the /active-mode fallback (which reports done).
-            <OnboardingScreen
+        {booting || (!fontsLoaded && !fontError) ? (
+          <View style={styles.center}>
+            <AlphaMomLoader label="AlphaMom Care" showText={false} />
+          </View>
+        ) : !user ? (
+          <>
+            <StatusBar style="light" />
+            <AuthScreen
               lang={lang}
-              user={user}
-              onDone={(u) => {
+              onChangeLang={handleChangeLang}
+              onAuthenticated={(u) => {
                 setUser(u);
+                if (u.language) handleChangeLang(u.language);
                 setActiveTab('home');
               }}
             />
-          ) : (
-            <MainAppShell
-              lang={lang}
-              user={user}
-              activeTab={activeTab}
-              medSubTab={medSubTab}
-              liveAlert={liveAlert}
-              notifications={notifications}
-              drawerOpen={drawerOpen}
-              setDrawerOpen={setDrawerOpen}
-              refreshNotifications={refreshNotifications}
-              setActiveTab={setActiveTab}
-              setMedSubTab={setMedSubTab}
-              setLiveAlert={setLiveAlert}
-              handleChangeLang={handleChangeLang}
-              setUser={setUser}
-            />
-          )}
-          {/* App-styled replacement for system alerts (showAppAlert) */}
-          <AppAlertHost />
-          </LanguageContext.Provider>
-        </DateTimePrefsProvider>
+          </>
+        ) : user.onboardingCompleted === false ? (
+          // New account (or one whose onboarding is not done): stage, setup, child, then the app.
+          // Gated on the saved user, never on the /active-mode fallback (which reports done).
+          <OnboardingScreen
+            lang={lang}
+            user={user}
+            onDone={(u) => {
+              setUser(u);
+              setActiveTab('home');
+            }}
+          />
+        ) : (
+          <MainAppShell
+            lang={lang}
+            user={user}
+            activeTab={activeTab}
+            medSubTab={medSubTab}
+            liveAlert={liveAlert}
+            notifications={notifications}
+            drawerOpen={drawerOpen}
+            setDrawerOpen={setDrawerOpen}
+            refreshNotifications={refreshNotifications}
+            setActiveTab={setActiveTab}
+            setMedSubTab={setMedSubTab}
+            setLiveAlert={setLiveAlert}
+            handleChangeLang={handleChangeLang}
+            setUser={setUser}
+          />
+        )}
+        {/* App-styled replacement for system alerts (showAppAlert) */}
+        <AppAlertHost />
       </PaperProvider>
     </SafeAreaProvider>
   );

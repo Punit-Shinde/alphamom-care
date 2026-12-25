@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useFields } from '../../../../stores/useFields';
+import { useEffect } from "react";
 import { AccessibilityInfo, AppState } from "react-native";
 
 export function useMotionAllowed() {
-  const [active, setActive] = useState(
-    AppState.currentState === "active" || AppState.currentState == null,
-  );
-  const [reduce, setReduce] = useState(false);
+  const [{ active, reduce }, { active: setActive, reduce: setReduce }] = useFields(() => ({
+    active: AppState.currentState === "active" || AppState.currentState == null,
+    reduce: false,
+  }));
   useEffect(() => {
     const app = AppState.addEventListener("change", (s) =>
       setActive(s === "active"),
@@ -25,6 +26,6 @@ export function useMotionAllowed() {
       app.remove();
       a11y?.remove?.();
     };
-  }, []);
+  }, [setActive, setReduce]);
   return { active, reduce };
 }

@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useMutation } from '../../stores/useMutation';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -37,18 +39,42 @@ export function AuthScreen({
   onChangeLang: (l: Language) => void;
   onAuthenticated: (user: any) => void;
 }) {
-  const [screen, setScreen] = useState<AuthViewMode>('welcome');
-  const [mobile, setMobile] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
-  const [dpdpConsent, setDpdpConsent] = useState(false);
-  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
-  const [termsOpen, setTermsOpen] = useState(false);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [{
+    screen,
+    mobile,
+    fullName,
+    dateOfBirth,
+    rememberMe,
+    dpdpConsent,
+    disclaimerAccepted,
+    termsOpen,
+    error,
+    langMenuOpen,
+  }, {
+    screen: setScreen,
+    mobile: setMobile,
+    fullName: setFullName,
+    dateOfBirth: setDateOfBirth,
+    rememberMe: setRememberMe,
+    dpdpConsent: setDpdpConsent,
+    disclaimerAccepted: setDisclaimerAccepted,
+    termsOpen: setTermsOpen,
+    error: setError,
+    langMenuOpen: setLangMenuOpen,
+  }] = useFields(() => ({
+    screen: field<AuthViewMode>('welcome'),
+    mobile: '',
+    fullName: '',
+    dateOfBirth: '',
+    rememberMe: true,
+    dpdpConsent: false,
+    disclaimerAccepted: false,
+    termsOpen: false,
+    error: '',
+    langMenuOpen: false,
+  }));
 
+  const { busy, submit } = useMutation();
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
@@ -58,15 +84,17 @@ export function AuthScreen({
   // Android hardware back returns from Login/Sign up to Welcome
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (busy) return true;
       if (screen === 'welcome') return false;
       setError('');
       setScreen('welcome');
       return true;
     });
     return () => sub.remove();
-  }, [screen]);
+  }, [screen, busy, setError, setScreen]);
 
   const switchTo = (next: AuthViewMode) => {
+    if (busy) return;
     setError('');
     setScreen(next);
   };
@@ -78,8 +106,7 @@ export function AuthScreen({
       setError(t(lang, 'errMobileInvalid'));
       return;
     }
-    setBusy(true);
-    try {
+    await submit(async () => {
       const res = await apiRequest<{ token: string; user: any }>('/auth/local-login', {
         method: 'POST',
         skipAuth: true,
@@ -87,11 +114,7 @@ export function AuthScreen({
       });
       await setAuthToken(res.token);
       onAuthenticated(res.user);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t(lang, 'errNoLocalAccount'));
-    } finally {
-      setBusy(false);
-    }
+    }, message => setError(message || t(lang, 'errNoLocalAccount')));
   };
 
   /** Validates name and mobile, then opens Terms & DPDP consent before creating the account. */
@@ -112,8 +135,7 @@ export function AuthScreen({
   const handleAcceptTerms = async () => {
     setTermsOpen(false);
     setError('');
-    setBusy(true);
-    try {
+    await submit(async () => {
       const res = await apiRequest<{ token: string; user: any }>('/auth/local-register', {
         method: 'POST',
         skipAuth: true,
@@ -129,11 +151,7 @@ export function AuthScreen({
       });
       await setAuthToken(res.token);
       onAuthenticated(res.user);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t(lang, 'errRegistrationFailed'));
-    } finally {
-      setBusy(false);
-    }
+    }, message => setError(message || t(lang, 'errRegistrationFailed')));
   };
 
   return (

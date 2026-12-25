@@ -2,12 +2,10 @@ import { getTodayIstDate } from '@shared/dateUtils';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { AppointmentFormModal } from '../AppointmentsModal';
 import {
-  CollapsibleSection,
   ConfirmDialog,
   DialogHeader,
   FormModal,
   InfoNotice,
-  LabeledInput,
   PrimaryButton,
 } from '../CommonUI';
 import { DailyLogModal } from '../DailyLog';

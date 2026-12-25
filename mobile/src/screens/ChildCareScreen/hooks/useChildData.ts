@@ -1,79 +1,45 @@
-import { onTabSessionClear } from '../../../preferences/tabSessionState';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback } from 'react';
+import { useStore } from 'zustand';
 import { apiRequest } from '../../../api/client';
-import { useSessionState } from '../../../preferences/tabSessionState';
+import { getTabSessionValue, useSessionState } from '../../../preferences/tabSessionState';
+import { sessionResource } from '../../../stores/resource';
 
-let sessionChildCache: { children: any[]; vaxByChild: Record<string, any>; growthByChild: Record<string, any> } | null = null;
-// Another user signing in on this phone must never see these records
-onTabSessionClear(() => {
-  sessionChildCache = null;
-});
+const childrenStore = sessionResource<any[]>(list => !list.length);
+const details = sessionResource<{ id: string; vaccines: any; growth: any }>();
+const selectedKey = 'child:selectedId';
+
+async function loadChildDetails(id: string) {
+  if (id !== getTabSessionValue(selectedKey)) return;
+  await details.run(async () => {
+    const [vaccines, growth] = await Promise.all([
+      apiRequest(`/children/${id}/vaccines`),
+      apiRequest(`/children/${id}/growth`),
+    ]);
+    return { id, vaccines, growth };
+  });
+}
 
 export function useChildData() {
-  const [selectedChildId, setSelectedChildId] = useSessionState<string | null>('child:selectedId', null);
-  const selectedChildIdRef = useRef<string | null>(selectedChildId);
-  selectedChildIdRef.current = selectedChildId;
-  const cachedInitId = selectedChildId || sessionChildCache?.children?.[0]?.id || null;
-  const [loading, setLoading] = useState(!sessionChildCache?.children?.length);
-  const [children, setChildren] = useState<any[]>(sessionChildCache?.children ?? []);
-  const [vaxData, setVaxData] = useState<any>(cachedInitId ? (sessionChildCache?.vaxByChild?.[cachedInitId] ?? null) : null);
-  const [growthData, setGrowthData] = useState<any>(cachedInitId ? (sessionChildCache?.growthByChild?.[cachedInitId] ?? null) : null);
-
-  /** Only the newest request may fill the page: switching child fast must not show the previous child */
-  const detailsSeq = useRef(0);
-  const loadChildDetails = useCallback(async (cid: string) => {
-    const seq = ++detailsSeq.current;
-    try {
-      const [vRes, gRes] = await Promise.all([
-        apiRequest(`/children/${cid}/vaccines`),
-        apiRequest(`/children/${cid}/growth`),
-      ]);
-      if (seq === detailsSeq.current) {
-        setVaxData(vRes);
-        setGrowthData(gRes);
-      }
-      if (sessionChildCache) {
-        sessionChildCache.vaxByChild[cid] = vRes;
-        sessionChildCache.growthByChild[cid] = gRes;
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
+  const [selectedChildId, setSelectedChildId] = useSessionState<string | null>(selectedKey, null);
+  const { status, data } = useStore(childrenStore);
+  const detail = useStore(details);
+  const current = detail.data?.id === selectedChildId ? detail.data : null;
   const loadChildren = useCallback(async () => {
-    try {
-      const res = await apiRequest<{ children: any[] }>('/children');
-      const list = res.children || [];
-      setChildren(list);
-      sessionChildCache = {
-        children: list,
-        vaxByChild: sessionChildCache?.vaxByChild || {},
-        growthByChild: sessionChildCache?.growthByChild || {},
-      };
-      const current = selectedChildIdRef.current;
-      const activeId = current && list.some((c) => c.id === current) ? current : list[0]?.id || null;
-      if (activeId && activeId !== current) {
-        setSelectedChildId(activeId);
-      }
-      if (activeId) {
-        await loadChildDetails(activeId);
-      }
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
-  }, [loadChildDetails, setSelectedChildId]);
-
+    if (!await childrenStore.run(async () => (await apiRequest<{ children: any[] }>('/children')).children)) return;
+    const list = childrenStore.getState().data;
+    if (!list) return;
+    const selected = getTabSessionValue<string | null>(selectedKey);
+    const id = list.find(c => c.id === selected)?.id ?? list[0]?.id ?? null;
+    if (selected !== id) setSelectedChildId(id);
+    else if (id) await loadChildDetails(id);
+    if (!id) details.reset();
+  }, [setSelectedChildId]);
+  const detailStatus = !selectedChildId ? 'success' :
+    !current && detail.status !== 'error' ? 'loading' : detail.status;
   return {
-    selectedChildId,
-    setSelectedChildId,
-    loading,
-    children,
-    vaxData,
-    growthData,
-    loadChildDetails,
-    loadChildren,
+    selectedChildId, setSelectedChildId, children: data ?? [],
+    status, detailStatus, detailsReady: !selectedChildId || !!current, failed: !data && status === 'error', loading: !data && status !== 'error',
+    vaxData: current?.vaccines ?? null, growthData: current?.growth ?? null,
+    loadChildDetails, loadChildren,
   };
 }

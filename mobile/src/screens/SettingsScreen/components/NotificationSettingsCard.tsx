@@ -18,13 +18,11 @@ import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectio
 export function NotificationSettingsCard({
   lang,
   notifPrefs,
-  setNotifPrefs,
   handleNotifToggle,
   setStatusMsg,
 }: {
   lang: Language;
   notifPrefs: NotificationPrefs;
-  setNotifPrefs: React.Dispatch<React.SetStateAction<NotificationPrefs>>;
   handleNotifToggle: (
     key: 'medicineAlarms' | 'appointmentAlerts' | 'vaccinationAlerts' | 'alarmSound',
     nextVal: boolean
@@ -105,8 +103,7 @@ export function NotificationSettingsCard({
           }))}
           onChange={async (val) => {
             const mins = Number(val) as SnoozeMinutesPref;
-            const updated = await updateNotificationPrefs({ snoozeMinutes: mins });
-            setNotifPrefs(updated);
+            await updateNotificationPrefs({ snoozeMinutes: mins });
             setStatusMsg(`${t(lang, 'snoozeDurationLabel')}: ${t(lang, 'snoozeMinutesN' as any).replace('{n}', String(mins))}`);
           }}
         />

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../ai/i18n';
@@ -74,17 +75,25 @@ export function DailyLogModal({
   onClose: () => void;
   onSaved?: () => void;
 }) {
-  const [vals, setVals] = useState<Vals>(EMPTY);
+  const [{ vals }, { vals: setVals }] = useFields(() => ({ vals: field<Vals>(EMPTY) }));
   /** Home pregnancy test: prominent when trying naturally, under "More" when tracking periods */
   const profile = usePhaseProfile();
   const testPlacement = pregnancyTestPlacement(profile);
-  const [pregTest, setPregTest] = useState<PregnancyTestResult | null>(null);
-  const [savedTest, setSavedTest] = useState<PregnancyTestResult | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [{ pregTest, savedTest, moreOpen, saving, error }, {
+    pregTest: setPregTest,
+    savedTest: setSavedTest,
+    moreOpen: setMoreOpen,
+    saving: setSaving,
+    error: setError,
+  }] = useFields(() => ({
+    pregTest: field<PregnancyTestResult | null>(null),
+    savedTest: field<PregnancyTestResult | null>(null),
+    moreOpen: false,
+    saving: false,
+    error: '',
+  }));
   /** The day's saved values are in. Save waits for this, so a failed load never saves zeros over them. */
-  const [loadedDate, setLoadedDate] = useState('');
+  const [{ loadedDate }, { loadedDate: setLoadedDate }] = useFields(() => ({ loadedDate: '' }));
   const loaded = loadedDate === date;
   /** The user already changed a value: a late load must not undo it */
   const touched = useRef(false);
@@ -128,7 +137,7 @@ export function DailyLogModal({
     return () => {
       live = false;
     };
-  }, [visible, date]);
+  }, [visible, date, lang, setError, setLoadedDate, setSavedTest, setPregTest, setMoreOpen, setVals]);
 
   const save = async () => {
     if (saving) return;

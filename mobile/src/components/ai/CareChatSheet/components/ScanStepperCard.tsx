@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import { useFields, field } from '../../../../stores/useFields';
+import React, { useRef } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { MedicineDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
@@ -40,13 +41,11 @@ export function ScanStepperCard({
   lang: Language;
   onUpdate: (next: PendingDraft) => void;
 }) {
-  const [idx, setIdx] = useState(() => Math.max(0, drafts.findIndex((d) => d.status === 'pending')));
+  const [{ idx }, { idx: setIdx }] = useFields(() => ({ idx: Math.max(0, drafts.findIndex((d) => d.status === 'pending')) }));
   /** Decision per draft id: confirmed in the stepper or skipped. */
-  const [decided, setDecided] = useState<Record<string, 'ok' | 'skip'>>({});
-  const [err, setErr] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [{ decided, err, saving }, { decided: setDecided, err: setErr, saving: setSaving }] = useFields(() => ({ decided: field<Record<string, 'ok' | 'skip'>>({}), err: '', saving: false }));
   /** Full details open for the current medicine */
-  const [editingDetails, setEditingDetails] = useState(false);
+  const [{ editingDetails }, { editingDetails: setEditingDetails }] = useFields(() => ({ editingDetails: false }));
   const busy = useRef(false);
 
   const total = drafts.length;

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { showAppAlert } from '../CommonUI/appAlertStore';
+
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ILLUSTRATIONS } from '../CommonUI';
@@ -31,8 +33,7 @@ export function AvatarPickerSection({
   const fallbackImg = presets[0]?.imageSource || ILLUSTRATIONS.childCare;
   const isCustomPhoto = Boolean(effectiveValue) && !PRESET_MAP[effectiveValue];
   // Keeps the uncropped full-frame URI during the current edit session so Adjust can pan/zoom freely
-  const [rawSourceUri, setRawSourceUri] = useState<string | null>(null);
-  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [{ rawSourceUri, adjustOpen }, { rawSourceUri: setRawSourceUri, adjustOpen: setAdjustOpen }] = useFields(() => ({ rawSourceUri: field<string | null>(null), adjustOpen: false }));
 
   const handleUpload = async () => {
     try {
@@ -42,7 +43,7 @@ export function AvatarPickerSection({
         onChange(picked.uri);
       }
     } catch {
-      // ignore cancelled/failed picker gently
+      showAppAlert({ title: t(lang, 'actionFailed') });
     }
   };
 

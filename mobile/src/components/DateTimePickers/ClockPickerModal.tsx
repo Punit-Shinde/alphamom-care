@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { useEffect, useMemo } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { t, useLanguage } from '../../i18n/translations';
@@ -38,9 +39,8 @@ export function ClockPickerModal({
   const is12h = timeFormat === '12h';
 
   const initial = useMemo(() => parseTime24(value), [value]);
-  const [hour24, setHour24] = useState(initial.hour24);
-  const [minute, setMinute] = useState(initial.minute);
-  const [mode, setMode] = useState<'hour' | 'minute'>('hour');
+  const [{ hour24, minute }, { hour24: setHour24, minute: setMinute }] = useFields(() => ({ hour24: initial.hour24, minute: initial.minute }));
+  const [{ mode }, { mode: setMode }] = useFields(() => ({ mode: field<'hour' | 'minute'>('hour') }));
 
   useEffect(() => {
     if (visible) {
@@ -49,7 +49,7 @@ export function ClockPickerModal({
       setMinute(parsed.minute);
       setMode('hour');
     }
-  }, [visible, value]);
+  }, [visible, value, setHour24, setMinute, setMode]);
 
   const amPm: 'AM' | 'PM' = hour24 >= 12 ? 'PM' : 'AM';
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;

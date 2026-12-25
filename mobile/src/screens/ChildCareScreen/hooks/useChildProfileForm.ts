@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { Keyboard } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import { parseOptionalNumber } from '../utils';
@@ -22,23 +23,51 @@ export function useChildProfileForm({
 }) {
   const lang = useLanguage();
   // Child Profile Modal
-  const [childModalOpen, setChildModalOpen] = useState(false);
-  const [editingChildId, setEditingChildId] = useState<string | null>(null);
-  const [cName, setCName] = useState('');
+  const [{ childModalOpen, editingChildId, cName }, { childModalOpen: setChildModalOpen, editingChildId: setEditingChildId, cName: setCName }] = useFields(() => ({ childModalOpen: false, editingChildId: field<string | null>(null), cName: '' }));
   // No made-up date: a DOB of "today" saved by mistake would put every vaccine on the wrong date
-  const [cDob, setCDob] = useState('');
-  const [cGender, setCGender] = useState<'female' | 'male' | 'other' | ''>('');
-  const [cWeight, setCWeight] = useState('');
-  const [cHeight, setCHeight] = useState('');
-  const [cBlood, setCBlood] = useState('');
-  const [cPed, setCPed] = useState('');
-  const [cHosp, setCHosp] = useState('');
-  const [cHist, setCHist] = useState('');
-  const [cJeEndemic, setCJeEndemic] = useState(false);
-  const [cAvatarUrl, setCAvatarUrl] = useState('preset:baby_classic');
-  const [childErrors, setChildErrors] = useState<Record<string, string>>({});
-  const [childSaveError, setChildSaveError] = useState('');
-  const [savingChild, setSavingChild] = useState(false);
+  const [{
+    cDob,
+    cGender,
+    cWeight,
+    cHeight,
+    cBlood,
+    cPed,
+    cHosp,
+    cHist,
+    cJeEndemic,
+    cAvatarUrl,
+    childErrors,
+    childSaveError,
+    savingChild,
+  }, {
+    cDob: setCDob,
+    cGender: setCGender,
+    cWeight: setCWeight,
+    cHeight: setCHeight,
+    cBlood: setCBlood,
+    cPed: setCPed,
+    cHosp: setCHosp,
+    cHist: setCHist,
+    cJeEndemic: setCJeEndemic,
+    cAvatarUrl: setCAvatarUrl,
+    childErrors: setChildErrors,
+    childSaveError: setChildSaveError,
+    savingChild: setSavingChild,
+  }] = useFields(() => ({
+    cDob: '',
+    cGender: field<'female' | 'male' | 'other' | ''>(''),
+    cWeight: '',
+    cHeight: '',
+    cBlood: '',
+    cPed: '',
+    cHosp: '',
+    cHist: '',
+    cJeEndemic: false,
+    cAvatarUrl: 'preset:baby_classic',
+    childErrors: field<Record<string, string>>({}),
+    childSaveError: '',
+    savingChild: false,
+  }));
 
   const openNewChild = () => {
     setEditingChildId(null);

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   type GestureResponderEvent,
@@ -40,14 +41,18 @@ export function PhotoAdjustModal({
   onCancel: () => void;
   onApply: (croppedUri: string) => void;
 }) {
+  const version = useRef(0);
+  const cancel = () => { version.current++; onCancel(); };
+  useEffect(() => { if (visible) version.current = 0; }, [visible]);
   return (
-    <Modal visible={visible} animationType="fade" transparent={false} statusBarTranslucent onRequestClose={onCancel}>
+    <Modal visible={visible} animationType="fade" transparent={false} statusBarTranslucent onRequestClose={cancel}>
       {visible && sourceUri ? (
         <PhotoAdjustEditor
           key={sourceUri}
           lang={lang}
           sourceUri={sourceUri}
-          onCancel={onCancel}
+          onCancel={cancel}
+          isCurrent={() => version.current === 0}
           onApply={onApply}
         />
       ) : null}
@@ -56,6 +61,7 @@ export function PhotoAdjustModal({
 }
 
 function PhotoAdjustEditor({
+  isCurrent,
   lang,
   sourceUri,
   onCancel,
@@ -63,6 +69,7 @@ function PhotoAdjustEditor({
 }: {
   lang: Language;
   sourceUri: string;
+  isCurrent: () => boolean;
   onCancel: () => void;
   onApply: (croppedUri: string) => void;
 }) {
@@ -72,27 +79,41 @@ function PhotoAdjustEditor({
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
   const frameSize = Math.max(220, Math.min(320, Math.round(winW - 44), Math.round(winH * 0.44)));
 
-  const [natSize, setNatSize] = useState<{ width: number; height: number }>({ width: 320, height: 320 });
-  const [rotation, setRotation] = useState<RotationDeg>(0);
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ tx: 0, ty: 0 });
-  const [busy, setBusy] = useState(false);
+  const [{ natSize, rotation, scale, offset, failed, busy }, {
+    natSize: setNatSize,
+    rotation: setRotation,
+    scale: setScale,
+    offset: setOffset,
+    failed: setFailed,
+    busy: setBusy,
+  }] = useFields(() => ({
+    natSize: field<{ width: number; height: number }>({ width: 320, height: 320 }),
+    rotation: field<RotationDeg>(0),
+    scale: 1,
+    offset: { tx: 0, ty: 0 },
+    failed: false,
+    busy: false,
+  }));
 
   // Refs keep live gesture math synced across pan & pinch frames
+  const mounted = useRef(false);
+  const saving = useRef(false);
   const stateRef = useRef({ scale: 1, tx: 0, ty: 0, rotW: 320, rotH: 320, frameSize });
   const gestureStartRef = useRef({ x: 0, y: 0, tx: 0, ty: 0, scale: 1, pinchDist: 0 });
 
   useEffect(() => {
+    mounted.current = true;
     let active = true;
     getImageDimensions(sourceUri)
       .then((d) => {
         if (active && d.width > 0 && d.height > 0) setNatSize(d);
       })
-      .catch(() => {});
+      .catch(() => { if (active) setFailed(true); });
     return () => {
       active = false;
+      mounted.current = false;
     };
-  }, [sourceUri]);
+  }, [sourceUri, setNatSize, setFailed]);
 
   const rotDims = rotatedDimensions(natSize.width, natSize.height, rotation);
   const { totalScale } = displayedSize(rotDims.width, rotDims.height, frameSize, scale);
@@ -191,7 +212,9 @@ function PhotoAdjustEditor({
   };
 
   const handleSave = async () => {
-    if (busy) return;
+    if (saving.current) return;
+    saving.current = true;
+    setFailed(false);
     setBusy(true);
     try {
       const out = await cropAndExportAvatar({
@@ -202,8 +225,11 @@ function PhotoAdjustEditor({
         tx: offset.tx,
         ty: offset.ty,
       });
-      onApply(out);
+      if (mounted.current && isCurrent()) onApply(out);
+    } catch {
+      if (mounted.current && isCurrent()) setFailed(true);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
@@ -236,7 +262,7 @@ function PhotoAdjustEditor({
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.hintText}>{t(lang, 'adjustPhotoHint')}</Text>
+      <Text style={styles.hintText}>{t(lang, failed ? 'actionFailed' : 'adjustPhotoHint')}</Text>
 
       {/* Interactive Circular Crop Stage */}
       <View style={styles.stageCenter}>

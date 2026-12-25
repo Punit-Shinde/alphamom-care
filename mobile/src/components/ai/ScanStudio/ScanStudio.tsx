@@ -1,5 +1,6 @@
+import { useFields, field } from '../../../stores/useFields';
 import { reportKind } from '../../../ai/actions/reportParser';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -68,21 +69,55 @@ export function ScanStudio({
   onDone: (r: ScanResult) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState<'check' | 'reading' | 'text'>('check');
-  const [raws, setRaws] = useState<Raw[]>([]);
-  const [pages, setPages] = useState<ScanPage[]>([]);
-  const [cur, setCur] = useState(0);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [fixes, setFixes] = useState<Record<string, string>>({});
-  const [showBoxes, setShowBoxes] = useState(true);
-  const [finding, setFinding] = useState(false);
-  const [addedRows, setAddedRows] = useState<{ text: string; page: number; box: Box; key: string }[]>([]);
-  const [noteParts, setNoteParts] = useState<string[]>([]);
-  const [build, setBuild] = useState<Partial<Record<BuildField, string>>>({});
-  const [buildWords, setBuildWords] = useState<ScanWord[]>([]);
-  const [fixing, setFixing] = useState<{ id: string; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [{
+    step,
+    raws,
+    pages,
+    cur,
+    selected,
+    hidden,
+    fixes,
+    showBoxes,
+    finding,
+    addedRows,
+    noteParts,
+    build,
+    buildWords,
+    fixing,
+    busy,
+  }, {
+    step: setStep,
+    raws: setRaws,
+    pages: setPages,
+    cur: setCur,
+    selected: setSelected,
+    hidden: setHidden,
+    fixes: setFixes,
+    showBoxes: setShowBoxes,
+    finding: setFinding,
+    addedRows: setAddedRows,
+    noteParts: setNoteParts,
+    build: setBuild,
+    buildWords: setBuildWords,
+    fixing: setFixing,
+    busy: setBusy,
+  }] = useFields(() => ({
+    step: field<'check' | 'reading' | 'text'>('check'),
+    raws: field<Raw[]>([]),
+    pages: field<ScanPage[]>([]),
+    cur: 0,
+    selected: field<Set<string>>(new Set()),
+    hidden: field<Set<string>>(new Set()),
+    fixes: field<Record<string, string>>({}),
+    showBoxes: true,
+    finding: false,
+    addedRows: field<{ text: string; page: number; box: Box; key: string }[]>([]),
+    noteParts: field<string[]>([]),
+    build: field<Partial<Record<BuildField, string>>>({}),
+    buildWords: field<ScanWord[]>([]),
+    fixing: field<{ id: string; text: string } | null>(null),
+    busy: false,
+  }));
 
   // The photos' sizes; a new set of photos mounts a new screen (keyed by the caller)
   useEffect(() => {

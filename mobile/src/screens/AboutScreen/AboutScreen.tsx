@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,12 +15,11 @@ import { styles } from './styles';
 
 /** About page opened from Account, laid out like the pharmacy page: what the app is, version and details. */
 export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => void }) {
-  const [mode, setMode] = useState<AppMode | null>(null);
+  const [{ mode }, { mode: setMode }] = useFields(() => ({ mode: field<AppMode | null>(null) }));
   const model = useModelState();
   const version = Constants.expoConfig?.version ?? '1.0.0';
   // Hidden admin switch: 7 quick taps on the version turn admin tools on (or off again)
-  const [taps, setTaps] = useState<{ n: number; at: number }>({ n: 0, at: 0 });
-  const [adminMsg, setAdminMsg] = useState('');
+  const [{ taps, adminMsg }, { taps: setTaps, adminMsg: setAdminMsg }] = useFields(() => ({ taps: field<{ n: number; at: number }>({ n: 0, at: 0 }), adminMsg: '' }));
   const onVersionTap = () => {
     const now = Date.now();
     const n = now - taps.at < 1500 ? taps.n + 1 : 1;
@@ -37,7 +37,7 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
 
   useEffect(() => {
     void getAppMode().then(setMode);
-  }, []);
+  }, [setMode]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

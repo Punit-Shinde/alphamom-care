@@ -1,8 +1,7 @@
-import { useSyncExternalStore } from 'react';
 import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { t, useLanguage } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
-import { currentAppAlert, dismissAppAlert, subscribeAppAlert, type AppAlertButton } from './appAlertStore';
+import { useCurrentAppAlert, dismissAppAlert, type AppAlertButton } from './appAlertStore';
 import { DialogHeader } from './DialogHeader';
 import { PrimaryButton } from './PrimaryButton';
 
@@ -12,7 +11,7 @@ import { PrimaryButton } from './PrimaryButton';
  */
 export function AppAlertHost() {
   const lang = useLanguage();
-  const alert = useSyncExternalStore(subscribeAppAlert, currentAppAlert);
+  const alert = useCurrentAppAlert();
   const buttons: AppAlertButton[] = alert?.buttons?.length ? alert.buttons : [{ label: t(lang, 'ok') }];
   const stacked = buttons.length > 2;
 

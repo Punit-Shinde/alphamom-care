@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { DialogHeader, FormModal, PrimaryButton } from '../CommonUI';
 import { IconChip, formStyles as fs } from '../FormKit';
@@ -18,7 +19,7 @@ export function SnoozeModal({
   onClose: () => void;
   onConfirm: (dose: any, minutes: number) => void | Promise<void>;
 }) {
-  const [minutes, setMinutes] = useState<number>(15);
+  const [{ minutes }, { minutes: setMinutes }] = useFields(() => ({ minutes: field<number>(15) }));
 
   useEffect(() => {
     if (target) {
@@ -26,7 +27,7 @@ export function SnoozeModal({
         .then((p) => setMinutes(p.snoozeMinutes || 15))
         .catch(() => setMinutes(15));
     }
-  }, [target]);
+  }, [target, setMinutes]);
 
   return (
     <FormModal

@@ -1,5 +1,6 @@
-import { photosForBackup, restoreBackupPhotos } from '../../../services/scanPhotos';
-import React, { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import { photoRefs, photosForBackup, restoreBackupPhotos } from '../../../services/scanPhotos';
+import React from 'react';
 import { Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
@@ -49,19 +50,40 @@ export function useBackupRestore({
 }) {
   const lang = useLanguage();
   const { dateFormat, timeFormat, setDateFormat, setTimeFormat } = useDateTimePrefs();
-  const [backupPreview, setBackupPreview] = useState<string | null>(null);
-  const [backupFileName, setBackupFileName] = useState('alphamom-care-backup.json');
-  const [backupModalMsg, setBackupModalMsg] = useState('');
-  const [restoreOpen, setRestoreOpen] = useState(false);
-  const [restoreJson, setRestoreJson] = useState('');
-  const [restoreFileLabel, setRestoreFileLabel] = useState('');
-  const [restoreError, setRestoreError] = useState('');
-  const [restoring, setRestoring] = useState(false);
+  const [{
+    backupPreview,
+    backupFileName,
+    backupModalMsg,
+    restoreOpen,
+    restoreJson,
+    restoreFileLabel,
+    restoreError,
+    restoring,
+  }, {
+    backupPreview: setBackupPreview,
+    backupFileName: setBackupFileName,
+    backupModalMsg: setBackupModalMsg,
+    restoreOpen: setRestoreOpen,
+    restoreJson: setRestoreJson,
+    restoreFileLabel: setRestoreFileLabel,
+    restoreError: setRestoreError,
+    restoring: setRestoring,
+  }] = useFields(() => ({
+    backupPreview: field<string | null>(null),
+    backupFileName: 'alphamom-care-backup.json',
+    backupModalMsg: '',
+    restoreOpen: false,
+    restoreJson: '',
+    restoreFileLabel: '',
+    restoreError: '',
+    restoring: false,
+  }));
 
   const handleExportBackup = async () => {
     setStatusMsg('');
     setBackupModalMsg('');
     try {
+      let incomplete = false;
       const backup = await apiRequest<any>('/account/backup');
       // App settings live outside the records, so add them for a full restore
       backup.settings = {
@@ -78,11 +100,14 @@ export function useBackupRestore({
           const mime = /\.png$/i.test(avatar) ? 'image/png' : 'image/jpeg';
           backup.user = { ...backup.user, avatarUrl: `data:${mime};base64,${b64}` };
         } catch {
+          incomplete = true;
           backup.user = { ...backup.user, avatarUrl: '' };
         }
       }
       // Prescription and report photos kept with medicines and notes go in too
       const photos = await photosForBackup(backup).catch(() => ({}));
+      if (Platform.OS !== 'web' && Object.keys(photos).length < new Set(photoRefs(backup)).size) incomplete = true;
+      if (incomplete) setBackupModalMsg(t(lang, 'backupIncomplete'));
       if (Object.keys(photos).length) backup.photos = photos;
       const json = JSON.stringify(backup, null, 2);
       // India date, as on Home (the UTC date is the day before until 05:30)
@@ -282,7 +307,8 @@ export function useBackupRestore({
         body: parsed,
       });
       if (res.user) onUserUpdated(res.user);
-      await restoreBackupPhotos(parsed.photos).catch(() => 0);
+      let incomplete = false;
+      await restoreBackupPhotos(parsed.photos).catch(() => { incomplete = true; });
 
       // Settings from the backup: language, date and time format, notifications
       let settingsRestored = false;
@@ -313,22 +339,23 @@ export function useBackupRestore({
             settingsRestored = true;
           }
         } catch {
-          // a bad setting must not undo the records already restored
+          incomplete = true;
         }
       }
       // Restored medicines (and restored alarm settings) need their phone alarms set now
-      if (Platform.OS !== 'web') await rearmAllUpcomingMedicineDoses().catch(() => {});
+      if (Platform.OS !== 'web') await rearmAllUpcomingMedicineDoses().catch(() => { incomplete = true; });
 
       const counts = res.restoredCounts || {};
       const summaryParts = Object.entries(counts)
         .filter(([, n]) => Number(n) > 0)
         .map(([k, n]) => `${RESTORE_LABEL_KEYS[k] ? t(msgLang, RESTORE_LABEL_KEYS[k] as any) : k} +${n}`);
       if (settingsRestored) summaryParts.push(t(msgLang, 'restoreLblSettings'));
-      const summaryMsg =
+      let summaryMsg =
         summaryParts.length > 0
           ? t(msgLang, 'msgRestoreDone').replace('{v}', summaryParts.join(', '))
           : t(msgLang, 'msgRestoreNothingNew');
 
+      if (incomplete) summaryMsg += ' ' + t(msgLang, 'restoreIncomplete');
       setRestoreOpen(false);
       setRestoreJson('');
       setRestoreFileLabel('');

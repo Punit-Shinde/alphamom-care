@@ -1,19 +1,42 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import { t, useLanguage } from '../../../i18n/translations';
 
 export function useFamilyInvite(loadAll: () => Promise<void>) {
   const lang = useLanguage();
   // Family invite form modal
-  const [inviteModalOpen, setInviteModalOpen] = useState(false);
-  const [inviteError, setInviteError] = useState<string | null>(null);
-  const [famMobile, setFamMobile] = useState('');
-  const [famName, setFamName] = useState('');
-  const [famRel, setFamRel] = useState('Husband');
-  const [famConsent, setFamConsent] = useState(false);
-  const [famShareNames, setFamShareNames] = useState(false);
-  const [inviteResult, setInviteResult] = useState<string | null>(null);
-  const [revokeTarget, setRevokeTarget] = useState<any | null>(null);
+  const [{
+    inviteModalOpen,
+    inviteError,
+    famMobile,
+    famName,
+    famRel,
+    famConsent,
+    famShareNames,
+    inviteResult,
+    revokeTarget,
+  }, {
+    inviteModalOpen: setInviteModalOpen,
+    inviteError: setInviteError,
+    famMobile: setFamMobile,
+    famName: setFamName,
+    famRel: setFamRel,
+    famConsent: setFamConsent,
+    famShareNames: setFamShareNames,
+    inviteResult: setInviteResult,
+    revokeTarget: setRevokeTarget,
+  }] = useFields(() => ({
+    inviteModalOpen: false,
+    inviteError: field<string | null>(null),
+    famMobile: '',
+    famName: '',
+    famRel: 'Husband',
+    famConsent: false,
+    famShareNames: false,
+    inviteResult: field<string | null>(null),
+    revokeTarget: field<any | null>(null),
+  }));
 
   const inviteFamily = async () => {
     setInviteError(null);

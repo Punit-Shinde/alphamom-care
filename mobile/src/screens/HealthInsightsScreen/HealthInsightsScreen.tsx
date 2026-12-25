@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { RequestState } from '../../components/RequestState';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import { BackHandler, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../ai/i18n';
@@ -46,7 +48,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
   const { data, loading, error, reload } = useInsights(0, true, range);
   const { formatDate } = useDateTimePrefs();
   // A list behind one chart, shown as its own page; back returns to the charts
-  const [detail, setDetail] = useState<InsightDetail | null>(null);
+  const [{ detail }, { detail: setDetail }] = useFields(() => ({ detail: field<InsightDetail | null>(null) }));
   useEffect(() => {
     if (!detail) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -54,7 +56,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
       return true;
     });
     return () => sub.remove();
-  }, [detail]);
+  }, [detail, setDetail]);
   // Her phase: Avg cycle on the Periods stages only; logged periods also in IVF / IUI; no cycle
   // card in pregnancy or child-only; children only with the Child module on
   const profile = usePhaseProfile();
@@ -142,6 +144,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
         breadcrumbs={[{ label: t(lang, 'tab_home'), onPress: onBack }, { label: ai(lang, 'insightsTitle') }]}
         subtitle={ai(lang, 'insightsSub')}
       />
+      {data && error && <RequestState status="error" retry={reload} />}
       {!data && loading ? (
         // Centred in the page like the other pages' loaders, not at the top of the scroll
         <View style={styles.loaderCenter}>

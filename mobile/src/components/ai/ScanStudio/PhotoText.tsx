@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React, { useState, useLayoutEffect, useRef } from 'react';
 import { Image, PanResponder, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import type { ScanWord } from './textActions';
 import { styles } from './styles';
@@ -37,8 +38,7 @@ export function PhotoText({
   onRange: (fromId: string, toId: string) => void;
   onLongPress: (id: string) => void;
 }) {
-  const [frame, setFrame] = useState({ w: 0, h: 0 });
-  const [view, setView] = useState({ s: 1, tx: 0, ty: 0 });
+  const [{ frame, view }, { frame: setFrame, view: setView }] = useFields(() => ({ frame: { w: 0, h: 0 }, view: { s: 1, tx: 0, ty: 0 } }));
   const boxRef = useRef<React.ComponentRef<typeof View>>(null);
   const lastTap = useRef({ id: '', at: 0 });
 

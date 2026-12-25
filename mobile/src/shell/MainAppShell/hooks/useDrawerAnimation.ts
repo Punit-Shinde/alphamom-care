@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Dimensions } from 'react-native';
 
 /** Slides the notification drawer in from the right and fades its backdrop. */
 export function useDrawerAnimation(drawerOpen: boolean, setDrawerOpen: (open: boolean) => void) {
   const drawerWidth = Dimensions.get('window').width;
-  const slideAnim = useRef(new Animated.Value(drawerWidth)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const [slideAnim] = useState(() => new Animated.Value(drawerWidth));
+  const [fadeAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (drawerOpen) {

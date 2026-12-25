@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useMutation } from '../../../stores/useMutation';
+import { sessionResource } from '../../../stores/resource';
+import { useStore } from 'zustand';
+import { useFields, field } from '../../../stores/useFields';
+import { useEffect } from 'react';
 import { profileToUserFields, type ConceptionMethod, type Stage } from '@shared/phaseProfile';
 import { apiRequest } from '../../../api/client';
 import { t, useLanguage } from '../../../i18n/translations';
@@ -10,6 +14,9 @@ export type OnboardingStep = 1 | 2 | 3;
 /** A running pregnancy (the start form asks how it ended) and IVF cycles (transfer pre-fill). */
 const fetchPregRecords = () => Promise.all([apiRequest<any>('/pregnancy'), apiRequest<{ cycles: any[] }>('/ivf')]);
 
+const records = sessionResource<Awaited<ReturnType<typeof fetchPregRecords>>>();
+async function loadPreg() { await records.run(fetchPregRecords); }
+
 /**
  * The three onboarding steps: stage, quick setup, child. Setup saves real records through the
  * usual routes (a period cycle; a pregnancy through the Pregnancy page's own start form logic);
@@ -17,46 +24,42 @@ const fetchPregRecords = () => Promise.all([apiRequest<any>('/pregnancy'), apiRe
  */
 export function useOnboarding({ onDone }: { onDone: (user: any) => void }) {
   const lang = useLanguage();
-  const [step, setStep] = useState<OnboardingStep>(1);
-  const [stage, setStage] = useState<Stage | null>(null);
-  const [method, setMethodRaw] = useState<ConceptionMethod>('natural');
-  const [hasChildren, setHasChildren] = useState<boolean | null>(null);
-  const [error, setError] = useState('');
+  const { busy, submit } = useMutation();
+  const [{ step, stage, method, hasChildren, error }, {
+    step: setStep,
+    stage: setStage,
+    method: setMethodRaw,
+    hasChildren: setHasChildren,
+    error: setError,
+  }] = useFields(() => ({
+    step: field<OnboardingStep>(1),
+    stage: field<Stage | null>(null),
+    method: field<ConceptionMethod>('natural'),
+    hasChildren: field<boolean | null>(null),
+    error: '',
+  }));
 
   // Period setup
-  const [periodStart, setPeriodStart] = useState('');
-  const [periodEnd, setPeriodEnd] = useState('');
-  const [cycleChoice, setCycleChoice] = useState<'28' | '32' | 'custom'>('28');
-  const [customCycle, setCustomCycle] = useState('');
+  const [{ periodStart, periodEnd, cycleChoice, customCycle }, {
+    periodStart: setPeriodStart,
+    periodEnd: setPeriodEnd,
+    cycleChoice: setCycleChoice,
+    customCycle: setCustomCycle,
+  }] = useFields(() => ({
+    periodStart: '',
+    periodEnd: '',
+    cycleChoice: field<'28' | '32' | 'custom'>('28'),
+    customCycle: '',
+  }));
   /** Set once the period is saved, so going back and on again corrects it instead of adding another */
-  const [savedCycleId, setSavedCycleId] = useState<string | null>(null);
+  const [{ savedCycleId }, { savedCycleId: setSavedCycleId }] = useFields(() => ({ savedCycleId: field<string | null>(null) }));
 
   // Pregnancy setup: the Pregnancy page's own start form state and checks
-  const [pregData, setPregData] = useState<any>(null);
-  const [ivfCycles, setIvfCycles] = useState<any[]>([]);
-  const [pregSaved, setPregSaved] = useState(false);
-  const loadPreg = async () => {
-    try {
-      const [p, ivf] = await fetchPregRecords();
-      setPregData(p);
-      setIvfCycles(ivf.cycles || []);
-    } catch {
-      // a new account has nothing to load
-    }
-  };
-  useEffect(() => {
-    let live = true;
-    fetchPregRecords()
-      .then(([p, ivf]) => {
-        if (!live) return;
-        setPregData(p);
-        setIvfCycles(ivf.cycles || []);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
+  const [{ pregSaved }, { pregSaved: setPregSaved }] = useFields(() => ({ pregSaved: false }));
+  const { data, status: recordStatus } = useStore(records);
+  const pregData = data?.[0] ?? null;
+  const ivfCycles = data?.[1].cycles ?? [];
+  useEffect(() => { void loadPreg(); }, []);
   const preg = usePregnancyLogs({
     pregData,
     ivfCycles,
@@ -192,9 +195,12 @@ export function useOnboarding({ onDone }: { onDone: (user: any) => void }) {
     savedCycleId,
     preg,
     pregSaved,
-    next,
-    skip,
-    back,
+    recordStatus,
+    loadPreg,
+    busy,
+    next: () => submit(next, setError),
+    skip: () => submit(skip, setError),
+    back: () => { if (!busy) back(); },
   };
 }
 

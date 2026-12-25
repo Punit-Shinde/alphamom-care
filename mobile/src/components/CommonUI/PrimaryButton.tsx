@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMutation } from '../../stores/useMutation';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { Button as PaperButton } from 'react-native-paper';
 import { t, useLanguage } from '../../i18n/translations';
@@ -20,22 +20,10 @@ export function PrimaryButton({
   style?: ViewStyle;
 }) {
   const lang = useLanguage();
-  const [busy, setBusy] = useState(false);
-  /** Set on the first tap: `busy` only disables the button after a re-render, so a quick double tap would save twice. */
-  const busyRef = useRef(false);
-  const handlePress = async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      await onPress();
-    } catch (err: any) {
-      showAppAlert({ title: t(lang, 'actionFailed'), message: err?.message || '' });
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
+  const { busy, submit } = useMutation();
+  const handlePress = () => submit(onPress, message => {
+    showAppAlert({ title: t(lang, 'actionFailed'), message });
+  });
   const isOutlined = tone === 'outline' || tone === 'cancel';
   const bg =
     tone === 'teal'

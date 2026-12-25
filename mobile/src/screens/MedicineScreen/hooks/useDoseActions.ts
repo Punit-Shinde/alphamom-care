@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { isPending } from '../../../stores/operations';
+import { useFields, field } from '../../../stores/useFields';
+
 import { } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import { t, type Language } from '../../../i18n/translations';
@@ -7,11 +9,19 @@ import { applyDoseActionToLocalNotification } from '../../../services/localNotif
 import { showAppAlert } from '../../../components/CommonUI';
 
 export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
-  const [safetyMsg, setSafetyMsg] = useState<string | null>(null);
-  const [skipTarget, setSkipTarget] = useState<any | null>(null);
-  const [missedTarget, setMissedTarget] = useState<any | null>(null);
-  const [snoozeTarget, setSnoozeTarget] = useState<any | null>(null);
-  const [lateTakenTarget, setLateTakenTarget] = useState<any | null>(null);
+  const [{ safetyMsg, skipTarget, missedTarget, snoozeTarget, lateTakenTarget }, {
+    safetyMsg: setSafetyMsg,
+    skipTarget: setSkipTarget,
+    missedTarget: setMissedTarget,
+    snoozeTarget: setSnoozeTarget,
+    lateTakenTarget: setLateTakenTarget,
+  }] = useFields(() => ({
+    safetyMsg: field<string | null>(null),
+    skipTarget: field<any | null>(null),
+    missedTarget: field<any | null>(null),
+    snoozeTarget: field<any | null>(null),
+    lateTakenTarget: field<any | null>(null),
+  }));
 
   const runSafely = async (fn: () => Promise<void>) => {
     try {
@@ -32,6 +42,7 @@ export function useDoseActions(lang: Language, loadAll: () => Promise<void>) {
         action === 'snooze'
           ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes)
           : 15;
+      if (isPending('POST', `/medicines/doses/${dose.id}/action`)) return;
       const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body: {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import { t, translateAppointmentType, type Language } from '../../i18n/translations';
@@ -39,18 +40,46 @@ export function AppointmentFormModal({
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
-  const [appointmentType, setAppointmentType] = useState<string>(knownType(defaultType));
-  const [doctorName, setDoctorName] = useState('');
-  const [clinicOrHospital, setClinicOrHospital] = useState('');
-  const [appointmentDate, setAppointmentDate] = useState(initialDate || getTodayIstDate());
-  const [appointmentTime, setAppointmentTime] = useState('10:30');
-  const [purpose, setPurpose] = useState('');
-  const [notes, setNotes] = useState('');
-  const [reminderOffsets, setReminderOffsets] = useState<number[]>([5, 4, 3, 0]);
-  const [savedDoctors, setSavedDoctors] = useState<any[]>([]);
-  const [selectedDoctorId, setSelectedDoctorId] = useState('');
-  const [error, setError] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [{
+    appointmentType,
+    doctorName,
+    clinicOrHospital,
+    appointmentDate,
+    appointmentTime,
+    purpose,
+    notes,
+    reminderOffsets,
+    savedDoctors,
+    selectedDoctorId,
+    error,
+    fieldErrors,
+  }, {
+    appointmentType: setAppointmentType,
+    doctorName: setDoctorName,
+    clinicOrHospital: setClinicOrHospital,
+    appointmentDate: setAppointmentDate,
+    appointmentTime: setAppointmentTime,
+    purpose: setPurpose,
+    notes: setNotes,
+    reminderOffsets: setReminderOffsets,
+    savedDoctors: setSavedDoctors,
+    selectedDoctorId: setSelectedDoctorId,
+    error: setError,
+    fieldErrors: setFieldErrors,
+  }] = useFields(() => ({
+    appointmentType: field<string>(knownType(defaultType)),
+    doctorName: '',
+    clinicOrHospital: '',
+    appointmentDate: initialDate || getTodayIstDate(),
+    appointmentTime: '10:30',
+    purpose: '',
+    notes: '',
+    reminderOffsets: field<number[]>([5, 4, 3, 0]),
+    savedDoctors: field<any[]>([]),
+    selectedDoctorId: '',
+    error: '',
+    fieldErrors: field<Record<string, string>>({}),
+  }));
 
   useEffect(() => {
     if (!visible) return;
@@ -91,7 +120,7 @@ export function AppointmentFormModal({
     }
     setError('');
     setFieldErrors({});
-  }, [visible, editingItem, initialDate, defaultType]);
+  }, [visible, editingItem, initialDate, defaultType, setSavedDoctors, setSelectedDoctorId, setError, setFieldErrors, setAppointmentType, setDoctorName, setClinicOrHospital, setAppointmentDate, setAppointmentTime, setPurpose, setNotes, setReminderOffsets]);
 
   // A date and time already gone: warn (saving a past visit to keep a record is allowed).
   // Only when the user picked it: an edited appointment that has simply passed is left alone.

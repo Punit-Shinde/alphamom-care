@@ -1,3 +1,4 @@
+import { RequestState } from '../RequestState';
 import { t } from '../../i18n/translations';
 import { ILLUSTRATIONS, SummaryLinkCard } from '../CommonUI';
 import type { AppointmentsController } from './hooks/useAppointmentsManager';
@@ -10,6 +11,7 @@ export function AppointmentsSummaryCard({
   onPress: () => void;
 }) {
   const { lang, appointments } = ctrl;
+  if (!ctrl.ready) return <RequestState status={ctrl.status} retry={ctrl.load} />;
   return (
     <SummaryLinkCard
       title={t(lang, 'appointmentsTitle')}

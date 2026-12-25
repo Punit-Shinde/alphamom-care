@@ -1,3 +1,4 @@
+import { onSessionReset } from '../../stores/resource';
 import { apiRequest, onApiMutation } from '../../api/client';
 import { toHealthSnapshot, type HealthSnapshot } from './healthTools';
 
@@ -16,6 +17,7 @@ let inflight: Promise<HealthSnapshot> | null = null;
 let generation = 0;
 
 onApiMutation(() => invalidateHealthSnapshot());
+onSessionReset(invalidateHealthSnapshot);
 
 export async function loadHealthSnapshot(force = false): Promise<HealthSnapshot> {
   if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.snapshot;

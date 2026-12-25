@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import { t, type Language } from '../../../i18n/translations';
 
@@ -18,19 +19,43 @@ export function usePeriodModal({
   loadCalendarData: () => Promise<void>;
   onDataChanged: () => void | Promise<void>;
 }) {
-  const [msg, setMsg] = useState('');
+  const [{ msg }, { msg: setMsg }] = useFields(() => ({ msg: '' }));
 
   // Period add/edit modal
-  const [periodModalOpen, setPeriodModalOpen] = useState(false);
-  const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
-  const [periodStart, setPeriodStart] = useState(today);
-  const [periodEnd, setPeriodEnd] = useState('');
-  const [periodFlow, setPeriodFlow] = useState('');
-  const [periodSymptoms, setPeriodSymptoms] = useState<string[]>([]);
-  const [periodNotes, setPeriodNotes] = useState('');
-  const [modalError, setModalError] = useState('');
-  const [modalFieldErrors, setModalFieldErrors] = useState<Record<string, string>>({});
-  const [deletePeriodId, setDeletePeriodId] = useState<string | null>(null);
+  const [{
+    periodModalOpen,
+    editingCycleId,
+    periodStart,
+    periodEnd,
+    periodFlow,
+    periodSymptoms,
+    periodNotes,
+    modalError,
+    modalFieldErrors,
+    deletePeriodId,
+  }, {
+    periodModalOpen: setPeriodModalOpen,
+    editingCycleId: setEditingCycleId,
+    periodStart: setPeriodStart,
+    periodEnd: setPeriodEnd,
+    periodFlow: setPeriodFlow,
+    periodSymptoms: setPeriodSymptoms,
+    periodNotes: setPeriodNotes,
+    modalError: setModalError,
+    modalFieldErrors: setModalFieldErrors,
+    deletePeriodId: setDeletePeriodId,
+  }] = useFields(() => ({
+    periodModalOpen: false,
+    editingCycleId: field<string | null>(null),
+    periodStart: today,
+    periodEnd: '',
+    periodFlow: '',
+    periodSymptoms: field<string[]>([]),
+    periodNotes: '',
+    modalError: '',
+    modalFieldErrors: field<Record<string, string>>({}),
+    deletePeriodId: field<string | null>(null),
+  }));
 
   // Period Modal helpers
   const openAddPeriodModal = (initialStart?: string) => {

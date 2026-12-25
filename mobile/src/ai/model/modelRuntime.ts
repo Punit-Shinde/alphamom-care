@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { create } from 'zustand';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Device from 'expo-device';
@@ -8,7 +8,7 @@ import { setAiState } from '../store';
 import { createModelManager, type FsLike, type ModelState } from './modelManager';
 
 /** The app's single model manager, wired to the real file system, storage and engine. */
-const listeners = new Set<() => void>();
+
 
 export const modelManager = createModelManager({
   fs: FileSystem as unknown as FsLike,
@@ -18,9 +18,12 @@ export const modelManager = createModelManager({
   resumeFromBytes: Platform.OS === 'android',
   onChange: (s) => {
     setAiState({ modelStatus: s.status });
-    listeners.forEach((l) => l());
+    useModelStore.setState(s, true);
   },
 });
+
+const useModelStore = create<ModelState>(() => modelManager.getState());
+export function useModelState(): ModelState { return useModelStore(); }
 
 // Until init runs the header must not treat the phone as unable to run Alphi.
 setAiState({ modelStatus: modelManager.getState().status });
@@ -35,15 +38,4 @@ export function initModelRuntime() {
   AppState.addEventListener('change', (next) => {
     if (next === 'active') void modelManager.onAppActive();
   });
-}
-
-export function useModelState(): ModelState {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    modelManager.getState,
-    modelManager.getState
-  );
 }

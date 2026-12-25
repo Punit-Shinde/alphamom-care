@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../../ai/i18n';
@@ -8,7 +9,7 @@ import { PhotoViewer } from './PhotoViewer';
 
 /** "View prescription" on a medicine or note that was made from a scanned photo. */
 export function ViewPhotoLink({ photo, lang }: { photo?: string | null; lang: Language }) {
-  const [open, setOpen] = useState(false);
+  const [{ open }, { open: setOpen }] = useFields(() => ({ open: false }));
   if (!photo) return null;
   return (
     <>

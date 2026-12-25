@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { create } from 'zustand';
 import { getStoredValue, setStoredValue } from '../api/client';
 import type { Language } from '../i18n/translations';
 
@@ -14,49 +14,32 @@ export interface VoicePrefs {
   offered: string[];
 }
 
-let prefs: VoicePrefs = { speechLang: '', offered: [] };
-let loaded = false;
-const listeners = new Set<(p: VoicePrefs) => void>();
+export const useVoicePrefs = create<VoicePrefs>(() => ({ speechLang: '', offered: [] }));
 
 async function load() {
-  if (loaded) return;
+  const initial = useVoicePrefs.getState();
   try {
     const raw = await getStoredValue(KEY);
-    if (raw) prefs = { ...prefs, ...(JSON.parse(raw) as Partial<VoicePrefs>) };
+    if (raw && initial === useVoicePrefs.getState()) useVoicePrefs.setState(JSON.parse(raw) as Partial<VoicePrefs>);
   } catch {
     // keep defaults
   }
-  loaded = true;
-  listeners.forEach((l) => l(prefs));
 }
 void load();
 
 async function save(next: VoicePrefs) {
-  prefs = next;
-  listeners.forEach((l) => l(prefs));
-  await setStoredValue(KEY, JSON.stringify(prefs)).catch(() => {});
+  useVoicePrefs.setState(next, true);
+  await setStoredValue(KEY, JSON.stringify(next)).catch(() => {});
 }
 
 export function getVoicePrefs(): VoicePrefs {
-  return prefs;
+  return useVoicePrefs.getState();
 }
 
 export function setSpeechLang(lang: Language | ''): Promise<void> {
-  return save({ ...prefs, speechLang: lang });
+  return save({ ...getVoicePrefs(), speechLang: lang });
 }
 
 export function markVoiceOffered(locale: string): Promise<void> {
-  return save({ ...prefs, offered: [...new Set([...prefs.offered, locale])] });
-}
-
-export function useVoicePrefs(): VoicePrefs {
-  const [p, setP] = useState(prefs);
-  useEffect(() => {
-    listeners.add(setP);
-    void load();
-    return () => {
-      listeners.delete(setP);
-    };
-  }, []);
-  return p;
+  return save({ ...getVoicePrefs(), offered: [...new Set([...getVoicePrefs().offered, locale])] });
 }

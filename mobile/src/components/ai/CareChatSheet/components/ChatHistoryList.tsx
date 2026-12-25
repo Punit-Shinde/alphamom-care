@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../../stores/useFields';
+
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MAX_TITLE_LENGTH, type ChatSummary } from '../../../../ai/chat/history';
@@ -23,9 +24,7 @@ export function ChatHistoryList({
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
 }) {
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
+  const [{ confirmId, editId, draft }, { confirmId: setConfirmId, editId: setEditId, draft: setDraft }] = useFields(() => ({ confirmId: field<string | null>(null), editId: field<string | null>(null), draft: '' }));
   const startRename = (c: ChatSummary) => {
     setConfirmId(null);
     setEditId(c.id);

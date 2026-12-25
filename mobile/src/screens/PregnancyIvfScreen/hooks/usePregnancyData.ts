@@ -1,67 +1,34 @@
-import { onTabSessionClear } from '../../../preferences/tabSessionState';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useStore } from 'zustand';
 import { apiRequest } from '../../../api/client';
+import { sessionResource } from '../../../stores/resource';
 
-let sessionPregCache: {
-  ivfCycles: any[];
-  iuiCycles: any[];
-  pregData: any;
-  globalHealthRecords: any[];
-  medicines: any[];
-} | null = null;
-// Another user signing in on this phone must never see these records
-onTabSessionClear(() => {
-  sessionPregCache = null;
-});
+const defaults = {
+  ivfCycles: [] as any[], iuiCycles: [] as any[], pregData: null as any,
+  globalHealthRecords: [] as any[], medicines: [] as any[], partial: false,
+};
+const pregnancy = sessionResource<typeof defaults>(undefined, data => data.partial);
 
-/** IVF / IUI cycles, pregnancy data, global health records and linked journey medicines, cached for the session. */
+async function loadAll() {
+  await pregnancy.run(async () => {
+    const [ivf, iui, pregData, health, meds] = await Promise.all([
+      apiRequest<{ cycles: any[] }>('/ivf'),
+      apiRequest<{ cycles: any[] }>('/iui'),
+      apiRequest('/pregnancy'),
+      apiRequest<{ records: any[] }>('/health-records').catch(() => null),
+      apiRequest<{ active: any[] }>('/medicines'),
+    ]);
+    return {
+      ivfCycles: ivf.cycles, iuiCycles: iui.cycles, pregData, medicines: meds.active,
+      globalHealthRecords: health?.records ?? pregnancy.getState().data?.globalHealthRecords ?? [],
+      partial: health === null,
+    };
+  });
+}
+
 export function usePregnancyData() {
-  const [ivfCycles, setIvfCycles] = useState<any[]>(sessionPregCache?.ivfCycles ?? []);
-  const [iuiCycles, setIuiCycles] = useState<any[]>(sessionPregCache?.iuiCycles ?? []);
-  const [pregData, setPregData] = useState<any>(sessionPregCache?.pregData ?? null);
-  const [globalHealthRecords, setGlobalHealthRecords] = useState<any[]>(
-    sessionPregCache?.globalHealthRecords ?? []
-  );
-
-  // Linked journey medicines
-  const [loading, setLoading] = useState(!sessionPregCache);
-  const [medicines, setMedicines] = useState<any[]>(sessionPregCache?.medicines ?? []);
-
-  const loadAll = useCallback(async () => {
-    try {
-      const [ivfRes, iuiRes, pRes, hRes, mRes] = await Promise.all([
-        apiRequest<{ cycles: any[] }>('/ivf'),
-        apiRequest<{ cycles: any[] }>('/iui'),
-        apiRequest('/pregnancy'),
-        apiRequest<{ records: any[] }>('/health-records').catch(() => ({ records: [] })),
-        apiRequest<{ active: any[] }>('/medicines'),
-      ]);
-      const nextIvf = ivfRes.cycles || [];
-      const nextIui = iuiRes.cycles || [];
-      const nextHealth = hRes.records || [];
-      const nextMeds = mRes.active || [];
-      setIvfCycles(nextIvf);
-      setIuiCycles(nextIui);
-      setPregData(pRes);
-      setGlobalHealthRecords(nextHealth);
-      setMedicines(nextMeds);
-      sessionPregCache = {
-        ivfCycles: nextIvf,
-        iuiCycles: nextIui,
-        pregData: pRes,
-        globalHealthRecords: nextHealth,
-        medicines: nextMeds,
-      };
-    } catch {
-      // handled cleanly
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
-
-  return { ivfCycles, iuiCycles, pregData, globalHealthRecords, loading, medicines, loadAll };
+  const { data, status } = useStore(pregnancy);
+  useEffect(() => { void loadAll(); }, []);
+  return { ...(data ?? defaults), status, failed: !data && status === 'error',
+    loading: !data && status !== 'error', loadAll };
 }

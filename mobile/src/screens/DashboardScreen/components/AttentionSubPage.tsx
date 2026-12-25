@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   AccordionHeaderBar,
@@ -77,7 +78,7 @@ export function AttentionSubPage({
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
 }) {
   const { formatTimeWithSlot } = useDateTimePrefs();
-  const [lateTakenTarget, setLateTakenTarget] = useState<any>(null);
+  const [{ lateTakenTarget }, { lateTakenTarget: setLateTakenTarget }] = useFields(() => ({ lateTakenTarget: field<any>(null) }));
   const nodes: React.ReactNode[] = [];
   const stickyIndices: number[] = [];
 

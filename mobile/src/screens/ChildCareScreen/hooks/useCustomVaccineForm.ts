@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { Keyboard } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
@@ -16,21 +17,55 @@ export function useCustomVaccineForm({
 }) {
   const lang = useLanguage();
   // Custom Vaccine Modal
-  const [customVaxOpen, setCustomVaxOpen] = useState(false);
-  const [editingVaxId, setEditingVaxId] = useState<string | null>(null);
-  const [vName, setVName] = useState('');
-  const [vBrand, setVBrand] = useState('');
-  const [vDose, setVDose] = useState('Dose 1');
-  const [vDate, setVDate] = useState(getTodayIstDate());
-  const [vAge, setVAge] = useState('');
-  const [vRemDate, setVRemDate] = useState(getTodayIstDate());
-  const [vClinic, setVClinic] = useState('');
-  const [vDoc, setVDoc] = useState('');
-  const [vNotes, setVNotes] = useState('');
-  const [deleteVaxTargetId, setDeleteVaxTargetId] = useState<string | null>(null);
-  const [vaxErrors, setVaxErrors] = useState<Record<string, string>>({});
-  const [vaxSaveError, setVaxSaveError] = useState('');
-  const [savingVax, setSavingVax] = useState(false);
+  const [{
+    customVaxOpen,
+    editingVaxId,
+    vName,
+    vBrand,
+    vDose,
+    vDate,
+    vAge,
+    vRemDate,
+    vClinic,
+    vDoc,
+    vNotes,
+    deleteVaxTargetId,
+    vaxErrors,
+    vaxSaveError,
+    savingVax,
+  }, {
+    customVaxOpen: setCustomVaxOpen,
+    editingVaxId: setEditingVaxId,
+    vName: setVName,
+    vBrand: setVBrand,
+    vDose: setVDose,
+    vDate: setVDate,
+    vAge: setVAge,
+    vRemDate: setVRemDate,
+    vClinic: setVClinic,
+    vDoc: setVDoc,
+    vNotes: setVNotes,
+    deleteVaxTargetId: setDeleteVaxTargetId,
+    vaxErrors: setVaxErrors,
+    vaxSaveError: setVaxSaveError,
+    savingVax: setSavingVax,
+  }] = useFields(() => ({
+    customVaxOpen: false,
+    editingVaxId: field<string | null>(null),
+    vName: '',
+    vBrand: '',
+    vDose: 'Dose 1',
+    vDate: getTodayIstDate(),
+    vAge: '',
+    vRemDate: getTodayIstDate(),
+    vClinic: '',
+    vDoc: '',
+    vNotes: '',
+    deleteVaxTargetId: field<string | null>(null),
+    vaxErrors: field<Record<string, string>>({}),
+    vaxSaveError: '',
+    savingVax: false,
+  }));
 
   const saveCustomVaccine = async () => {
     Keyboard.dismiss();

@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import { RequestState } from '../../components/RequestState';
+import React, { useEffect } from 'react';
 import { BackHandler, View } from 'react-native';
 import {
   AppointmentsModals,
@@ -39,7 +41,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
   const {
     selectedChildId,
     setSelectedChildId,
-    loading,
+    loading, failed, status, detailStatus, detailsReady,
     children,
     vaxData,
     growthData,
@@ -59,8 +61,8 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       return true;
     });
     return () => sub.remove();
-  }, [subPage]);
-  const [chartWidth, setChartWidth] = useState(310);
+  }, [subPage, setSubPage]);
+  const [{ chartWidth }, { chartWidth: setChartWidth }] = useFields(() => ({ chartWidth: 310 }));
 
   useEffect(() => {
     loadChildren();
@@ -80,7 +82,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     setOpenNewChild(false);
     setSubPage('root');
     childForm.openNewChild();
-  }, [openNewChild]);
+  }, [openNewChild, childForm, setOpenNewChild, setSubPage]);
   const vaxForm = useCustomVaccineForm({ selectedChildId, selectedChild, loadChildDetails });
   const childDob: string | null = selectedChild?.dob || null;
   const completeForm = useCompleteVaccineForm({ lang, selectedChildId, childDob, loadChildDetails });
@@ -213,6 +215,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     );
   };
 
+  if (failed) return <RequestState status={status} retry={loadChildren} />;
   if (loading) {
     return (
       <View style={styles.loaderCenter}>
@@ -223,7 +226,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
   return (
     <>
-      {renderView()}
+      <RequestState status={status} retry={loadChildren} />
+      {selectedChildId && <RequestState status={detailStatus} retry={() => loadChildDetails(selectedChildId)} />}
+      {detailsReady && renderView()}
 
       {/* CHILD PROFILE MODAL */}
       <ChildProfileModal lang={lang} form={childForm} />

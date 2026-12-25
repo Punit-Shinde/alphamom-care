@@ -1,10 +1,14 @@
+import { trackRequest } from '../stores/operations';
+import { resetSession, sessionGeneration } from '../stores/resource';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
+import { getStoredValue, setStoredValue, removeStoredValue } from './deviceStorage';
 import { handleOfflineRequest } from '../offline/offlineApi';
 import { ApiError } from './errors';
 import { t, type Language } from '../i18n/translations';
 import { inputErrorCodeFor } from '@shared/inputRules';
+
+export { getStoredValue, setStoredValue, removeStoredValue };
 
 type TranslationKey = Parameters<typeof t>[1];
 
@@ -79,63 +83,18 @@ export function getDefaultApiUrl(): string {
   return `http://localhost:${port}/api`;
 }
 
-export async function getStoredValue(key: string): Promise<string | null> {
-  if (Platform.OS === 'web') {
-    try {
-      return window.localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  }
-  try {
-    return await SecureStore.getItemAsync(key);
-  } catch {
-    return null;
-  }
-}
-
-export async function setStoredValue(key: string, value: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      // ignore storage quota errors
-    }
-    return;
-  }
-  try {
-    await SecureStore.setItemAsync(key, value);
-  } catch {
-    // ignore keystore errors on restricted/reinstalled Android state
-  }
-}
-
-export async function removeStoredValue(key: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // ignore
-    }
-    return;
-  }
-  try {
-    await SecureStore.deleteItemAsync(key);
-  } catch {
-    // ignore
-  }
-}
-
 export async function getAuthToken(): Promise<string | null> {
   return getStoredValue(TOKEN_KEY);
 }
 
 export async function setAuthToken(token: string): Promise<void> {
-  return setStoredValue(TOKEN_KEY, token);
+  await setStoredValue(TOKEN_KEY, token);
+  resetSession();
 }
 
 export async function clearAuthToken(): Promise<void> {
-  return removeStoredValue(TOKEN_KEY);
+  await removeStoredValue(TOKEN_KEY);
+  resetSession();
 }
 
 /** Last loaded profile, so a signed-in user can open the app while the server is unreachable. */
@@ -201,8 +160,8 @@ export async function apiRequest<T = any>(
   path: string,
   options: { method?: string; body?: unknown; skipAuth?: boolean } = {}
 ): Promise<T> {
-  const result = await apiRequestOnce<T>(path, options);
   const method = (options.method || 'GET').toUpperCase();
+  const result = await trackRequest(method, path, () => apiRequestOnce<T>(path, options));
   if (method !== 'GET') {
     for (const listener of mutationListeners) {
       try {
@@ -219,8 +178,10 @@ async function apiRequestOnce<T>(
   path: string,
   options: { method?: string; body?: unknown; skipAuth?: boolean }
 ): Promise<T> {
+  const generation = sessionGeneration();
   const mode = await getAppMode();
   const token = options.skipAuth ? null : await getAuthToken();
+  if (generation !== sessionGeneration()) throw new Error("Session changed");
 
   if (mode === 'offline') {
     try {

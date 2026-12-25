@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields } from '../../stores/useFields';
+
 import type { ViewStyle } from 'react-native';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { OutlinedPickerField } from '../CommonUI';
@@ -23,7 +24,7 @@ export function TimePickerField({
   style?: ViewStyle;
 }) {
   const { formatTime } = useDateTimePrefs();
-  const [open, setOpen] = useState(false);
+  const [{ open }, { open: setOpen }] = useFields(() => ({ open: false }));
 
   const display = value ? formatTime(value) : '';
 

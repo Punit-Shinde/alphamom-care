@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import {
   BackHandler,
   Image,
@@ -17,13 +18,12 @@ import {
   PrimaryButton,
   SectionTitle,
   SubPageHeader,
-} from '../../components/CommonUI';
+ showAppAlert } from '../../components/CommonUI';
 import { PHARMACY_INFO } from '../../constants/pharmacy';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, PALETTE } from '../../theme';
 import { PharmacyMapPreview } from './components/PharmacyMapPreview';
 import { styles } from './styles';
-import { showAppAlert } from '../../components/CommonUI';
 
 /**
  * Contact page for the user's linked pharmacy: one-tap call, WhatsApp and email,
@@ -38,7 +38,7 @@ export function PharmacyContactScreen({
   parentBreadcrumb?: string;
   onBack: () => void;
 }) {
-  const [mapPromptOpen, setMapPromptOpen] = useState(false);
+  const [{ mapPromptOpen }, { mapPromptOpen: setMapPromptOpen }] = useFields(() => ({ mapPromptOpen: false }));
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

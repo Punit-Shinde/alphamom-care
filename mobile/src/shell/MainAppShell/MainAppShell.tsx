@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { useEffect, useRef } from 'react';
 import { BackHandler, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -35,7 +36,7 @@ import {
 } from '../../services/medicineAlarmActions';
 import { applyDoseActionToLocalNotification, triggerWebOrFallbackToast } from '../../services/localNotifications';
 import { t, type Language } from '../../i18n/translations';
-import { clearTabSessionState, resetTabPages } from '../../preferences/tabSessionState';
+import { resetTabPages } from '../../preferences/tabSessionState';
 import { CareNotesScreen } from '../../screens/CareNotesScreen';
 import { ChildCareScreen } from '../../screens/ChildCareScreen';
 import { DashboardScreen, type MainTab } from '../../screens/DashboardScreen';
@@ -57,7 +58,7 @@ import { isNotificationShown } from './utils';
 import { isTabVisible } from '../tabLabels';
 import { styles } from './styles';
 import { COLORS } from '../../theme';
-import { clearActiveMode, useActiveMode } from '../../state/useActiveMode';
+import { useActiveMode } from '../../state/useActiveMode';
 import { clearCareReminders } from '../../services/careReminders';
 
 export function MainAppShell({
@@ -102,11 +103,19 @@ export function MainAppShell({
   const shownNotifications = notifications.filter((n) => isNotificationShown(n, profile));
   const liveAlertShown = liveAlert && isNotificationShown(liveAlert, profile) ? liveAlert : null;
   const unreadCount = shownNotifications.filter((n) => n.status !== 'read').length;
-  const [pharmacyOpen, setPharmacyOpen] = useState(false);
-  const [doctorsOpen, setDoctorsOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [healthOpen, setHealthOpen] = useState(false);
-  const [notifSkipTarget, setNotifSkipTarget] = useState<any | null>(null);
+  const [{ pharmacyOpen, doctorsOpen, notesOpen, healthOpen, notifSkipTarget }, {
+    pharmacyOpen: setPharmacyOpen,
+    doctorsOpen: setDoctorsOpen,
+    notesOpen: setNotesOpen,
+    healthOpen: setHealthOpen,
+    notifSkipTarget: setNotifSkipTarget,
+  }] = useFields(() => ({
+    pharmacyOpen: false,
+    doctorsOpen: false,
+    notesOpen: false,
+    healthOpen: false,
+    notifSkipTarget: field<any | null>(null),
+  }));
   const insightsOpen = useAiState((s) => s.insightsOpen);
   const playgroundOpen = useAiState((s) => s.playgroundOpen);
   useEffect(() => {
@@ -161,8 +170,8 @@ export function MainAppShell({
         }
       })();
     });
-  }, []);
-  const [medShortcutSeq, setMedShortcutSeq] = useState(0);
+  }, [setNotifSkipTarget]);
+  const [{ medShortcutSeq }, { medShortcutSeq: setMedShortcutSeq }] = useFields(() => ({ medShortcutSeq: 0 }));
   const closeOverlays = () => {
     setPharmacyOpen(false);
     setDoctorsOpen(false);
@@ -250,8 +259,7 @@ export function MainAppShell({
     return () => setTourPlayer(null);
   });
 
-  const [openNotif, setOpenNotif] = useState<any | null>(null);
-  const [confirmMarkAll, setConfirmMarkAll] = useState(false);
+  const [{ openNotif, confirmMarkAll }, { openNotif: setOpenNotif, confirmMarkAll: setConfirmMarkAll }] = useFields(() => ({ openNotif: field<any | null>(null), confirmMarkAll: false }));
   const openNotification = (n: any) => {
     setOpenNotif(n);
     if (n.status !== 'read') void markRead(n.id);
@@ -467,9 +475,7 @@ export function MainAppShell({
             onUserUpdated={setUser}
             onLoggedOut={() => {
               closeOverlays();
-              clearTabSessionState();
               void clearCareReminders();
-              clearActiveMode();
               // Analytics caches hold the previous user's records.
               invalidateHealthSnapshot();
               clearInsightsCache();

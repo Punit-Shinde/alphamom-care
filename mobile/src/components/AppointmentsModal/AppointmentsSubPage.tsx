@@ -1,3 +1,4 @@
+import { RequestState } from '../RequestState';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { t, translateAppointmentType } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
@@ -26,7 +27,8 @@ export function AppointmentsSubPage({
         subtitle={t(lang, 'appointmentsSub')}
         fullWidthAction={{ label: `+ ${t(lang, 'addAppointment')}`, onPress: openNew }}
       />
-      <ScrollView
+      <RequestState status={ctrl.status} retry={ctrl.load} />
+      {ctrl.ready && <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.subPageScrollBody}
         showsVerticalScrollIndicator={false}
@@ -67,7 +69,7 @@ export function AppointmentsSubPage({
             </View>
           ))
         )}
-      </ScrollView>
+      </ScrollView>}
     </View>
   );
 }

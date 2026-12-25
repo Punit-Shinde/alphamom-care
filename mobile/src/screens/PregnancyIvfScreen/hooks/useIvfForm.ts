@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
@@ -26,36 +27,78 @@ export function useIvfForm({
 }) {
   const lang = useLanguage();
   // Modals
-  const [ivfModalOpen, setIvfModalOpenRaw] = useState(false);
+  const [{ ivfModalOpen }, { ivfModalOpen: setIvfModalOpenRaw }] = useFields(() => ({ ivfModalOpen: false }));
   /** Why the last save was refused (shown in the dialog) */
-  const [ivfFormError, setIvfFormError] = useState('');
+  const [{ ivfFormError }, { ivfFormError: setIvfFormError }] = useFields(() => ({ ivfFormError: '' }));
   const setIvfModalOpen = (open: boolean) => {
     setIvfFormError('');
     setIvfModalOpenRaw(open);
   };
 
   // IVF & Transfer state
-  const [editingIvfId, setEditingIvfId] = useState<string | null>(null);
+  const [{ editingIvfId }, { editingIvfId: setEditingIvfId }] = useFields(() => ({ editingIvfId: field<string | null>(null) }));
   // Empty until the user picks it: a made-up "today" start is wrong once only a transfer is logged
-  const [ivfStart, setIvfStart] = useState('');
-  const [ivfClinic, setIvfClinic] = useState('');
-  const [ivfDoctor, setIvfDoctor] = useState('');
-  const [stimStart, setStimStart] = useState('');
-  const [stimNotes, setStimNotes] = useState('');
-  const [follicleNote, setFollicleNote] = useState('');
-  const [scanBloodNote, setScanBloodNote] = useState('');
-  const [eggRetrievalDate, setEggRetrievalDate] = useState('');
-  const [eggsRetrieved, setEggsRetrieved] = useState('');
-  const [fertUpdates, setFertUpdates] = useState('');
-  const [embryoDevNote, setEmbryoDevNote] = useState('');
-  const [embryosFrozen, setEmbryosFrozen] = useState('');
-  const [freezingDetails, setFreezingDetails] = useState('');
-  const [transferType, setTransferType] = useState<'none' | 'fresh' | 'frozen'>('fresh');
-  const [embryoAge, setEmbryoAge] = useState<'none' | 'day3' | 'day5'>('day5');
-  const [transferDate, setTransferDate] = useState('');
-  const [transferDetails, setTransferDetails] = useState('');
-  const [betaHcgDate, setBetaHcgDate] = useState('');
-  const [betaHcgResult, setBetaHcgResult] = useState('');
+  const [{
+    ivfStart,
+    ivfClinic,
+    ivfDoctor,
+    stimStart,
+    stimNotes,
+    follicleNote,
+    scanBloodNote,
+    eggRetrievalDate,
+    eggsRetrieved,
+    fertUpdates,
+    embryoDevNote,
+    embryosFrozen,
+    freezingDetails,
+    transferType,
+    embryoAge,
+    transferDate,
+    transferDetails,
+    betaHcgDate,
+    betaHcgResult,
+  }, {
+    ivfStart: setIvfStart,
+    ivfClinic: setIvfClinic,
+    ivfDoctor: setIvfDoctor,
+    stimStart: setStimStart,
+    stimNotes: setStimNotes,
+    follicleNote: setFollicleNote,
+    scanBloodNote: setScanBloodNote,
+    eggRetrievalDate: setEggRetrievalDate,
+    eggsRetrieved: setEggsRetrieved,
+    fertUpdates: setFertUpdates,
+    embryoDevNote: setEmbryoDevNote,
+    embryosFrozen: setEmbryosFrozen,
+    freezingDetails: setFreezingDetails,
+    transferType: setTransferType,
+    embryoAge: setEmbryoAge,
+    transferDate: setTransferDate,
+    transferDetails: setTransferDetails,
+    betaHcgDate: setBetaHcgDate,
+    betaHcgResult: setBetaHcgResult,
+  }] = useFields(() => ({
+    ivfStart: '',
+    ivfClinic: '',
+    ivfDoctor: '',
+    stimStart: '',
+    stimNotes: '',
+    follicleNote: '',
+    scanBloodNote: '',
+    eggRetrievalDate: '',
+    eggsRetrieved: '',
+    fertUpdates: '',
+    embryoDevNote: '',
+    embryosFrozen: '',
+    freezingDetails: '',
+    transferType: field<'none' | 'fresh' | 'frozen'>('fresh'),
+    embryoAge: field<'none' | 'day3' | 'day5'>('day5'),
+    transferDate: '',
+    transferDetails: '',
+    betaHcgDate: '',
+    betaHcgResult: '',
+  }));
 
   const resetIvfForm = () => {
     setEditingIvfId(null);

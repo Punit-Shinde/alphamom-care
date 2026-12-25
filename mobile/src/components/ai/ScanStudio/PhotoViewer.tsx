@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React, { useEffect } from 'react';
 import { Image, Modal, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,9 +24,7 @@ export function PhotoViewer({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const [frame, setFrame] = useState({ w: 0, h: 0 });
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const [failed, setFailed] = useState(false);
+  const [{ frame, size, failed }, { frame: setFrame, size: setSize, failed: setFailed }] = useFields(() => ({ frame: { w: 0, h: 0 }, size: { w: 0, h: 0 }, failed: false }));
   const src = scanPhotoSrc(photo);
   // The photo's own size (the web's onLoad does not carry it)
   useEffect(() => {
@@ -38,7 +37,7 @@ export function PhotoViewer({
     return () => {
       live = false;
     };
-  }, [src]);
+  }, [src, setFailed, setSize]);
   const fit = frame.w && size.w ? Math.min(frame.w / size.w, frame.h / size.h) : 0;
   const ox = (frame.w - size.w * fit) / 2;
   const oy = (frame.h - size.h * fit) / 2;

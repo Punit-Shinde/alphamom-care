@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { RequestState } from '../../components/RequestState';
+import { useList, notesList } from '../../stores/lists';
+import React, { useEffect } from 'react';
 import { ViewPhotoLink } from '../../components/ai/ScanStudio/ViewPhotoLink';
 import { BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../api/client';
@@ -28,18 +31,44 @@ export function CareNotesScreen({
   onBack: () => void;
 }) {
   const { formatDate } = useDateTimePrefs();
-  const [notes, setNotes] = useState<any[]>([]);
-  const [filterCat, setFilterCat] = useState<NoteCategory>('all');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingNote, setEditingNote] = useState<any | null>(null);
-  const [category, setCategory] = useState<Exclude<NoteCategory, 'all'>>('period');
-  const [noteDate, setNoteDate] = useState(getTodayIstDate());
-  const [moodTag, setMoodTag] = useState('');
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [err, setErr] = useState('');
-  const [contentErr, setContentErr] = useState('');
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const { rows: notes, ready, status, reload: loadNotes } = useList(notesList);
+  const [{
+    filterCat,
+    modalOpen,
+    editingNote,
+    category,
+    noteDate,
+    moodTag,
+    title,
+    content,
+    err,
+    contentErr,
+    deleteId,
+  }, {
+    filterCat: setFilterCat,
+    modalOpen: setModalOpen,
+    editingNote: setEditingNote,
+    category: setCategory,
+    noteDate: setNoteDate,
+    moodTag: setMoodTag,
+    title: setTitle,
+    content: setContent,
+    err: setErr,
+    contentErr: setContentErr,
+    deleteId: setDeleteId,
+  }] = useFields(() => ({
+    filterCat: field<NoteCategory>('all'),
+    modalOpen: false,
+    editingNote: field<any | null>(null),
+    category: field<Exclude<NoteCategory, 'all'>>('period'),
+    noteDate: getTodayIstDate(),
+    moodTag: '',
+    title: '',
+    content: '',
+    err: '',
+    contentErr: '',
+    deleteId: field<string | null>(null),
+  }));
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       onBack();
@@ -48,26 +77,6 @@ export function CareNotesScreen({
     return () => sub.remove();
   }, [onBack]);
 
-  const loadNotes = useCallback(async () => {
-    try {
-      const res = await apiRequest<{ notes: any[] }>('/notes');
-      setNotes(res.notes || []);
-    } catch {
-      // handled cleanly
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    apiRequest<{ notes: any[] }>('/notes')
-      .then((res) => {
-        if (active) setNotes(res.notes || []);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const openAdd = (defaultCat: Exclude<NoteCategory, 'all'> = filterCat === 'all' ? 'period' : filterCat) => {
     setEditingNote(null);
@@ -193,7 +202,8 @@ export function CareNotesScreen({
         </ScrollView>
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+      <RequestState status={status} retry={loadNotes} />
+      {ready && <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {visibleNotes.length === 0 ? (
           <Card>
             <EmptyState imageSource={ILLUSTRATIONS.careNotes} title={t(lang, 'noItemsYet')} compact />
@@ -224,7 +234,7 @@ export function CareNotesScreen({
             </View>
           ))
         )}
-      </ScrollView>
+      </ScrollView>}
 
       <NoteFormModal
         lang={lang}

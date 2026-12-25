@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import { useFields, field } from '../../../../stores/useFields';
+import React, { useRef } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { diffDays, addDays, getTodayIstDate } from '@shared/dateUtils';
@@ -72,13 +73,12 @@ export function ActionPreviewCard({
 }) {
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
   const profile = usePhaseProfile();
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [{ editing, saving }, { editing: setEditing, saving: setSaving }] = useFields(() => ({ editing: false, saving: false }));
   /** Set at once on the first tap: state only changes on the next render, so two quick taps would both save. */
   const savingRef = useRef(false);
-  const [err, setErr] = useState('');
+  const [{ err }, { err: setErr }] = useFields(() => ({ err: '' }));
   /** Which picker is open: a medicine reminder time, the appointment time, or the entry's date. */
-  const [picker, setPicker] = useState<null | 'medTime' | 'apptTime' | 'date' | 'periodEnd'>(null);
+  const [{ picker }, { picker: setPicker }] = useFields(() => ({ picker: field<null | 'medTime' | 'apptTime' | 'date' | 'periodEnd'>(null) }));
   /** A small on/off choice chip, the same look as the medicine details chips */
   const choice = (active: boolean, label: string, onPress: () => void, key: string) => (
     <TouchableOpacity

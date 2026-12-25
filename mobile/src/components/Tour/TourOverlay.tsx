@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect, useRef } from 'react';
 import { BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -37,10 +38,10 @@ export function TourOverlay({ lang }: { lang: Language }) {
   const active = useTourState((s) => s.active);
   const insets = useSafeAreaInsets();
   const rootRef = useRef<React.ComponentRef<typeof View>>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [{ size }, { size: setSize }] = useFields(() => ({ size: { width: 0, height: 0 } }));
   const { width, height } = size;
   // Which step `rect` was measured for, so a stale rect never shows on the next step
-  const [measured, setMeasured] = useState<{ key: string; rect: TargetRect | null } | null>(null);
+  const [{ measured }, { measured: setMeasured }] = useFields(() => ({ measured: field<{ key: string; rect: TargetRect | null } | null>(null) }));
 
   // Steps pointing at a tab her phase hides are left out
   const tour = active ? { ...TOURS[active.id], steps: tourSteps(active.id) } : null;
@@ -77,7 +78,7 @@ export function TourOverlay({ lang }: { lang: Language }) {
     return () => {
       cancelled = true;
     };
-  }, [step, stepKey, width, height, insets.top, insets.bottom]);
+  }, [step, stepKey, width, height, insets.top, insets.bottom, setMeasured]);
 
   // Android back ends the tour (a Modal used to do this through onRequestClose)
   useEffect(() => {

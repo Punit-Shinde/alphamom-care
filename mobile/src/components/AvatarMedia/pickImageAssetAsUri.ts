@@ -68,7 +68,7 @@ export async function cropAndExportAvatar({
     rotCanvas.width = rot.width;
     rotCanvas.height = rot.height;
     const rCtx = rotCanvas.getContext('2d');
-    if (!rCtx) return sourceUri;
+    if (!rCtx) throw new Error('Canvas unavailable');
 
     rCtx.save();
     rCtx.translate(rot.width / 2, rot.height / 2);
@@ -89,7 +89,7 @@ export async function cropAndExportAvatar({
     outCanvas.width = AVATAR_OUTPUT_SIZE;
     outCanvas.height = AVATAR_OUTPUT_SIZE;
     const oCtx = outCanvas.getContext('2d');
-    if (!oCtx) return sourceUri;
+    if (!oCtx) throw new Error('Canvas unavailable');
     oCtx.drawImage(
       rotCanvas,
       crop.originX,

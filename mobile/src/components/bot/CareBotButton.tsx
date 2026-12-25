@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import React, { useCallback, useEffect } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -23,7 +24,7 @@ export function CareBotButton({ pose, onPress, hasUnreadAlert }: CareBotButtonPr
   const translateY = useSharedValue(0);
   const scale = useSharedValue(1);
   const rotate = useSharedValue(0);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const [{ reduceMotion }, { reduceMotion: setReduceMotion }] = useFields(() => ({ reduceMotion: false }));
 
   useEffect(() => {
     let mounted = true;
@@ -37,15 +38,15 @@ export function CareBotButton({ pose, onPress, hasUnreadAlert }: CareBotButtonPr
       mounted = false;
       sub.remove();
     };
-  }, []);
+  }, [setReduceMotion]);
 
   const stopPoseMotion = useCallback(() => {
     cancelAnimation(translateY);
     cancelAnimation(scale);
     cancelAnimation(rotate);
-    translateY.value = 0;
-    scale.value = 1;
-    rotate.value = 0;
+    translateY.set(0);
+    scale.set(1);
+    rotate.set(0);
   }, [rotate, scale, translateY]);
 
   const startPoseMotion = useCallback(
@@ -54,42 +55,42 @@ export function CareBotButton({ pose, onPress, hasUnreadAlert }: CareBotButtonPr
       if (reduceMotion) return;
 
       if (activePose === 'milestone' || activePose === 'waving') {
-        translateY.value = withSequence(
+        translateY.set(withSequence(
           withSpring(-5, { damping: 8, stiffness: 220 }),
           withSpring(0, { damping: 12 })
-        );
-        rotate.value = withSequence(
+        ));
+        rotate.set(withSequence(
           withTiming(-6, { duration: 140 }),
           withTiming(6, { duration: 140 }),
           withTiming(0, { duration: 140 })
-        );
+        ));
         return;
       }
 
       if (activePose === 'reminder_alert' || activePose === 'med_reminder') {
-        scale.value = withRepeat(
+        scale.set(withRepeat(
           withSequence(withTiming(1.07, { duration: 750 }), withTiming(1, { duration: 750 })),
           -1,
           true
-        );
+        ));
         return;
       }
 
       if (activePose === 'sleeping') {
-        scale.value = withRepeat(
+        scale.set(withRepeat(
           withSequence(withTiming(1.03, { duration: 1800 }), withTiming(0.98, { duration: 1800 })),
           -1,
           true
-        );
+        ));
         return;
       }
 
       // Default calm hover (idle, thinking, analyzing, question)
-      translateY.value = withRepeat(
+      translateY.set(withRepeat(
         withSequence(withTiming(-2.5, { duration: 1200 }), withTiming(0, { duration: 1200 })),
         -1,
         true
-      );
+      ));
     },
     [reduceMotion, rotate, scale, stopPoseMotion, translateY]
   );

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React, { useState, useEffect, useRef } from 'react';
 import { Image, PanResponder, View, type LayoutChangeEvent } from 'react-native';
 import { styles } from './styles';
 
@@ -21,7 +22,7 @@ export function CheckPhoto({
   crop: Rect;
   onCrop: (r: Rect) => void;
 }) {
-  const [frame, setFrame] = useState({ w: 0, h: 0 });
+  const [{ frame }, { frame: setFrame }] = useFields(() => ({ frame: { w: 0, h: 0 } }));
   const fit = frame.w && width ? Math.min(frame.w / width, frame.h / height) : 0;
   const ox = (frame.w - width * fit) / 2;
   const oy = (frame.h - height * fit) / 2;

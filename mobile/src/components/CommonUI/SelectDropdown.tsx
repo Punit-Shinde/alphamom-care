@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields } from '../../stores/useFields';
+
 import {
   Modal,
   ScrollView,
@@ -41,7 +42,7 @@ export function SelectDropdown({
   style?: ViewStyle;
 }) {
   const lang = useLanguage();
-  const [open, setOpen] = useState(false);
+  const [{ open }, { open: setOpen }] = useFields(() => ({ open: false }));
   const selected = options.find((o) => o.value === value);
 
   return (
@@ -128,7 +129,7 @@ export function MultiSelectDropdown({
   style?: ViewStyle;
 }) {
   const lang = useLanguage();
-  const [open, setOpen] = useState(false);
+  const [{ open }, { open: setOpen }] = useFields(() => ({ open: false }));
   const selectedLabels = options
     .filter((o) => values.includes(o.value))
     .map((o) => o.label)

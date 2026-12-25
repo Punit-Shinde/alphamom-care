@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai, type AiKey } from '../../../ai/i18n';
@@ -73,7 +74,7 @@ export function ActionBar({
   onClearBuilt: () => void;
   onDone: () => void;
 }) {
-  const [setAs, setSetAs] = useState(false);
+  const [{ setAs }, { setAs: setSetAs }] = useFields(() => ({ setAs: false }));
   const built = BUILD_FIELDS.filter((f) => build[f]);
   const doneLabel =
     added || noteParts

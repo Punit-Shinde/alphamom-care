@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect, useRef } from 'react';
 import { Modal, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, DialogHeader, EmptyState, ILLUSTRATIONS, PrimaryButton, SubPageHeader } from '../CommonUI';
@@ -39,10 +40,10 @@ export function CalendarDaySubPage({
     legendKeys,
   } = cal;
 
-  const [expandedLegend, setExpandedLegend] = useState<LegendFilterKey | null>(
-    activeFilters.length === 1 ? activeFilters[0] : null
-  );
-  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [{ expandedLegend, filterMenuOpen }, { expandedLegend: setExpandedLegend, filterMenuOpen: setFilterMenuOpen }] = useFields(() => ({
+    expandedLegend: field<LegendFilterKey | null>(activeFilters.length === 1 ? activeFilters[0] : null),
+    filterMenuOpen: false,
+  }));
   // All nine filter rows (about 50 px each) fit on a phone; a short screen scrolls the rest
   const { height: windowHeight } = useWindowDimensions();
   const filterListMaxHeight = Math.max(240, Math.min(520, windowHeight - 220));
@@ -50,12 +51,14 @@ export function CalendarDaySubPage({
 
   useEffect(() => {
     setExpandedLegend(activeFilters.length === 1 ? activeFilters[0] : null);
-  }, [selectedDate, activeFilters]);
+  }, [selectedDate, activeFilters, setExpandedLegend]);
 
   const handleToggleLegend = (key: LegendFilterKey) => {
     setExpandedLegend((prev) => (prev === key ? null : key));
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [expandedLegend]);
 
   const weekdayLabel = (() => {
     try {

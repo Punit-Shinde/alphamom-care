@@ -1,5 +1,6 @@
+import { useOperation } from '../../../stores/operations';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   Card,
   EmptyState,
@@ -18,6 +19,11 @@ import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import { styles } from '../styles';
 import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
+
+function DoseActions({ id, children }: { id: string; children: React.ReactNode }) {
+  const operation = useOperation('POST', `/medicines/doses/${id}/action`);
+  return <View style={styles.actRow}>{operation?.pending ? <ActivityIndicator /> : children}</View>;
+}
 
 export function TodayDosesSubPage({
   lang,
@@ -94,7 +100,7 @@ export function TodayDosesSubPage({
                   </Text>
                   {d.notes ? <Text style={styles.meta}>{d.notes}</Text> : null}
                   {d.status !== 'taken' ? (
-                  <View style={styles.actRow}>
+                  <DoseActions id={d.id}>
                     {d.status !== 'taken' ? (
                       <TouchableOpacity
                         onPress={() => {
@@ -137,7 +143,7 @@ export function TodayDosesSubPage({
                         <IconLabel icon="status_missed" color={PALETTE.error.darker} label={t(lang, 'missed')} textStyle={[styles.actTxt, { color: PALETTE.error.darker }]} />
                       </TouchableOpacity>
                     ) : null}
-                  </View>
+                  </DoseActions>
                   ) : null}
                 </View>
               ))}

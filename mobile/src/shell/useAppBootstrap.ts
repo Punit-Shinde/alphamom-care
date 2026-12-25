@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStore } from 'zustand';
+import { appActions, useAppStore, notificationStore } from '../stores/app';
+import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { registerLanguageChanger, setAiState } from '../ai/store';
 import { countUnreadAlerts } from '../ai/botFlags';
@@ -14,7 +16,6 @@ import {
   setStoredLanguage,
 } from '../api/client';
 import { formatLocalizedNotification, type Language } from '../i18n/translations';
-import type { MainTab } from '../screens/DashboardScreen';
 import { getNotificationPrefs } from '../preferences/notificationPrefs';
 import { cleanOrphanPhotos } from '../services/scanPhotos';
 import {
@@ -28,19 +29,16 @@ import { startCareReminderSync, syncCareReminders } from '../services/careRemind
  * App start-up and signed-in state: language, the restored session, the active tab and the
  * notifications polled while signed in.
  */
+const emptyNotifications: any[] = [];
 export function useAppBootstrap() {
-  const [booting, setBooting] = useState(true);
-  const [lang, setLang] = useState<Language>('en');
-  const [user, setUserState] = useState<any>(null);
+  const { booting, lang, user, activeTab, medSubTab, liveAlert, drawerOpen } = useAppStore();
+  const { booting: setBooting, lang: setLang, user: setUserState, activeTab: setActiveTab,
+    medSubTab: setMedSubTab, liveAlert: setLiveAlert, drawerOpen: setDrawerOpen } = appActions;
+  const notifications = useStore(notificationStore, s => s.data) ?? emptyNotifications;
   const setUser = useCallback((u: any) => {
     setUserState(u);
     void setCachedUser(u);
-  }, []);
-  const [activeTab, setActiveTab] = useState<MainTab>('home');
-  const [medSubTab, setMedSubTab] = useState<'today' | 'list' | 'history' | 'family' | 'appointments'>('today');
-  const [liveAlert, setLiveAlert] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  }, [setUserState]);
 
   useEffect(() => {
     (async () => {
@@ -76,7 +74,7 @@ export function useAppBootstrap() {
         setBooting(false);
       }
     })();
-  }, []);
+  }, [setBooting, setLang, setUser, setUserState]);
 
   // The header bot shows its alert face only while action-needed notifications are unread
   useEffect(() => {
@@ -84,11 +82,13 @@ export function useAppBootstrap() {
   }, [notifications]);
 
   const refreshNotifications = useCallback(async () => {
-    try {
+    const loaded = await notificationStore.run(async () => {
       await apiRequest('/notifications/tick', { method: 'POST', body: {} });
       const res = await apiRequest<{ notifications: any[] }>('/notifications');
-      const list = res.notifications || [];
-      setNotifications(list);
+      return res.notifications || [];
+    }, true);
+    if (loaded) {
+      const list = notificationStore.getState().data ?? [];
       const unread = list.find((n) => n.status !== 'read');
       if (unread) {
         setLiveAlert(unread);
@@ -100,15 +100,13 @@ export function useAppBootstrap() {
         );
         triggerWebOrFallbackToast(loc.title, loc.body);
       }
-    } catch {
-      // ignore transient network errors
     }
-  }, [lang]);
+  }, [lang, setLiveAlert]);
 
   // Load notifications immediately and poll every 30s when signed in
   useEffect(() => {
     if (!user) {
-      setNotifications([]);
+      notificationStore.reset();
       setLiveAlert(null);
       return;
     }
@@ -144,7 +142,7 @@ export function useAppBootstrap() {
       appSub.remove();
       offMutation();
     };
-  }, [user, refreshNotifications]);
+  }, [user, refreshNotifications, setLiveAlert]);
 
   const handleChangeLang = async (next: Language) => {
     setLang(next);

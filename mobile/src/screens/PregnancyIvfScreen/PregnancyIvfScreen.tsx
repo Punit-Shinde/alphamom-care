@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { RequestState } from '../../components/RequestState';
+import React, { useEffect } from 'react';
 import { BackHandler, Image, Text, View } from 'react-native';
 import {
   AlphaMomLoader,
@@ -82,7 +84,7 @@ export function PregnancyIvfScreen({
         ? t(lang, 'tab_pregnancyTrackerTitle' as any)
         : t(lang, 'mod_pregnancy');
   const subPage: SubPage = (rawSubPage as string) === 'transferTimeline' ? 'ivfHistory' : rawSubPage;
-  const [selectedWeekInfo, setSelectedWeekInfo] = useState<any | null>(null);
+  const [{ selectedWeekInfo }, { selectedWeekInfo: setSelectedWeekInfo }] = useFields(() => ({ selectedWeekInfo: field<any | null>(null) }));
 
   useEffect(() => {
     const prevJourney = getTabSessionValue<string>('preg:lastJourney');
@@ -99,10 +101,10 @@ export function PregnancyIvfScreen({
       return true;
     });
     return () => h.remove();
-  }, [subPage]);
+  }, [subPage, setSubPage]);
 
-  const [msg, setMsg] = useState('');
-  const { ivfCycles, iuiCycles, pregData, globalHealthRecords, loading, medicines, loadAll } = usePregnancyData();
+  const [{ msg }, { msg: setMsg }] = useFields(() => ({ msg: '' }));
+  const { ivfCycles, iuiCycles, pregData, globalHealthRecords, loading, failed, status, medicines, loadAll } = usePregnancyData();
   // A positive IVF / IUI test turns Pregnancy Mode on (server side): show the pregnancy tab
   // (also from IVF / IUI History > Edit: back to the Pregnancy tab's page, where the tracker is)
   const onPregnancyActivated = () => {
@@ -142,12 +144,12 @@ export function PregnancyIvfScreen({
   // A positive test in + Log switched her to Pregnancy mode: open the pregnancy setup
   const [openSetup, setOpenSetup] = useSessionState<boolean>(OPEN_PREGNANCY_SETUP_KEY, false);
   useEffect(() => {
-    if (!openSetup || loading) return;
+    if (!openSetup || loading || failed) return;
     setOpenSetup(false);
     setSub('pregnancy');
     setSubPage('root');
     if (!pregData?.activePregnancy) logs.openStartPregnancy();
-  }, [openSetup, loading]);
+  }, [openSetup, loading, failed, logs, pregData?.activePregnancy, setOpenSetup, setSub, setSubPage]);
 
   const medContextConfig: Record<SubSection, { contexts: string[]; title: string }> = {
     ivf: { contexts: ['ivf', 'post_transfer'], title: t(lang, 'ivfMedsTitle') },
@@ -230,6 +232,7 @@ export function PregnancyIvfScreen({
     return <ScansPage lang={lang} pregData={pregData} logs={logs} setSubPage={openSubPage} notice={msg} />;
   };
 
+  if (failed) return <RequestState status={status} retry={loadAll} />;
   if (loading && !pregData) {
     return (
       <View style={styles.loaderCenter}>
@@ -240,6 +243,7 @@ export function PregnancyIvfScreen({
 
   return (
     <>
+      <RequestState status={status} retry={loadAll} />
       {subPage !== 'root' ? (
         renderSubPage()
       ) : (

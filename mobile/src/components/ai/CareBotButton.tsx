@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import { AppState, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { deriveBotMood, istMinutesNow, openCareChat, setAiState, useAiState } from '../../ai/store';
 import { ai } from '../../ai/i18n';
@@ -21,11 +22,11 @@ export function CareBotButton({ lang }: { lang: Language }) {
   const chatOpen = useAiState((s) => s.chatOpen);
   // The header bot moves for a few seconds after its face changes, then stands still: it is on
   // every screen, and endless loops kept the UI thread busy for nothing.
-  const [quietMood, setQuietMood] = useState<string | null>(null);
+  const [{ quietMood }, { quietMood: setQuietMood }] = useFields(() => ({ quietMood: field<string | null>(null) }));
   useEffect(() => {
     const t = setTimeout(() => setQuietMood(mood), LIVELY_MS);
     return () => clearTimeout(t);
-  }, [mood]);
+  }, [mood, setQuietMood]);
 
   // Poses follow her stage: milestone only in pregnancy, vaccine alerts only with a child
   const profile = usePhaseProfile();

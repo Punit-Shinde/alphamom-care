@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { create } from 'zustand';
+import { onSessionReset } from '../../stores/resource';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTourPageEmpty } from './emptyChecks';
 import { TOURS, type TourId, type TourStep } from './tours';
@@ -20,8 +21,7 @@ interface TourState {
 const KEY_PREFIX = 'alphamom_tours_seen_v1:';
 let storageKey: string | null = null;
 let seen = new Set<TourId>();
-let state: TourState = { ready: false, active: null };
-const listeners = new Set<() => void>();
+export const useTourState = create<TourState>(() => ({ ready: false, active: null }));
 /** Pages already checked (and maybe toured) this session: each is checked once, not on every tap. */
 const playedThisSession = new Set<TourId>();
 /** Tours still to play after the current one ("Replay all"). */
@@ -46,19 +46,14 @@ export function tourSteps(id: TourId): TourStep[] {
   return TOURS[id].steps.filter((s) => !s.target?.startsWith('nav.') || tabShown(s.target.slice(4) as MainTab));
 }
 
-function set(next: Partial<TourState>) {
-  state = { ...state, ...next };
-  listeners.forEach((l) => l());
-}
-
-function subscribe(l: () => void) {
-  listeners.add(l);
-  return () => listeners.delete(l);
-}
-
-export function useTourState<T>(select: (s: TourState) => T): T {
-  return useSyncExternalStore(subscribe, () => select(state));
-}
+const set = useTourState.setState;
+onSessionReset(() => {
+  storageKey = null;
+  seen.clear();
+  queue = [];
+  playedThisSession.clear();
+  set({ ready: false, active: null });
+});
 
 function markSeen(id: TourId) {
   if (seen.has(id)) return;
@@ -98,10 +93,11 @@ export function startTour(id: TourId) {
 
 /** Plays a page's tour if this user has not seen it and the page is still empty. */
 export async function startTourIfEmpty(id: TourId): Promise<void> {
-  if (!state.ready || state.active || seen.has(id) || playedThisSession.has(id) || !isTourShown(id)) return;
+  if (!useTourState.getState().ready || useTourState.getState().active || seen.has(id) || playedThisSession.has(id) || !isTourShown(id)) return;
   playedThisSession.add(id);
+  const key = storageKey;
   const empty = await isTourPageEmpty(id);
-  if (empty && !state.active) set({ active: { id, step: 0 } });
+  if (key === storageKey && empty && !useTourState.getState().active) set({ active: { id, step: 0 } });
 }
 
 /** Plays tours one after another, opening each one's page ("Replay all"). */
@@ -113,14 +109,14 @@ export function playTours(ids: TourId[]) {
 }
 
 export function nextTourStep() {
-  const a = state.active;
+  const a = useTourState.getState().active;
   if (!a) return;
   if (a.step + 1 < tourSteps(a.id).length) set({ active: { ...a, step: a.step + 1 } });
   else endTour(true);
 }
 
 export function prevTourStep() {
-  const a = state.active;
+  const a = useTourState.getState().active;
   if (a && a.step > 0) set({ active: { ...a, step: a.step - 1 } });
 }
 
@@ -129,7 +125,7 @@ export function prevTourStep() {
  * leads into Alphi) when that one still qualifies. Skipping stops everything.
  */
 export function endTour(finished = false) {
-  const a = state.active;
+  const a = useTourState.getState().active;
   if (!a) return;
   markSeen(a.id);
   set({ active: null });

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import { useEffect, useMemo } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { t, useLanguage } from '../../i18n/translations';
@@ -38,9 +39,7 @@ export function CalendarPickerModal({
   const lang = useLanguage();
   const focusIso = value && (!minDate || value >= minDate) ? value : initialFocusDate || minDate;
   const initial = useMemo(() => parseIsoDate(focusIso), [focusIso]);
-  const [viewYear, setViewYear] = useState(initial.year);
-  const [viewMonth, setViewMonth] = useState(initial.month);
-  const [showYearGrid, setShowYearGrid] = useState(false);
+  const [{ viewYear, viewMonth, showYearGrid }, { viewYear: setViewYear, viewMonth: setViewMonth, showYearGrid: setShowYearGrid }] = useFields(() => ({ viewYear: initial.year, viewMonth: initial.month, showYearGrid: false }));
 
   useEffect(() => {
     if (visible) {
@@ -50,7 +49,7 @@ export function CalendarPickerModal({
       setViewMonth(parsed.month);
       setShowYearGrid(false);
     }
-  }, [visible, value, initialFocusDate, minDate]);
+  }, [visible, value, initialFocusDate, minDate, setViewYear, setViewMonth, setShowYearGrid]);
 
   const now = new Date();
   const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());

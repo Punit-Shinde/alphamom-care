@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { calculateLmpFromEdd, calculateLmpFromWeekDay, lmpFromPositiveTreatment } from '@shared/pregnancyEngine';
@@ -23,13 +24,12 @@ export function usePregnancyLogs({
   conceptionMethod?: 'natural' | 'ivf' | 'iui';
 }) {
   const lang = useLanguage();
-  const [pregLogTab, setPregLogTab] = useState<PregLogTab>('milestones');
+  const [{ pregLogTab }, { pregLogTab: setPregLogTab }] = useFields(() => ({ pregLogTab: field<PregLogTab>('milestones') }));
 
   // Modals
-  const [activateModalOpen, setActivateModalOpenRaw] = useState(false);
-  const [logModalOpen, setLogModalOpenRaw] = useState(false);
+  const [{ activateModalOpen, logModalOpen }, { activateModalOpen: setActivateModalOpenRaw, logModalOpen: setLogModalOpenRaw }] = useFields(() => ({ activateModalOpen: false, logModalOpen: false }));
   /** Why the last save in the open dialog was refused (dates out of range, impossible values) */
-  const [pregFormError, setPregFormError] = useState('');
+  const [{ pregFormError }, { pregFormError: setPregFormError }] = useFields(() => ({ pregFormError: '' }));
   const setActivateModalOpen = (open: boolean) => {
     setPregFormError('');
     setActivateModalOpenRaw(open);
@@ -40,9 +40,15 @@ export function usePregnancyLogs({
   };
 
   // Pregnancy state
-  const [pregStartMode, setPregStartModeRaw] = useState<'lmp' | 'week' | 'edd' | 'transfer'>('lmp');
-  const [pregTransferDate, setPregTransferDate] = useState('');
-  const [pregEmbryoAge, setPregEmbryoAge] = useState<'day3' | 'day5'>('day5');
+  const [{ pregStartMode, pregTransferDate, pregEmbryoAge }, {
+    pregStartMode: setPregStartModeRaw,
+    pregTransferDate: setPregTransferDate,
+    pregEmbryoAge: setPregEmbryoAge,
+  }] = useFields(() => ({
+    pregStartMode: field<'lmp' | 'week' | 'edd' | 'transfer'>('lmp'),
+    pregTransferDate: '',
+    pregEmbryoAge: field<'day3' | 'day5'>('day5'),
+  }));
   const setPregStartMode = (mode: 'lmp' | 'week' | 'edd' | 'transfer') => {
     setPregStartModeRaw(mode);
     // Pre-fill from the latest IVF transfer, if one is logged
@@ -56,23 +62,55 @@ export function usePregnancyLogs({
     }
   };
   // Empty until picked: an LMP of "today" would silently start the pregnancy at week 0
-  const [pregLmp, setPregLmp] = useState('');
-  const [pregStart, setPregStart] = useState(getTodayIstDate());
-  const [pregWeek, setPregWeek] = useState('12');
-  const [pregDay, setPregDay] = useState('0');
-  const [pregEdd, setPregEdd] = useState('');
-  const [logDate, setLogDate] = useState(getTodayIstDate());
-  const [motherWeight, setMotherWeight] = useState('');
-  const [motherBp, setMotherBp] = useState('');
-  const [motherSugar, setMotherSugar] = useState('');
-  const [motherHealthNotes, setMotherHealthNotes] = useState('');
-  const [scanType, setScanType] = useState('');
-  const [scanFindings, setScanFindings] = useState('');
-  const [milestoneTitle, setMilestoneTitle] = useState('');
-  const [milestoneNotes, setMilestoneNotes] = useState('');
+  const [{
+    pregLmp,
+    pregStart,
+    pregWeek,
+    pregDay,
+    pregEdd,
+    logDate,
+    motherWeight,
+    motherBp,
+    motherSugar,
+    motherHealthNotes,
+    scanType,
+    scanFindings,
+    milestoneTitle,
+    milestoneNotes,
+  }, {
+    pregLmp: setPregLmp,
+    pregStart: setPregStart,
+    pregWeek: setPregWeek,
+    pregDay: setPregDay,
+    pregEdd: setPregEdd,
+    logDate: setLogDate,
+    motherWeight: setMotherWeight,
+    motherBp: setMotherBp,
+    motherSugar: setMotherSugar,
+    motherHealthNotes: setMotherHealthNotes,
+    scanType: setScanType,
+    scanFindings: setScanFindings,
+    milestoneTitle: setMilestoneTitle,
+    milestoneNotes: setMilestoneNotes,
+  }] = useFields(() => ({
+    pregLmp: '',
+    pregStart: getTodayIstDate(),
+    pregWeek: '12',
+    pregDay: '0',
+    pregEdd: '',
+    logDate: getTodayIstDate(),
+    motherWeight: '',
+    motherBp: '',
+    motherSugar: '',
+    motherHealthNotes: '',
+    scanType: '',
+    scanFindings: '',
+    milestoneTitle: '',
+    milestoneNotes: '',
+  }));
 
   /** Set while the log dialog edits a saved milestone / scan / health record instead of adding one */
-  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+  const [{ editingLogId }, { editingLogId: setEditingLogId }] = useFields(() => ({ editingLogId: field<string | null>(null) }));
 
   /** Opens the log dialog empty, to add a milestone, health record or scan. */
   const openAddLog = (tab: PregLogTab) => {
@@ -156,7 +194,7 @@ export function usePregnancyLogs({
   };
 
   /** Set while the start form edits an existing pregnancy's dates instead of starting a new one */
-  const [editingPregId, setEditingPregId] = useState<string | null>(null);
+  const [{ editingPregId }, { editingPregId: setEditingPregId }] = useFields(() => ({ editingPregId: field<string | null>(null) }));
 
   const openStartPregnancy = () => {
     setEditingPregId(null);

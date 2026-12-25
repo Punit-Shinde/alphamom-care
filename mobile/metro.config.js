@@ -4,6 +4,8 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const SHARED = path.resolve(__dirname, '../shared');
 const config = getDefaultConfig(__dirname);
+// Expo SQLite bundles a WebAssembly worker even when web uses blob storage.
+if (!config.resolver.assetExts.includes('wasm')) config.resolver.assetExts.push('wasm');
 config.watchFolders = [...(config.watchFolders || []), SHARED];
 
 // shared/ is also compiled for Node, which needs './x.js' in imports between its files.

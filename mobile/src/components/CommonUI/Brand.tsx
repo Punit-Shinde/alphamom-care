@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AlphaMomBrandSvg } from '../AlphaMomBrandSvg';
 import { COLORS, PALETTE, SHADOWS, TYPOGRAPHY } from '../../theme';
@@ -56,7 +56,7 @@ export function AlphaMomLoader({
   /** Page loading shows only the animated logo (the default); `label` is still read out by screen readers */
   showText?: boolean;
 }) {
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
   // Optical centre: a little above the true middle, where a centred mark looks centred to the eye
   const { height: screenH } = useWindowDimensions();
   const opticalLift = Math.round(screenH * 0.03);

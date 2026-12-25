@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Status } from '../../../stores/resource';
+import { useFields, field } from '../../../stores/useFields';
+import { useCallback, useEffect, useRef } from 'react';
 import { apiRequest, onApiMutation } from '../../../api/client';
 import type { AppointmentItem } from '../../AppointmentsModal';
 import { t, type Language } from '../../../i18n/translations';
@@ -17,19 +19,39 @@ export function useCalendarData({
   refreshTrigger?: number;
   selectedDate: string;
 }) {
+  const calendarSeq = useRef(0);
+  const daySeq = useRef(0);
+  const [{ calendarStatus }, { calendarStatus: setCalendarStatus }] = useFields(() => ({ calendarStatus: field<Status>('idle') }));
   const mountedRef = useRef(true);
 
   // Domain datasets
-  const [fertility, setFertility] = useState<any>(null);
-  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
-  const [childrenList, setChildrenList] = useState<any[]>([]);
-  const [vaccines, setVaccines] = useState<any[]>([]);
-  const [activeMedicines, setActiveMedicines] = useState<any[]>([]);
-  const [selectedDateDoses, setSelectedDateDoses] = useState<any[]>([]);
-  const [milestones, setMilestones] = useState<CareMilestone[]>([]);
+  const [{
+    fertility,
+    appointments,
+    childrenList,
+    vaccines,
+    activeMedicines,
+    day,
+    milestones,
+  }, {
+    fertility: setFertility,
+    appointments: setAppointments,
+    childrenList: setChildrenList,
+    vaccines: setVaccines,
+    activeMedicines: setActiveMedicines,
+    day: setDay,
+    milestones: setMilestones,
+  }] = useFields(() => ({
+    fertility: field<any>(null),
+    appointments: field<AppointmentItem[]>([]),
+    childrenList: field<any[]>([]),
+    vaccines: field<any[]>([]),
+    activeMedicines: field<any[]>([]),
+    day: field<{ date: string; doses: any[]; failed: boolean }>({ date: '', doses: [], failed: false }),
+    milestones: field<CareMilestone[]>([]),
+  }));
   // Sleep / water / kicks, one row per day (only days with something logged)
-  const [dailyLogs, setDailyLogs] = useState<any[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [{ dailyLogs, loaded }, { dailyLogs: setDailyLogs, loaded: setLoaded }] = useFields(() => ({ dailyLogs: field<any[]>([]), loaded: false }));
 
   useEffect(() => {
     mountedRef.current = true;
@@ -39,7 +61,9 @@ export function useCalendarData({
   }, []);
 
   const loadCalendarData = useCallback(async () => {
-    const [fRes, aRes, cRes, mRes, pRes, ivfRes, iuiRes, dlRes] = await Promise.allSettled([
+    const seq = ++calendarSeq.current;
+    setCalendarStatus(prev => prev === "idle" ? "loading" : "refreshing");
+    const results = await Promise.allSettled([
       apiRequest('/fertility'),
       apiRequest<{ appointments: AppointmentItem[] }>('/appointments'),
       apiRequest<{ children: any[] }>('/children'),
@@ -50,8 +74,10 @@ export function useCalendarData({
       apiRequest<{ logs: any[] }>('/daily-logs?days=366'),
     ]);
 
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || seq !== calendarSeq.current) return;
 
+    const [fRes, aRes, cRes, mRes, pRes, ivfRes, iuiRes, dlRes] = results;
+    let partial = results.some(r => r.status === 'rejected');
     if (fRes.status === 'fulfilled') setFertility(fRes.value);
     if (aRes.status === 'fulfilled') {
       // A child's visit says whose it is on the day page
@@ -88,7 +114,8 @@ export function useCalendarData({
             return all.map((item) => ({ ...item, childName: ch.name }));
           })
         );
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || seq !== calendarSeq.current) return;
+        if (vaxResults.some(r => r.status === 'rejected')) partial = true;
         const flat: any[] = [];
         for (const r of vaxResults) {
           if (r.status === 'fulfilled') flat.push(...r.value);
@@ -151,17 +178,19 @@ export function useCalendarData({
     }
 
     setMilestones(collectedMilestones);
-    if (mountedRef.current) setLoaded(true);
-  }, [lang]);
+    setCalendarStatus(results.every(r => r.status === 'rejected') ? 'error' : partial ? 'partial' : 'success');
+    setLoaded(true);
+  }, [lang, setCalendarStatus, setActiveMedicines, setAppointments, setChildrenList, setDailyLogs, setFertility, setLoaded, setMilestones, setVaccines]);
 
   const loadSelectedDateDoses = useCallback(async (dateStr: string) => {
+    const seq = ++daySeq.current;
     try {
       const res = await apiRequest<{ doses: any[] }>(`/medicines/doses/today?date=${dateStr}`);
-      if (mountedRef.current) setSelectedDateDoses(res.doses || []);
+      if (mountedRef.current && seq === daySeq.current) setDay({ date: dateStr, doses: res.doses || [], failed: false });
     } catch {
-      if (mountedRef.current) setSelectedDateDoses([]);
+      if (mountedRef.current && seq === daySeq.current) setDay(prev => ({ date: dateStr, doses: prev.date === dateStr ? prev.doses : [], failed: true }));
     }
-  }, []);
+  }, [setDay]);
 
   useEffect(() => {
     void loadCalendarData();
@@ -196,7 +225,8 @@ export function useCalendarData({
     childrenList,
     vaccines,
     activeMedicines,
-    selectedDateDoses,
+    selectedDateDoses: day.date === selectedDate ? day.doses : [],
+    calendarStatus: day.date === selectedDate && day.failed ? "partial" as const : calendarStatus,
     milestones,
     dailyLogs,
     loaded,

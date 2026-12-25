@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields } from '../../stores/useFields';
+
 import { t, type Language } from '../../i18n/translations';
 import { AppointmentsModals } from './AppointmentsModals';
 import { AppointmentsSubPage } from './AppointmentsSubPage';
@@ -19,7 +20,7 @@ export function AppointmentsManager({
   onChanged?: () => void;
 }) {
   const ctrl = useAppointmentsManager({ lang, defaultType, childId, refreshTrigger, onChanged });
-  const [open, setOpen] = useState(false);
+  const [{ open }, { open: setOpen }] = useFields(() => ({ open: false }));
 
   return (
     <>

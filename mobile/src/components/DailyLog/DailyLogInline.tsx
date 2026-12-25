@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getTodayIstDate } from '@shared/dateUtils';
@@ -18,15 +19,11 @@ const EMPTY: Vals = { sleepHours: 0, waterGlasses: 0, kickCount: 0 };
  * goes to the background). Earlier days stay editable from the Care Calendar.
  */
 export function DailyLogInline({ lang, showKicks, onSaved }: { lang: Language; showKicks: boolean; onSaved?: () => void }) {
-  const [date, setDate] = useState(getTodayIstDate);
-  const [vals, setVals] = useState<Vals>(EMPTY);
+  const [{ date, vals }, { date: setDate, vals: setVals }] = useFields(() => ({ date: getTodayIstDate(), vals: field<Vals>(EMPTY) }));
   /** The day whose saved values are in; Save waits for it, so zeros never overwrite them */
-  const [loadedDate, setLoadedDate] = useState('');
+  const [{ loadedDate }, { loadedDate: setLoadedDate }] = useFields(() => ({ loadedDate: '' }));
   const loaded = loadedDate === date;
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState(0);
-  const [error, setError] = useState('');
+  const [{ dirty, saving, savedAt, error }, { dirty: setDirty, saving: setSaving, savedAt: setSavedAt, error: setError }] = useFields(() => ({ dirty: false, saving: false, savedAt: 0, error: '' }));
   // Latest values for the day-change and background saves, which run outside a render
   const latest = useRef({ date, vals, dirty, loaded, showKicks, onSaved });
   useEffect(() => {
@@ -56,7 +53,7 @@ export function DailyLogInline({ lang, showKicks, onSaved }: { lang: Language; s
     return () => {
       live = false;
     };
-  }, [date, lang]);
+  }, [date, lang, setDirty, setError, setLoadedDate, setVals]);
 
   const put = useCallback(async (day: string, v: Vals, kicks: boolean) => {
     const body: Partial<Vals> = { sleepHours: v.sleepHours, waterGlasses: v.waterGlasses };
@@ -103,7 +100,7 @@ export function DailyLogInline({ lang, showKicks, onSaved }: { lang: Language; s
       clearInterval(timer);
       sub.remove();
     };
-  }, [put]);
+  }, [put, setDate, setDirty]);
 
   const change = (patch: Partial<Vals>) => {
     setVals((p) => ({ ...p, ...patch }));

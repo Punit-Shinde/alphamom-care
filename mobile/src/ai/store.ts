@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { create } from 'zustand';
+import { onSessionReset } from '../stores/resource';
 
 /** Bot poses drawn by CareBotVector. */
 export type BotMood =
@@ -85,7 +86,7 @@ export function istMinutesNow(): number {
   return ist.getUTCHours() * 60 + ist.getUTCMinutes();
 }
 
-let state: AiState = {
+const initial: AiState = {
   chatOpen: false,
   seedPrompt: null,
   scanRequest: false,
@@ -101,28 +102,11 @@ let state: AiState = {
   phase: { pregnancy: true, hasChildren: true },
   slowModel: false,
 };
-const listeners = new Set<() => void>();
-
-export function getAiState() {
-  return state;
-}
-
-export function setAiState(patch: Partial<AiState> | ((s: AiState) => Partial<AiState>)) {
-  const next = typeof patch === 'function' ? patch(state) : patch;
-  // Nothing changed (the minute tick, a repeated status): no re-render for every listener
-  if (Object.keys(next).every((k) => Object.is(state[k as keyof AiState], next[k as keyof AiState]))) return;
-  state = { ...state, ...next };
-  listeners.forEach((l) => l());
-}
-
-export function subscribeAi(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function useAiState<T>(select: (s: AiState) => T): T {
-  return useSyncExternalStore(subscribeAi, () => select(state), () => select(state));
-}
+export const useAiState = create<AiState>(() => initial);
+export const getAiState = useAiState.getState;
+export const setAiState = useAiState.setState;
+export const subscribeAi = useAiState.subscribe;
+onSessionReset(() => useAiState.setState({ ...initial, modelStatus: getAiState().modelStatus, nowMinutes: istMinutesNow() }, true));
 
 export function openCareChat(seedPrompt?: string) {
   setAiState({ chatOpen: true, seedPrompt: seedPrompt ?? null });

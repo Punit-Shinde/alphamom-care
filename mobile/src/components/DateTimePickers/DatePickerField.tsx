@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import { useEffect, useRef } from 'react';
 import { TouchableOpacity, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
@@ -42,16 +43,14 @@ export function DatePickerField({
   invalidText?: string;
 }) {
   const { formatDate, dateFormat } = useDateTimePrefs();
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState(value ? formatDate(value) : '');
-  const [typedError, setTypedError] = useState('');
+  const [{ open, text, typedError }, { open: setOpen, text: setText, typedError: setTypedError }] = useFields(() => ({ open: false, text: value ? formatDate(value) : '', typedError: '' }));
   const focused = useRef(false);
 
   const display = value ? formatDate(value) : '';
   // A date picked on the calendar (or set by the form) shows in the box when she is not typing
   useEffect(() => {
     if (!focused.current) setText(display);
-  }, [display]);
+  }, [display, setText]);
 
   const check = (typed: string): string | null => {
     const iso = parseTypedDate(typed, dateFormat);

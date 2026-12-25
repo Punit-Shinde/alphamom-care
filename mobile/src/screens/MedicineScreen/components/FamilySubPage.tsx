@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import {
@@ -34,11 +35,13 @@ export function FamilySubPage({
   onRevoke: (caregiver: any) => void;
   loadAll: () => Promise<void>;
 }) {
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [profName, setProfName] = useState('');
-  const [profRel, setProfRel] = useState('');
-  const [profMobile, setProfMobile] = useState('');
-  const [profErr, setProfErr] = useState('');
+  const [{ profileModalOpen, profName, profRel, profMobile, profErr }, {
+    profileModalOpen: setProfileModalOpen,
+    profName: setProfName,
+    profRel: setProfRel,
+    profMobile: setProfMobile,
+    profErr: setProfErr,
+  }] = useFields(() => ({ profileModalOpen: false, profName: '', profRel: '', profMobile: '', profErr: '' }));
 
   const careProfiles: any[] = familyData?.careProfiles || [];
 

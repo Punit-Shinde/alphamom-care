@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { isPending } from '../../../stores/operations';
+import { useFields, field } from '../../../stores/useFields';
+import { useMemo } from 'react';
 import { } from 'react-native';
 import { apiRequest } from '../../../api/client';
 import type { AppointmentItem } from '../../AppointmentsModal';
@@ -51,8 +53,7 @@ export function useHomeCareCalendar({
   const legendKeys = useMemo(() => getVisibleCalendarLegend(profile) as LegendFilterKey[], [profile]);
   const legendOn = (key: LegendFilterKey) => legendKeys.includes(key);
   const activeFilters = storedFilters.filter(legendOn);
-  const [skipTarget, setSkipTarget] = useState<any | null>(null);
-  const [snoozeTarget, setSnoozeTarget] = useState<any | null>(null);
+  const [{ skipTarget, snoozeTarget }, { skipTarget: setSkipTarget, snoozeTarget: setSnoozeTarget }] = useFields(() => ({ skipTarget: field<any | null>(null), snoozeTarget: field<any | null>(null) }));
 
   const {
     fertility,
@@ -64,6 +65,7 @@ export function useHomeCareCalendar({
     milestones: allMilestones,
     dailyLogs,
     loaded,
+    calendarStatus,
     loadCalendarData,
     loadSelectedDateDoses,
   } = useCalendarData({ lang, refreshTrigger, selectedDate });
@@ -76,15 +78,21 @@ export function useHomeCareCalendar({
   );
 
   // "+ Log" chooser modal
-  const [logMenuOpen, setLogMenuOpen] = useState(false);
+  const [{ logMenuOpen }, { logMenuOpen: setLogMenuOpen }] = useFields(() => ({ logMenuOpen: false }));
   // Daily log dialog (sleep, water, kicks) for the selected day
-  const [dailyLogOpen, setDailyLogOpen] = useState(false);
+  const [{ dailyLogOpen }, { dailyLogOpen: setDailyLogOpen }] = useFields(() => ({ dailyLogOpen: false }));
   const dailyLogByDate = useMemo(() => new Map(dailyLogs.map((l) => [String(l.date), l])), [dailyLogs]);
 
   // Appointment add/edit modal
-  const [apptModalOpen, setApptModalOpen] = useState(false);
-  const [editingAppt, setEditingAppt] = useState<AppointmentItem | null>(null);
-  const [deleteApptId, setDeleteApptId] = useState<string | null>(null);
+  const [{ apptModalOpen, editingAppt, deleteApptId }, {
+    apptModalOpen: setApptModalOpen,
+    editingAppt: setEditingAppt,
+    deleteApptId: setDeleteApptId,
+  }] = useFields(() => ({
+    apptModalOpen: false,
+    editingAppt: field<AppointmentItem | null>(null),
+    deleteApptId: field<string | null>(null),
+  }));
 
   const {
     msg,
@@ -155,6 +163,7 @@ export function useHomeCareCalendar({
         action === 'snooze'
           ? (opts?.snoozeMinutes ?? (await getNotificationPrefs()).snoozeMinutes)
           : 15;
+      if (isPending('POST', `/medicines/doses/${dose.id}/action`)) return;
       const res = await apiRequest<{ safetyGuidance?: string; skippedIds?: string[] }>(`/medicines/doses/${dose.id}/action`, {
         method: 'POST',
         body: {
@@ -335,6 +344,7 @@ export function useHomeCareCalendar({
 
   return {
     loaded,
+    calendarStatus,
     lang,
     activeJourney,
     today,

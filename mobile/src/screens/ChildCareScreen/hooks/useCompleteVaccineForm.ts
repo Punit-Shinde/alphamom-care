@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { checkPastDate, InputError } from '@shared/inputRules';
@@ -18,16 +19,14 @@ export function useCompleteVaccineForm({
   loadChildDetails: (cid: string) => Promise<void>;
 }) {
   // Complete Vaccine Modal
-  const [completeModalVax, setCompleteModalVaxRaw] = useState<any>(null);
+  const [{ completeModalVax }, { completeModalVax: setCompleteModalVaxRaw }] = useFields(() => ({ completeModalVax: field<any>(null) }));
   /** Why the last save was refused (a date before birth or in the future) */
-  const [completeError, setCompleteError] = useState('');
+  const [{ completeError }, { completeError: setCompleteError }] = useFields(() => ({ completeError: '' }));
   const setCompleteModalVax = (v: any) => {
     setCompleteError('');
     setCompleteModalVaxRaw(v);
   };
-  const [actualDate, setActualDate] = useState(getTodayIstDate());
-  const [compClinic, setCompClinic] = useState('');
-  const [compDoc, setCompDoc] = useState('');
+  const [{ actualDate, compClinic, compDoc }, { actualDate: setActualDate, compClinic: setCompClinic, compDoc: setCompDoc }] = useFields(() => ({ actualDate: getTodayIstDate(), compClinic: '', compDoc: '' }));
 
   const submitCompleteVaccine = async () => {
     if (!selectedChildId || !completeModalVax) return;

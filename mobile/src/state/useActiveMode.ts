@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useStore } from 'zustand';
+import { resource, onSessionReset } from '../stores/resource';
+import { useEffect } from 'react';
 import { apiRequest, onApiMutation } from '../api/client';
 import { getPhaseProfile, type PhaseProfile } from '@shared/phaseProfile';
 import { deriveActiveMode, modeToJourney, type ActiveMode } from './activeMode';
@@ -18,38 +20,21 @@ export interface ActiveModeState {
  */
 const MODE_WRITE = /^\/(pregnancy|ivf|iui|account|auth|children|daily-logs)/;
 
-let current: ActiveModeState | null = null;
+
+const modeStore = resource<ActiveModeState>();
 let fallbackJourney: string | undefined;
-let loading: Promise<void> | null = null;
-const listeners = new Set<(s: ActiveModeState | null) => void>();
+onSessionReset(clearActiveMode);
 
-function setFallbackJourney(j: string) {
-  fallbackJourney = j;
-}
-
-function publish(next: ActiveModeState | null) {
-  current = next;
-  listeners.forEach((fn) => fn(next));
-}
-
-export function refreshActiveMode(): Promise<void> {
-  if (loading) return loading;
-  loading = apiRequest<{ activeMode: ActiveMode; activeJourney: string; pregnancyWeek: number | null; profile?: PhaseProfile }>(
+export async function refreshActiveMode(): Promise<void> {
+  await modeStore.run(() => apiRequest<{ activeMode: ActiveMode; activeJourney: string; pregnancyWeek: number | null; profile?: PhaseProfile }>(
     '/active-mode'
   )
-    .then((r) =>
-      publish({
+    .then((r) => ({
         mode: r.activeMode,
         journey: r.activeJourney,
         pregnancyWeek: r.pregnancyWeek ?? null,
         profile: r.profile ?? getPhaseProfile({ activeJourney: fallbackJourney }),
-      })
-    )
-    .catch(() => publish(fallbackState(fallbackJourney)))
-    .finally(() => {
-      loading = null;
-    });
-  return loading;
+      })));
 }
 
 onApiMutation((path) => {
@@ -67,17 +52,11 @@ function fallbackState(journey?: string): ActiveModeState {
  * pregnancy, IVF or IUI record or the chosen journey changes.
  */
 export function useActiveMode(userJourney?: string): ActiveModeState {
-  const [state, setState] = useState<ActiveModeState | null>(current);
+  const state = useStore(modeStore, s => s.data);
   useEffect(() => {
-    if (userJourney !== undefined) setFallbackJourney(userJourney);
+    if (userJourney !== undefined) fallbackJourney = userJourney;
+    if (modeStore.getState().status === 'idle') void refreshActiveMode();
   }, [userJourney]);
-  useEffect(() => {
-    listeners.add(setState);
-    if (!current) void refreshActiveMode();
-    return () => {
-      listeners.delete(setState);
-    };
-  }, []);
   return state ?? fallbackState(userJourney);
 }
 
@@ -92,5 +71,6 @@ export function usePhaseProfile(): PhaseProfile {
 
 /** Forgets the mode (sign out, delete account). */
 export function clearActiveMode() {
-  publish(null);
+  fallbackJourney = undefined;
+  modeStore.reset();
 }

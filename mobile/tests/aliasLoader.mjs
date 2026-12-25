@@ -12,6 +12,7 @@ const shared = new URL('../shared/src/', ${JSON.stringify(new URL('../', import.
 const stubs = {
   '/src/offline/storage/index.ts': new URL('stubs/offlineStorage.mjs', ${JSON.stringify(import.meta.url)}).href,
   '/src/api/client.ts': new URL('stubs/apiClient.mjs', ${JSON.stringify(import.meta.url)}).href,
+  '/src/api/deviceStorage.ts': new URL('stubs/apiClient.mjs', ${JSON.stringify(import.meta.url)}).href,
 };
 const stubFor = (href) => Object.entries(stubs).find(([end]) => href.endsWith(end))?.[1];
 export async function resolve(spec, ctx, next) {

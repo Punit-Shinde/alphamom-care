@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import React, { useEffect, useRef } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { AppIcon, Card, IconLabel, OwnerChip, PillBadge, SectionTitle } from '../../../components/CommonUI';
 import { medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
@@ -53,11 +54,9 @@ export function AttentionSummaryCard({
   onSkip: (dose: any) => void;
 }) {
   const { formatDate, formatTimeWithSlot } = useDateTimePrefs();
-  const [activePage, setActivePage] = useState(0);
-  const [pageWidth, setPageWidth] = useState(0);
+  const [{ activePage, pageWidth }, { activePage: setActivePage, pageWidth: setPageWidth }] = useFields(() => ({ activePage: 0, pageWidth: 0 }));
   // Bumped on any touch so the auto-advance waits while she is reading or acting
-  const [timerKey, setTimerKey] = useState(0);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [{ timerKey, busyId }, { timerKey: setTimerKey, busyId: setBusyId }] = useFields(() => ({ timerKey: 0, busyId: field<string | null>(null) }));
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const items = attentionQueue(pendingDoses, missedDoses, upcomingVaccinations, nowHHMM(), getTodayIstDate());
@@ -88,7 +87,7 @@ export function AttentionSummaryCard({
       });
     }, AUTO_MS);
     return () => clearInterval(id);
-  }, [pageCount, pageWidth, timerKey, busyId]);
+  }, [pageCount, pageWidth, timerKey, busyId, setActivePage]);
 
   const act = async (id: string, fn: () => Promise<void> | void) => {
     setBusyId(id);

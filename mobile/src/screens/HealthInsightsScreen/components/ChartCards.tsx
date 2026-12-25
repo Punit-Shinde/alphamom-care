@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../../ai/i18n';
@@ -96,7 +97,7 @@ function ChartSection({ title, children }: { title: string; children: React.Reac
 
 /** Tabs inside a card when it holds more than one chart (weight / BP / sugar). */
 function useChartTabs<K extends string>(keys: { value: K; label: string }[]) {
-  const [tab, setTab] = useState<K | null>(null);
+  const [{ tab }, { tab: setTab }] = useFields(() => ({ tab: field<K | null>(null) }));
   const active = keys.find((k) => k.value === tab)?.value ?? keys[0]?.value ?? null;
   const tabs =
     keys.length > 1 ? <SegmentedTabs scrollable centered value={active ?? ''} onChange={(v) => setTab(v as K)} options={keys} /> : null;

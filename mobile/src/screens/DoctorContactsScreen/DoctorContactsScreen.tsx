@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { RequestState } from '../../components/RequestState';
+import { useList, doctorsList } from '../../stores/lists';
+import React, { useEffect } from 'react';
 import {
   BackHandler,
   Image,
@@ -27,10 +30,12 @@ export function DoctorContactsScreen({
   parentBreadcrumb?: string;
   onBack: () => void;
 }) {
-  const [doctors, setDoctors] = useState<any[]>([]);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingDoc, setEditingDoc] = useState<any | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const { rows: doctors, ready, status, reload: loadDoctors } = useList(doctorsList);
+  const [{ modalOpen, editingDoc, deleteId }, { modalOpen: setModalOpen, editingDoc: setEditingDoc, deleteId: setDeleteId }] = useFields(() => ({
+    modalOpen: false,
+    editingDoc: field<any | null>(null),
+    deleteId: field<string | null>(null),
+  }));
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -40,29 +45,9 @@ export function DoctorContactsScreen({
     return () => sub.remove();
   }, [onBack]);
 
-  const loadDoctors = useCallback(async () => {
-    try {
-      const res = await apiRequest<{ doctors: any[] }>('/doctors');
-      setDoctors(res.doctors || []);
-    } catch {
-      // handled cleanly
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    apiRequest<{ doctors: any[] }>('/doctors')
-      .then((res) => {
-        if (active) setDoctors(res.doctors || []);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // A new key on each open starts the form fresh from the doctor being edited (or empty)
-  const [formKey, setFormKey] = useState(0);
+  const [{ formKey }, { formKey: setFormKey }] = useFields(() => ({ formKey: 0 }));
   const openAdd = () => {
     setEditingDoc(null);
     setFormKey((k) => k + 1);
@@ -120,7 +105,8 @@ export function DoctorContactsScreen({
         }}
       />
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+      <RequestState status={status} retry={loadDoctors} />
+      {ready && <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {doctors.length === 0 ? (
           <Card>
             <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'noItemsYet')} compact />
@@ -184,7 +170,7 @@ export function DoctorContactsScreen({
             </View>
           ))
         )}
-      </ScrollView>
+      </ScrollView>}
 
       <DoctorFormModal
         key={formKey}

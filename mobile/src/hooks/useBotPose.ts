@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFields, field } from '../stores/useFields';
+import { useEffect } from 'react';
 import { type BotPose } from '../components/bot/botAssets';
 
 export interface BotContextState {
@@ -12,7 +13,7 @@ export interface BotContextState {
 }
 
 export function useBotPose(ctx: BotContextState): BotPose {
-  const [transientPose, setTransientPose] = useState<BotPose | null>(null);
+  const [{ transientPose }, { transientPose: setTransientPose }] = useFields(() => ({ transientPose: field<BotPose | null>(null) }));
 
   // Trigger 2s celebratory hop when user saves a log
   useEffect(() => {
@@ -20,7 +21,7 @@ export function useBotPose(ctx: BotContextState): BotPose {
     setTransientPose('milestone');
     const timer = setTimeout(() => setTransientPose(null), 2000);
     return () => clearTimeout(timer);
-  }, [ctx.justSavedLog]);
+  }, [ctx.justSavedLog, setTransientPose]);
 
   // Trigger 1.6s wave on app launch
   useEffect(() => {
@@ -28,7 +29,7 @@ export function useBotPose(ctx: BotContextState): BotPose {
     setTransientPose('waving');
     const timer = setTimeout(() => setTransientPose(null), 1600);
     return () => clearTimeout(timer);
-  }, [ctx.justOpenedApp]);
+  }, [ctx.justOpenedApp, setTransientPose]);
 
   if (ctx.isModelStreaming) return 'analyzing';
   if (ctx.isModelThinking) return 'thinking';

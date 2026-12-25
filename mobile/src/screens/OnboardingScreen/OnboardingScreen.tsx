@@ -1,3 +1,4 @@
+import { RequestState } from '../../components/RequestState';
 import React, { useEffect } from 'react';
 import {
   BackHandler,
@@ -153,12 +154,14 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
                   />
                 </View>
               )}
+              {step === 2 && ob.stage === 'pregnancy' && <RequestState status={ob.recordStatus} retry={ob.loadPreg} />}
               {ob.error ? <InfoNotice text={ob.error} tone="error" /> : null}
 
               <View style={styles.footer}>
                 <PrimaryButton
                   label={t(lang, 'skip')}
                   tone="cancel"
+                  disabled={ob.busy}
                   onPress={ob.skip}
                   style={{ flex: 1, borderRadius: RADII.pill }}
                 />
@@ -168,6 +171,7 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
                       ? t(lang, 'onbFinish')
                       : t(lang, 'onbContinue')
                   }
+                  disabled={ob.busy || (step === 2 && ob.stage === 'pregnancy' && ob.recordStatus !== 'success')}
                   onPress={ob.next}
                   style={{ flex: 1, borderRadius: RADII.pill }}
                 />

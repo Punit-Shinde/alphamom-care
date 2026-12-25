@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { DialogHeader, FormModal, InfoNotice, LabeledInput, PrimaryButton } from '../../../components/CommonUI';
 import { FormCard, IconChip, formStyles as fs } from '../../../components/FormKit';
@@ -36,8 +37,7 @@ export function FamilyInviteModal({ lang, family }: { lang: Language; family: Fa
   } = family;
 
   // "Other" stays chosen while she types, even if the text is empty for a moment
-  const [otherMode, setOtherMode] = useState(false);
-  const [seenOpen, setSeenOpen] = useState(inviteModalOpen);
+  const [{ otherMode, seenOpen }, { otherMode: setOtherMode, seenOpen: setSeenOpen }] = useFields(() => ({ otherMode: false, seenOpen: inviteModalOpen }));
   if (seenOpen !== inviteModalOpen) {
     setSeenOpen(inviteModalOpen);
     if (inviteModalOpen) setOtherMode(false);

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React, { useEffect, useMemo } from 'react';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { trimesterForWeek } from '@shared/pregnancyEngine';
@@ -17,9 +18,7 @@ export function WeekInfoModal({
   selectedWeekInfo: any | null;
   setSelectedWeekInfo: (info: any | null) => void;
 }) {
-  const [videoOpen, setVideoOpen] = useState(false);
-  const [playing, setPlaying] = useState(true);
-  const [sceneIdx, setSceneIdx] = useState(0);
+  const [{ videoOpen, playing, sceneIdx }, { videoOpen: setVideoOpen, playing: setPlaying, sceneIdx: setSceneIdx }] = useFields(() => ({ videoOpen: false, playing: true, sceneIdx: 0 }));
   const pulseAnim = useMemo(() => new Animated.Value(1), []);
 
   const closeModal = () => {
@@ -45,7 +44,7 @@ export function WeekInfoModal({
       loop.stop();
       clearInterval(timer);
     };
-  }, [videoOpen, playing, pulseAnim]);
+  }, [videoOpen, playing, pulseAnim, setSceneIdx]);
 
   // The tracker's own week info has no trimester: worked out from the week, as the engine does
   const trimester: 1 | 2 | 3 | null = selectedWeekInfo

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../../ai/i18n';
@@ -61,7 +62,7 @@ export function DetailPage({
 
 function UpcomingList({ lang, data }: { lang: Language; data: Insights }) {
   const { formatDate } = useDateTimePrefs();
-  const [owner, setOwner] = useState('all');
+  const [{ owner }, { owner: setOwner }] = useFields(() => ({ owner: 'all' }));
   const owners = new Set(data.next30.map((it) => it.owner));
   const kids = new Map<string, string>();
   for (const it of data.next30) if (it.ownerName) kids.set(it.owner, it.ownerName);

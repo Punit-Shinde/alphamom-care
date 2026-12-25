@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { PendingDraft } from '../actions/draftTypes';
 import { enrichDrafts } from '../actions/draftEnrich';
 import { applyScanInstruction, assignChildOwner, parseScanRow, parseTextToDrafts, reportDrafts, SCAN_NOTE_TITLE, type ScanOptions } from '../actions/draftParser';
@@ -52,18 +53,20 @@ export function useCareChat(lang: Language) {
   const profile = usePhaseProfile();
   const phaseLine = phasePromptLine(profile);
   const phaseRef = useRef(phaseLine);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [chatId, setChatId] = useState(newChatId);
-  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [{ messages, busy, chatId, chats }, { messages: setMessages, busy: setBusy, chatId: setChatId, chats: setChats }] = useFields(() => ({
+    messages: field<ChatMessage[]>([]),
+    busy: false,
+    chatId: newChatId(),
+    chats: field<ChatSummary[]>([]),
+  }));
   /** Set by a new question; opening an old chat must not move it to the top of the list. */
   const dirtyRef = useRef(false);
   const messagesRef = useRef(messages);
-  messagesRef.current = messages;
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const sessionRef = useRef<CareChatSession | null>(null);
   const langRef = useRef(lang);
   const mock = isMockAiEnabled();
-  const refreshChats = useCallback(async () => setChats(await listChats()), []);
+  const refreshChats = useCallback(async () => setChats(await listChats()), [setChats]);
 
   // Opening the app continues the most recent chat; older ones are in the history list.
   useEffect(() => {
@@ -83,7 +86,7 @@ export function useCareChat(lang: Language) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [setChatId, setChats, setMessages]);
 
   // Save finished turns (not every streamed token) of the open chat. Edits typed into a save
   // card are saved once she pauses, not on every key: each save rewrites the whole chat.
@@ -284,7 +287,7 @@ export function useCareChat(lang: Language) {
       dirtyRef.current = true;
       setBusy(false);
     },
-    [busy, getSession, lang, mock, formatDate, formatTime, profile]
+    [busy, getSession, lang, mock, formatDate, formatTime, profile, setMessages, setBusy]
   );
 
   const proposeScanDrafts = useCallback(
@@ -316,7 +319,7 @@ export function useCareChat(lang: Language) {
         },
       ]);
     },
-    [lang]
+    [lang, setMessages]
   );
 
   /** A choice on a clarification card: lock the card and ask the clearer question. */
@@ -329,7 +332,7 @@ export function useCareChat(lang: Language) {
       );
       void send(question, 'chat', { skipClarify: true });
     },
-    [busy, send]
+    [busy, send, setMessages]
   );
 
   /**
@@ -395,7 +398,7 @@ export function useCareChat(lang: Language) {
         },
       ]);
     },
-    [lang]
+    [lang, setMessages]
   );
 
   const updateDraft = useCallback((messageId: string, nextDraft: PendingDraft) => {
@@ -407,7 +410,7 @@ export function useCareChat(lang: Language) {
           : msg
       )
     );
-  }, []);
+  }, [setMessages]);
 
   const stop = useCallback(() => {
     void sessionRef.current?.cancel();
@@ -419,7 +422,7 @@ export function useCareChat(lang: Language) {
     dirtyRef.current = false;
     setMessages([]);
     setChatId(newChatId());
-  }, []);
+  }, [setChatId, setMessages]);
 
   /** Opens a saved chat. Alphi starts a fresh conversation in the model, the messages are shown. */
   const openChat = useCallback(
@@ -430,7 +433,7 @@ export function useCareChat(lang: Language) {
       setMessages(await loadChat(id));
       setChatId(id);
     },
-    [busy]
+    [busy, setChatId, setMessages]
   );
 
   const removeChat = useCallback(

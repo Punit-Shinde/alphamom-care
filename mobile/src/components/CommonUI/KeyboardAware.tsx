@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import { useEffect } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -9,7 +10,7 @@ import {
 import { useRememberedScroll } from './rememberedScroll';
 
 export function useKeyboardHeight(enabled = true): number {
-  const [height, setHeight] = useState(0);
+  const [{ height }, { height: setHeight }] = useFields(() => ({ height: 0 }));
   useEffect(() => {
     // Off (a closed sheet): no re-render on every keyboard show and hide elsewhere in the app
     if (!enabled) return;
@@ -26,7 +27,7 @@ export function useKeyboardHeight(enabled = true): number {
       subHide.remove();
       setHeight(0);
     };
-  }, [enabled]);
+  }, [enabled, setHeight]);
   return enabled ? height : 0;
 }
 

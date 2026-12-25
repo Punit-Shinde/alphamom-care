@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   downloadOfflineVoice,
   isOfflineVoiceAvailable,
@@ -21,7 +22,7 @@ let activeSession: { stop: () => void } | null = null;
  */
 export function useVoiceDictation() {
   const lang = useLanguage();
-  const [listening, setListening] = useState(false);
+  const [{ listening }, { listening: setListening }] = useFields(() => ({ listening: false }));
   const stopRef = useRef<(() => void) | null>(null);
   /** Text from the current session is still wanted (false after cancel: sent or typed over). */
   const liveRef = useRef(false);
@@ -50,7 +51,7 @@ export function useVoiceDictation() {
     stopRef.current?.();
     stopRef.current = null;
     setListening(false);
-  }, []);
+  }, [setListening]);
 
   const toggle = useCallback(
     (current: string, onText: (text: string) => void, opts?: { replace?: boolean; maxLength?: number }) => {
@@ -110,7 +111,7 @@ export function useVoiceDictation() {
         },
       }, { speechLang, preferOffline: offlineOk });
     },
-    [lang, stop]
+    [lang, stop, setListening]
   );
 
   return { supported, listening, toggle, stop, cancel };

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../../stores/useFields';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { DatePickerField } from '../../../../components/DateTimePickers';
 import { t, type Language } from '../../../../i18n/translations';
@@ -22,8 +23,10 @@ export function TillWhenCard({
   const today = getTodayIstDate();
   const startChoice = startChoiceOf(f.startDate, today);
   const length = ISO.test(f.startDate) && ISO.test(f.endDate) ? courseLengthOf(f.startDate, f.endDate) : null;
-  const [pickStart, setPickStart] = useState(startChoice === 'pick');
-  const [pickEnd, setPickEnd] = useState(() => !f.ongoing && length === null && Boolean(f.endDate));
+  const [{ pickStart, pickEnd }, { pickStart: setPickStart, pickEnd: setPickEnd }] = useFields(() => ({
+    pickStart: startChoice === 'pick',
+    pickEnd: !f.ongoing && length === null && Boolean(f.endDate),
+  }));
 
   /** A new start keeps the chosen course length; a picked end before the new start is cleared. */
   const changeStart = (iso: string) => {

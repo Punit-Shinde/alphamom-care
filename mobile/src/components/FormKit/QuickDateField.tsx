@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../stores/useFields';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { addDays, getTodayIstDate } from '@shared/dateUtils';
 import { DatePickerField } from '../DateTimePickers';
@@ -42,7 +43,7 @@ export function QuickDateField({
     .map((p) => ({ p, iso: addDays(today, OFFSET[p]) }))
     .filter(({ iso }) => (!minDate || iso >= minDate) && (!maxDate || iso <= maxDate));
   const preset = shown.find((x) => x.iso === value);
-  const [picking, setPicking] = useState(false);
+  const [{ picking }, { picking: setPicking }] = useFields(() => ({ picking: false }));
   const showBox = picking || Boolean(value && !preset);
 
   return (

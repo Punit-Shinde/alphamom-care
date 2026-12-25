@@ -1,5 +1,6 @@
+import { useFields } from '../stores/useFields';
 import { CYCLE_LENGTH_RANGE } from '@shared/pregnancyEngine';
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LabeledInput } from './CommonUI';
 import { IconChip, formStyles as fs } from './FormKit';
@@ -35,15 +36,14 @@ export function CycleLengthSelector({
   onChange: (days: number) => void;
 }) {
   // "Custom" stays chosen while she types, even when the number passes through 28 or 32
-  const [custom, setCustom] = useState(value !== 28 && value !== 32);
+  const [{ custom }, { custom: setCustom }] = useFields(() => ({ custom: value !== 28 && value !== 32 }));
   // What she typed: kept as text so a number can be typed digit by digit; checked on blur
-  const [text, setText] = useState(String(value));
-  const [rangeError, setRangeError] = useState('');
+  const [{ text, rangeError }, { text: setText, rangeError: setRangeError }] = useFields(() => ({ text: String(value), rangeError: '' }));
   const { min, max } = CYCLE_LENGTH_RANGE;
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
 
   // A new value from outside (e.g. Edit Pattern reopened) replaces the typed text
-  const [seenValue, setSeenValue] = useState(value);
+  const [{ seenValue }, { seenValue: setSeenValue }] = useFields(() => ({ seenValue: value }));
   if (seenValue !== value) {
     setSeenValue(value);
     if (!(text.trim() && clamp(Number(text)) === value)) setText(String(value));

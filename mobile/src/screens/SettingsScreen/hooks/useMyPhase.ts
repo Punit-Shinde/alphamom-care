@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import { useEffect } from 'react';
 import { profileToUserFields, type ConceptionMethod, type PhaseChoice, type Stage } from '@shared/phaseProfile';
 import { apiRequest } from '../../../api/client';
 import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
@@ -55,21 +56,24 @@ export function conflictFor(records: Records, choice: { stage: Stage; method: Co
 export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: any) => void; onAddChild: () => void }) {
   const lang = useLanguage();
   const profile = usePhaseProfile();
-  const [records, setRecords] = useState<Records>(EMPTY);
+  const [{ records }, { records: setRecords }] = useFields(() => ({ records: field<Records>(EMPTY) }));
   /** Her unsaved change; null shows the saved profile */
-  const [draft, setDraft] = useState<{ stage: Stage; method: ConceptionMethod; hasChildren: boolean } | null>(null);
-  const [msg, setMsg] = useState('');
-  const [error, setError] = useState('');
+  const [{ draft, msg, error }, { draft: setDraft, msg: setMsg, error: setError }] = useFields(() => ({
+    draft: field<{ stage: Stage; method: ConceptionMethod; hasChildren: boolean } | null>(null),
+    msg: '',
+    error: '',
+  }));
   const shown = draft ?? { stage: profile.stage, method: profile.method ?? 'natural', hasChildren: profile.hasChildren };
   const { stage, method } = shown;
 
-  const loadRecords = async (): Promise<Records> => {
+  const loadRecords = async (): Promise<Records | null> => {
     try {
       const next = await fetchRecords();
       setRecords(next);
       return next;
     } catch {
-      return records;
+      setError(t(lang, 'actionFailed'));
+      return null;
     }
   };
 
@@ -79,11 +83,11 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
       .then((r) => {
         if (live) setRecords(r);
       })
-      .catch(() => {});
+      .catch(() => { if (live) setError(t(lang, 'actionFailed')); });
     return () => {
       live = false;
     };
-  }, []);
+  }, [lang, setError, setRecords]);
 
   const change = (patch: Partial<typeof shown>) => {
     setMsg('');
@@ -139,6 +143,7 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
     setMsg('');
     setError('');
     const recs = await loadRecords();
+    if (!recs) return;
     const c = choice;
     const blocking = conflictFor(recs, c);
     if (!blocking) return saveChoice(c, recs);
@@ -153,6 +158,7 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
           return;
         }
         const after = await loadRecords();
+        if (!after) return;
         await saveChoice(outcome === 'live_birth' ? { ...c, hasChildren: true } : c, after);
       };
       showAppAlert({
@@ -169,6 +175,7 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
     // An open IVF / IUI cycle: the Pregnancy page's own close-cycle question, then the choice
     askCloseCycle(lang, blocking.kind, blocking.id, async (closeMsg) => {
       const after = await loadRecords();
+      if (!after) return;
       if (conflictFor(after, c)) {
         setError(closeMsg);
         return;

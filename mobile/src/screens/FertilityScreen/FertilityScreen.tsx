@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { RequestState } from '../../components/RequestState';
+import { useFields, field } from '../../stores/useFields';
+import React, { useEffect } from 'react';
 import {
   BackHandler,
   Image,
@@ -48,7 +50,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
   const { formatDate } = useDateTimePrefs();
   const { loading, loadFailed, fertility, medicines, irregular, setIrregular, loadAll } = useFertilityData();
   const [subPage, setSubPage] = useSessionState<'root' | 'periodHistory' | 'medicines'>('fertility:subPage', 'root');
-  const [overviewExplain, setOverviewExplain] = useState<'avgCycle' | 'entries' | 'pattern' | null>(null);
+  const [{ overviewExplain }, { overviewExplain: setOverviewExplain }] = useFields(() => ({ overviewExplain: field<'avgCycle' | 'entries' | 'pattern' | null>(null) }));
 
   useEffect(() => {
     if (subPage === 'root') return;
@@ -57,32 +59,70 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
       return true;
     });
     return () => sub.remove();
-  }, [subPage]);
+  }, [subPage, setSubPage]);
 
   // Initial setup form (up to 5 previous cycles) shown only when no periods exist yet
-  const [draftCycles, setDraftCycles] = useState<DraftCycle[]>([
+  const [{ draftCycles, preferredCycleLen, savingSetup }, {
+    draftCycles: setDraftCycles,
+    preferredCycleLen: setPreferredCycleLen,
+    savingSetup: setSavingSetup,
+  }] = useFields(() => ({
+    draftCycles: field<DraftCycle[]>([
     { startDate: getTodayIstDate(), endDate: '' },
-  ]);
-  const [preferredCycleLen, setPreferredCycleLen] = useState<number>(28);
-  const [savingSetup, setSavingSetup] = useState(false);
+  ]),
+    preferredCycleLen: field<number>(28),
+    savingSetup: false,
+  }));
 
   // Add / Edit Period Modal (when calendar is unlocked)
-  const [periodModalOpen, setPeriodModalOpen] = useState(false);
-  const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
-  const [periodStart, setPeriodStart] = useState(getTodayIstDate());
-  const [periodEnd, setPeriodEnd] = useState('');
-  const [periodFlow, setPeriodFlow] = useState('');
-  const [periodSymptoms, setPeriodSymptoms] = useState<string[]>([]);
-  const [periodNotes, setPeriodNotes] = useState('');
-  const [modalError, setModalError] = useState('');
-  const [modalFieldErrors, setModalFieldErrors] = useState<Record<string, string>>({});
-  const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
+  const [{
+    periodModalOpen,
+    editingCycleId,
+    periodStart,
+    periodEnd,
+    periodFlow,
+    periodSymptoms,
+    periodNotes,
+    modalError,
+    modalFieldErrors,
+    draftErrors,
+  }, {
+    periodModalOpen: setPeriodModalOpen,
+    editingCycleId: setEditingCycleId,
+    periodStart: setPeriodStart,
+    periodEnd: setPeriodEnd,
+    periodFlow: setPeriodFlow,
+    periodSymptoms: setPeriodSymptoms,
+    periodNotes: setPeriodNotes,
+    modalError: setModalError,
+    modalFieldErrors: setModalFieldErrors,
+    draftErrors: setDraftErrors,
+  }] = useFields(() => ({
+    periodModalOpen: false,
+    editingCycleId: field<string | null>(null),
+    periodStart: getTodayIstDate(),
+    periodEnd: '',
+    periodFlow: '',
+    periodSymptoms: field<string[]>([]),
+    periodNotes: '',
+    modalError: '',
+    modalFieldErrors: field<Record<string, string>>({}),
+    draftErrors: field<Record<string, string>>({}),
+  }));
   // Dates of a long period she was warned about ("start|end"); a second Save with them goes ahead
-  const [longPeriodOkFor, setLongPeriodOkFor] = useState('');
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
-  const [msg, setMsg] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [{ longPeriodOkFor, deleteTargetId, showSettings, msg, errorMsg }, {
+    longPeriodOkFor: setLongPeriodOkFor,
+    deleteTargetId: setDeleteTargetId,
+    showSettings: setShowSettings,
+    msg: setMsg,
+    errorMsg: setErrorMsg,
+  }] = useFields(() => ({
+    longPeriodOkFor: '',
+    deleteTargetId: field<string | null>(null),
+    showSettings: false,
+    msg: '',
+    errorMsg: '',
+  }));
 
   const periodHistory: any[] = fertility?.periodHistory || [];
   const hasPeriods = periodHistory.length > 0;
@@ -317,6 +357,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     />
   );
 
+  if (loadFailed && !fertility) return <RequestState status="error" retry={loadAll} />;
   if (loading && !fertility) {
     return (
       <View style={styles.center}>

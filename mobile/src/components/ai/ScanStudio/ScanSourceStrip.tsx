@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields } from '../../../stores/useFields';
+import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { ai } from '../../../ai/i18n';
 import type { ScanSource } from '../../../ai/actions/draftTypes';
@@ -14,8 +15,7 @@ const STRIP_H = 58;
  * card against the prescription itself. Tap for the whole photo with the line outlined.
  */
 export function ScanSourceStrip({ source, lang }: { source: ScanSource; lang: Language }) {
-  const [w, setW] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [{ w, open }, { w: setW, open: setOpen }] = useFields(() => ({ w: 0, open: false }));
   const [b0, b1, b2, b3] = source.box;
   const bw = Math.max(1, b2 - b0);
   const bh = Math.max(1, b3 - b1);

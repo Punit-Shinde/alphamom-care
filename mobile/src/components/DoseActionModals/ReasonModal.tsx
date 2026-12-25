@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
 import { DialogHeader, FormModal, LabeledInput, PrimaryButton } from '../CommonUI';
@@ -28,15 +29,24 @@ export function ReasonModal({
   onConfirmSkip: (dose: any, reason: string, opts?: SkipOpts) => void | Promise<void>;
   onConfirmMissed?: (dose: any, reason: string) => void | Promise<void>;
 }) {
-  const [selectedPreset, setSelectedPreset] = useState<string>('');
-  const [customReason, setCustomReason] = useState<string>('');
-  const [skipScope, setSkipScope] = useState<SkipScope>('single');
-  const [skipUntilDate, setSkipUntilDate] = useState<string>(getTodayIstDate());
-  const [skipUntilTime, setSkipUntilTime] = useState<string>('');
-  const [skipUntilError, setSkipUntilError] = useState<string>('');
+  const [{ selectedPreset, customReason, skipScope, skipUntilDate, skipUntilTime, skipUntilError }, {
+    selectedPreset: setSelectedPreset,
+    customReason: setCustomReason,
+    skipScope: setSkipScope,
+    skipUntilDate: setSkipUntilDate,
+    skipUntilTime: setSkipUntilTime,
+    skipUntilError: setSkipUntilError,
+  }] = useFields(() => ({
+    selectedPreset: field<string>(''),
+    customReason: field<string>(''),
+    skipScope: field<SkipScope>('single'),
+    skipUntilDate: field<string>(getTodayIstDate()),
+    skipUntilTime: field<string>(''),
+    skipUntilError: field<string>(''),
+  }));
 
   // A new dose starts the form afresh (set during render, not in an effect)
-  const [seenTarget, setSeenTarget] = useState(target);
+  const [{ seenTarget }, { seenTarget: setSeenTarget }] = useFields(() => ({ seenTarget: target }));
   if (seenTarget !== target) {
     setSeenTarget(target);
     if (target) {

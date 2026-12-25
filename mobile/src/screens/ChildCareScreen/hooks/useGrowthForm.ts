@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { checkGrowthReading, checkPastDate, InputError } from '@shared/inputRules';
@@ -25,15 +26,23 @@ export function useGrowthForm({
   loadChildDetails: (cid: string) => Promise<void>;
 }) {
   // Growth Measurement Modal
-  const [growthOpen, setGrowthOpen] = useState(false);
+  const [{ growthOpen }, { growthOpen: setGrowthOpen }] = useFields(() => ({ growthOpen: false }));
   /** The reading being changed; null when adding one */
-  const [editingGrowthId, setEditingGrowthId] = useState<string | null>(null);
-  const [gDate, setGDate] = useState(getTodayIstDate());
-  const [gWeight, setGWeight] = useState('');
-  const [gHeight, setGHeight] = useState('');
-  const [gNotes, setGNotes] = useState('');
+  const [{ editingGrowthId, gDate, gWeight, gHeight, gNotes }, {
+    editingGrowthId: setEditingGrowthId,
+    gDate: setGDate,
+    gWeight: setGWeight,
+    gHeight: setGHeight,
+    gNotes: setGNotes,
+  }] = useFields(() => ({
+    editingGrowthId: field<string | null>(null),
+    gDate: getTodayIstDate(),
+    gWeight: '',
+    gHeight: '',
+    gNotes: '',
+  }));
   /** Why the last save was refused (empty, out of range, not a number, before birth) */
-  const [gError, setGError] = useState('');
+  const [{ gError }, { gError: setGError }] = useFields(() => ({ gError: '' }));
 
   /** A new reading always starts on today, never on the last reading's day. */
   const openNewGrowth = () => {

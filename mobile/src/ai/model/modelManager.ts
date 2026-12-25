@@ -95,7 +95,7 @@ export function createModelManager(deps: {
   let model: ModelSpec | null = null;
   let fileUri = '';
   let partUri = '';
-  const useModel = (m: ModelSpec | null) => {
+  const selectModel = (m: ModelSpec | null) => {
     model = m;
     fileUri = m ? `${dir}${m.file}` : '';
     partUri = m ? `${fileUri}.part` : '';
@@ -166,12 +166,12 @@ export function createModelManager(deps: {
     const savedModel = saved ? MODELS.find((m) => m.id === saved.modelId) ?? null : null;
     if (saved && (!savedModel || !fits.includes(savedModel.id))) {
       // Unknown model or too big for this phone (backup restored to another phone): drop the old file.
-      if (savedModel) useModel(savedModel);
+      if (savedModel) selectModel(savedModel);
       await removeModel();
       return;
     }
     if (!savedModel) return set({ status: 'not_installed', model: null, progress: 0, bytesWritten: 0 });
-    useModel(savedModel);
+    selectModel(savedModel);
     set({ model: savedModel });
     const info = await fs.getInfoAsync(fileUri);
     if (saved?.installed && info.exists && info.size === savedModel.sizeBytes) {
@@ -283,7 +283,7 @@ export function createModelManager(deps: {
       set({ error: 'lowRam', errorDetail: ramGb != null ? String(ramGb) : null });
       return;
     }
-    useModel(chosen);
+    selectModel(chosen);
     set({ model: chosen, error: null, errorDetail: null, progress: 0, bytesWritten: 0 });
     if (!(await preflight())) return;
     await fs.makeDirectoryAsync(dir, { intermediates: true }).catch(() => undefined);
@@ -363,7 +363,7 @@ export function createModelManager(deps: {
     if (partUri) await fs.deleteAsync(partUri, { idempotent: true });
     await save(null);
     // Back to the size picker
-    useModel(null);
+    selectModel(null);
     set({ status: engine ? 'not_installed' : 'unsupported', model: null, progress: 0, bytesWritten: 0, error: null });
   }
 

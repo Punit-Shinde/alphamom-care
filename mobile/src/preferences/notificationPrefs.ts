@@ -1,4 +1,5 @@
-import { getStoredValue, setStoredValue } from '../api/client';
+import { create } from 'zustand';
+import { getStoredValue, setStoredValue } from '../api/deviceStorage';
 
 /** Snooze choices, the same in Notification Settings (the default) and the dose Snooze dialog. */
 export const SNOOZE_MINUTE_CHOICES = [5, 10, 15, 30] as const;
@@ -23,7 +24,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   snoozeMinutes: 15,
 };
 
-let cachedPrefs: NotificationPrefs | null = null;
+const usePrefs = create<NotificationPrefs | null>(() => null);
+export function useNotificationPrefs() { return usePrefs() ?? DEFAULT_NOTIFICATION_PREFS; }
 
 function sanitizePrefs(raw: Partial<NotificationPrefs> | null | undefined): NotificationPrefs {
   const s = Number(raw?.snoozeMinutes);
@@ -52,22 +54,23 @@ function sanitizePrefs(raw: Partial<NotificationPrefs> | null | undefined): Noti
 }
 
 export function getCachedNotificationPrefs(): NotificationPrefs {
-  return cachedPrefs ?? DEFAULT_NOTIFICATION_PREFS;
+  return usePrefs.getState() ?? DEFAULT_NOTIFICATION_PREFS;
 }
 
 export async function getNotificationPrefs(): Promise<NotificationPrefs> {
+  const cachedPrefs = usePrefs.getState();
   if (cachedPrefs) return cachedPrefs;
   try {
     const raw = await getStoredValue(NOTIF_PREFS_KEY);
     if (raw) {
-      cachedPrefs = sanitizePrefs(JSON.parse(raw));
-      return cachedPrefs;
+      if (!usePrefs.getState()) usePrefs.setState(sanitizePrefs(JSON.parse(raw)), true);
+      return getCachedNotificationPrefs();
     }
   } catch {
     // fallback to defaults cleanly
   }
-  cachedPrefs = { ...DEFAULT_NOTIFICATION_PREFS };
-  return cachedPrefs;
+  if (!usePrefs.getState()) usePrefs.setState(DEFAULT_NOTIFICATION_PREFS, true);
+  return getCachedNotificationPrefs();
 }
 
 export async function updateNotificationPrefs(
@@ -75,7 +78,7 @@ export async function updateNotificationPrefs(
 ): Promise<NotificationPrefs> {
   const current = await getNotificationPrefs();
   const next = sanitizePrefs({ ...current, ...patch });
-  cachedPrefs = next;
+  usePrefs.setState(next, true);
   await setStoredValue(NOTIF_PREFS_KEY, JSON.stringify(next));
   return next;
 }

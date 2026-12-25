@@ -1,5 +1,6 @@
+import { useFields } from '../../../stores/useFields';
 import { addDays, diffDays, getTodayIstDate } from '@shared/dateUtils';
-import React, { useState } from 'react';
+import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import {
   DialogHeader,
@@ -62,9 +63,9 @@ export function PeriodEntryModal({
   savePeriodModal: () => void;
 }) {
   const today = getTodayIstDate();
-  const [pickingEnd, setPickingEnd] = useState(false);
+  const [{ pickingEnd }, { pickingEnd: setPickingEnd }] = useFields(() => ({ pickingEnd: false }));
   // Reset the end-date box each time the form opens
-  const [seenOpen, setSeenOpen] = useState(periodModalOpen);
+  const [{ seenOpen }, { seenOpen: setSeenOpen }] = useFields(() => ({ seenOpen: periodModalOpen }));
   if (seenOpen !== periodModalOpen) {
     setSeenOpen(periodModalOpen);
     if (periodModalOpen) setPickingEnd(false);

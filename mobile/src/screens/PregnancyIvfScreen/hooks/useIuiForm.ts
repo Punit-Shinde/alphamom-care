@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+
 import { apiRequest } from '../../../api/client';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
@@ -18,27 +19,51 @@ export function useIuiForm({
   onPregnancyActivated: () => void;
 }) {
   const lang = useLanguage();
-  const [iuiModalOpen, setIuiModalOpenRaw] = useState(false);
+  const [{ iuiModalOpen }, { iuiModalOpen: setIuiModalOpenRaw }] = useFields(() => ({ iuiModalOpen: false }));
   /** Why the last save was refused (shown in the dialog) */
-  const [iuiFormError, setIuiFormError] = useState('');
+  const [{ iuiFormError }, { iuiFormError: setIuiFormError }] = useFields(() => ({ iuiFormError: '' }));
   const setIuiModalOpen = (open: boolean) => {
     setIuiFormError('');
     setIuiModalOpenRaw(open);
   };
 
   // IUI state
-  const [editingIuiId, setEditingIuiId] = useState<string | null>(null);
+  const [{ editingIuiId }, { editingIuiId: setEditingIuiId }] = useFields(() => ({ editingIuiId: field<string | null>(null) }));
   // Empty until picked: a made-up "today" start is wrong information later on
-  const [iuiStart, setIuiStart] = useState('');
-  const [iuiClinic, setIuiClinic] = useState('');
-  const [iuiDoctor, setIuiDoctor] = useState('');
-  const [iuiFollicle, setIuiFollicle] = useState('');
-  const [iuiOvulation, setIuiOvulation] = useState('');
-  const [triggerDate, setTriggerDate] = useState('');
-  const [triggerTime, setTriggerTime] = useState('22:00');
-  const [iuiProcDate, setIuiProcDate] = useState('');
-  const [iuiTestDate, setIuiTestDate] = useState('');
-  const [iuiTestResult, setIuiTestResult] = useState('');
+  const [{
+    iuiStart,
+    iuiClinic,
+    iuiDoctor,
+    iuiFollicle,
+    iuiOvulation,
+    triggerDate,
+    triggerTime,
+    iuiProcDate,
+    iuiTestDate,
+    iuiTestResult,
+  }, {
+    iuiStart: setIuiStart,
+    iuiClinic: setIuiClinic,
+    iuiDoctor: setIuiDoctor,
+    iuiFollicle: setIuiFollicle,
+    iuiOvulation: setIuiOvulation,
+    triggerDate: setTriggerDate,
+    triggerTime: setTriggerTime,
+    iuiProcDate: setIuiProcDate,
+    iuiTestDate: setIuiTestDate,
+    iuiTestResult: setIuiTestResult,
+  }] = useFields(() => ({
+    iuiStart: '',
+    iuiClinic: '',
+    iuiDoctor: '',
+    iuiFollicle: '',
+    iuiOvulation: '',
+    triggerDate: '',
+    triggerTime: '22:00',
+    iuiProcDate: '',
+    iuiTestDate: '',
+    iuiTestResult: '',
+  }));
 
   const resetIuiForm = () => {
     setEditingIuiId(null);

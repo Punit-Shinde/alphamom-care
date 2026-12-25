@@ -1,96 +1,35 @@
-import { onTabSessionClear } from '../../../preferences/tabSessionState';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiRequest, getAuthToken } from '../../../api/client';
+import { useFields } from '../../../stores/useFields';
+import { useEffect } from 'react';
+import { useStore } from 'zustand';
+import { apiRequest } from '../../../api/client';
+import { sessionResource } from '../../../stores/resource';
 
-let sessionFertilityCache: { token: string | null; fertility: any; medicines: any[] } | null = null;
-// Another user signing in on this phone must never see these records
-onTabSessionClear(() => {
-  sessionFertilityCache = null;
-});
+const store = sessionResource<{ fertility: any; medicines: any[]; partial: boolean }>(undefined, d => d.partial);
 
-/** Loads fertility data + active medicines for the Fertility screen (caching and timeout rules: see FertilityScreen). */
-export function useFertilityData() {
-  const mountedRef = useRef(true);
-  const [loading, setLoading] = useState(!sessionFertilityCache?.fertility);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [fertility, setFertility] = useState<any>(sessionFertilityCache?.fertility ?? null);
-  const [medicines, setMedicines] = useState<any[]>(sessionFertilityCache?.medicines ?? []);
-  const [irregular, setIrregular] = useState(
-    Boolean(sessionFertilityCache?.fertility?.profile?.irregularCycles)
-  );
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const loadAll = useCallback(async (showSpinner = false) => {
-    const token = await getAuthToken().catch(() => null);
-    if (sessionFertilityCache && sessionFertilityCache.token !== token) {
-      sessionFertilityCache = null;
-      if (mountedRef.current) {
-        setFertility(null);
-        setLoading(true);
-      }
-    } else if (showSpinner && mountedRef.current) {
-      setLoading(true);
-    }
-    if (mountedRef.current) setLoadFailed(false);
-
-    // Failsafe guarantee: never remain stuck in full-screen loading past 6 seconds
-    const safetyTimer = setTimeout(() => {
-      if (mountedRef.current) setLoading(false);
-    }, 6000);
-
+async function loadAll(_showSpinner = false) {
+  await store.run(async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const [fSettled, mSettled] = await Promise.allSettled([
-        apiRequest('/fertility'),
-        apiRequest<{ active: any[] }>('/medicines'),
+      const [fertility, meds] = await Promise.race([
+        Promise.all([apiRequest('/fertility'), apiRequest<{ active: any[] }>('/medicines').catch(() => null)]),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Timeout')), 6000);
+        }),
       ]);
-      if (!mountedRef.current) return;
-
-      let nextFertility = fertility;
-      let nextMeds = medicines;
-
-      if (fSettled.status === 'fulfilled') {
-        nextFertility = fSettled.value;
-        setFertility(fSettled.value);
-        if (fSettled.value?.profile?.irregularCycles !== undefined) {
-          setIrregular(Boolean(fSettled.value.profile.irregularCycles));
-        }
-      } else if (!sessionFertilityCache?.fertility) {
-        setLoadFailed(true);
-      }
-
-      if (mSettled.status === 'fulfilled') {
-        nextMeds = mSettled.value.active || [];
-        setMedicines(nextMeds);
-      }
-
-      if (fSettled.status === 'fulfilled') {
-        sessionFertilityCache = {
-          token,
-          fertility: nextFertility,
-          medicines: nextMeds,
-        };
-      }
-    } catch {
-      if (mountedRef.current && !sessionFertilityCache?.fertility) {
-        setLoadFailed(true);
-      }
+      return { fertility, medicines: meds?.active ?? store.getState().data?.medicines ?? [], partial: !meds };
     } finally {
-      clearTimeout(safetyTimer);
-      if (mountedRef.current) {
-        setLoading(false);
-      }
+      clearTimeout(timer);
     }
-  }, []);
+  });
+}
 
+export function useFertilityData() {
+  const { data, status } = useStore(store);
+  const [{ irregular }, { irregular: setIrregular }] = useFields(() => ({ irregular: Boolean(data?.fertility?.profile?.irregularCycles) }));
+  useEffect(() => { void loadAll(); }, []);
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
-
-  return { loading, loadFailed, fertility, medicines, irregular, setIrregular, loadAll };
+    if (data?.fertility?.profile?.irregularCycles !== undefined) setIrregular(Boolean(data.fertility.profile.irregularCycles));
+  }, [data, setIrregular]);
+  return { loading: !data && status !== 'error', loadFailed: status === 'error' || status === 'partial',
+    fertility: data?.fertility ?? null, medicines: data?.medicines ?? [], irregular, setIrregular, loadAll };
 }

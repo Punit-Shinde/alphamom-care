@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFields, field } from '../../stores/useFields';
+import { RequestState } from '../../components/RequestState';
+import React, { useCallback, useEffect } from 'react';
 import { BackHandler, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import { AlphaMomLoader, ConfirmDialog } from '../../components/CommonUI';
@@ -90,7 +92,7 @@ export function MedicineScreen({
     }
   }, [medShortcutSeq, initialSubTab, setSubPage]);
 
-  const { loading, todayDoses, medicines, history, historyTotal, loadMoreHistory, familyData, childrenList, loadAll } = useMedicineData();
+  const { loading, failed, status, pageStatus, todayDoses, medicines, history, historyTotal, loadMoreHistory, familyData, childrenList, loadAll } = useMedicineData();
 
   const {
     safetyMsg,
@@ -105,10 +107,17 @@ export function MedicineScreen({
     runSafely,
     handleDoseAction,
   } = useDoseActions(lang, loadAll);
-  const [statusReasonTarget, setStatusReasonTarget] = useState<{ medicine: any; mode: 'pause' | 'resume' } | null>(null);
-  const [statusPreset, setStatusPreset] = useState('');
-  const [statusCustomNote, setStatusCustomNote] = useState('');
-  const [deleteMedTarget, setDeleteMedTarget] = useState<{ id: string; name: string } | null>(null);
+  const [{ statusReasonTarget, statusPreset, statusCustomNote, deleteMedTarget }, {
+    statusReasonTarget: setStatusReasonTarget,
+    statusPreset: setStatusPreset,
+    statusCustomNote: setStatusCustomNote,
+    deleteMedTarget: setDeleteMedTarget,
+  }] = useFields(() => ({
+    statusReasonTarget: field<{ medicine: any; mode: 'pause' | 'resume' } | null>(null),
+    statusPreset: '',
+    statusCustomNote: '',
+    deleteMedTarget: field<{ id: string; name: string } | null>(null),
+  }));
 
   const medForm = useMedicineForm({ activeJourney, loadAll });
   const { reminderTimes, setReminderTimes, timeEditIndex, clockAddOpen, setClockAddOpen, customCalOpen, setCustomCalOpen, customDatesText, setCustomDatesText } =
@@ -249,6 +258,7 @@ export function MedicineScreen({
     );
   };
 
+  if (failed) return <RequestState status={status} retry={loadAll} />;
   if (loading) {
     return (
       <View style={styles.loaderCenter}>
@@ -259,6 +269,8 @@ export function MedicineScreen({
 
   return (
     <>
+      <RequestState status={status} retry={loadAll} />
+      <RequestState status={pageStatus === "idle" ? "success" : pageStatus} retry={loadMoreHistory} />
       {subPage !== 'root' ? (
         renderSubPage()
       ) : (

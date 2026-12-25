@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import React from 'react';
 import { View } from 'react-native';
 import { TextInput as PaperTextInput } from 'react-native-paper';
 import { apiRequest } from '../../../api/client';
@@ -33,18 +34,31 @@ export function DoctorFormModal({
 }) {
   // Filled once from the doctor being edited; the screen remounts the form on each open
   const d = editingDoc || {};
-  const [doctorName, setDoctorName] = useState<string>(d.doctorName || '');
-  const [specialty, setSpecialty] = useState<string>(d.specialty || '');
+  const [{ doctorName, specialty }, { doctorName: setDoctorName, specialty: setSpecialty }] = useFields(() => ({
+    doctorName: field<string>(d.doctorName || ''),
+    specialty: field<string>(d.specialty || ''),
+  }));
   // A saved specialty that is not one of the chips opens the typed box with it
-  const [specTyped, setSpecTyped] = useState(() => specialtyChoice(d.specialty || '') === 'Other');
-  const [clinicOrHospital, setClinicOrHospital] = useState<string>(d.clinicOrHospital || '');
-  const [phone, setPhone] = useState<string>(d.phone || '');
-  const [whatsapp, setWhatsapp] = useState<string>(d.whatsapp || '');
-  const [email, setEmail] = useState<string>(d.email || '');
-  const [address, setAddress] = useState<string>(d.address || '');
-  const [notes, setNotes] = useState<string>(d.notes || '');
-  const [err, setErr] = useState('');
-  const [fieldErrs, setFieldErrs] = useState<{ phone?: string; whatsapp?: string; email?: string }>({});
+  const [{ specTyped, clinicOrHospital, phone, whatsapp, email, address, notes, err }, {
+    specTyped: setSpecTyped,
+    clinicOrHospital: setClinicOrHospital,
+    phone: setPhone,
+    whatsapp: setWhatsapp,
+    email: setEmail,
+    address: setAddress,
+    notes: setNotes,
+    err: setErr,
+  }] = useFields(() => ({
+    specTyped: specialtyChoice(d.specialty || '') === 'Other',
+    clinicOrHospital: field<string>(d.clinicOrHospital || ''),
+    phone: field<string>(d.phone || ''),
+    whatsapp: field<string>(d.whatsapp || ''),
+    email: field<string>(d.email || ''),
+    address: field<string>(d.address || ''),
+    notes: field<string>(d.notes || ''),
+    err: '',
+  }));
+  const [{ fieldErrs }, { fieldErrs: setFieldErrs }] = useFields(() => ({ fieldErrs: field<{ phone?: string; whatsapp?: string; email?: string }>({}) }));
 
   const chosen = specTyped ? 'Other' : specialtyChoice(specialty);
 

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useFields, field } from '../../../../stores/useFields';
+import React from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { answerAsk, buildQuestion } from '../../../../ai/actions/draftQuestions';
@@ -26,12 +27,9 @@ export function DraftQuestionCard({
   const ask = draft.asks![0];
   const q = buildQuestion(draft, ask, lang, (hhmm) => formatTimeWithSlot(hhmm, lang));
   // With no choices to tap, the answer box opens straight away
-  const [typing, setTyping] = useState(q.options.length === 0);
-  const [picker, setPicker] = useState<null | 'time' | 'date'>(null);
-  const [text, setText] = useState('');
+  const [{ typing, picker, text }, { typing: setTyping, picker: setPicker, text: setText }] = useFields(() => ({ typing: q.options.length === 0, picker: field<null | 'time' | 'date'>(null), text: '' }));
   /** For "search" questions: the typed words narrow the list; null shows every choice. */
-  const [filter, setFilter] = useState<string | null>(null);
-  const [noMatch, setNoMatch] = useState(false);
+  const [{ filter, noMatch }, { filter: setFilter, noMatch: setNoMatch }] = useFields(() => ({ filter: field<string | null>(null), noMatch: false }));
   const shown =
     filter === null
       ? q.options

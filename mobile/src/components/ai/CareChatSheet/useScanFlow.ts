@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useFields, field } from '../../../stores/useFields';
+import { useEffect, useRef } from 'react';
 import { isOnDeviceOcrSupported, onShareIntent, takeSharedFiles } from '../../../ai/native/CareAssistNative';
 import { setAiState } from '../../../ai/store';
 import { t, type Language } from '../../../i18n/translations';
@@ -10,9 +11,9 @@ import { filesToPages, pickScanPages, type ScanResult } from '../ScanStudio';
  * scan screen, and hold what she chose until she sends it, with her own words if she types some.
  */
 export function useScanFlow(lang: Language, opts: { open: boolean; scanRequest: boolean; onDirect: (r: ScanResult) => void }) {
-  const [studio, setStudio] = useState<{ uris: string[]; direct: boolean } | null>(null);
+  const [{ studio }, { studio: setStudio }] = useFields(() => ({ studio: field<{ uris: string[]; direct: boolean } | null>(null) }));
   /** What she chose on the scan screen, waiting above the box for her words or a tap. */
-  const [attachment, setAttachment] = useState<ScanResult | null>(null);
+  const [{ attachment }, { attachment: setAttachment }] = useFields(() => ({ attachment: field<ScanResult | null>(null) }));
   const directRef = useRef(opts.onDirect);
   useEffect(() => {
     directRef.current = opts.onDirect;
@@ -47,7 +48,7 @@ export function useScanFlow(lang: Language, opts: { open: boolean; scanRequest: 
     };
     void take();
     return onShareIntent(() => void take());
-  }, []);
+  }, [setStudio]);
 
   const done = (r: ScanResult) => {
     const direct = studio?.direct;
