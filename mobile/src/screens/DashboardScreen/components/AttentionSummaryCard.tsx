@@ -74,8 +74,13 @@ export function AttentionSummaryCard({
 
   // The list got shorter (a dose was marked): stay on the same position, which is now the next card
   useEffect(() => {
-    if (pageWidth > 0) scrollRef.current?.scrollTo({ x: safePage * pageWidth, animated: false });
-  }, [items.length, safePage, pageWidth]);
+    if (pageWidth <= 0) return;
+    setActivePage(prev => {
+      const page = Math.min(prev, pageCount - 1);
+      scrollRef.current?.scrollTo({ x: page * pageWidth, animated: false });
+      return page;
+    });
+  }, [pageCount, pageWidth, setActivePage]);
 
   useEffect(() => {
     if (pageCount < 2 || pageWidth <= 0 || busyId) return undefined;
@@ -131,7 +136,7 @@ export function AttentionSummaryCard({
           <Text style={styles.attTitle}>
             {item.count === 1 ? ai(lang, 'attEarlierOne') : ai(lang, 'attEarlierN', { n: item.count })}
           </Text>
-          <View style={styles.doseActions}>{btn('open', ai(lang, 'attSeeAll'), () => openAttentionSubPage('missed'), 'secondary')}</View>
+          <View style={styles.attSlideActions}>{btn('open', ai(lang, 'attSeeAll'), () => openAttentionSubPage('missed'), 'secondary')}</View>
         </View>
       );
     }
@@ -148,7 +153,7 @@ export function AttentionSummaryCard({
             {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
             {missed ? ` • ${t(lang, 'missed')}` : ''}
           </Text>
-          <View style={styles.doseActions}>{btn('vaccine', ai(lang, 'attOpenVaccine'), () => openAttentionSubPage('vaccines'), 'secondary')}</View>
+          <View style={styles.attSlideActions}>{btn('vaccine', ai(lang, 'attOpenVaccine'), () => openAttentionSubPage('vaccines'), 'secondary')}</View>
         </View>
       );
     }
@@ -183,7 +188,7 @@ export function AttentionSummaryCard({
             .filter(Boolean)
             .join(' • ')}
         </Text>
-        <View style={styles.doseActions}>
+        <View style={styles.attSlideActions}>
           {missed
             ? [
                 btn('status_taken', t(lang, 'taken'), () => onLateTaken(d), 'primary', busy),
@@ -253,10 +258,15 @@ export function AttentionSummaryCard({
           </View>
         </TouchableOpacity>
       ) : (
-        <View onLayout={(e) => setPageWidth(Math.round(e.nativeEvent.layout.width))} onTouchStart={() => setTimerKey((k) => k + 1)}>
+        <View
+          style={styles.attViewport}
+          onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}
+          onTouchStart={() => setTimerKey((k) => k + 1)}
+        >
           <ScrollView
             ref={scrollRef}
             horizontal
+            contentContainerStyle={styles.attTrack}
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(e) => {
@@ -272,7 +282,8 @@ export function AttentionSummaryCard({
                     key={
                       item.kind === 'vaccine' ? `v-${item.vaccine.id}` : item.kind === 'olderMissed' ? 'older-missed' : `${item.kind}-${item.dose.id}`
                     }
-                    style={{ width: pageWidth }}
+                    testID="attention-page"
+                    style={[styles.attPage, { width: pageWidth }]}
                   >
                     {renderItem(item)}
                   </View>

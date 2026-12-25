@@ -119,7 +119,13 @@ export const styles = StyleSheet.create({
   statusNum: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17 },
   statusLbl: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: PALETTE.grey[700], textAlign: 'center' },
   // One full-width card per item in "Needs attention today"
-  attSlide: { borderRadius: RADII.md, borderWidth: 1.2, padding: 14, gap: 6 },
+  // Half the gutter on each page keeps native paging aligned with the viewport.
+  attViewport: { marginHorizontal: -6 },
+  attTrack: { alignItems: 'stretch' },
+  // Web wraps each page in its own snap container. Fill that wrapper as well.
+  attPage: { flexGrow: 1, paddingHorizontal: 6 },
+  attSlideActions: { flexDirection: 'row', gap: 8, marginTop: 'auto', paddingTop: 10 },
+  attSlide: { flexGrow: 1, borderRadius: RADII.md, borderWidth: 1.2, padding: 14, gap: 6 },
   attHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   attKind: { fontFamily: FONT_FAMILY.extraBold, fontSize: 13.5, flexShrink: 1 },
   attOwner: { marginLeft: 'auto', flexShrink: 1, alignItems: 'flex-end' },
