@@ -8,14 +8,15 @@ import { insightsSeedPrompt, type InsightsRange } from '../../ai/insights';
 import { openCareChat } from '../../ai/store';
 import { useInsights } from '../../ai/useInsights';
 import {
-  AlphaMomLoader,
   Card,
+  FadeInView,
   EmptyState,
   Footnote,
   ILLUSTRATIONS,
   InfoNotice,
   PrimaryButton,
   SegmentedTabs,
+  SkeletonPage,
   SubPageHeader,
 } from '../../components/CommonUI';
 import { useSessionState } from '../../preferences/tabSessionState';
@@ -146,11 +147,10 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
       />
       {data && error && <RequestState status="error" retry={reload} />}
       {!data && loading ? (
-        // Centred in the page like the other pages' loaders, not at the top of the scroll
-        <View style={styles.loaderCenter}>
-          <AlphaMomLoader />
-        </View>
+        // Chart cards in their places until the numbers arrive
+        <SkeletonPage hero={0} cards={3} chart={140} />
       ) : (
+        <FadeInView style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           {body()}
           {/* At the end of the page, not floating, so it never covers a card */}
@@ -168,6 +168,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
             </View>
           ) : null}
         </ScrollView>
+        </FadeInView>
       )}
       {detail && data ? (
         // Over the charts (not instead of them), so going back keeps the charts' scroll position

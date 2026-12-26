@@ -154,7 +154,7 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
                   />
                 </View>
               )}
-              {step === 2 && ob.stage === 'pregnancy' && <RequestState status={ob.recordStatus} retry={ob.loadPreg} />}
+              {step === 2 && ob.stage === 'pregnancy' && <RequestState status={ob.recordStatus} retry={ob.loadPreg} skeleton="card" />}
               {ob.error ? <InfoNotice text={ob.error} tone="error" /> : null}
 
               <View style={styles.footer}>

@@ -13,7 +13,7 @@ import {
 import { journeyStatusLabel } from '../../hooks/useJourneyStatus';
 import { useDoseChangeRefresh } from '../../services/doseRefresh';
 import { apiRequest } from '../../api/client';
-import { AlphaMomLoader, InfoNotice, useRememberedScroll, showAppAlert } from '../../components/CommonUI';
+import { InfoNotice, useRememberedScroll, showAppAlert, FadeInView, SkeletonPage } from '../../components/CommonUI';
 import {
   CalendarDaySubPage,
   HomeCalendarCard,
@@ -224,11 +224,7 @@ export function DashboardScreen({
 
   if (!data && status === "error") return <RequestState status={status} retry={loadDashboard} />;
   if ((loading && !data) || !cal.loaded) {
-    return (
-      <View style={styles.loaderCenter}>
-        <AlphaMomLoader label="AlphaMom Care" subtitle={t(lang, 'loading')} />
-      </View>
-    );
+    return <SkeletonPage hero={170} cards={2} chart={150} />;
   }
 
   if (subPage === 'attention') {
@@ -269,7 +265,7 @@ export function DashboardScreen({
   }
 
   return (
-    <>
+    <FadeInView style={{ flex: 1 }}>
       {status === "error" && <RequestState status={status} retry={loadDashboard} />}
       {['partial', 'error'].includes(cal.calendarStatus) && <RequestState status={cal.calendarStatus} retry={onRefresh} />}
       <ScrollView
@@ -358,6 +354,6 @@ export function DashboardScreen({
           if (dose) await handleDoseAction(dose, 'taken', { takenAt });
         }}
       />
-    </>
+    </FadeInView>
   );
 }

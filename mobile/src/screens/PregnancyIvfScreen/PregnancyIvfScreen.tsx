@@ -3,7 +3,6 @@ import { RequestState } from '../../components/RequestState';
 import React, { useEffect } from 'react';
 import { BackHandler, Image, Text, View } from 'react-native';
 import {
-  AlphaMomLoader,
   Card,
   ILLUSTRATIONS,
   InfoNotice,
@@ -12,6 +11,8 @@ import {
   KeyboardAwareScrollView,
   SegmentedTabs,
   SummaryLinkCard,
+  FadeInView,
+  SkeletonPage,
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { getTabSessionValue, setTabSessionValue, useSessionState } from '../../preferences/tabSessionState';
@@ -234,15 +235,11 @@ export function PregnancyIvfScreen({
 
   if (failed) return <RequestState status={status} retry={loadAll} />;
   if (loading && !pregData) {
-    return (
-      <View style={styles.loaderCenter}>
-        <AlphaMomLoader label={pageTitle} subtitle={t(lang, 'loading')} />
-      </View>
-    );
+    return <SkeletonPage hero={190} cards={3} />;
   }
 
   return (
-    <>
+    <FadeInView style={{ flex: 1 }}>
       <RequestState status={status} retry={loadAll} />
       {subPage !== 'root' ? (
         renderSubPage()
@@ -368,6 +365,6 @@ export function PregnancyIvfScreen({
 
       {/* PREGNANCY WEEK / FRUIT COMPARISON EXPLANATION MODAL */}
       <WeekInfoModal lang={lang} selectedWeekInfo={selectedWeekInfo} setSelectedWeekInfo={setSelectedWeekInfo} />
-    </>
+    </FadeInView>
   );
 }

@@ -11,7 +11,7 @@ export function AppointmentsSummaryCard({
   onPress: () => void;
 }) {
   const { lang, appointments } = ctrl;
-  if (!ctrl.ready) return <RequestState status={ctrl.status} retry={ctrl.load} />;
+  if (!ctrl.ready) return <RequestState status={ctrl.status} retry={ctrl.load} skeleton="card" />;
   return (
     <SummaryLinkCard
       title={t(lang, 'appointmentsTitle')}

@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../../api/client';
-import { Card, ConfirmDialog, EmptyState, ILLUSTRATIONS, showAppAlert, SubPageHeader } from '../../components/CommonUI';
+import { Card, ConfirmDialog, EmptyState, ILLUSTRATIONS, showAppAlert, SubPageHeader, FadeInView } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
 import { DoctorFormModal } from './components/DoctorFormModal';
@@ -105,8 +105,8 @@ export function DoctorContactsScreen({
         }}
       />
 
-      <RequestState status={status} retry={loadDoctors} />
-      {ready && <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+      <RequestState status={status} retry={loadDoctors} skeleton="people" />
+      {ready && <FadeInView style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {doctors.length === 0 ? (
           <Card>
             <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'noItemsYet')} compact />
@@ -170,7 +170,7 @@ export function DoctorContactsScreen({
             </View>
           ))
         )}
-      </ScrollView>}
+      </ScrollView></FadeInView>}
 
       <DoctorFormModal
         key={formKey}

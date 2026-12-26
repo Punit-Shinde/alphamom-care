@@ -2,7 +2,7 @@ import { RequestState } from '../RequestState';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { t, translateAppointmentType } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
-import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader } from '../CommonUI';
+import { Card, EmptyState, ILLUSTRATIONS, PillBadge, SubPageHeader, FadeInView } from '../CommonUI';
 import { upcomingAppointmentsFirst } from '../../utils/listOrder';
 import type { AppointmentsController } from './hooks/useAppointmentsManager';
 
@@ -28,7 +28,7 @@ export function AppointmentsSubPage({
         fullWidthAction={{ label: `+ ${t(lang, 'addAppointment')}`, onPress: openNew }}
       />
       <RequestState status={ctrl.status} retry={ctrl.load} />
-      {ctrl.ready && <ScrollView
+      {ctrl.ready && <FadeInView style={{ flex: 1 }}><ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.subPageScrollBody}
         showsVerticalScrollIndicator={false}
@@ -69,7 +69,7 @@ export function AppointmentsSubPage({
             </View>
           ))
         )}
-      </ScrollView>}
+      </ScrollView></FadeInView>}
     </View>
   );
 }

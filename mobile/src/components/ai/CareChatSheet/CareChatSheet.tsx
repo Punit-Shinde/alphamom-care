@@ -1,5 +1,5 @@
 import { createFields, useFields } from '../../../stores/useFields';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -56,7 +56,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   );
   const [{ showHistory }, { showHistory: setShowHistory }] = useFields(() => ({ showHistory: false }));
   // The box's text lives in its own store: only the input row re-renders on a key press
-  const [textFields] = useState(() => createFields({ input: '' }));
+  const [{ textFields }] = useFields(() => ({ textFields: createFields({ input: '' }) }));
   const getInput = () => textFields.store.getState().input;
   const setInput = textFields.setters.input;
   const dictation = useVoiceDictation();
@@ -167,7 +167,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   useLayoutEffect(() => {
     latest.current = { submit, toggleVoice, warmEngine, dictation, scan, chat };
   });
-  const [rowHandlers] = useState(() => ({
+  const [{ rowHandlers }] = useFields(() => ({ rowHandlers: {
     onTyped: () => {
       const l = latest.current;
       if (l.dictation.listening) l.dictation.cancel();
@@ -178,7 +178,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     onStop: () => latest.current.chat.stop(),
     onScan: () => void latest.current.scan.start(),
     onVoice: () => latest.current.toggleVoice(),
-  }));
+  } }));
 
   return (
     // Closes only with the X: no swipe, no back gesture, no tap outside.

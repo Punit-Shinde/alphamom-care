@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
-  AlphaMomLoader,
   Card,
   ConfirmDialog,
   HeaderActionButton,
@@ -20,6 +19,8 @@ import {
   KeyboardAwareScrollView,
   PrimaryButton,
   SummaryLinkCard,
+  FadeInView,
+  SkeletonPage,
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { getTodayIstDate } from '@shared/dateUtils';
@@ -359,15 +360,11 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
 
   if (loadFailed && !fertility) return <RequestState status="error" retry={loadAll} />;
   if (loading && !fertility) {
-    return (
-      <View style={styles.center}>
-        <AlphaMomLoader label={t(lang, 'sub_fertility')} subtitle={t(lang, 'periodFertilityLoading')} />
-      </View>
-    );
+    return <SkeletonPage hero={170} cards={2} chart={120} />;
   }
 
   return (
-    <>
+    <FadeInView style={{ flex: 1 }}>
       {subPage === 'periodHistory' ? (
         <PeriodHistorySubPage
           lang={lang}
@@ -531,6 +528,6 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
         onOpenPeriodHistory={() => setSubPage('periodHistory')}
         onEditPattern={() => setShowSettings(true)}
       />
-    </>
+    </FadeInView>
   );
 }

@@ -3,7 +3,7 @@ import { RequestState } from '../../components/RequestState';
 import React, { useCallback, useEffect } from 'react';
 import { BackHandler, View } from 'react-native';
 import { apiRequest } from '../../api/client';
-import { AlphaMomLoader, ConfirmDialog } from '../../components/CommonUI';
+import { ConfirmDialog, FadeInView, SkeletonPage } from '../../components/CommonUI';
 import { CalendarPickerModal, ClockPickerModal } from '../../components/DateTimePickers';
 import {
   AppointmentsModals,
@@ -261,15 +261,11 @@ export function MedicineScreen({
 
   if (failed) return <RequestState status={status} retry={loadAll} />;
   if (loading) {
-    return (
-      <View style={styles.loaderCenter}>
-        <AlphaMomLoader label={t(lang, 'mod_medicines')} subtitle={t(lang, 'loading')} />
-      </View>
-    );
+    return <SkeletonPage hero={110} cards={4} />;
   }
 
   return (
-    <>
+    <FadeInView style={{ flex: 1 }}>
       <RequestState status={status} retry={loadAll} />
       {subPage !== 'root' ? (
         renderSubPage()
@@ -409,6 +405,6 @@ export function MedicineScreen({
       />
 
       <AppointmentsModals ctrl={apptCtrl} />
-    </>
+    </FadeInView>
   );
 }

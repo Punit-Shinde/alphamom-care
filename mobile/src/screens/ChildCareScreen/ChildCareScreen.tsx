@@ -9,10 +9,11 @@ import {
   useAppointmentsManager,
 } from '../../components/AppointmentsModal';
 import {
-  AlphaMomLoader,
   ConfirmDialog,
   KeyboardAwareScrollView,
   PrimaryButton,
+  FadeInView,
+  SkeletonPage,
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { useSessionState } from '../../preferences/tabSessionState';
@@ -217,15 +218,11 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
 
   if (failed) return <RequestState status={status} retry={loadChildren} />;
   if (loading) {
-    return (
-      <View style={styles.loaderCenter}>
-        <AlphaMomLoader label={t(lang, 'mod_children')} subtitle={t(lang, 'loading')} />
-      </View>
-    );
+    return <SkeletonPage hero={120} cards={3} />;
   }
 
   return (
-    <>
+    <FadeInView style={{ flex: 1 }}>
       <RequestState status={status} retry={loadChildren} />
       {selectedChildId && <RequestState status={detailStatus} retry={() => loadChildDetails(selectedChildId)} />}
       {detailsReady && renderView()}
@@ -258,6 +255,6 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
         onConfirm={vaxForm.confirmDeleteCustomVaccine}
       />
       <AppointmentsModals ctrl={apptCtrl} />
-    </>
+    </FadeInView>
   );
 }

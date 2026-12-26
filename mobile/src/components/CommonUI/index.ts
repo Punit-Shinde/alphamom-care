@@ -1,6 +1,7 @@
 export { ILLUSTRATIONS } from './illustrations';
 export { AlphaMomLogo, AlphaMomLoader, AlphaMomEmblem } from './Brand';
 export { Card } from './Card';
+export { Bone, FadeInView, SkeletonCard, SkeletonGroup, SkeletonList, SkeletonPage } from './Skeleton';
 export { SectionTitle } from './SectionTitle';
 export { SubPageHeader } from './SubPageHeader';
 export type { BreadcrumbItem } from './SubPageHeader';

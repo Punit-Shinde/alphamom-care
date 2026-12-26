@@ -10,6 +10,7 @@ import {
   EmptyState,
   ILLUSTRATIONS,
   SubPageHeader,
+  FadeInView,
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
@@ -143,7 +144,7 @@ export function GlobalHealthScreen({
         }}
       />
       <RequestState status={status} retry={loadRecords} />
-      {ready && <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+      {ready && <FadeInView style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {records.length === 0 ? (
           <Card>
             <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'noItemsYet')} compact />
@@ -170,7 +171,7 @@ export function GlobalHealthScreen({
             </View>
           ))
         )}
-      </ScrollView>}
+      </ScrollView></FadeInView>}
 
       <VitalsFormModal
         lang={lang}

@@ -12,6 +12,7 @@ import {
   ILLUSTRATIONS,
   PillBadge,
   SubPageHeader,
+  FadeInView,
 } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
@@ -203,7 +204,7 @@ export function CareNotesScreen({
       </View>
 
       <RequestState status={status} retry={loadNotes} />
-      {ready && <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+      {ready && <FadeInView style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {visibleNotes.length === 0 ? (
           <Card>
             <EmptyState imageSource={ILLUSTRATIONS.careNotes} title={t(lang, 'noItemsYet')} compact />
@@ -234,7 +235,7 @@ export function CareNotesScreen({
             </View>
           ))
         )}
-      </ScrollView>}
+      </ScrollView></FadeInView>}
 
       <NoteFormModal
         lang={lang}
