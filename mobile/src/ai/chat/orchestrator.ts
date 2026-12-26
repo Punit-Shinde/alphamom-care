@@ -186,6 +186,8 @@ export interface SessionOptions {
   replyLanguage: string;
   /** Her stage and hidden modules, for the system prompt (phaseGate.ts phasePromptLine). */
   phaseLine?: string;
+  /** Record lookups hidden for her stage (phaseGate.ts hiddenTools): they answer "turned off". */
+  blockedTools?: string[];
   loadSnapshot: () => Promise<HealthSnapshot>;
   today?: () => string;
   /** The model's context size (catalog maxNumTokens); a conversation is restarted before it fills. */
@@ -235,6 +237,14 @@ export class CareChatSession {
 
   private today() {
     return this.opts.today ? this.opts.today() : getTodayIstDate();
+  }
+
+  /** One record lookup; a lookup hidden for her stage returns that it is off instead of her records. */
+  private runTool(snap: HealthSnapshot, name: string, argsJson: string): string {
+    if (this.opts.blockedTools?.includes(name)) {
+      return JSON.stringify({ error: 'This part of the app is turned off for her. Say it can be turned on in Account > My Phase & Modules.' });
+    }
+    return executeToolSafely(snap, name, argsJson, this.today());
   }
 
   private async ensureSession(): Promise<string> {
@@ -384,7 +394,7 @@ export class CareChatSession {
                   const responseJson =
                     rounds > MAX_TOOL_ROUNDS
                       ? JSON.stringify({ error: 'Max tool calls reached. Summarize with available data.' })
-                      : executeToolSafely(snap, c.name, c.argumentsJson, this.today());
+                      : this.runTool(snap, c.name, c.argumentsJson);
                   return { name: c.name, responseJson };
                 });
                 if (settled) return; // stopped while the records were being read
@@ -419,7 +429,7 @@ export class CareChatSession {
               const linesEach = routedCalls.length > 3 ? 18 : 40;
               const sections = routedCalls.map((c) => {
                 toolsUsed.push(c.name);
-                const json = executeToolSafely(snap, c.name, JSON.stringify(c.args), this.today());
+                const json = this.runTool(snap, c.name, JSON.stringify(c.args));
                 return { name: c.name, text: `${TOOL_HEADINGS[c.name] ?? 'Records'}:\n${factsFromJson(json, linesEach)}` };
               });
               if (settled) return;

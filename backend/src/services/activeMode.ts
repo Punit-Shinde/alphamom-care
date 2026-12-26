@@ -42,7 +42,11 @@ export function predictionsPausedForUser(db: DatabaseSync, uid: string) {
 export function settleJourneyAfterClose(db: DatabaseSync, uid: string, closedJourneys: string[]) {
   const stored = storedJourney(db, uid);
   if (!closedJourneys.includes(stored)) return;
-  const next = journeyAfterClose(loadModeRecords(db, uid));
+  const plan = db.prepare('SELECT trying_to_conceive, conception_method FROM users WHERE id = ?').get(uid) as Record<string, unknown> | undefined;
+  const next = journeyAfterClose(loadModeRecords(db, uid), {
+    tryingToConceive: Number(plan?.trying_to_conceive ?? 0) === 1,
+    conceptionMethod: plan?.conception_method ? String(plan.conception_method) : null,
+  });
   db.prepare('UPDATE users SET active_journey = ?, updated_at = ? WHERE id = ?').run(next, new Date().toISOString(), uid);
 }
 

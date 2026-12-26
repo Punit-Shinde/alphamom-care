@@ -45,8 +45,10 @@ for (const row of ROWS) {
       assert.equal(isModuleVisible(p, 'children'), child);
       assert.equal(isModuleVisible(p, 'fertility'), row.view === 'periods');
       assert.equal(isModuleVisible(p, 'pregnancy'), row.stage === 'pregnancy');
-      assert.equal(isModuleVisible(p, 'ivf'), row.method === 'ivf');
-      assert.equal(isModuleVisible(p, 'iui'), row.method === 'iui');
+      // In treatment the page has both IVF and IUI; in pregnancy only the method she conceived with
+      const treatment = row.view === 'treatment';
+      assert.equal(isModuleVisible(p, 'ivf'), treatment || row.method === 'ivf');
+      assert.equal(isModuleVisible(p, 'iui'), treatment || row.method === 'iui');
     });
   }
 }
@@ -189,4 +191,17 @@ test('offline: a daily log keeps a pregnancy test result', async () => {
   await assert.rejects(api(`/daily-logs/${day}`, { method: 'PUT', token, body: { pregnancyTest: 'yes' } }));
   const cleared = await api(`/daily-logs/${day}`, { method: 'PUT', token, body: { pregnancyTest: null } });
   assert.equal(cleared.log.pregnancyTest, null);
+});
+
+test('closing an IVF / IUI cycle keeps her IVF / IUI choice', async () => {
+  const { journeyAfterClose } = await import('../../shared/src/activeMode.ts');
+  const plan = profileToUserFields({ stage: 'trying', method: 'ivf' });
+  assert.equal(journeyAfterClose({}, plan), 'ivf');
+  assert.equal(journeyAfterClose({}, profileToUserFields({ stage: 'trying', method: 'iui' })), 'iui');
+  assert.equal(journeyAfterClose({}, profileToUserFields({ stage: 'trying', method: 'natural' })), 'planning');
+  assert.equal(journeyAfterClose({}, null), 'planning');
+  // An account whose journey was already reset to planning still reads as IVF
+  const p = getPhaseProfile({ ...plan, activeJourney: 'planning', onboardingCompleted: true }, {});
+  assert.equal(p.method, 'ivf');
+  assert.equal(p.middleView, 'treatment');
 });

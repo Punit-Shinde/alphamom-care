@@ -5,8 +5,8 @@ import { isUndo, parseManage, parseOpen } from '../actions/manageParser';
 import type { AlphiPage } from '../store';
 import type { HealthSnapshot } from '../tools/healthTools';
 import { clarifyQuestion, type Clarification } from './clarify';
-import { instantAnswer, type InstantAnswer, type InstantContext } from './instantAnswers';
-import { hiddenModuleFor } from './phaseGate';
+import { instantAnswer, instantIntent, type InstantAnswer, type InstantContext } from './instantAnswers';
+import { hiddenModuleFor, hiddenModuleForIntent } from './phaseGate';
 import { routeQuestion } from './router';
 import { isDoseChangeQuestion, urgentKind, type UrgentKind } from './safety';
 
@@ -52,7 +52,12 @@ export function decideMessage(
   const page = parseOpen(q);
   if (page) return { type: 'open', page };
   const manage = parseManage(q, opts.ctx.today);
-  if (manage) return { type: 'drafts', drafts: [manage] };
+  if (manage) {
+    // A hidden module saves nothing, deletes and changes included
+    const offManage = hiddenModuleFor([manage], opts.profile, q);
+    if (offManage) return { type: 'off', module: offManage };
+    return { type: 'drafts', drafts: [manage] };
+  }
   // A child named in the message owns the medicine card ("calpol for Aarav")
   // "add Aarav weight 7.2 kg": a child's growth entry is made on the Children page
   const kids = opts.snapshot?.children ?? [];
@@ -66,6 +71,9 @@ export function decideMessage(
   const off = hiddenModuleFor(drafts, opts.profile, q);
   if (off) return { type: 'off', module: off };
   if (drafts.length) return { type: 'drafts', drafts };
+  // A quick question about a hidden module ("next vaccine?" with Child off) gets the "turned off" reply
+  const offInstant = hiddenModuleForIntent(instantIntent(q), opts.profile);
+  if (offInstant) return { type: 'off', module: offInstant };
   if (opts.snapshot) {
     const answer = instantAnswer(q, opts.snapshot, opts.ctx);
     if (answer) return { type: 'instant', answer };

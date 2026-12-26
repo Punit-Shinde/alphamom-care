@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTextToDrafts } from '../src/ai/actions/draftParser.ts';
-import { hiddenModuleFor, isPageVisible, moduleOffReply, phasePromptLine, quickPromptKeys } from '../src/ai/chat/phaseGate.ts';
+import { hiddenModuleFor, hiddenModuleForIntent, hiddenTools, isPageVisible, moduleOffReply, phasePromptLine, quickPromptKeys } from '../src/ai/chat/phaseGate.ts';
 import { pregnancyTestPlacement } from '../src/components/DailyLog/placement.ts';
 import { getPhaseProfile } from '../../shared/src/phaseProfile.ts';
 
@@ -58,7 +58,18 @@ test('pages, chips and the prompt never point at hidden modules', () => {
   assert.deepEqual(quickPromptKeys(pregnant, { hour: 8, modelUsable: false }), ['qpi_today', 'qpi_pregWeek', 'qpi_nextAppt']);
   const prompt = phasePromptLine(ivf);
   assert.match(prompt, /trying to conceive with IVF/);
-  assert.match(prompt, /turned off for her: Period, Pregnancy, IUI, Children/);
+  assert.match(prompt, /turned off for her: Period, Pregnancy, Children/);
+  // Quick answers and record lookups of hidden modules: off
+  assert.equal(hiddenModuleForIntent('vaccineDue', period), 'children');
+  assert.equal(hiddenModuleForIntent('vaccineDue', childOnly), null);
+  assert.equal(hiddenModuleForIntent('nextPeriod', childOnly), 'fertility');
+  assert.equal(hiddenModuleForIntent('nextPeriod', pregnant), null);
+  assert.deepEqual(hiddenTools(period), ['getChildSummary']);
+  assert.deepEqual(hiddenTools(childOnly), ['getCycleSummary']);
+  // Deleting or changing a period log is the Periods module's too
+  const delPeriod = { id: 'm1', kind: 'manage', status: 'pending', source: 'chat', manage: { action: 'delete', target: 'period', query: '', recordId: '', recordLabel: '', value: '' } };
+  assert.equal(hiddenModuleFor([delPeriod], pregnant), 'fertility');
+  assert.equal(hiddenModuleFor([delPeriod], period), null);
 });
 
 test('+ Log shows the pregnancy test only where it belongs', () => {

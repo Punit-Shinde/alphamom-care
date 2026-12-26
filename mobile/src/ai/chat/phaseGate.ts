@@ -2,6 +2,7 @@ import { isModuleVisible, type PhaseModule, type PhaseProfile } from '@shared/ph
 import { t, type Language } from '../../i18n/translations';
 import type { PendingDraft } from '../actions/draftTypes';
 import type { AlphiPage } from '../store';
+import type { InstantIntent } from './instantAnswers';
 
 /**
  * Alphi never links to, or saves into, a module that is hidden for her stage
@@ -36,6 +37,9 @@ export function draftModule(draft: PendingDraft, text = ''): PhaseModule | null 
       return 'fertility';
     case 'vaccine':
       return 'children';
+    case 'manage':
+      // Changing or deleting a period log is the Periods module's
+      return draft.manage?.target === 'period' ? 'fertility' : null;
     case 'redirect':
       return draft.redirect ? pageModule(draft.redirect.page, text) : null;
     case 'dailyLog':
@@ -55,6 +59,25 @@ export function hiddenModuleFor(drafts: PendingDraft[], profile: PhaseProfile, t
     if (mod && !isModuleVisible(profile, mod)) return mod;
   }
   return null;
+}
+
+/**
+ * The hidden module a quick answer would read from, or null. A child's vaccines need the Child
+ * module; period predictions need a stage that tracks periods (pregnancy and IVF / IUI explain
+ * that predictions are paused, so they still answer).
+ */
+export function hiddenModuleForIntent(intent: InstantIntent | null, profile: PhaseProfile): PhaseModule | null {
+  if (intent === 'vaccineDue' && !isModuleVisible(profile, 'children')) return 'children';
+  if (intent === 'nextPeriod' && profile.middleView === null) return 'fertility';
+  return null;
+}
+
+/** Record lookups the AI model may not use for her stage (the same rule as the quick answers). */
+export function hiddenTools(profile: PhaseProfile): string[] {
+  const out: string[] = [];
+  if (!isModuleVisible(profile, 'children')) out.push('getChildSummary');
+  if (profile.middleView === null) out.push('getCycleSummary');
+  return out;
 }
 
 const MODULE_NAME: Record<PhaseModule, 'tr_modFertility' | 'tr_modIvf' | 'tr_modIui' | 'tr_modPregnancy' | 'tr_modChildren'> = {

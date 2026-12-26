@@ -91,9 +91,10 @@ export function getPhaseProfile(user: PhaseUser | null | undefined, records: Pha
   } else if (u.activeJourney === 'child_care') {
     stage = 'child_only';
   } else if (truthy(u.tryingToConceive)) {
-    // An IVF / IUI plan with no cycle logged is already 'ivf' / 'iui' above (journey)
+    // An IVF / IUI plan with no cycle logged is already 'ivf' / 'iui' above (journey). Her saved
+    // method also counts, for an account whose journey was reset when a cycle closed.
     stage = 'trying';
-    method = 'natural';
+    method = savedMethod === 'ivf' || savedMethod === 'iui' ? savedMethod : 'natural';
   } else {
     stage = 'period';
   }
@@ -141,8 +142,10 @@ export function isModuleVisible(profile: PhaseProfile, module: PhaseModule): boo
       return profile.middleView === 'periods';
     case 'ivf':
     case 'iui':
-      // Her treatment, and its history once she is pregnant from it
-      return profile.method === module && (profile.stage === 'trying' || profile.stage === 'pregnancy');
+      // In treatment the page has both IVF and IUI (she may switch); once pregnant, the history of
+      // the treatment she conceived with
+      if (profile.stage === 'trying') return profile.method === 'ivf' || profile.method === 'iui';
+      return profile.stage === 'pregnancy' && profile.method === module;
     case 'pregnancy':
       return profile.stage === 'pregnancy';
     case 'children':

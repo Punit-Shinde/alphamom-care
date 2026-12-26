@@ -25,7 +25,7 @@ import { CareChatSession, cleanModelText, ERR_SESSION } from './orchestrator';
 import { guardDoseAdvice } from './replyGuards';
 import type { UrgentKind } from './safety';
 import { deleteChat, listChats, loadChat, MAX_SAVED_MESSAGES, newChatId, renameChat as renameSavedChat, saveChat, type ChatSummary } from './history';
-import { isPageVisible, moduleOffReply, pageModule, phasePromptLine } from './phaseGate';
+import { hiddenTools, isPageVisible, moduleOffReply, pageModule, phasePromptLine } from './phaseGate';
 import { usePhaseProfile } from '../../state/useActiveMode';
 
 export interface ChatMessage {
@@ -59,6 +59,8 @@ export function useCareChat(lang: Language) {
   /** Her stage: hidden modules get no drafts, links or chips, and the model is told about it */
   const profile = usePhaseProfile();
   const phaseLine = phasePromptLine(profile);
+  // Changes only with the stage, like phaseLine (which restarts the session when it changes)
+  const blockedKey = hiddenTools(profile).join(',');
   const phaseRef = useRef(phaseLine);
   const [{ messages, busy, chatId, chats }, { messages: setMessages, busy: setBusy, chatId: setChatId, chats: setChats }] = useFields(() => ({
     messages: field<ChatMessage[]>([]),
@@ -166,11 +168,12 @@ export function useCareChat(lang: Language) {
       toolMode: mock ? 'native' : model!.toolMode,
       replyLanguage: ai(lang, 'replyLanguage'),
       phaseLine,
+      blockedTools: blockedKey ? blockedKey.split(',') : [],
       loadSnapshot: () => loadHealthSnapshot(),
       maxTokens: mock ? undefined : model!.maxNumTokens,
     });
     return sessionRef.current;
-  }, [lang, mock, phaseLine]);
+  }, [lang, mock, phaseLine, blockedKey]);
 
   useEffect(
     () => () => {

@@ -43,10 +43,18 @@ export function modeToJourney(mode: ActiveMode, journey?: string | null): string
 /**
  * A journey key for the stored "picked" journey after a pregnancy or cycle is closed. A birth
  * goes back to period tracking too: the baby shows through hasChildren, not a child-only stage.
+ * `plan`: her My Phase choice. Still trying with IVF / IUI keeps that journey, so closing one
+ * cycle does not turn her into "trying naturally" before the next one.
  */
-export function journeyAfterClose(records: ModeRecords): string {
+export function journeyAfterClose(
+  records: ModeRecords,
+  plan?: { tryingToConceive?: boolean | number | null; conceptionMethod?: string | null } | null
+): string {
   const mode = deriveActiveMode(records, null);
-  return mode !== 'period' ? modeToJourney(mode, null) : 'planning';
+  if (mode !== 'period') return modeToJourney(mode, null);
+  const trying = plan?.tryingToConceive === true || plan?.tryingToConceive === 1;
+  if (trying && (plan?.conceptionMethod === 'ivf' || plan?.conceptionMethod === 'iui')) return plan.conceptionMethod;
+  return 'planning';
 }
 
 /** Natural period and fertile-window predictions are paused in every mode but period. */

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { patchOf } from '../validation.js';
 import { checkGrowthReading, checkPastDate, checkVaccineReminder } from '../../../shared/src/inputRules.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import { settleJourneyAfterClose } from '../services/activeMode.js';
 import { decryptJson, decryptText, encryptJson, encryptText } from '../security.js';
 import { diffDays } from '../../../shared/src/dateUtils.js';
 import {
@@ -190,6 +191,9 @@ export function createChildRouter(db: DatabaseSync) {
        WHERE user_id = ? AND for_member_type = 'child' AND for_member_id = ?`
     ).run(String(child.name), new Date().toISOString(), req.userId!, childId);
     db.prepare('DELETE FROM children WHERE id = ? AND user_id = ?').run(childId, req.userId!);
+    // The last child gone: a child-only account moves on like the app does (no empty Child tab)
+    const left = db.prepare('SELECT COUNT(*) AS n FROM children WHERE user_id = ?').get(req.userId!) as { n: number };
+    if (Number(left.n) === 0) settleJourneyAfterClose(db, req.userId!, ['child_care']);
     return res.json({ ok: true });
   });
 

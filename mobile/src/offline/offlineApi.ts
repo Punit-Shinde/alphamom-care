@@ -1277,7 +1277,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     if (wasActive && ud.ivfCycles[idx].status !== 'active') {
       ud.ivfCycles[idx].closedAt = ud.ivfCycles[idx].closedAt || getTodayIstDate();
       if (ud.user.activeJourney === 'ivf' || ud.user.activeJourney === 'embryo_transfer') {
-        ud.user.activeJourney = journeyAfterClose(ud);
+        ud.user.activeJourney = journeyAfterClose(ud, ud.user);
       }
     }
     const ivfCycle = ud.ivfCycles[idx];
@@ -1306,7 +1306,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     if (isIvf) ud.ivfCycles = ud.ivfCycles.filter((c) => c.id !== id);
     else ud.iuiCycles = ud.iuiCycles.filter((c) => c.id !== id);
     const journeys = isIvf ? ['ivf', 'embryo_transfer'] : ['iui'];
-    if (journeys.includes(ud.user.activeJourney)) ud.user.activeJourney = journeyAfterClose(ud);
+    if (journeys.includes(ud.user.activeJourney)) ud.user.activeJourney = journeyAfterClose(ud, ud.user);
     await saveDb(db);
     return { ok: true } as T;
   }
@@ -1354,7 +1354,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     ud.iuiCycles[idx] = { ...ud.iuiCycles[idx], ...body, updatedAt: now };
     if (wasActive && ud.iuiCycles[idx].status !== 'active') {
       ud.iuiCycles[idx].closedAt = ud.iuiCycles[idx].closedAt || getTodayIstDate();
-      if (ud.user.activeJourney === 'iui') ud.user.activeJourney = journeyAfterClose(ud);
+      if (ud.user.activeJourney === 'iui') ud.user.activeJourney = journeyAfterClose(ud, ud.user);
     }
     const iuiCycle = ud.iuiCycles[idx];
     const pregnancyActivated =
@@ -1481,7 +1481,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
       preg.status = preg.status && preg.status !== 'active' ? preg.status : 'ended';
       preg.endedAt = preg.endedAt || getTodayIstDate();
       if (ud.user.activeJourney === 'pregnancy') {
-        ud.user.activeJourney = journeyAfterClose(ud);
+        ud.user.activeJourney = journeyAfterClose(ud, ud.user);
       }
       // Back to period tracking; the method stays as history. A live birth turns the Child tab on.
       ud.user.tryingToConceive = false;
@@ -1894,7 +1894,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     }
     for (const a of ud.appointments) if (a.childId === childId) a.childId = null;
     tidyNotificationsLocal(ud);
-    if (ud.user.activeJourney === 'child_care' && ud.children.length === 0) ud.user.activeJourney = journeyAfterClose(ud);
+    if (ud.user.activeJourney === 'child_care' && ud.children.length === 0) ud.user.activeJourney = journeyAfterClose(ud, ud.user);
     await saveDb(db);
     return { ok: true } as T;
   }
