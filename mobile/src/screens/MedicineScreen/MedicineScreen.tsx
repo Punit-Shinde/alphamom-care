@@ -12,7 +12,7 @@ import {
 } from '../../components/AppointmentsModal';
 import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
-import { setTabSessionValue, useSessionState } from '../../preferences/tabSessionState';
+import { getTabSessionValue, setTabSessionValue, useSessionState } from '../../preferences/tabSessionState';
 import { DoseActionModals } from '../../components/DoseActionModals';
 import {
   cancelMedicineLocalNotifications,
@@ -138,6 +138,14 @@ export function MedicineScreen({
     medForm.resetForm();
     medForm.setFormOpen(true);
   };
+
+  // "Add medicine" on Home (no medicine yet) opens the add form here, once
+  useEffect(() => {
+    if (!getTabSessionValue('med:openAdd')) return;
+    setTabSessionValue('med:openAdd', false);
+    medForm.resetForm();
+    medForm.setFormOpen(true);
+  }, [medShortcutSeq, medForm]);
 
   const confirmDeleteMedicine = (id: string, name: string) => {
     setDeleteMedTarget({ id, name });

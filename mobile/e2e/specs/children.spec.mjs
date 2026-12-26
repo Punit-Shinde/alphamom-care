@@ -54,9 +54,10 @@ import {
 test.beforeAll(() => resetChildResults());
 
 const TODAY = todayIst();
-const GOV = 'National Immunization Schedule';
-const CUSTOM = 'Additional / Custom Vaccines';
-const TIMELINE = 'Chronological Vaccination Calendar';
+// Card titles, the same words as the sub-page breadcrumbs
+const GOV = 'Govt Vaccine Schedule';
+const CUSTOM = 'Custom Vaccines';
+const TIMELINE = 'Vaccine Timeline';
 const OLD = `${Number(TODAY.slice(0, 4)) - 25}-01-01`;
 
 /** Compares the Govt Vaccines page with the hand-made schedule; returns a list of differences. */
@@ -432,7 +433,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     const rows = await vaccineRows(page);
     const last = rows[rows.length - 1];
     qa.expect(last.name === 'BCG' && last.status === 'COMPLETED', `Last row ${last.name} ${last.status}`);
-    qa.expect(last.meta.includes(`Due: ${dmy(dob)} • ${dmy(dob)}`), `Meta "${last.meta}"`);
+    qa.expect(last.meta.includes(`Due: ${dmy(dob)} • Given: ${dmy(dob)}`), `Meta "${last.meta}"`);
   });
 
   await qa.check('CHILD-54', 'Completed and Catch-up filters after one on-time dose', 'COMPLETED shows BCG; CATCH-UP has only the missed ones (BCG was on time)', async () => {
@@ -597,7 +598,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     const t = await screenText(page);
     const r = (await vaccineRows(page)).find((x) => x.name === 'Typhoid Conjugate (Dose 2)');
     qa.expect(r.status === 'COMPLETED', `Status ${r.status}`);
-    qa.expect(t.includes(`Actual Vaccination Date: ${dmy(TODAY)}`), 'Actual date line missing');
+    qa.expect(t.includes(`Given: ${dmy(TODAY)}`), 'Actual date line missing');
   });
 
   await qa.check('CHILD-70', 'Completed custom vaccine: Edit date given', 'Opens the completion form with the date given; a change is shown on the card', async () => {
@@ -609,7 +610,7 @@ test('children: 6-month-old: mark done, custom vaccines, JE switch, DOB edit', a
     await tap(page, 'Save');
     await settle(page, 700);
     const after = await screenText(page);
-    qa.expect(after.includes(`Actual Vaccination Date: ${dmy(plusDays(TODAY, -1))}`), 'Date given not changed');
+    qa.expect(after.includes(`Given: ${dmy(plusDays(TODAY, -1))}`), 'Date given not changed');
   });
 
   await qa.check('CHILD-71', 'Custom vaccine Mark not done', 'Back to pending', async () => {
@@ -981,9 +982,9 @@ test('children: growth, WHO chart, milestones, visits', async ({ page }) => {
   });
 
   await qa.check('CHILD-110', 'Developmental Milestones page', '7 age bands from 0–3 Months to 2–5 Years; breadcrumb back', async () => {
-    const c = await cardCount(page, 'Developmental Milestones');
+    const c = await cardCount(page, 'Milestones');
     qa.expect(c === 7, `Count ${c}`);
-    await openSub(page, 'Developmental Milestones');
+    await openSub(page, 'Milestones');
     const t = await screenText(page);
     for (const s of ['0–3 Months', '4–6 Months', '7–9 Months', '10–12 Months', '13–18 Months', '19–24 Months', '2–5 Years', 'Social smile • Follows faces/objects • Lifts head briefly on tummy']) {
       qa.expect(t.includes(s), `Missing ${s}`);

@@ -17,7 +17,7 @@ export const styles = StyleSheet.create({
   kvList: { marginTop: 12, gap: 6 },
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   kvK: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[700], flexShrink: 1 },
-  kvV: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink },
+  kvV: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink, flexShrink: 0, textAlign: 'right' },
   medRow: { marginTop: 10 },
   medName: { fontFamily: FONT_FAMILY.bold, fontSize: 13.5, color: COLORS.ink, flexShrink: 1 },
   medPct: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.deepTeal },

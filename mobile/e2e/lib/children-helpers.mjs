@@ -242,7 +242,8 @@ const STATUSES = ['MISSED', 'DUE', 'UPCOMING', 'COMPLETED'];
 
 /** Rows of the Govt / Custom vaccine pages: name, status, meta line. */
 export async function vaccineRows(page) {
-  const lines = (await screenText(page)).split('\n').map((l) => l.trim());
+  // Status badges have an icon-font glyph (private use area) on its own line: drop it
+  const lines = (await screenText(page)).split('\n').map((l) => l.replace(/[\uE000-\uF8FF]|[\u{F0000}-\u{FFFFD}]/gu, '').trim()).filter(Boolean);
   const rows = [];
   // Skip the filter chip row (ALL / DUE / MISSED ...) at the top
   const start = lines.findIndex((l) => l === 'CATCH-UP');

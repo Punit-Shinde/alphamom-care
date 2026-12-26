@@ -72,7 +72,7 @@ export function FamilySubPage({
         onBack={onBack}
         breadcrumbs={[
           { label: t(lang, 'tab_medicines'), onPress: onBack },
-          { label: t(lang, 'bcFamily') },
+          { label: t(lang, 'authorizedFamilyTitle') },
         ]}
         fullWidthAction={{
           label: `+ ${t(lang, 'addCareProfileBtn')}`,

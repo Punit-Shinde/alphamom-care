@@ -28,7 +28,7 @@ test('tab navigation, logout and account switching', async ({ page }) => {
   await acceptTerms(page);
   await completeOnboarding(page);
   await tap(page, 'My Notes');
-  await expect(page.getByText('No records added yet.')).toBeVisible();
+  await expect(page.getByText('No notes yet')).toBeVisible();
   await expect(page.getByText('Private test note', { exact: true })).toHaveCount(0);
   await page.getByLabel('Back', { exact: true }).last().click();
   await goTab(page, 'Account');
@@ -49,8 +49,8 @@ test('failed notes read offers retry before showing the empty state', async ({ p
   });
   await tap(page, 'My Notes');
   await expect(page.getByText('Retry', { exact: true })).toBeVisible();
-  await expect(page.getByText('No records added yet.')).toHaveCount(0);
+  await expect(page.getByText('No notes yet')).toHaveCount(0);
   await page.evaluate(() => { window.failReads = false; });
   await tap(page, 'Retry');
-  await expect(page.getByText('No records added yet.')).toBeVisible();
+  await expect(page.getByText('No notes yet')).toBeVisible();
 });

@@ -97,7 +97,7 @@ test('pregnancy: activation, 4 ways and their checks', async ({ page }) => {
   await qa.check('PREG-01', 'Empty state of the Pregnancy sub-tab', '4 start ways shown, LMP empty (not today), start date today, Mother\'s Health and medicines cards shown, no History card', async () => {
     await openPregTab(page);
     const txt = await screenText(page);
-    for (const s of ['From Last Period (LMP)', 'From Current Week', 'From Due Date (EDD)', 'From Embryo Transfer', "Mother's Health Record", 'Pregnancy Medicine Reminders'])
+    for (const s of ['From Last Period (LMP)', 'From Current Week', 'From Due Date (EDD)', 'From Embryo Transfer', 'Health Vitals', 'Pregnancy Medicine Reminders'])
       qa.expect(txt.includes(s), `"${s}" missing`);
     const lmp = await inputVal(page, LMP_LABEL);
     qa.expect(lmp === '', `LMP is pre-filled with "${lmp}"`);
@@ -263,7 +263,7 @@ test('pregnancy: activation, 4 ways and their checks', async ({ page }) => {
   });
 
   await qa.check('PREG-55', 'Period tab during Pregnancy Mode when no period was ever logged', 'Says predictions are paused for the pregnancy (not the "Track Your Cycle" setup asking for past periods)', async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     const txt = await screenText(page);
     qa.expect(txt.includes('Pregnancy Mode active: future predictions paused.'), `No paused notice; the page shows the setup form "${txt.includes('Log Last Period Cycles') ? 'Log Last Period Cycles (Up to 5)' : txt.slice(60, 120)}" during Pregnancy Mode`);
   });
@@ -332,7 +332,7 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
   });
 
   await qa.check('PREG-27', 'Period tab during Pregnancy Mode (a period was logged)', '"Pregnancy Mode active: future predictions paused." and no fertile window', async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     const txt = await screenText(page);
     qa.expect(txt.includes('Pregnancy Mode active: future predictions paused.'), 'Paused notice missing');
     qa.expect(!txt.includes('Estimated Fertile Window'), 'Fertile window still shown');
@@ -392,7 +392,7 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
   // ---- Milestones
   await qa.check('PREG-32', 'Pregnancy Milestones page', 'Opens with breadcrumb Pregnancy › Milestones, "+ Add Milestone" and empty state', async () => {
     await openPregTab(page);
-    await tap(page, 'Pregnancy Milestones');
+    await tap(page, 'Milestones');
     const txt = await screenText(page);
     qa.expect(txt.includes('Milestones') && txt.includes('+ Add Milestone'), 'Page not shown');
     qa.expect(txt.includes('No records added yet.'), 'Empty state missing');
@@ -422,11 +422,11 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
     qa.expect(txt.includes('Evening, after dinner'), 'Notes not shown');
     await openPregTab(page);
     const t2 = await screenText(page);
-    qa.expect(/Pregnancy Milestones\nKey dates & symptoms\n1/.test(t2), 'Card count is not 1');
+    qa.expect(/Milestones\nKey dates & symptoms\n1/.test(t2), 'Card count is not 1');
   });
 
   await qa.check('PREG-35', 'Add Milestone with a 400-character title', 'Saved and shown wrapped, nothing cut off or wider than the screen', async () => {
-    await tap(page, 'Pregnancy Milestones');
+    await tap(page, 'Milestones');
     await tap(page, '+ Add Milestone');
     const long = 'Very long milestone title '.repeat(16).slice(0, 400);
     await fill(page, 'Milestone Title', long);
@@ -472,7 +472,7 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
   // ---- Scans
   await qa.check('PREG-37', 'Ultrasound & Scan Records: Save with scan type empty', 'Error shown, nothing saved', async () => {
     await openPregTab(page);
-    await tap(page, 'Ultrasound & Scan Records');
+    await tap(page, 'Scans & Ultrasounds');
     const t0 = await screenText(page);
     qa.expect(t0.includes('Scans') && t0.includes('+ Add Scan Record'), 'Scans page not shown');
     await tap(page, '+ Add Scan Record');
@@ -488,7 +488,7 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
 
   await qa.check('PREG-38', 'Add a scan (NT scan, findings)', 'Listed "DD-MM-YYYY — NT Scan" with findings; card count 1', async () => {
     await openPregTab(page);
-    await tap(page, 'Ultrasound & Scan Records');
+    await tap(page, 'Scans & Ultrasounds');
     await tap(page, '+ Add Scan Record');
     // One-tap chip: saved as "NT Scan"
     await choose(page, 'Scan Type', 'NT scan');
@@ -499,13 +499,13 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
     qa.expect(txt.includes(`${fmt(T())} — NT Scan`), 'Scan not listed');
     qa.expect(txt.includes('NT 1.2 mm, normal'), 'Findings missing');
     await openPregTab(page);
-    qa.expect(/Ultrasound & Scan Records\nScans, reports & measurements\n1/.test(await screenText(page)), 'Card count is not 1');
+    qa.expect(/Scans & Ultrasounds\nScans, reports & measurements\n1/.test(await screenText(page)), 'Card count is not 1');
   });
 
   // ---- Mother's health
   await qa.check('PREG-39', "Mother's Health Record: Save with every field empty", 'Error "enter at least one value" (as on the Global Health page), nothing saved', async () => {
     await openPregTab(page);
-    await tap(page, "Mother's Health Record");
+    await tap(page, 'Health Vitals');
     await tap(page, '+ Add Health Record');
     await tap(page, 'Save');
     await settle(page, 800);
@@ -523,7 +523,7 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
   // The weight stepper takes digits only, so an impossible number stands in for 'abc'
   await qa.check('PREG-40', "Mother's Health Record: weight 500, sugar 9999", 'Impossible values refused with the reason next to the field', async () => {
     await openPregTab(page);
-    await tap(page, "Mother's Health Record");
+    await tap(page, 'Health Vitals');
     await tap(page, '+ Add Health Record');
     await fill(page, 'Weight (kg)', '500');
     await fill(page, 'Blood Sugar (mg/dL)', '9999');
@@ -538,7 +538,7 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
 
   await qa.check('PREG-41', "Mother's Health Record: valid entry", 'Listed with weight 62.5, BP 118/76, sugar 95; card count matches the list', async () => {
     await openPregTab(page);
-    await tap(page, "Mother's Health Record");
+    await tap(page, 'Health Vitals');
     await tap(page, '+ Add Health Record');
     await fill(page, 'Weight (kg)', '62.5');
     // Two steppers, saved together as "118/76"
@@ -551,17 +551,17 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
     qa.expect(/Weight \(kg\): 62\.5 • Blood Pressure \(e\.g\., 118\/76\): 118\/76 • Blood Sugar \(mg\/dL\): 95/.test(txt), 'Record not listed as entered');
     const items = (txt.match(/Weight \(kg\):/g) || []).length;
     await openPregTab(page);
-    const c = /Mother's Health Record\nWeight, BP, sugar & personal notes\n(\d+)/.exec(await screenText(page))?.[1];
+    const c = /Health Vitals\nWeight, BP, sugar & personal notes\n(\d+)/.exec(await screenText(page))?.[1];
     qa.expect(Number(c) === items, `Card count ${c}, list has ${items}`);
     return `${items} records, card count ${c}`;
   });
 
   await qa.check('PREG-42', "Mother's Health Record: breadcrumb and Back", 'Breadcrumb "Pregnancy" and the back arrow both return to the Pregnancy page', async () => {
     await openPregTab(page);
-    await tap(page, "Mother's Health Record");
+    await tap(page, 'Health Vitals');
     await tap(page, 'Pregnancy', { nth: 'first' });
     qa.expect(await hasText(page, 'Pregnancy & IVF Tracker'), 'Breadcrumb did not return');
-    await tap(page, "Mother's Health Record");
+    await tap(page, 'Health Vitals');
     await page.getByLabel('Back', { exact: true }).filter({ visible: true }).first().click();
     await settle(page, 500);
     qa.expect(await hasText(page, 'Pregnancy & IVF Tracker'), 'Back did not return');
@@ -642,20 +642,20 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
   });
 
   await qa.check('PREG-48', 'Period tab after closing', 'Paused notice gone', async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     qa.expect(!(await hasText(page, 'Pregnancy Mode active: future predictions paused.')), 'Still shows "Pregnancy Mode active: future predictions paused."');
   });
 
   await qa.check('PREG-49', 'Restart the ended pregnancy (none active)', 'Asks "Restart this pregnancy?"; after Restart it is ACTIVE again with its dates; Home shows it', async () => {
     await openPregTab(page);
     await tap(page, 'Pregnancy History');
-    const restartBtns = page.getByText('Restart', { exact: true }).filter({ visible: true });
+    const restartBtns = page.getByText('Mark as ongoing', { exact: true }).filter({ visible: true });
     // newest first: the first Restart belongs to the pregnancy started 30 days ago
     await restartBtns.first().click();
     await settle(page, 400);
     qa.expect(await hasText(page, 'Restart this pregnancy?'), 'No confirmation');
     qa.expect(await hasText(page, 'It becomes your active pregnancy again with its saved dates and records.'), 'Wrong message');
-    await tap(page, 'Restart');
+    await tap(page, 'Mark as ongoing');
     await settle(page, 1000);
     const msgShown = await hasText(page, 'Pregnancy restarted.');
     const badge = /\bActive\b/.test(await screenText(page));
@@ -668,9 +668,9 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
   await qa.check('PREG-50', 'Restart the delivered pregnancy while another is active', 'Warns the running one will be closed; after Restart only the restarted one is ACTIVE', async () => {
     await openPregTab(page);
     await tap(page, 'Pregnancy History');
-    await tap(page, 'Restart', { nth: 'first' });
+    await tap(page, 'Mark as ongoing', { nth: 'first' });
     qa.expect(await hasText(page, 'It becomes your active pregnancy again. The one running now will be closed and kept in your history.'), 'No warning about the running one');
-    await tap(page, 'Restart');
+    await tap(page, 'Mark as ongoing');
     await settle(page, 1000);
     const ps = await pregnancies(page);
     const act = ps.filter((p) => p.isActive);
@@ -688,8 +688,8 @@ test('pregnancy: tracker, logs, edit dates, one active, end and restart', async 
   await qa.check('PREG-52', 'Restarted pregnancy keeps its records', 'Milestones, scans and health records logged earlier are still there', async () => {
     await openPregTab(page);
     const txt = await screenText(page);
-    qa.expect(/Pregnancy Milestones\nKey dates & symptoms\n2/.test(txt), 'Milestone count is not 2');
-    qa.expect(/Ultrasound & Scan Records\nScans, reports & measurements\n1/.test(txt), 'Scan count is not 1');
+    qa.expect(/Milestones\nKey dates & symptoms\n2/.test(txt), 'Milestone count is not 2');
+    qa.expect(/Scans & Ultrasounds\nScans, reports & measurements\n1/.test(txt), 'Scan count is not 1');
   });
 });
 

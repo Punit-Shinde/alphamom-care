@@ -379,7 +379,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
           title={t(lang, 'bcMedicines')}
           medicines={medicines}
           contexts={['pre_pregnancy']}
-          parentBreadcrumb={t(lang, 'tab_period')}
+          parentBreadcrumb={t(lang, 'tab_periods')}
           onBack={() => setSubPage('root')}
           onManage={onManageMedicines}
         />

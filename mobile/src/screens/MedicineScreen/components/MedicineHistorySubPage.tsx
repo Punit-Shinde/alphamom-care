@@ -1,5 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { field, useFields } from '../../../stores/useFields';
+import { DoseDayHeader, doseDayLabel, groupDosesByDay } from '../../../components/DoseActionModals';
 import type { Status } from '../../../stores/resource';
 import { Card, EmptyState, IconLabel, ILLUSTRATIONS, OwnerChip, PillBadge, SubPageHeader } from '../../../components/CommonUI';
 import { doseOwner, medicineTitle } from '../../../utils/doseDisplay';
@@ -14,6 +16,15 @@ import { COLORS, PALETTE } from '../../../theme';
 import { styles } from '../styles';
 import { translateDoseQuantityText } from '../doseUnits';
 import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
+
+type HistoryFilter = 'all' | 'taken' | 'skipped' | 'missed';
+const FILTERS: HistoryFilter[] = ['all', 'taken', 'skipped', 'missed'];
+const FILTER_LABEL = {
+  all: 'filterAll',
+  taken: 'histFilterTaken',
+  skipped: 'histFilterSkipped',
+  missed: 'histFilterMissed',
+} as const;
 
 export function MedicineHistorySubPage({
   lang,
@@ -38,50 +49,80 @@ export function MedicineHistorySubPage({
 }) {
   // With a child's medicine in the list, every row says whose it is
   const historyHasChild = history.some((h) => doseOwner(lang, h).key !== 'self');
+  // Status filter over the rows loaded so far; "Show more" below loads older ones
+  const [{ filter }, { filter: setFilter }] = useFields(() => ({ filter: field<HistoryFilter>('all') }));
+  const shown = filter === 'all' ? history : history.filter((h) => h.status === filter);
   return (
     <View style={styles.container}>
       <SubPageHeader
         onBack={onBack}
         breadcrumbs={[
           { label: t(lang, 'tab_medicines'), onPress: onBack },
-          { label: t(lang, 'bcHistory') },
+          { label: t(lang, 'quickMedicineHistory') },
         ]}
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
-        {history.length === 0 ? (
+        {history.length > 0 ? (
+          <View style={[styles.chipWrap, styles.filterRow]} accessibilityRole="tablist">
+            {FILTERS.map((f) => {
+              const active = filter === f;
+              return (
+                <TouchableOpacity
+                  key={f}
+                  onPress={() => setFilter(f)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  hitSlop={4}
+                  style={[styles.chip, styles.filterChip, active && styles.chipActive]}
+                >
+                  <Text style={active ? styles.chipTextActive : styles.chipText}>
+                    {t(lang, FILTER_LABEL[f])}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ) : null}
+        {shown.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.medHistory} title={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
-          history.map((h) => (
-            <View key={h.id} style={styles.subPageItemCard}>
-              {historyHasChild ? <OwnerChip owner={doseOwner(lang, h)} /> : null}
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <IconLabel
-                    icon={medicineFormIcon(h.form)}
-                    size={18}
-                    label={`${medicineTitle(h.medicineName, h.strength)} • ${translateDoseQuantityText(lang, h.quantity)}`}
-                    textStyle={styles.bold}
-                  />
+          // One heading per day (the date is not repeated on every row), newest day first
+          groupDosesByDay(shown).map((day) => (
+            <React.Fragment key={day.date}>
+              <DoseDayHeader label={doseDayLabel(lang, day.date, formatDate)} count={day.items.length} />
+              {day.items.map((h) => (
+                <View key={h.id} style={styles.subPageItemCard}>
+                  {historyHasChild ? <OwnerChip owner={doseOwner(lang, h)} /> : null}
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1 }}>
+                      <IconLabel
+                        icon={medicineFormIcon(h.form)}
+                        size={18}
+                        label={`${medicineTitle(h.medicineName, h.strength)} • ${translateDoseQuantityText(lang, h.quantity)}`}
+                        textStyle={styles.bold}
+                      />
+                    </View>
+                    <PillBadge
+                      icon={statusIcon(h.status)}
+                      label={translateStatusLabel(lang, h.status)}
+                      tone={h.status === 'taken' ? 'success' : h.status === 'missed' ? 'danger' : 'warning'}
+                    />
+                  </View>
+                  <Text style={styles.meta}>
+                    {formatTime(h.scheduledTime)}
+                    {h.routeOfAdministration ? ` • ${translateRouteOfAdmin(lang, h.routeOfAdministration)}` : ''} •{' '}
+                    {translateFoodInstruction(lang, h.foodInstruction, h.foodInstructionLabel)}
+                  </Text>
+                  {h.notes ? (
+                    <Text style={styles.meta}>
+                      {t(lang, 'statusReasonLabel')}: {h.notes}
+                    </Text>
+                  ) : null}
                 </View>
-                <PillBadge
-                  icon={statusIcon(h.status)}
-                  label={translateStatusLabel(lang, h.status)}
-                  tone={h.status === 'taken' ? 'success' : h.status === 'missed' ? 'danger' : 'warning'}
-                />
-              </View>
-              <Text style={styles.meta}>
-                {formatDate(h.scheduledDate)} {formatTime(h.scheduledTime)}
-                {h.routeOfAdministration ? ` • ${translateRouteOfAdmin(lang, h.routeOfAdministration)}` : ''} •{' '}
-                {translateFoodInstruction(lang, h.foodInstruction, h.foodInstructionLabel)}
-              </Text>
-              {h.notes ? (
-                <Text style={styles.meta}>
-                  {t(lang, 'statusReasonLabel')}: {h.notes}
-                </Text>
-              ) : null}
-            </View>
+              ))}
+            </React.Fragment>
           ))
         )}
         {total !== undefined && total > history.length ? (

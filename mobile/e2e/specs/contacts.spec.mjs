@@ -40,18 +40,21 @@ async function homeTop(page) {
   }
 }
 
+/** Home's shortcut cards may use the short names ("Doctors", "Pharmacy"). */
+const HOME_CARD = { 'Doctors & Clinics': /^(Doctors & Clinics|Doctors)$/, 'Your Pharmacy': /^(Your Pharmacy|Pharmacy)$/ };
+
 async function openFromHome(page, card) {
   await homeTop(page);
-  const c = page.getByText(card, { exact: true }).filter({ visible: true }).first();
+  const c = page.getByText(HOME_CARD[card] || card, { exact: true }).filter({ visible: true }).first();
   await c.scrollIntoViewIfNeeded();
   await c.click();
   await settle(page, 700);
   await dismissTour(page);
 }
 
-/** Edit (0) or delete (1) icon next to a doctor's name: siblings of the name block. */
+/** Edit (0) or Delete (1) button next to a doctor's name (labelled "Edit Dr. Name"). */
 function docIcon(page, name, idx) {
-  return page.getByText(name, { exact: true }).filter({ visible: true }).first().locator('xpath=../..').locator('xpath=./div[@tabindex]').nth(idx);
+  return page.getByLabel(`${idx === 0 ? 'Edit' : 'Delete'} ${name}`, { exact: true }).filter({ visible: true }).first();
 }
 
 /** The card (white box) holding `text` on a list page. */
@@ -96,7 +99,7 @@ test('contacts: notes and vitals', async ({ page }) => {
   await qa.check('CON-01', 'My Notes opens from Home', 'Breadcrumb "Home > My Notes", "+ Add Note", chips All / Period / Moods / For Dr Next Visit / General, empty state', async () => {
     await openFromHome(page, 'My Notes');
     const txt = await screenText(page);
-    for (const s of ['My Notes', '+ Add Note', 'All', 'Period', 'Moods', 'For Dr Next Visit', 'General', 'No records added yet.']) qa.expect(txt.includes(s), `"${s}" missing`);
+    for (const s of ['My Notes', '+ Add Note', 'All', 'Period', 'Moods', 'For Dr Next Visit', 'General', 'No notes yet']) qa.expect(txt.includes(s), `"${s}" missing`);
     qa.expect(await chipActive(page, 'All'), '"All" chip not active');
   });
 
@@ -308,7 +311,7 @@ test('contacts: notes and vitals', async ({ page }) => {
   await qa.check('CON-30', 'Health Vitals opens from Home', 'Breadcrumb "Home > Health Vitals", "+ Add Health Record", empty state', async () => {
     await openFromHome(page, 'Health Vitals');
     const txt = await screenText(page);
-    for (const s of ['Health Vitals', '+ Add Health Record', 'No records added yet.']) qa.expect(txt.includes(s), `"${s}" missing`);
+    for (const s of ['Health Vitals', '+ Add Health Record', 'No readings yet']) qa.expect(txt.includes(s), `"${s}" missing`);
   });
 
   await qa.check('CON-31', 'Save an empty vitals record', '"Enter at least one measurement or note." and nothing saved', async () => {
@@ -421,7 +424,7 @@ test('contacts: doctors, pharmacy, family', async ({ page }) => {
   await qa.check('CON-50', 'Doctors & Clinics opens from Home', 'Breadcrumb "Home > Doctors & Clinics", "+ Add Doctor", empty state', async () => {
     await openFromHome(page, 'Doctors & Clinics');
     const txt = await screenText(page);
-    for (const s of ['Doctors & Clinics', '+ Add Doctor', 'No records added yet.']) qa.expect(txt.includes(s), `"${s}" missing`);
+    for (const s of ['Doctors & Clinics', '+ Add Doctor', 'No doctors saved yet']) qa.expect(txt.includes(s), `"${s}" missing`);
     const crumbs = txt.slice(0, txt.indexOf('+ Add Doctor'));
     qa.expect(crumbs.includes('Home'), 'Breadcrumb does not start at Home');
   });
@@ -573,57 +576,80 @@ test('contacts: doctors, pharmacy, family', async ({ page }) => {
   });
 
   // ---- Pharmacy ----
-  await qa.check('CON-70', 'Your Pharmacy opens from Home', 'Breadcrumb "Home > Your Pharmacy", store "Saksham Medical", phone, email, address', async () => {
+  // Her own pharmacy, saved on the phone: empty on a new account (no built-in store)
+  await qa.check('CON-70', 'Your Pharmacy opens from Home, empty', 'Breadcrumb "Home > Your Pharmacy", "Add your pharmacy" and "+ Add Pharmacy"; no built-in store', async () => {
     await openFromHome(page, 'Your Pharmacy');
     const txt = await screenText(page);
-    for (const s of ['Your Pharmacy', 'Saksham Medical', '+91 86691 59734', 'sakshammedical2024@gmail.com', 'Nagpur']) qa.expect(txt.includes(s), `"${s}" missing`);
+    for (const s of ['Your Pharmacy', 'Add your pharmacy', '+ Add Pharmacy']) qa.expect(txt.includes(s), `"${s}" missing`);
+    qa.expect(!/Saksham|Nagpur/.test(txt), 'Built-in store still shown');
   });
 
-  await qa.check('CON-71', 'Pharmacy phone row', 'Opens tel:+918669159734', async () => {
-    await clearOpened(page);
-    await page.getByText('+91 86691 59734', { exact: true }).filter({ visible: true }).first().click();
-    await settle(page, 300);
-    const urls = await openedUrls(page);
-    qa.expect(urls.includes('tel:+918669159734'), `Opened ${JSON.stringify(urls)}`);
+  await qa.check('CON-71', 'Add a pharmacy', 'Name and phone needed; saved store shows name, phone, email and address', async () => {
+    await tap(page, '+ Add Pharmacy');
+    await tap(page, 'Save');
+    qa.expect(await hasText(page, 'Please enter the pharmacy name.', { exact: true }), 'Empty form saved');
+    await fill(page, 'Pharmacy name *', 'Asha Medicals');
+    await fill(page, 'Phone number *', '+91 98765 43210');
+    await fill(page, 'Email', 'asha.medicals@example.com');
+    await fill(page, 'Address', '12 FC Road, Pune');
+    await tap(page, 'Save');
+    await settle(page, 600);
+    const txt = await screenText(page);
+    for (const s of ['Asha Medicals', '+91 98765 43210', 'asha.medicals@example.com', '12 FC Road, Pune']) qa.expect(txt.includes(s), `"${s}" missing`);
   });
 
-  await qa.check('CON-72', 'Pharmacy WhatsApp row', 'Opens wa.me/918669159734 with the greeting text', async () => {
-    await clearOpened(page);
-    await page.getByText('+91 86691 59734', { exact: true }).filter({ visible: true }).nth(1).click();
-    await settle(page, 300);
-    const urls = await openedUrls(page);
-    qa.expect(urls.some((u) => u.startsWith('https://wa.me/918669159734?text=') && decodeURIComponent(u).includes('Hello Saksham Medical')), `Opened ${JSON.stringify(urls)}`);
+  await qa.check('CON-72', 'Pharmacy actions show once each', 'One Call Now, one WhatsApp, one Open Maps', async () => {
+    for (const s of ['Call Now', 'WhatsApp', 'Open Maps']) {
+      const n = await page.getByText(s, { exact: true }).filter({ visible: true }).count();
+      qa.expect(n === 1, `"${s}" shown ${n} times`);
+    }
   });
 
-  await qa.check('CON-73', 'Pharmacy email row', 'Opens mailto:sakshammedical2024@gmail.com', async () => {
-    await clearOpened(page);
-    await tap(page, 'sakshammedical2024@gmail.com');
-    const urls = await openedUrls(page);
-    qa.expect(urls.includes('mailto:sakshammedical2024@gmail.com'), `Opened ${JSON.stringify(urls)}`);
-  });
-
-  await qa.check('CON-74', 'Pharmacy address asks before opening Maps', 'Confirm "Open in Google Maps"; Cancel opens nothing; Open Maps opens Google Maps', async () => {
-    await clearOpened(page);
-    await page.getByText(/Pawansut Apartment/).filter({ visible: true }).first().click();
-    await settle(page, 400);
-    qa.expect(await hasText(page, 'Open in Google Maps', { exact: true }), 'No confirm dialog');
-    await tap(page, 'Cancel');
-    qa.expect((await openedUrls(page)).length === 0, 'Opened on Cancel');
-    await page.getByText(/Pawansut Apartment/).filter({ visible: true }).first().click();
-    await settle(page, 400);
-    await page.getByText('Open Maps', { exact: true }).filter({ visible: true }).last().click();
-    await settle(page, 400);
-    const urls = await openedUrls(page);
-    qa.expect(urls.some((u) => u.includes('google.com/maps') && decodeURIComponent(u).includes('Saksham Medical')), `Opened ${JSON.stringify(urls)}`);
-  });
-
-  await qa.check('CON-75', 'Pharmacy Call Now / WhatsApp / Open Maps buttons', 'Same targets as the rows', async () => {
+  await qa.check('CON-73', 'Pharmacy Call Now and WhatsApp', 'tel:+919876543210; wa.me/919876543210 with "Hello Asha Medicals"', async () => {
     await clearOpened(page);
     await tap(page, 'Call Now');
     await page.getByText('WhatsApp', { exact: true }).filter({ visible: true }).last().click();
     await settle(page, 300);
     const urls = await openedUrls(page);
-    qa.expect(urls[0] === 'tel:+918669159734' && (urls[1] || '').startsWith('https://wa.me/918669159734'), `Opened ${JSON.stringify(urls)}`);
+    qa.expect(urls[0] === 'tel:+919876543210', `Opened ${JSON.stringify(urls)}`);
+    qa.expect((urls[1] || '').startsWith('https://wa.me/919876543210?text=') && decodeURIComponent(urls[1]).includes('Hello Asha Medicals'), `Opened ${JSON.stringify(urls)}`);
+  });
+
+  await qa.check('CON-74', 'Pharmacy email and Maps', 'mailto link; Open Maps asks first, Cancel opens nothing, confirm opens Google Maps', async () => {
+    await clearOpened(page);
+    await tap(page, 'asha.medicals@example.com');
+    qa.expect((await openedUrls(page)).includes('mailto:asha.medicals@example.com'), 'No mailto');
+    await clearOpened(page);
+    await tap(page, 'Open Maps');
+    qa.expect(await hasText(page, 'Open in Google Maps', { exact: true }), 'No confirm dialog');
+    await tap(page, 'Cancel');
+    qa.expect((await openedUrls(page)).length === 0, 'Opened on Cancel');
+    await tap(page, 'Open Maps', { nth: 'first' });
+    await settle(page, 400);
+    await page.getByText('Open Maps', { exact: true }).filter({ visible: true }).last().click();
+    await settle(page, 400);
+    const urls = await openedUrls(page);
+    qa.expect(urls.some((u) => u.includes('google.com/maps') && decodeURIComponent(u).includes('Asha Medicals')), `Opened ${JSON.stringify(urls)}`);
+  });
+
+  await qa.check('CON-75', 'Edit and delete the pharmacy', 'Edit changes the name; Delete asks, then the empty state is back', async () => {
+    await page.getByTestId('pharmacy-edit').filter({ visible: true }).first().click();
+    await settle(page, 500);
+    await fill(page, 'Pharmacy name *', 'Asha Medical Store');
+    await tap(page, 'Save');
+    await settle(page, 500);
+    qa.expect(await hasText(page, 'Asha Medical Store', { exact: true }), 'Name not changed');
+    await page.getByTestId('pharmacy-delete').filter({ visible: true }).first().click();
+    await settle(page, 400);
+    await page.getByText('Delete', { exact: true }).filter({ visible: true }).last().click();
+    await settle(page, 500);
+    qa.expect(await hasText(page, 'Add your pharmacy', { exact: true }), 'Empty state not back');
+    // Add it back for the next checks
+    await tap(page, '+ Add Pharmacy');
+    await fill(page, 'Pharmacy name *', 'Asha Medicals');
+    await fill(page, 'Phone number *', '9876543210');
+    await tap(page, 'Save');
+    await settle(page, 500);
   });
 
   await qa.check('CON-76', 'Pharmacy from Meds & Care', 'Breadcrumb "Meds & Care > Your Pharmacy"; Back returns to Meds & Care', async () => {
@@ -635,7 +661,7 @@ test('contacts: doctors, pharmacy, family', async ({ page }) => {
     await tap(page, 'Your Pharmacy');
     await settle(page, 600);
     const txt = await screenText(page);
-    const crumbs = txt.slice(0, txt.indexOf('Saksham Medical'));
+    const crumbs = txt.slice(0, txt.indexOf('Asha Medicals'));
     qa.expect(crumbs.includes('Meds & Care'), `Breadcrumb ${crumbs.replace(/\n+/g, ' | ').slice(-100)}`);
     await back(page);
     qa.expect(await hasText(page, 'Doctor Appointments'), 'Back did not return to Meds & Care');

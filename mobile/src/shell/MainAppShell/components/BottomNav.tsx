@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { forgetScroll } from '../../../components/CommonUI';
 import { TourTarget } from '../../../components/Tour';
@@ -41,10 +41,14 @@ export function BottomNav({
   const profile = usePhaseProfile();
   const visible = getVisibleTabs(profile) as MainTab[];
   const items = navItems.filter((item) => visible.includes(item.key));
+  // Every tab shares the bar's width equally (no sideways scroll); small phones get a slimmer bar
+  // edge and smaller labels so five tabs, "Meds & Care" and "Insights" included, fit at 360 wide
+  const narrow = useWindowDimensions().width < 380;
+  const labelStyle = narrow ? styles.navTextNarrow : null;
   return (
     <View style={[styles.bottomDock, hideDock && { display: 'none' }]} pointerEvents="box-none">
-      <TourTarget id="nav" style={[styles.bottomNav, { marginBottom: bottomInset }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bottomNavContent}>
+      <TourTarget id="nav" style={[styles.bottomNav, narrow && styles.bottomNavNarrow, { marginBottom: bottomInset }]}>
+        <View style={[styles.bottomNavContent, narrow && styles.bottomNavContentNarrow]}>
           {items.map((item) => {
             const label = tabLabel(lang, item.key, profile);
             const active = !overlayOpen && activeTab === item.key;
@@ -73,7 +77,12 @@ export function BottomNav({
                       color={active ? COLORS.deepTeal : COLORS.inkMuted}
                     />
                   </View>
-                  <Text style={[styles.navText, active && styles.navTextActive]} numberOfLines={1}>
+                  <Text
+                    style={[styles.navText, labelStyle, active && styles.navTextActive]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
                     {label}
                   </Text>
                 </TouchableOpacity>
@@ -97,12 +106,17 @@ export function BottomNav({
                   color={insightsOpen ? COLORS.deepTeal : COLORS.inkMuted}
                 />
               </View>
-              <Text style={[styles.navText, insightsOpen && styles.navTextActive]} numberOfLines={1}>
+              <Text
+                style={[styles.navText, labelStyle, insightsOpen && styles.navTextActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+              >
                 {t(lang, 'tab_insights' as any)}
               </Text>
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </View>
       </TourTarget>
     </View>
   );

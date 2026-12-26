@@ -73,7 +73,8 @@ export function GrowthTabSection({
         onPress={() => setSubPage('growthRecords')}
       />
       <SummaryLinkCard
-        title={t(lang, 'devMilestonesTitle')}
+        // Same words as the page's breadcrumb, short enough to fit after the child's name
+        title={t(lang, 'bcDevMilestones')}
         subtitle={t(lang, 'devMilestonesSub')}
         imageSource={ILLUSTRATIONS.devMilestones}
         count={(growthData?.developmentalMilestonesInfo || []).length}

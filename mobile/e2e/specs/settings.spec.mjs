@@ -36,7 +36,7 @@ async function readCounts(page) {
   await goTabMain(page, 'Children');
   txt = await screenText(page);
   c.children = new Set(txt.match(/^[^\n•]+ \(\d+ (years?|months?|weeks?|days?)\)$/gm) || []).size;
-  await goTabMain(page, 'Period');
+  await goTabMain(page, 'Periods');
   txt = await screenText(page);
   c.periodEntries = txt.match(/(\d+) Logged/)?.[1] ?? null;
   await goTabMain(page, 'Pregnancy');
@@ -110,7 +110,7 @@ test('settings: demo account, formats, notifications, backup', async ({ page }) 
     });
 
     await qa.check(`SET-${String(i + 1).padStart(2, '0')}`, `Period history follows ${f}`, `Logged Period History dates in ${f}`, async () => {
-      await goTabMain(page, 'Period');
+      await goTabMain(page, 'Periods');
       await tap(page, 'Logged Period History');
       const txt = await screenText(page);
       const ranges = txt.match(/[\d-]{10} → [\d-]{10}/g) || [];

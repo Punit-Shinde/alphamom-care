@@ -318,7 +318,7 @@ export function usePregnancyLogs({
       title: t(lang, 'restartPregTitle'),
       message: t(lang, pregData?.activePregnancy ? 'restartPregMsgActive' : 'restartPregMsg'),
       buttons: [
-        { label: t(lang, 'restartPregBtn'), tone: 'teal', onPress: () => void restart() },
+        { label: t(lang, 'pregMarkOngoingBtn'), tone: 'teal', onPress: () => void restart() },
         { label: t(lang, 'cancel'), tone: 'cancel' },
       ],
     });

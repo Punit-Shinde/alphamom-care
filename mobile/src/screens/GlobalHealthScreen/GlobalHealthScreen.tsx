@@ -2,13 +2,16 @@ import { useFields, field } from '../../stores/useFields';
 import { RequestState } from '../../components/RequestState';
 import { useList, healthList } from '../../stores/lists';
 import React, { useEffect } from 'react';
-import { BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
   Card,
   ConfirmDialog,
+  EditDeleteActions,
   EmptyState,
   ILLUSTRATIONS,
+  Footnote,
+  PillBadge,
   SubPageHeader,
   FadeInView,
 } from '../../components/CommonUI';
@@ -16,6 +19,7 @@ import { t, type Language } from '../../i18n/translations';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import { getTodayIstDate } from '@shared/dateUtils';
 import { checkVitals, InputError } from '@shared/inputRules';
+import { isHighBloodPressure } from '@shared/vitals';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
 import { lastVitals, VitalsFormModal } from './components/VitalsFormModal';
 
@@ -134,8 +138,6 @@ export function GlobalHealthScreen({
           { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
           { label: t(lang, 'globalHealthTitle') },
         ]}
-        left={<Image source={ILLUSTRATIONS.motherHealth} style={styles.headerIllus} resizeMode="cover" />}
-        title={t(lang, 'globalHealthTitle')}
         subtitle={t(lang, 'globalHealthSub')}
         fullWidthAction={{
           label: `+ ${t(lang, 'addHealthRecordBtn')}`,
@@ -145,31 +147,46 @@ export function GlobalHealthScreen({
       />
       <RequestState status={status} retry={loadRecords} />
       {ready && <FadeInView style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+        {/* The same records as the pregnancy page's Health Vitals: one quiet line, not a box */}
+        <Footnote text={t(lang, 'vitalsPregnancyNote')} style={styles.noteWrap} />
         {records.length === 0 ? (
           <Card>
-            <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState
+              imageSource={ILLUSTRATIONS.motherHealth}
+              title={t(lang, 'vitalsEmptyTitle')}
+              description={t(lang, 'vitalsEmptyDesc')}
+              action={{ label: `+ ${t(lang, 'addHealthRecordBtn')}`, onPress: () => openForm(), testID: 'vitals-empty-add' }}
+              compact
+            />
           </Card>
         ) : (
-          records.map((r) => (
-            <View key={r.id} style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.bold}>{formatDate(r.date)}</Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity onPress={() => openForm(r)} style={styles.editBtn}>
-                    <Text style={styles.editTxt}>{t(lang, 'edit')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setDeleteId(r.id)} style={styles.delBtn}>
-                    <Text style={styles.delTxt}>{t(lang, 'delete')}</Text>
-                  </TouchableOpacity>
+          records.map((r) => {
+            const highBp = isHighBloodPressure(r.bloodPressure);
+            return (
+              <View key={r.id} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.bold, { flex: 1 }]}>{formatDate(r.date)}</Text>
+                  <EditDeleteActions onEdit={() => openForm(r)} onDelete={() => setDeleteId(r.id)} />
                 </View>
+                <View style={styles.valuesRow}>
+                  <Text style={styles.muted}>
+                    {t(lang, 'weightKgLabel')}: <Text style={styles.value}>{r.weightKg || '-'}</Text>
+                  </Text>
+                  <View style={styles.bpItem} accessibilityLabel={highBp ? t(lang, 'vitalsHighBpA11y') : undefined}>
+                    <Text style={styles.muted}>
+                      {t(lang, 'vitalsBpLabel')}:{' '}
+                      <Text style={[styles.value, highBp && styles.valueHigh]}>{r.bloodPressure || '-'}</Text>
+                    </Text>
+                    {highBp ? <PillBadge label={t(lang, 'vitalsHighBadge')} tone="danger" size="sm" /> : null}
+                  </View>
+                  <Text style={styles.muted}>
+                    {t(lang, 'bloodSugarLabel')}: <Text style={styles.value}>{r.bloodSugar || '-'}</Text>
+                  </Text>
+                </View>
+                {r.notes ? <Text style={styles.notesTxt}>{r.notes}</Text> : null}
               </View>
-              <Text style={styles.muted}>
-                {t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'vitalsBpLabel')}:{' '}
-                {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}
-              </Text>
-              {r.notes ? <Text style={styles.notesTxt}>{r.notes}</Text> : null}
-            </View>
-          ))
+            );
+          })
         )}
       </ScrollView></FadeInView>}
 
@@ -226,7 +243,6 @@ export function GlobalHealthScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  headerIllus: { width: 44, height: 44, borderRadius: 13 },
   scrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   card: {
     width: '100%',
@@ -241,10 +257,11 @@ const styles = StyleSheet.create({
   },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   bold: { fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink },
-  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 4 },
+  muted: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700] },
+  valuesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 4, marginTop: 6 },
+  bpItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  value: { fontFamily: FONT_FAMILY.bold, color: COLORS.ink },
+  valueHigh: { color: COLORS.danger },
+  noteWrap: { width: '100%', maxWidth: 520, alignSelf: 'center', marginTop: 0, marginBottom: 10 },
   notesTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: COLORS.ink, marginTop: 6, lineHeight: 18 },
-  editBtn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADII.sm, backgroundColor: COLORS.softAqua },
-  editTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: COLORS.deepTeal },
-  delBtn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADII.sm, backgroundColor: PALETTE.error.lighter },
-  delTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 11.5, color: PALETTE.error.darker },
 });

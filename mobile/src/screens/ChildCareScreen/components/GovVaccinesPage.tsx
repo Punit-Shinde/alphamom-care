@@ -15,7 +15,7 @@ import { getTodayIstDate } from '@shared/dateUtils';
 import type { CompleteVaccineForm } from '../hooks/useCompleteVaccineForm';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
-import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
+import { childCrumbs, filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
 import { StatusFilterChips } from './StatusFilterChips';
 import { statusIcon } from '../../../utils/appIcons';
 
@@ -43,10 +43,7 @@ export function GovVaccinesPage({
     <View style={styles.container}>
       <SubPageHeader
         onBack={() => setSubPage('root')}
-        breadcrumbs={[
-          { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-          { label: t(lang, 'bcGovVaccines') },
-        ]}
+        breadcrumbs={childCrumbs(t(lang, 'nav_children'), selectedChild?.name, t(lang, 'childGovVaxTitle'), () => setSubPage('root'))}
         subtitle={t(lang, 'govScheduleShortSub')}
         belowHeader={<StatusFilterChips lang={lang} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />}
       />
@@ -74,7 +71,7 @@ export function GovVaccinesPage({
               </View>
               <Text style={styles.meta}>
                 {v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
-                {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
+                {v.actualDate ? ` • ${t(lang, 'givenWord')}: ${formatDate(v.actualDate)}` : ''}
               </Text>
               {v.status !== 'completed' ? (
                 <TouchableOpacity

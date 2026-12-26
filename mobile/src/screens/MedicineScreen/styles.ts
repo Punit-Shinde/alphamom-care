@@ -54,6 +54,8 @@ export const styles = StyleSheet.create({
   fieldLabel: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.ink, marginBottom: 6, marginTop: 4 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: RADII.pill, backgroundColor: PALETTE.grey[50], borderWidth: 1, borderColor: COLORS.border },
+  filterRow: { width: '100%', maxWidth: 520, alignSelf: 'center', marginBottom: 4 },
+  filterChip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14 },
   chipActive: { backgroundColor: COLORS.softAqua, borderColor: COLORS.pastelTeal },
   chipText: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: PALETTE.grey[700] },
   chipTextActive: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },

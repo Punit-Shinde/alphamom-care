@@ -13,7 +13,7 @@ import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS } from '../../../theme';
 import { currentMonthFirst } from '../../../utils/listOrder';
 import { styles } from '../styles';
-import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
+import { childCrumbs, filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
 import { StatusFilterChips } from './StatusFilterChips';
 import { statusIcon } from '../../../utils/appIcons';
 
@@ -32,12 +32,14 @@ function monthHeading(ym: string, lang: Language, yearFirst: boolean): string {
 
 export function VaccineTimelinePage({
   lang,
+  childName,
   vaxData,
   statusFilter,
   setStatusFilter,
   setSubPage,
 }: {
   lang: Language;
+  childName?: string;
   vaxData: any;
   statusFilter: VaccineStatusFilter;
   setStatusFilter: (next: VaccineStatusFilter) => void;
@@ -59,15 +61,12 @@ export function VaccineTimelinePage({
     <View style={styles.container}>
       <SubPageHeader
         onBack={() => setSubPage('root')}
-        breadcrumbs={[
-          { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-          { label: t(lang, 'bcVaccineTimeline') },
-        ]}
+        breadcrumbs={childCrumbs(t(lang, 'nav_children'), childName, t(lang, 'childVaxTimelineTitle'), () => setSubPage('root'))}
         subtitle={t(lang, 'timelineShortSub')}
         belowHeader={<StatusFilterChips lang={lang} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />}
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
-        <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="info" />
+        <InfoNotice text={t(lang, 'vaxTimelineInfo')} tone="info" />
         {combined.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.vaccineTimeline} title={t(lang, 'noItemsYet')} compact />
@@ -94,7 +93,7 @@ export function VaccineTimelinePage({
                   </View>
                   <Text style={styles.meta}>
                     {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel})
-                    {v.actualDate ? ` • ${formatDate(v.actualDate)}` : ''}
+                    {v.actualDate ? ` • ${t(lang, 'givenWord')}: ${formatDate(v.actualDate)}` : ''}
                   </Text>
                 </View>
               ))}

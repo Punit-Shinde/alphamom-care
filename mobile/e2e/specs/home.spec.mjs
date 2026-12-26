@@ -185,27 +185,27 @@ test('home: new account', async ({ page }) => {
 
   // Home has no count tiles any more: a carousel of cards (one per thing to do) and "See all"
   // opening the Needs Attention page, whose section headers carry the counts.
-  await qa.check('HOME-03', 'Needs Attention on a new account', 'No cards on Home (no Missed card), "All caught up for today" badge; Needs Attention page counts Pending 0, Missed 0, Vaccines 0', async () => {
+  await qa.check('HOME-03', 'Needs Attention on a new account', 'No cards on Home (no Missed card), "No medicines yet" card with "+ Add Medicine" (no medicine at all); Needs Attention page counts Pending 0, Missed 0, Vaccines 0', async () => {
     const txt = await screenText(page);
     const slides = await attentionSlides(page);
     qa.expect(slides.length === 0, `Cards on Home: ${JSON.stringify(slides)}`);
     qa.expect(!txt.includes('Missed Doses'), 'Missed card shown with no missed doses');
-    qa.expect(txt.includes('All caught up for today'), 'No all-caught-up badge');
+    qa.expect(txt.includes('No medicines yet') && txt.includes('+ Add Medicine'), 'No "No medicines yet" card');
     const hdr = await openAttention(page);
     const c = Object.fromEntries(hdr.map((h) => [h.title, h.count]));
     await homeTop(page);
     qa.expect(c['Pending Doses'] === 0 && c['Missed Doses'] === 0 && c['Vaccines Due'] === 0, `Counts ${JSON.stringify(c)}`);
   });
 
-  await qa.check('HOME-04', '"All caught up" card opens Needs Attention page', 'Breadcrumb "Home > Needs Attention Today", Pending section open with empty state; Back returns Home', async () => {
-    // The "All caught up" card is the way in when there is nothing to do
+  await qa.check('HOME-04', '"No medicines yet" card opens Needs Attention page', 'Breadcrumb "Home > Needs Attention Today", Pending section open with the "No medicines yet" empty state; Back returns Home', async () => {
+    // The empty card is the way in when there is nothing to do
     await openAttention(page);
     const txt = await screenText(page);
     qa.expect(txt.includes('Needs Attention Today'), 'Breadcrumb missing');
     const hdr = await accordionHeaders(page);
     const pend = hdr.find((h) => h.title === 'Pending Doses');
     qa.expect(pend && pend.expanded && pend.count === 0, `Pending header ${JSON.stringify(hdr)}`);
-    qa.expect(txt.includes('All caught up for today'), 'No empty state');
+    qa.expect(txt.includes('No medicines yet'), 'No empty state');
     await tap(page, 'Home', { nth: 'first' });
     await settle(page, 500);
     qa.expect(await hasText(page, 'Care Calendar'), 'Breadcrumb Home did not return to Home');
@@ -229,18 +229,18 @@ test('home: new account', async ({ page }) => {
     qa.expect(!hdr.some((h) => h.expanded), 'Second tap did not close the section');
   });
 
-  await qa.check('HOME-07', 'Needs Attention: "Open Medicines Tab" button', 'Opens Meds & Care', async () => {
-    await tap(page, 'Open Medicines Tab ›');
+  await qa.check('HOME-07', 'Needs Attention: "Open Meds & Care tab" button', 'Opens Meds & Care', async () => {
+    await tap(page, 'Open Meds & Care tab ›');
     await settle(page, 700);
     await dismissTour(page);
     const txt = await screenText(page);
     qa.expect(/Meds & Care/.test(txt) && /Today/.test(txt) && txt.includes('+ Add Medicine'), 'Meds & Care Today not shown');
   });
 
-  await qa.check('HOME-08', 'Needs Attention: "Open Child Care Tab" button', 'Opens Children', async () => {
+  await qa.check('HOME-08', 'Needs Attention: "Open Children tab" button', 'Opens Children', async () => {
     await homeTop(page);
     await openAttention(page);
-    await tap(page, 'Open Child Care Tab ›');
+    await tap(page, 'Open Children tab ›');
     await settle(page, 700);
     await dismissTour(page);
     const txt = await screenText(page);
@@ -721,11 +721,16 @@ test('home: demo data', async ({ page }) => {
     qa.expect(home === stored && sub === stored, `Home says ${home}, Needs Attention header ${sub}, stored missed doses of active medicines: ${stored}`);
   });
 
-  await qa.check('HOME-53', 'Missed list order', 'Missed Doses list shows the most recent missed dose first', async () => {
+  await qa.check('HOME-53', 'Missed list order', 'Missed Doses list shows one heading per day, the most recent day first', async () => {
     await homeTop(page);
     await openAttention(page, 'Missed Doses');
     const txt = await screenText(page);
-    const dates = [...txt.matchAll(/(\d{2}-\d{2}-\d{4}) • \d{2}:\d{2}/g)].map((m) => m[1].split('-').reverse().join('-'));
+    // Day headings: "Today", "Yesterday" or the date on a line of its own
+    const dates = txt
+      .split('\n')
+      .map((l) => l.trim())
+      .map((l) => (l === 'Today' ? TODAY : l === 'Yesterday' ? todayIst(-1) : /^\d{2}-\d{2}-\d{4}$/.test(l) ? l.split('-').reverse().join('-') : null))
+      .filter(Boolean);
     await backToHome(page);
     const sorted = [...dates].sort().reverse();
     qa.expect(dates.length > 0, 'No missed dates listed');

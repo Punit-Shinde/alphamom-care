@@ -27,7 +27,7 @@ export function AppointmentsManager({
       {open ? (
         <AppointmentsSubPage
           ctrl={ctrl}
-          parentBreadcrumb={t(lang, 'tab_children')}
+          parentBreadcrumb={t(lang, 'nav_children')}
           onBack={() => setOpen(false)}
         />
       ) : (

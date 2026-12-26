@@ -27,6 +27,7 @@ export { useRememberedScroll, forgetScroll } from './rememberedScroll';
 export { FormModal } from './FormModal';
 export { PharmacyCard } from './PharmacyCard';
 export { EmptyState } from './EmptyState';
+export { EditDeleteActions } from './EditDeleteActions';
 export { ConfirmDialog } from './ConfirmDialog';
 export { AppAlertHost } from './AppAlertHost';
 export { showAppAlert } from './appAlertStore';

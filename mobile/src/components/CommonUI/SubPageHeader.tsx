@@ -48,9 +48,12 @@ export function SubPageHeader({
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel={t(lang, 'back')}
-            style={styles.subPageBackBtn}
+            style={styles.subPageBackHit}
           >
-            <Ionicons name="arrow-back" size={17} color={COLORS.deepTeal} />
+            {/* 44 x 44 tap area around the 34px round button (negative margins keep the row height) */}
+            <View style={styles.subPageBackBtn}>
+              <Ionicons name="arrow-back" size={17} color={COLORS.deepTeal} />
+            </View>
           </TouchableOpacity>
 
           <View style={styles.breadcrumbRow} accessibilityRole="header">
@@ -139,6 +142,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  subPageBackHit: {
+    width: 44,
+    height: 44,
+    margin: -5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   subPageBackBtn: {
     width: 34,

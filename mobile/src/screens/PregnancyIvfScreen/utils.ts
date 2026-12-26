@@ -87,3 +87,22 @@ export function timelineStepLabel(lang: Language, kind: 'ivf' | 'iui', step: { k
       return step.label;
   }
 }
+
+/** "Dr. Mehta": adds the prefix only when the saved name does not already start with Dr / Doctor. */
+export function doctorDisplayName(lang: Language, name?: string | null): string {
+  const n = String(name || '').trim();
+  if (!n) return '';
+  if (/^(dr\b\.?|doctor\b|डॉ\.?)/i.test(n)) return n;
+  return `${t(lang, 'doctorPrefix')} ${n}`;
+}
+
+/**
+ * The step to point at on a cycle card: today's step, else the next one ahead, else the last done.
+ * `done` is true when every step is behind her.
+ */
+export function cycleStageStep<T extends { status?: string }>(timeline: T[] | null | undefined): { step: T; done: boolean } | null {
+  const steps = timeline || [];
+  if (!steps.length) return null;
+  const now = steps.find((s) => s.status === 'current') || steps.find((s) => s.status === 'upcoming');
+  return now ? { step: now, done: false } : { step: steps[steps.length - 1], done: true };
+}

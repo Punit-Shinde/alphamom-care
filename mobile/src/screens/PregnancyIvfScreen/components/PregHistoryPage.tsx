@@ -6,6 +6,7 @@ import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { styles } from '../styles';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
 import type { SubPage } from '../utils';
+import { DateLine } from './DateLine';
 
 export function PregHistoryPage({
   lang,
@@ -14,8 +15,11 @@ export function PregHistoryPage({
   setSubPage,
   onEndPregnancy,
   notice,
+  parentLabel,
 }: {
   lang: Language;
+  /** The bottom tab's name she came from, first in the breadcrumb */
+  parentLabel: string;
   /** Result of the last restart or edit */
   notice?: string;
   pregData: any;
@@ -32,7 +36,7 @@ export function PregHistoryPage({
       <SubPageHeader
         onBack={() => setSubPage('root')}
         breadcrumbs={[
-          { label: t(lang, 'tab_pregnancy'), onPress: () => setSubPage('root') },
+          { label: parentLabel, onPress: () => setSubPage('root') },
           { label: t(lang, 'pregnancyHistoryTitle') },
         ]}
         subtitle={t(lang, 'pregHistorySub')}
@@ -51,10 +55,11 @@ export function PregHistoryPage({
         ) : (
           historyList.map((hp: any, idx: number) => (
             <View key={hp.id || idx} style={styles.subPageItemCard}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.bold, { flex: 1 }]}>
-                  {t(lang, 'lmpDate')}: {formatDate(hp.lmpDate)} • {t(lang, 'eddLabel')}: {formatDate(hp.eddDate)}
-                </Text>
+              <View style={[styles.rowBetween, { alignItems: 'flex-start', flexWrap: 'nowrap' }]}>
+                <View style={{ flex: 1 }}>
+                  <DateLine label={t(lang, 'lmpDate')} date={formatDate(hp.lmpDate)} />
+                  <DateLine label={t(lang, 'eddLabel')} date={formatDate(hp.eddDate)} />
+                </View>
                 <PillBadge
                   label={hp.isActive ? t(lang, 'status_active') : translateStatusLabel(lang, hp.status)}
                   tone={hp.isActive ? 'success' : 'teal'}
@@ -64,7 +69,7 @@ export function PregHistoryPage({
                 {gestationalAgeOf(lang, hp.progress)}
                 {hp.endedAt ? ` • ${t(lang, 'endedOnLabel')} ${formatDate(hp.endedAt)}` : ''}
               </Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <View style={styles.actionRow}>
                 {hp.isActive ? (
                   <>
                     <TouchableOpacity onPress={() => openEditPregnancy(hp)} accessibilityRole="button" style={styles.smallBtn}>
@@ -75,10 +80,18 @@ export function PregHistoryPage({
                     </TouchableOpacity>
                   </>
                 ) : (
-                  // Closed by mistake: bring it back instead of deleting it
-                  <TouchableOpacity onPress={() => restartPregnancy(hp)} accessibilityRole="button" style={styles.smallBtn}>
-                    <Text style={styles.smallBtnTxt}>{t(lang, 'restartPregBtn')}</Text>
-                  </TouchableOpacity>
+                  // Closed by mistake (also "Baby born" tapped by mistake): bring it back instead
+                  // of deleting it. Says what it does, and asks first.
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.muted}>{t(lang, 'pregMarkOngoingHint')}</Text>
+                    <TouchableOpacity
+                      onPress={() => restartPregnancy(hp)}
+                      accessibilityRole="button"
+                      style={[styles.smallBtn, { alignSelf: 'flex-start', marginTop: 6 }]}
+                    >
+                      <Text style={styles.smallBtnTxt}>{t(lang, 'pregMarkOngoingBtn')}</Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
               </View>
             </View>

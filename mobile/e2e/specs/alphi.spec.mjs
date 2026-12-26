@@ -629,7 +629,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
     let r = await replyTo(page, P1);
     qa.expect(/✓ Added/.test(r), `Card: ${r.slice(-200)}`);
     await closeChat(page);
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     await tap(page, 'Logged Period History');
     await settle(page, 800);
     const txt = await screenText(page);

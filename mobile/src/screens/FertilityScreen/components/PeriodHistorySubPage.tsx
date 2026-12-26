@@ -25,7 +25,7 @@ export function PeriodHistorySubPage({
       <SubPageHeader
         onBack={onBack}
         breadcrumbs={[
-          { label: t(lang, 'tab_period'), onPress: onBack },
+          { label: t(lang, 'tab_periods'), onPress: onBack },
           { label: t(lang, 'periodHistoryTitle') },
         ]}
         fullWidthAction={{

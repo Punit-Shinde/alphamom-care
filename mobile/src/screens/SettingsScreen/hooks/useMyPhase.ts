@@ -40,8 +40,18 @@ export type PhaseConflict =
   | { kind: 'ivf' | 'iui'; id: string }
   | null;
 
-export function conflictFor(records: Records, choice: { stage: Stage; method: ConceptionMethod }): PhaseConflict {
+export function conflictFor(
+  records: Records,
+  choice: { stage: Stage; method: ConceptionMethod },
+  current?: { stage: Stage; method: ConceptionMethod | null }
+): PhaseConflict {
+  // Keeping the phase she is in never needs anything closed
+  if (current && current.stage === choice.stage && (!stageHasMethod(choice.stage) || (current.method ?? 'natural') === choice.method)) {
+    return null;
+  }
   if (records.activePregnancy && choice.stage !== 'pregnancy') return { kind: 'pregnancy', id: records.activePregnancy.id };
+  // A running pregnancy outranks an open cycle (getPhaseProfile), so the cycle does not block it
+  if (records.activePregnancy && choice.stage === 'pregnancy') return null;
   const wantsTreatment = (m: ConceptionMethod) => choice.stage === 'trying' && choice.method === m;
   if (records.openIvf && !wantsTreatment('ivf')) return { kind: 'ivf', id: records.openIvf.id };
   if (records.openIui && !wantsTreatment('iui')) return { kind: 'iui', id: records.openIui.id };
@@ -103,7 +113,7 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
     method,
     hasChildren: stage === 'child_only' ? true : shown.hasChildren,
   };
-  const conflict = conflictFor(records, choice);
+  const conflict = conflictFor(records, choice, profile);
   const unchanged =
     stage === profile.stage &&
     (!stageHasMethod(stage) || method === (profile.method ?? 'natural')) &&
@@ -145,7 +155,7 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
     const recs = await loadRecords();
     if (!recs) return;
     const c = choice;
-    const blocking = conflictFor(recs, c);
+    const blocking = conflictFor(recs, c, profile);
     if (!blocking) return saveChoice(c, recs);
     const target = phaseLabel(lang, c.stage, stageHasMethod(c.stage) ? c.method : null);
     if (blocking.kind === 'pregnancy') {
@@ -176,7 +186,7 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
     askCloseCycle(lang, blocking.kind, blocking.id, async (closeMsg) => {
       const after = await loadRecords();
       if (!after) return;
-      if (conflictFor(after, c)) {
+      if (conflictFor(after, c, profile)) {
         setError(closeMsg);
         return;
       }

@@ -2,6 +2,9 @@ import { defineStrings } from './define';
 
 export const medicinesStrings = defineStrings({
   en: {
+    histFilterTaken: 'Taken',
+    histFilterSkipped: 'Skipped',
+    histFilterMissed: 'Missed',
     medCardWhat: 'What to take',
     medCardWhen: 'When and how often',
     medCardTill: 'From when, till when',
@@ -70,6 +73,9 @@ export const medicinesStrings = defineStrings({
     doseUnit_pen_other: 'Pens',
   },
   hi: {
+    histFilterTaken: 'ली गई',
+    histFilterSkipped: 'स्किप की गई',
+    histFilterMissed: 'मिस हुई',
     medCardWhat: 'क्या लेना है',
     medCardWhen: 'कब और कितनी बार',
     medCardTill: 'कब से कब तक',
@@ -138,6 +144,9 @@ export const medicinesStrings = defineStrings({
     doseUnit_pen_other: 'पेन',
   },
   mr: {
+    histFilterTaken: 'घेतले',
+    histFilterSkipped: 'स्किप केले',
+    histFilterMissed: 'चुकले',
     medCardWhat: 'काय घ्यायचे',
     medCardWhen: 'केव्हा आणि किती वेळा',
     medCardTill: 'कधीपासून कधीपर्यंत',

@@ -14,8 +14,11 @@ export function MilestonesPage({
   logs,
   setSubPage,
   notice,
+  parentLabel,
 }: {
   lang: Language;
+  /** The bottom tab's name she came from, first in the breadcrumb */
+  parentLabel: string;
   /** Result of the last save or delete */
   notice?: string;
   pregData: any;
@@ -30,7 +33,7 @@ export function MilestonesPage({
       <SubPageHeader
         onBack={() => setSubPage('root')}
         breadcrumbs={[
-          { label: t(lang, 'tab_pregnancy'), onPress: () => setSubPage('root') },
+          { label: parentLabel, onPress: () => setSubPage('root') },
           { label: t(lang, 'bcMilestones') },
         ]}
         fullWidthAction={{
@@ -48,16 +51,16 @@ export function MilestonesPage({
           milestonesList.map((m: any, idx: number) => (
             <View key={`ms-${m.id || idx}`} style={styles.subPageItemCard}>
               <Text style={styles.bold}>
-                {formatDate(m.date)} — {m.title}
+                {formatDate(m.date)} • {m.title}
               </Text>
               {m.notes ? <Text style={styles.muted}>{m.notes}</Text> : null}
               {m.id ? (
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <View style={styles.actionRow}>
                   <TouchableOpacity onPress={() => openEditLog('milestones', m)} accessibilityRole="button" style={styles.smallBtn}>
                     <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => deleteLog('milestones', m)} accessibilityRole="button" style={styles.smallBtn}>
-                    <Text style={styles.smallBtnTxt}>{t(lang, 'delete')}</Text>
+                  <TouchableOpacity onPress={() => deleteLog('milestones', m)} accessibilityRole="button" style={[styles.smallBtn, styles.dangerBtn]}>
+                    <Text style={[styles.smallBtnTxt, styles.dangerBtnTxt]}>{t(lang, 'delete')}</Text>
                   </TouchableOpacity>
                 </View>
               ) : null}

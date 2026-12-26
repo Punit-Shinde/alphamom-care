@@ -14,8 +14,11 @@ export function ScansPage({
   logs,
   setSubPage,
   notice,
+  parentLabel,
 }: {
   lang: Language;
+  /** The bottom tab's name she came from, first in the breadcrumb */
+  parentLabel: string;
   /** Result of the last save or delete */
   notice?: string;
   pregData: any;
@@ -30,8 +33,8 @@ export function ScansPage({
       <SubPageHeader
         onBack={() => setSubPage('root')}
         breadcrumbs={[
-          { label: t(lang, 'tab_pregnancy'), onPress: () => setSubPage('root') },
-          { label: t(lang, 'bcScans') },
+          { label: parentLabel, onPress: () => setSubPage('root') },
+          { label: t(lang, 'pregScansTitle') },
         ]}
         fullWidthAction={{
           label: `+ ${t(lang, 'addScanRecordBtn')}`,
@@ -48,16 +51,16 @@ export function ScansPage({
           scansList.map((u: any, idx: number) => (
             <View key={`sc-${u.id || idx}`} style={styles.subPageItemCard}>
               <Text style={styles.bold}>
-                {formatDate(u.date)} — {u.scanType}
+                {formatDate(u.date)} • {u.scanType}
               </Text>
               {u.findings ? <Text style={styles.muted}>{u.findings}</Text> : null}
               {u.id ? (
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <View style={styles.actionRow}>
                   <TouchableOpacity onPress={() => openEditLog('scans', u)} accessibilityRole="button" style={styles.smallBtn}>
                     <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => deleteLog('scans', u)} accessibilityRole="button" style={styles.smallBtn}>
-                    <Text style={styles.smallBtnTxt}>{t(lang, 'delete')}</Text>
+                  <TouchableOpacity onPress={() => deleteLog('scans', u)} accessibilityRole="button" style={[styles.smallBtn, styles.dangerBtn]}>
+                    <Text style={[styles.smallBtnTxt, styles.dangerBtnTxt]}>{t(lang, 'delete')}</Text>
                   </TouchableOpacity>
                 </View>
               ) : null}

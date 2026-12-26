@@ -13,15 +13,17 @@ import { COLORS } from '../../../theme';
 import { newestFirst } from '../../../utils/listOrder';
 import type { GrowthForm } from '../hooks/useGrowthForm';
 import { styles } from '../styles';
-import type { ChildSubPage } from '../utils';
+import { childCrumbs, type ChildSubPage } from '../utils';
 
 export function GrowthRecordsPage({
   lang,
+  childName,
   growthData,
   setSubPage,
   growthForm,
 }: {
   lang: Language;
+  childName?: string;
   growthData: any;
   setSubPage: (next: ChildSubPage) => void;
   growthForm: GrowthForm;
@@ -32,10 +34,7 @@ export function GrowthRecordsPage({
     <View style={styles.container}>
       <SubPageHeader
         onBack={() => setSubPage('root')}
-        breadcrumbs={[
-          { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-          { label: t(lang, 'bcGrowth') },
-        ]}
+        breadcrumbs={childCrumbs(t(lang, 'nav_children'), childName, t(lang, 'growthRecordsTitle'), () => setSubPage('root'))}
         subtitle={t(lang, 'growthShortSub')}
         fullWidthAction={{ label: `+ ${t(lang, 'addMeasurement')}`, onPress: growthForm.openNewGrowth }}
       />

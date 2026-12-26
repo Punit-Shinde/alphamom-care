@@ -22,11 +22,14 @@ export const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
+  topHeaderNarrow: { paddingHorizontal: 12, gap: 6 },
+  headerBrandNarrow: { gap: 7 },
   headerTitles: {
     flex: 1,
     justifyContent: 'center',
   },
   topTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17.5, color: COLORS.deepTeal },
+  topTitleNarrow: { fontSize: 16 },
   topSub: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.inkMuted, marginTop: 1 },
   headerActions: {
     flexDirection: 'row',
@@ -82,22 +85,23 @@ export const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
+  bottomNavNarrow: { marginHorizontal: 8 },
   bottomNavContent: {
-    flexGrow: 1,
     flexDirection: 'row',
     paddingHorizontal: 6,
   },
-  // Wraps each nav button for the app tour; grows like the button did on its own
-  navTarget: { flexGrow: 1, flexShrink: 0 },
+  bottomNavContentNarrow: { paddingHorizontal: 2 },
+  // Wraps each nav button for the app tour; every tab takes an equal share of the bar
+  navTarget: { flex: 1, minWidth: 0 },
   navBtn: {
-    flexGrow: 1,
-    flexShrink: 0,
-    minWidth: 66,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
     paddingVertical: 3,
-    paddingHorizontal: 6,
+    paddingHorizontal: 2,
   },
   // Round highlight behind the selected tab's icon
   navIconWrap: {
@@ -117,7 +121,9 @@ export const styles = StyleSheet.create({
     lineHeight: 14,
     color: COLORS.inkMuted,
     textAlign: 'center',
+    maxWidth: '100%',
   },
+  navTextNarrow: { fontSize: 10, lineHeight: 13 },
   navTextActive: {
     color: COLORS.deepTeal,
     fontFamily: FONT_FAMILY.bold,
@@ -196,26 +202,14 @@ export const styles = StyleSheet.create({
   drawerTime: { fontSize: 10.5, color: COLORS.inkMuted, marginTop: 4 },
   drawerItemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
   drawerItemBody: { fontSize: 12.5, color: COLORS.inkMuted, marginTop: 3, lineHeight: 18 },
-  liveBanner: {
-    backgroundColor: '#EEF8F6',
-    borderBottomWidth: 1,
-    borderBottomColor: '#B7E4DF',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  liveBannerTitle: { fontSize: 13, fontWeight: '800', color: '#2B6E70' },
-  liveBannerBody: { fontSize: 12, color: '#1E343B', marginTop: 2 },
-  liveClose: { backgroundColor: '#FFFFFF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   // Slim one-line dose strip (Home and Meds & Care)
   doseStrip: {
     backgroundColor: '#EEF8F6',
     borderBottomWidth: 1,
     borderBottomColor: '#B7E4DF',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingLeft: 14,
+    paddingRight: 4,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -223,5 +217,8 @@ export const styles = StyleSheet.create({
   doseStripText: { flex: 1, fontSize: 12.5, color: '#1E343B' },
   doseStripName: { fontWeight: '800', color: '#2B6E70' },
   doseStripPill: { backgroundColor: '#2B6E70', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
+  // The tappable text part of a one-line alert, and its X (44 wide, the strip's full height)
+  liveStripTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  liveStripClose: { width: 44, minHeight: 40, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   doseStripPillTxt: { color: '#FFFFFF', fontWeight: '800', fontSize: 11.5 },
 });

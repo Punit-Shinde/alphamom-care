@@ -221,14 +221,14 @@ export async function attentionSlides(page) {
 
 /**
  * Home > Needs Attention Today: opens the full list ("See all" on the carousel, or the
- * "All caught up" card when it is empty) and, when given, opens that section ("Pending Doses",
+ * "All caught up" / "No medicines yet" card when it is empty) and, when given, opens that section ("Pending Doses",
  * "Missed Doses", "Vaccines Due"). Returns the section headers.
  */
 export async function openAttention(page, section = null) {
   const seeAll = page.getByTestId('attention-see-all').filter({ visible: true });
   if (await seeAll.count()) await seeAll.first().click();
-  else await page.getByText('All caught up for today', { exact: true }).filter({ visible: true }).last().click();
-  await page.getByText('Open Medicines Tab ›', { exact: true }).first().waitFor({ timeout: 8000 });
+  else await page.getByTestId('attention-empty').filter({ visible: true }).last().click();
+  await page.getByText('Open Meds & Care tab ›', { exact: true }).first().waitFor({ timeout: 8000 });
   await settle(page, 400);
   let hdr = await accordionHeaders(page);
   if (section && !hdr.find((h) => h.title === section)?.expanded) {

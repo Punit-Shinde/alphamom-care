@@ -289,7 +289,7 @@ export async function pressActivate(page) {
 /** Period > logs one past period (start date only), so the Period page has predictions to pause. */
 export async function logPeriod(page, startIso) {
   const { pickDate } = await import('./qa.mjs');
-  await goTab(page, 'Period');
+  await goTab(page, 'Periods');
   await pickDate(page, 'Period Start Date *', startIso);
   await tap(page, 'Save Cycles');
   await settle(page, 1200);

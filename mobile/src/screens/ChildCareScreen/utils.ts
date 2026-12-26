@@ -18,3 +18,13 @@ export const filterList = (list: any[], statusFilter: VaccineStatusFilter) => {
   if (statusFilter === 'catchup') return list.filter((v) => v.isCatchUp);
   return list.filter((v) => v.status === statusFilter);
 };
+
+/**
+ * Breadcrumbs of a child's own page: "Children > Aarohi > Govt Vaccine Schedule", so with two
+ * children it is always clear whose vaccines or growth are open.
+ */
+export const childCrumbs = (childrenLabel: string, childName: string | undefined, label: string, goRoot: () => void) => [
+  { label: childrenLabel, onPress: goRoot },
+  ...(childName ? [{ label: childName, onPress: goRoot }] : []),
+  { label },
+];

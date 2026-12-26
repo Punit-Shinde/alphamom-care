@@ -1,33 +1,32 @@
-import { useFields } from '../../stores/useFields';
 import React, { useEffect } from 'react';
-import {
-  BackHandler,
-  Image,
-  Linking,
-  Platform,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { BackHandler, Image, Linking, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Card,
   ConfirmDialog,
+  EditDeleteActions,
+  EmptyState,
   ILLUSTRATIONS,
   KeyboardAwareScrollView,
-  PrimaryButton,
-  SectionTitle,
   SubPageHeader,
- showAppAlert } from '../../components/CommonUI';
-import { PHARMACY_INFO } from '../../constants/pharmacy';
+  showAppAlert,
+} from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
+import {
+  pharmacyDialNumber,
+  pharmacyWhatsAppNumber,
+  removePharmacy,
+  usePharmacy,
+  type PharmacyInfo,
+} from '../../preferences/pharmacyPrefs';
+import { useFields } from '../../stores/useFields';
 import { COLORS, PALETTE } from '../../theme';
-import { PharmacyMapPreview } from './components/PharmacyMapPreview';
+import { PharmacyFormModal } from './components/PharmacyFormModal';
 import { styles } from './styles';
 
 /**
- * Contact page for the user's linked pharmacy: one-tap call, WhatsApp and email,
- * and Google Maps after a confirmation.
+ * Her own pharmacy, saved on this phone: empty until she adds one. Once saved, one card with
+ * Call, WhatsApp and Maps (each once), the email when there is one, and Edit / Delete.
  */
 export function PharmacyContactScreen({
   lang,
@@ -38,7 +37,13 @@ export function PharmacyContactScreen({
   parentBreadcrumb?: string;
   onBack: () => void;
 }) {
-  const [{ mapPromptOpen }, { mapPromptOpen: setMapPromptOpen }] = useFields(() => ({ mapPromptOpen: false }));
+  const { pharmacy, loaded } = usePharmacy();
+  const [{ mapPromptOpen, formOpen, formKey, removeOpen }, set] = useFields(() => ({
+    mapPromptOpen: false,
+    formOpen: false,
+    formKey: 0,
+    removeOpen: false,
+  }));
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -48,161 +53,49 @@ export function PharmacyContactScreen({
     return () => sub.remove();
   }, [onBack]);
 
-  const openDialpad = async () => {
-    const url = `tel:${PHARMACY_INFO.phoneDial}`;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      showAppAlert({ title: PHARMACY_INFO.storeName, message: PHARMACY_INFO.phoneDisplay });
-    }
-  };
-
-  const openWhatsApp = async () => {
-    const text = encodeURIComponent(t(lang, 'whatsappGreeting'));
-    try {
-      await Linking.openURL(`https://wa.me/${PHARMACY_INFO.whatsappNumber}?text=${text}`);
-    } catch {
-      showAppAlert({ title: PHARMACY_INFO.storeName, message: PHARMACY_INFO.phoneDisplay });
-    }
-  };
-
-  const openEmail = async () => {
-    const url = `mailto:${PHARMACY_INFO.email}`;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      showAppAlert({ title: PHARMACY_INFO.storeName, message: PHARMACY_INFO.email });
-    }
-  };
-
-  const openGoogleMaps = async () => {
-    setMapPromptOpen(false);
-    const query = encodeURIComponent(`${PHARMACY_INFO.storeName}, ${PHARMACY_INFO.address}`);
-    const geoUrl = `geo:0,0?q=${query}`;
-    const webMapsUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
-
-    try {
-      if (Platform.OS === 'android') {
-        await Linking.openURL(geoUrl);
-      } else {
-        await Linking.openURL(webMapsUrl);
-      }
-    } catch {
-      try {
-        await Linking.openURL(webMapsUrl);
-      } catch {
-        showAppAlert({ title: t(lang, 'openInMapsTitle'), message: PHARMACY_INFO.address });
-      }
-    }
+  const openForm = () => {
+    set.formKey((k) => k + 1);
+    set.formOpen(true);
   };
 
   return (
     <View style={styles.container}>
-      {/* Sub-page Back Navigation + Breadcrumbs + Store Header */}
       <SubPageHeader
         onBack={onBack}
         breadcrumbs={[
           { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
           { label: t(lang, 'yourPharmacyTitle') },
         ]}
-        left={<Image source={ILLUSTRATIONS.pharmacy} style={styles.headerIllus} resizeMode="cover" />}
-        title={PHARMACY_INFO.storeName}
-        subtitle={t(lang, 'pharmacySubtitle')}
       />
 
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
-
-      {/* Contact Details Card */}
-      <Card>
-        <SectionTitle title={t(lang, 'contactPageTitle')} subtitle={t(lang, 'contactShortSub')} />
-
-        {/* Contact Name */}
-        <View style={styles.detailRow}>
-          <View style={[styles.iconBox, { backgroundColor: COLORS.softAqua }]}>
-            <Ionicons name="person-outline" size={18} color={COLORS.deepTeal} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.detailLabel}>{t(lang, 'pharmacyContactNameLabel')}</Text>
-            <Text style={styles.detailValue}>{PHARMACY_INFO.storeName}</Text>
-          </View>
-        </View>
-
-        {/* Tappable Phone Number -> Opens Mobile Dialpad */}
-        <TouchableOpacity onPress={openDialpad} activeOpacity={0.75} accessibilityRole="button" style={styles.detailRow}>
-          <View style={[styles.iconBox, { backgroundColor: PALETTE.success.lighter }]}>
-            <Ionicons name="call" size={18} color={PALETTE.success.darker} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.detailLabel}>{t(lang, 'phoneNumberLabel')}</Text>
-            <Text style={[styles.detailValue, styles.linkValue]}>{PHARMACY_INFO.phoneDisplay}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={PALETTE.grey[600]} />
-        </TouchableOpacity>
-
-        {/* WhatsApp chat with a ready greeting */}
-        <TouchableOpacity onPress={openWhatsApp} activeOpacity={0.75} accessibilityRole="button" style={styles.detailRow}>
-          <View style={[styles.iconBox, { backgroundColor: '#E7F8EE' }]}>
-            <Ionicons name="logo-whatsapp" size={19} color="#168A42" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.detailLabel}>WhatsApp</Text>
-            <Text style={[styles.detailValue, styles.linkValue]}>{PHARMACY_INFO.phoneDisplay}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={PALETTE.grey[600]} />
-        </TouchableOpacity>
-
-        {/* Tappable Email */}
-        <TouchableOpacity onPress={openEmail} activeOpacity={0.75} accessibilityRole="button" style={styles.detailRow}>
-          <View style={[styles.iconBox, { backgroundColor: COLORS.lavender }]}>
-            <Ionicons name="mail-outline" size={18} color={COLORS.lavenderDeep} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.detailLabel}>{t(lang, 'emailLabel')}</Text>
-            <Text style={[styles.detailValue, styles.linkValue]}>{PHARMACY_INFO.email}</Text>
-          </View>
-          <Ionicons name="open-outline" size={17} color={COLORS.deepTeal} />
-        </TouchableOpacity>
-
-        {/* Address */}
-        <TouchableOpacity onPress={() => setMapPromptOpen(true)} activeOpacity={0.75} accessibilityRole="button" style={[styles.detailRow, { borderBottomWidth: 0, marginBottom: 0, paddingBottom: 0 }]}>
-          <View style={[styles.iconBox, { backgroundColor: PALETTE.warning.lighter }]}>
-            <Ionicons name="location" size={18} color={PALETTE.warning.darker} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.detailLabel}>{t(lang, 'addressLabel')}</Text>
-            <Text style={styles.detailValue}>{PHARMACY_INFO.address}</Text>
-          </View>
-        </TouchableOpacity>
-      </Card>
-
-      {/* Location on Map Card */}
-      <Card>
-        <SectionTitle
-          title={t(lang, 'locationMapTitle')}
-          subtitle={t(lang, 'tapMapToOpenHint')}
-        />
-
-        <PharmacyMapPreview lang={lang} onPress={() => setMapPromptOpen(true)} />
-
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          <PrimaryButton
-            label={t(lang, 'callNowBtn')}
-            onPress={openDialpad}
-            style={{ flex: 1 }}
+        {!loaded ? null : pharmacy ? (
+          <PharmacyDetails
+            lang={lang}
+            pharmacy={pharmacy}
+            onMaps={() => set.mapPromptOpen(true)}
+            onEdit={openForm}
+            onDelete={() => set.removeOpen(true)}
           />
-          <PrimaryButton
-            label={t(lang, 'whatsappBtn')}
-            onPress={openWhatsApp}
-            style={{ flex: 1 }}
-          />
-        </View>
-        <PrimaryButton
-          label={t(lang, 'openMapsBtn')}
-          tone="outline"
-          onPress={() => setMapPromptOpen(true)}
-          style={{ marginTop: 10 }}
-        />
-      </Card>
+        ) : (
+          <Card>
+            <EmptyState
+              imageSource={ILLUSTRATIONS.pharmacy}
+              title={t(lang, 'pharmacyEmptyTitle')}
+              description={t(lang, 'pharmacyEmptyDesc')}
+              action={{ label: t(lang, 'pharmacyAddBtn'), onPress: openForm, testID: 'pharmacy-add' }}
+            />
+          </Card>
+        )}
+      </KeyboardAwareScrollView>
+
+      <PharmacyFormModal
+        key={formKey}
+        lang={lang}
+        visible={formOpen}
+        editing={pharmacy}
+        onClose={() => set.formOpen(false)}
+      />
 
       <ConfirmDialog
         visible={mapPromptOpen}
@@ -210,10 +103,136 @@ export function PharmacyContactScreen({
         message={t(lang, 'openInMapsConfirm')}
         confirmLabel={t(lang, 'openMapsBtn')}
         cancelLabel={t(lang, 'cancel')}
-        onCancel={() => setMapPromptOpen(false)}
-        onConfirm={openGoogleMaps}
+        onCancel={() => set.mapPromptOpen(false)}
+        onConfirm={() => {
+          set.mapPromptOpen(false);
+          if (pharmacy) void openMaps(lang, pharmacy);
+        }}
       />
-      </KeyboardAwareScrollView>
+
+      <ConfirmDialog
+        visible={removeOpen}
+        title={t(lang, 'pharmacyRemoveTitle')}
+        message={t(lang, 'pharmacyRemoveMsg').replace('{name}', pharmacy?.name || '')}
+        confirmLabel={t(lang, 'delete')}
+        cancelLabel={t(lang, 'cancel')}
+        onCancel={() => set.removeOpen(false)}
+        onConfirm={async () => {
+          await removePharmacy();
+          set.removeOpen(false);
+        }}
+      />
     </View>
+  );
+}
+
+async function openMaps(lang: Language, p: PharmacyInfo) {
+  const query = encodeURIComponent([p.name, p.address].filter(Boolean).join(', '));
+  const webMapsUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
+  try {
+    await Linking.openURL(Platform.OS === 'android' ? `geo:0,0?q=${query}` : webMapsUrl);
+  } catch {
+    try {
+      await Linking.openURL(webMapsUrl);
+    } catch {
+      showAppAlert({ title: t(lang, 'openInMapsTitle'), message: p.address || p.name });
+    }
+  }
+}
+
+function PharmacyDetails({
+  lang,
+  pharmacy: p,
+  onMaps,
+  onEdit,
+  onDelete,
+}: {
+  lang: Language;
+  pharmacy: PharmacyInfo;
+  onMaps: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const call = async () => {
+    try {
+      await Linking.openURL(`tel:${pharmacyDialNumber(p.phone)}`);
+    } catch {
+      showAppAlert({ title: p.name, message: p.phone });
+    }
+  };
+  const whatsapp = async () => {
+    const text = encodeURIComponent(t(lang, 'pharmacyGreeting').replace('{name}', p.name));
+    try {
+      await Linking.openURL(`https://wa.me/${pharmacyWhatsAppNumber(p)}?text=${text}`);
+    } catch {
+      showAppAlert({ title: p.name, message: p.whatsapp || p.phone });
+    }
+  };
+  const email = async () => {
+    try {
+      await Linking.openURL(`mailto:${p.email}`);
+    } catch {
+      showAppAlert({ title: p.name, message: p.email || '' });
+    }
+  };
+
+  return (
+    <Card>
+      <View style={styles.storeRow}>
+        <Image source={ILLUSTRATIONS.pharmacy} style={styles.headerIllus} resizeMode="cover" />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.storeName} testID="pharmacy-store-name">{p.name}</Text>
+          <Text style={styles.storePhone}>{p.phone}</Text>
+          {p.whatsapp && p.whatsapp !== p.phone ? <Text style={styles.storeMeta}>WhatsApp: {p.whatsapp}</Text> : null}
+        </View>
+      </View>
+
+      {p.address ? (
+        <View style={styles.detailRow}>
+          <View style={[styles.iconBox, { backgroundColor: PALETTE.warning.lighter }]}>
+            <Ionicons name="location" size={18} color={PALETTE.warning.darker} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.detailLabel}>{t(lang, 'addressLabel')}</Text>
+            <Text style={styles.detailValue}>{p.address}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {p.email ? (
+        <TouchableOpacity onPress={email} activeOpacity={0.75} accessibilityRole="link" style={styles.detailRow}>
+          <View style={[styles.iconBox, { backgroundColor: COLORS.lavender }]}>
+            <Ionicons name="mail-outline" size={18} color={COLORS.lavenderDeep} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.detailLabel}>{t(lang, 'emailLabel')}</Text>
+            <Text style={[styles.detailValue, styles.linkValue]}>{p.email}</Text>
+          </View>
+        </TouchableOpacity>
+      ) : null}
+
+      {/* Each way to reach the store once */}
+      <View style={styles.actionRow}>
+        <TouchableOpacity onPress={call} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: COLORS.deepTeal }]}>
+          <Ionicons name="call" size={15} color="#FFFFFF" />
+          <Text style={[styles.actTxt, { color: '#FFFFFF' }]}>{t(lang, 'callNowBtn')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={whatsapp} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: '#E7F8EE' }]}>
+          <Ionicons name="logo-whatsapp" size={15} color="#168A42" />
+          <Text style={[styles.actTxt, { color: '#168A42' }]}>{t(lang, 'whatsappBtn')}</Text>
+        </TouchableOpacity>
+        {p.address ? (
+          <TouchableOpacity onPress={onMaps} accessibilityRole="button" style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}>
+            <Ionicons name="location-outline" size={15} color={COLORS.deepTeal} />
+            <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'openMapsBtn')}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      <View style={styles.footerRow}>
+        <Text style={styles.savedHint}>{t(lang, 'pharmacySavedHint')}</Text>
+        <EditDeleteActions onEdit={onEdit} onDelete={onDelete} testIDPrefix="pharmacy" />
+      </View>
+    </Card>
   );
 }

@@ -36,7 +36,7 @@ import {
 } from '../../services/medicineAlarmActions';
 import { applyDoseActionToLocalNotification, triggerWebOrFallbackToast } from '../../services/localNotifications';
 import { t, type Language } from '../../i18n/translations';
-import { resetTabPages } from '../../preferences/tabSessionState';
+import { resetTabPages, useTabOnMainPage } from '../../preferences/tabSessionState';
 import { CareNotesScreen } from '../../screens/CareNotesScreen';
 import { ChildCareScreen } from '../../screens/ChildCareScreen';
 import { DashboardScreen, type MainTab } from '../../screens/DashboardScreen';
@@ -330,6 +330,15 @@ export function MainAppShell({
 
   const overlayOpen = pharmacyOpen || doctorsOpen || notesOpen || healthOpen || insightsOpen;
   const accountActive = !overlayOpen && activeTab === 'settings';
+  // The alert strip shows on a tab's main page only: on a sub-page it would sit above that page's
+  // own header and push its content down. The bell keeps every alert.
+  const tabOnMainPage = useTabOnMainPage(activeTab);
+  const alertStripOn =
+    Boolean(liveAlertShown) &&
+    !overlayOpen &&
+    tabOnMainPage &&
+    // Dose alerts belong to Home and Meds & Care
+    (liveAlertShown.category !== 'medicine' || activeTab === 'home' || activeTab === 'medicines');
 
   // The nav floats over the page, so it steps aside while typing in a form
   const hideDock = useKeyboardHeight() > 0;
@@ -352,8 +361,7 @@ export function MainAppShell({
         }}
       />
 
-      {/* Dose alerts belong to Home and Meds & Care; elsewhere they stay in the bell */}
-      {liveAlertShown && (liveAlertShown.category !== 'medicine' || (!overlayOpen && (activeTab === 'home' || activeTab === 'medicines'))) ? (
+      {alertStripOn ? (
         <LiveAlertBanner
           lang={lang}
           liveAlert={liveAlertShown}

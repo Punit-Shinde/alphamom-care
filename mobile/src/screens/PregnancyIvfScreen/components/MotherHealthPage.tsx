@@ -7,6 +7,7 @@ import { newestFirst } from '../../../utils/listOrder';
 import type { PregnancyLogs } from '../hooks/usePregnancyLogs';
 import { styles } from '../styles';
 import type { SubPage } from '../utils';
+import { VitalsLine } from './VitalsLine';
 
 export function MotherHealthPage({
   lang,
@@ -15,8 +16,11 @@ export function MotherHealthPage({
   logs,
   setSubPage,
   notice,
+  parentLabel,
 }: {
   lang: Language;
+  /** The bottom tab's name she came from, first in the breadcrumb */
+  parentLabel: string;
   /** Result of the last save or delete */
   notice?: string;
   pregData: any;
@@ -38,8 +42,8 @@ export function MotherHealthPage({
       <SubPageHeader
         onBack={() => setSubPage('root')}
         breadcrumbs={[
-          { label: t(lang, 'tab_pregnancy'), onPress: () => setSubPage('root') },
-          { label: t(lang, 'bcHealthLog') },
+          { label: parentLabel, onPress: () => setSubPage('root') },
+          { label: t(lang, 'homeUtilVitals') },
         ]}
         fullWidthAction={{
           label: `+ ${t(lang, 'addHealthRecordBtn')}`,
@@ -48,6 +52,8 @@ export function MotherHealthPage({
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
+        {/* The same records as Home > Health Vitals, so she does not log them twice */}
+        <InfoNotice text={t(lang, 'pregVitalsSameNote')} tone="info" />
         {healthList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'noItemsYet')} compact />
@@ -56,18 +62,15 @@ export function MotherHealthPage({
           healthList.map((r: any, idx: number) => (
             <View key={`hl-${r.id || idx}`} style={styles.subPageItemCard}>
               <Text style={styles.bold}>{formatDate(r.date)}</Text>
-              <Text style={styles.muted}>
-                {t(lang, 'weightKgLabel')}: {r.weightKg || '—'} • {t(lang, 'bloodPressureLabel')}:{' '}
-                {r.bloodPressure || '—'} • {t(lang, 'bloodSugarLabel')}: {r.bloodSugar || '—'}
-              </Text>
+              <VitalsLine lang={lang} r={r} />
               {r.notes ? <Text style={[styles.muted, { marginTop: 4 }]}>{r.notes}</Text> : null}
               {r.editable ? (
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <View style={styles.actionRow}>
                   <TouchableOpacity onPress={() => openEditLog('health', r)} accessibilityRole="button" style={styles.smallBtn}>
                     <Text style={styles.smallBtnTxt}>{t(lang, 'edit')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => deleteLog('health', r)} accessibilityRole="button" style={styles.smallBtn}>
-                    <Text style={styles.smallBtnTxt}>{t(lang, 'delete')}</Text>
+                  <TouchableOpacity onPress={() => deleteLog('health', r)} accessibilityRole="button" style={[styles.smallBtn, styles.dangerBtn]}>
+                    <Text style={[styles.smallBtnTxt, styles.dangerBtnTxt]}>{t(lang, 'delete')}</Text>
                   </TouchableOpacity>
                 </View>
               ) : null}

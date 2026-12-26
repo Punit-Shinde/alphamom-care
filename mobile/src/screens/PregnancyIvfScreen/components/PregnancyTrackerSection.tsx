@@ -200,14 +200,14 @@ export function PregnancyTrackerSection({
 
           {/* Separate Pregnancy Care Log Cards & Sub-Pages */}
           <SummaryLinkCard
-            title={t(lang, 'pregnancyMilestonesTitle')}
+            title={t(lang, 'bcMilestones')}
             subtitle={t(lang, 'milestonesSub')}
             imageSource={ILLUSTRATIONS.pregMilestones}
             count={(pregData.activePregnancy.milestones || []).length}
             onPress={() => setSubPage('milestones')}
           />
           <SummaryLinkCard
-            title={t(lang, 'ultrasoundScansTitle')}
+            title={t(lang, 'pregScansTitle')}
             subtitle={t(lang, 'scansSub')}
             imageSource={ILLUSTRATIONS.pregLogs}
             count={(pregData.activePregnancy.ultrasoundRecords || []).length}
@@ -227,9 +227,9 @@ export function PregnancyTrackerSection({
         </Card>
       )}
 
-      {/* Global Mother's Health Record (accessible anytime, inside or outside pregnancy) */}
+      {/* Health Vitals, the same records as Home > Health Vitals (accessible anytime, inside or outside pregnancy) */}
       <SummaryLinkCard
-        title={t(lang, 'motherHealthTitle')}
+        title={t(lang, 'homeUtilVitals')}
         subtitle={t(lang, 'globalHealthSub')}
         imageSource={ILLUSTRATIONS.motherHealth}
         count={totalHealthCount}

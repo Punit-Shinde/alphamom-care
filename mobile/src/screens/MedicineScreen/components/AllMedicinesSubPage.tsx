@@ -102,7 +102,7 @@ export function AllMedicinesSubPage({
         onBack={onBack}
         breadcrumbs={[
           { label: t(lang, 'tab_medicines'), onPress: onBack },
-          { label: t(lang, 'bcAllMeds') },
+          { label: t(lang, 'allMedicinesTab') },
         ]}
         fullWidthAction={{
           label: `+ ${t(lang, 'addMedicineBtn')}`,

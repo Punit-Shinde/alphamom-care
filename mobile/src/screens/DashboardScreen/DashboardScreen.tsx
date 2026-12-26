@@ -22,7 +22,7 @@ import {
 } from '../../components/HomeCareCalendar';
 import { t, type Language } from '../../i18n/translations';
 import { getNotificationPrefs } from '../../preferences/notificationPrefs';
-import { useSessionState } from '../../preferences/tabSessionState';
+import { setTabSessionValue, useSessionState } from '../../preferences/tabSessionState';
 import { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import {
   applyDoseActionToLocalNotification,
@@ -42,6 +42,7 @@ import { HeroCard } from './components/HeroCard';
 import { UtilitiesFooter } from './components/UtilitiesFooter';
 import { usePhaseProfile } from '../../state/useActiveMode';
 import { isModuleVisible } from '@shared/phaseProfile';
+import { skipDosesInTurn, useHasMedicines } from './attentionHelpers';
 
 const dashboard = sessionResource<any>();
 
@@ -197,6 +198,26 @@ export function DashboardScreen({
     ? (data?.vaccinesDueCount ?? upcomingVaccinations.filter((v: any) => v.status === 'due' || v.status === 'missed').length)
     : 0;
   const allCaughtUp = pendingDoses.length === 0 && missedCount === 0 && dueVaxCount === 0;
+  const hasMedicines = useHasMedicines(data);
+
+  // Missed doses from earlier days, cleared together (one confirm, then one reload)
+  const clearEarlierMissed = async (doses: any[]) => {
+    try {
+      await skipDosesInTurn(doses, t(lang, 'attClearedNote'));
+    } catch (err: any) {
+      showAppAlert({ title: t(lang, 'actionFailed'), message: err?.message || '' });
+    }
+    await loadDashboard();
+    setCalendarRefresh((n) => n + 1);
+  };
+
+  // "Add medicine" from an empty Needs Attention: the Medicines tab opens its add form
+  const openAddMedicine = () => {
+    setTabSessionValue('med:openAdd', true);
+    setSubPage('home');
+    onOpenMedicineSubTab('list');
+    onNavigateTab('medicines');
+  };
 
   // Feed the header bot: missed/overdue -> alert, dose due soon -> reminder, new pregnancy week -> milestone.
   useEffect(() => {
@@ -250,6 +271,9 @@ export function DashboardScreen({
         setSubPage={setSubPage}
         onNavigateTab={onNavigateTab}
         onOpenMedicineSubTab={onOpenMedicineSubTab}
+        hasMedicines={hasMedicines}
+        onAddMedicine={openAddMedicine}
+        onClearEarlierMissed={clearEarlierMissed}
       />
     );
   }
@@ -305,6 +329,8 @@ export function DashboardScreen({
         onLateTaken={setLateTakenTarget}
         onSnooze={setSnoozeTarget}
         onSkip={setSkipTarget}
+        hasMedicines={hasMedicines}
+        onAddMedicine={openAddMedicine}
       />
 
       {/* 3. CARE CALENDAR HUB */}

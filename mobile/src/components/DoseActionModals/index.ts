@@ -6,3 +6,5 @@ export { DoseActionModals } from './DoseActionModals';
 export { DoseActionGate } from './DoseActionGate';
 export { TimeOfDayHeader } from './TimeOfDayHeader';
 export { SNOOZE_CHOICES } from './shared';
+export { DoseActionButton, DoseActionRow } from './DoseActionButton';
+export { DoseDayHeader, doseDayLabel, groupDosesByDay } from './DoseDayHeader';

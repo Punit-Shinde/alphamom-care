@@ -84,6 +84,8 @@ export function PregnancyIvfScreen({
       : view === 'pregnancy' && profile.method === 'natural'
         ? t(lang, 'tab_pregnancyTrackerTitle' as any)
         : t(lang, 'mod_pregnancy');
+  // Sub-page breadcrumbs start with the bottom tab's own name (Pregnancy, IVF or IUI)
+  const parentLabel = tabLabel(lang, 'pregnancy', profile);
   const subPage: SubPage = (rawSubPage as string) === 'transferTimeline' ? 'ivfHistory' : rawSubPage;
   const [{ selectedWeekInfo }, { selectedWeekInfo: setSelectedWeekInfo }] = useFields(() => ({ selectedWeekInfo: field<any | null>(null) }));
 
@@ -166,7 +168,7 @@ export function PregnancyIvfScreen({
           title={t(lang, 'bcMedicines')}
           medicines={medicines}
           contexts={cfg.contexts}
-          parentBreadcrumb={tabLabel(lang, 'pregnancy', profile)}
+          parentBreadcrumb={parentLabel}
           onBack={() => setSubPage('root')}
           onManage={onManageMedicines}
         />
@@ -181,6 +183,7 @@ export function PregnancyIvfScreen({
           ivf={ivf}
           setSubPage={openSubPage}
           notice={msg}
+          parentLabel={parentLabel}
           onCloseCycle={(id) => askCloseCycle(lang, 'ivf', id, afterClose)}
         />
       );
@@ -194,6 +197,7 @@ export function PregnancyIvfScreen({
           iui={iui}
           setSubPage={openSubPage}
           notice={msg}
+          parentLabel={parentLabel}
           onCloseCycle={(id) => askCloseCycle(lang, 'iui', id, afterClose)}
         />
       );
@@ -207,13 +211,14 @@ export function PregnancyIvfScreen({
           logs={logs}
           setSubPage={openSubPage}
           notice={msg}
+          parentLabel={parentLabel}
           onEndPregnancy={endPregnancy}
         />
       );
     }
 
     if (subPage === 'milestones') {
-      return <MilestonesPage lang={lang} pregData={pregData} logs={logs} setSubPage={openSubPage} notice={msg} />;
+      return <MilestonesPage lang={lang} pregData={pregData} logs={logs} setSubPage={openSubPage} notice={msg} parentLabel={parentLabel} />;
     }
 
     if (subPage === 'motherHealth') {
@@ -225,12 +230,13 @@ export function PregnancyIvfScreen({
           logs={logs}
           setSubPage={openSubPage}
           notice={msg}
+          parentLabel={parentLabel}
         />
       );
     }
 
     // subPage === 'scans'
-    return <ScansPage lang={lang} pregData={pregData} logs={logs} setSubPage={openSubPage} notice={msg} />;
+    return <ScansPage lang={lang} pregData={pregData} logs={logs} setSubPage={openSubPage} notice={msg} parentLabel={parentLabel} />;
   };
 
   if (failed) return <RequestState status={status} retry={loadAll} />;
@@ -265,7 +271,7 @@ export function PregnancyIvfScreen({
       {sub === 'ivf' ? (
         <>
           <SummaryLinkCard
-            title={t(lang, 'ivfHistoryTitle')}
+            title={t(lang, 'bcIvfHistory')}
             subtitle={t(lang, 'ivfHistorySub')}
             imageSource={ILLUSTRATIONS.ivfCare}
             count={ivfCycles.length}
@@ -292,7 +298,7 @@ export function PregnancyIvfScreen({
       {sub === 'iui' ? (
         <>
           <SummaryLinkCard
-            title={t(lang, 'iuiHistoryTitle')}
+            title={t(lang, 'bcIuiHistory')}
             subtitle={t(lang, 'iuiHistorySub')}
             imageSource={ILLUSTRATIONS.iuiCare}
             count={iuiCycles.length}
@@ -332,7 +338,7 @@ export function PregnancyIvfScreen({
       {/* Pregnant: her past IVF / IUI treatment stays reachable here */}
       {view === 'pregnancy' && ivfCycles.length > 0 ? (
         <SummaryLinkCard
-          title={t(lang, 'ivfHistoryTitle')}
+          title={t(lang, 'bcIvfHistory')}
           subtitle={t(lang, 'ivfHistorySub')}
           imageSource={ILLUSTRATIONS.ivfCare}
           count={ivfCycles.length}
@@ -341,7 +347,7 @@ export function PregnancyIvfScreen({
       ) : null}
       {view === 'pregnancy' && iuiCycles.length > 0 ? (
         <SummaryLinkCard
-          title={t(lang, 'iuiHistoryTitle')}
+          title={t(lang, 'bcIuiHistory')}
           subtitle={t(lang, 'iuiHistorySub')}
           imageSource={ILLUSTRATIONS.iuiCare}
           count={iuiCycles.length}

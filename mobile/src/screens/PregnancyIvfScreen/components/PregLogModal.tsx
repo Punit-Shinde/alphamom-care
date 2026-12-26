@@ -68,10 +68,10 @@ export function PregLogModal({
         <DialogHeader
           title={
             pregLogTab === 'milestones'
-              ? t(lang, 'pregnancyMilestonesTitle')
+              ? t(lang, 'bcMilestones')
               : pregLogTab === 'health'
-              ? t(lang, 'motherHealthTitle')
-              : t(lang, 'ultrasoundScansTitle')
+              ? t(lang, 'homeUtilVitals')
+              : t(lang, 'pregScansTitle')
           }
           subtitle={editingLogId ? t(lang, 'editEntryTitle') : t(lang, 'pregLogsSub')}
         />

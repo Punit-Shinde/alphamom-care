@@ -16,12 +16,13 @@ import { getTodayIstDate } from '@shared/dateUtils';
 import type { CompleteVaccineForm } from '../hooks/useCompleteVaccineForm';
 import type { CustomVaccineForm } from '../hooks/useCustomVaccineForm';
 import { styles } from '../styles';
-import { filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
+import { childCrumbs, filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
 import { StatusFilterChips } from './StatusFilterChips';
 import { statusIcon } from '../../../utils/appIcons';
 
 export function CustomVaccinesPage({
   lang,
+  childName,
   vaxData,
   statusFilter,
   setStatusFilter,
@@ -30,6 +31,7 @@ export function CustomVaccinesPage({
   vaxForm,
 }: {
   lang: Language;
+  childName?: string;
   vaxData: any;
   statusFilter: VaccineStatusFilter;
   setStatusFilter: (next: VaccineStatusFilter) => void;
@@ -56,21 +58,24 @@ export function CustomVaccinesPage({
     deleteCustomVaccine,
     openNewCustomVaccine,
   } = vaxForm;
-  const customItems = pendingVaccinesFirst(filterList(vaxData?.customVaccines || [], statusFilter));
+  const allCustom: any[] = vaxData?.customVaccines || [];
+  const customItems = pendingVaccinesFirst(filterList(allCustom, statusFilter));
   return (
     <View style={styles.container}>
       <SubPageHeader
         onBack={() => setSubPage('root')}
-        breadcrumbs={[
-          { label: t(lang, 'nav_children'), onPress: () => setSubPage('root') },
-          { label: t(lang, 'bcCustomVaccines') },
-        ]}
+        breadcrumbs={childCrumbs(t(lang, 'nav_children'), childName, t(lang, 'childCustomVaxTitle'), () => setSubPage('root'))}
         subtitle={t(lang, 'customVaxShortSub')}
         fullWidthAction={{ label: `+ ${t(lang, 'addCustomVaccine')}`, onPress: openNewCustomVaccine }}
-        belowHeader={<StatusFilterChips lang={lang} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />}
+        // Nothing to filter until a vaccine is added
+        belowHeader={
+          allCustom.length > 0 ? (
+            <StatusFilterChips lang={lang} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
+          ) : undefined
+        }
       />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
-        <InfoNotice text={t(lang, 'govCustomBadgeSub')} tone="info" />
+        <InfoNotice text={t(lang, 'customVaxInfo')} tone="info" />
         {customItems.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
             <EmptyState imageSource={ILLUSTRATIONS.customVaccine} title={t(lang, 'noItemsYet')} compact />
@@ -87,9 +92,9 @@ export function CustomVaccinesPage({
                 />
               </View>
               <Text style={styles.meta}>
-                {v.brandName ? `${v.brandName} • ` : ''}{v.recommendedAgeLabel} • {formatDate(v.recommendedDate)}
+                {v.brandName ? `${v.brandName} • ` : ''}{v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
               </Text>
-              {v.actualDate ? <Text style={styles.meta}>{t(lang, 'actualDate')}: {formatDate(v.actualDate)}</Text> : null}
+              {v.actualDate ? <Text style={styles.meta}>{t(lang, 'givenWord')}: {formatDate(v.actualDate)}</Text> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                 {v.status !== 'completed' ? (
                   <TouchableOpacity

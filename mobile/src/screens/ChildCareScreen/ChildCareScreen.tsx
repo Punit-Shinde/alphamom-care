@@ -1,7 +1,7 @@
 import { useFields } from '../../stores/useFields';
 import { RequestState } from '../../components/RequestState';
 import React, { useEffect } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler } from 'react-native';
 import {
   AppointmentsModals,
   AppointmentsSubPage,
@@ -118,6 +118,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       return (
         <CustomVaccinesPage
           lang={lang}
+          childName={selectedChild.name}
           vaxData={vaxData}
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
@@ -132,6 +133,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       return (
         <VaccineTimelinePage
           lang={lang}
+          childName={selectedChild.name}
           vaxData={vaxData}
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
@@ -144,6 +146,7 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
       return (
         <GrowthRecordsPage
           lang={lang}
+          childName={selectedChild.name}
           growthData={growthData}
           setSubPage={setSubPage}
           growthForm={growthForm}
@@ -152,7 +155,9 @@ export function ChildCareScreen({ lang }: { lang: Language }) {
     }
 
     if (selectedChild && subPage === 'devMilestones') {
-      return <DevMilestonesPage lang={lang} growthData={growthData} setSubPage={setSubPage} />;
+      return (
+        <DevMilestonesPage lang={lang} selectedChild={selectedChild} growthData={growthData} setSubPage={setSubPage} />
+      );
     }
 
     return (

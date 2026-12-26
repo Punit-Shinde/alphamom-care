@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../../ai/i18n';
 import type { Insights } from '../../../ai/insights';
 import { PercentBar } from '../../../components/ai/charts';
-import { Card, PillBadge, SectionTitle, SegmentedTabs } from '../../../components/CommonUI';
+import { Card, InfoNotice, PillBadge, PrimaryButton, SectionTitle, SegmentedTabs } from '../../../components/CommonUI';
+import { isHighBloodPressure } from '@shared/vitals';
 import { gestationalAgeOf, t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { COLORS } from '../../../theme';
@@ -13,6 +14,7 @@ import { styles } from '../styles';
 import type { InsightDetail } from './ChartCards';
 import { resultKind } from './ChartCards';
 import { KV } from './KV';
+import { openChildVaccines, openPregnancyTab } from '../openPages';
 
 const KIND_ICON = { appointment: 'calendar-outline', vaccine: 'shield-checkmark-outline', courseEnd: 'medkit-outline' } as const;
 
@@ -177,24 +179,41 @@ function PregnancyDetail({ lang, data }: { lang: Language; data: Insights }) {
   const { formatDate } = useDateTimePrefs();
   const preg: any = data.pregnancy;
   if (!preg.hasActivePregnancy) return null;
+  const pct = Math.max(0, Math.min(100, Math.round(((preg.gestationalWeek - 1) * 7 + preg.gestationalDay) / 2.8)));
+  const bp = preg.latestVitals?.bloodPressure;
   return (
+    <>
     <Card>
       <Text style={styles.big}>{gestationalAgeOf(lang, preg)}</Text>
+      <PercentBar percent={pct} />
+      <Text style={styles.small}>{ai(lang, 'pregDoneOf40', { p: pct })}</Text>
       <View style={styles.kvList}>
         <KV k={ai(lang, 'trimester', { n: preg.trimester })} v="" />
         <KV k={preg.daysUntilDueDate === 1 ? t(lang, 'insDueInOne') : ai(lang, 'dueIn', { n: preg.daysUntilDueDate })} v={formatDate(preg.estimatedDueDate)} />
         {preg.weight ? <KV k={ai(lang, 'weightChange')} v={`${preg.weight.changeKg > 0 ? '+' : ''}${preg.weight.changeKg} kg`} /> : null}
-        {preg.latestVitals?.bloodPressure ? <KV k={ai(lang, 'latestBp')} v={preg.latestVitals.bloodPressure} /> : null}
+        {bp ? (
+          <KV
+            k={`${ai(lang, 'latestBp')} (${formatDate(preg.latestVitals.date)})`}
+            v={bp}
+            flag={isHighBloodPressure(bp) ? t(lang, 'insBpHighTag') : undefined}
+          />
+        ) : null}
         <KV k={ai(lang, 'scansLogged')} v={String(preg.scansLogged)} />
+        {preg.lastScan ? (
+          <KV k={`${t(lang, 'insLastScan')}${preg.lastScan.type ? `: ${preg.lastScan.type}` : ''}`} v={formatDate(preg.lastScan.date)} />
+        ) : null}
       </View>
     </Card>
+    {/* The scans, kicks, vitals and visits behind these numbers live on the Pregnancy tab */}
+    <PrimaryButton label={t(lang, 'insOpenPregnancy')} tone="outline" onPress={openPregnancyTab} />
+    </>
   );
 }
 
 function VitalsDetail({ lang, data }: { lang: Language; data: Insights }) {
   const { formatDate } = useDateTimePrefs();
   const v = data.vitals;
-  const section = (title: string, rows: { date: string; text: string }[]) =>
+  const section = (title: string, rows: { date: string; text: string; high?: boolean }[]) =>
     rows.length ? (
       <Card key={title}>
         <SectionTitle title={title} />
@@ -202,17 +221,22 @@ function VitalsDetail({ lang, data }: { lang: Language; data: Insights }) {
           .slice(-30)
           .reverse()
           .map((r, i) => (
-            <KV key={`${r.date}-${i}`} k={formatDate(r.date)} v={r.text} />
+            <KV key={`${r.date}-${i}`} k={formatDate(r.date)} v={r.text} flag={r.high ? t(lang, 'insBpHighTag') : undefined} />
           ))}
       </Card>
     ) : null;
-  const bp = v.systolic.map((s) => ({ date: s.date, text: `${s.value}/${v.diastolic.find((d) => d.date === s.date)?.value ?? '—'} mmHg` }));
+  const bp = v.systolic.map((s, i) => {
+    // Pushed together for each reading, so the same index is the same reading
+    const reading = `${s.value}/${v.diastolic[i]?.value ?? '—'}`;
+    return { date: s.date, text: `${reading} mmHg`, high: isHighBloodPressure(reading) };
+  });
   return (
     <>
       {v.highBpReadings > 0 ? (
-        <Text style={[styles.tipTxt, { marginBottom: 10 }]}>
-          {v.highBpReadings === 1 ? t(lang, 'insBpHighOne') : ai(lang, 'bpHighN', { n: v.highBpReadings })}
-        </Text>
+        <InfoNotice
+          tone="error"
+          text={v.highBpReadings === 1 ? t(lang, 'insBpHighOne') : ai(lang, 'bpHighN', { n: v.highBpReadings })}
+        />
       ) : null}
       {section(ai(lang, 'weightKg'), v.weight.map((p) => ({ date: p.date, text: `${p.value} kg` })))}
       {section(ai(lang, 'bpLabel'), bp)}
@@ -292,7 +316,11 @@ function TreatmentsDetail({ lang, data }: { lang: Language; data: Insights }) {
                 </Text>
               ) : null}
               {c.result && k === 'other' ? <Text style={styles.small}>{`${ai(lang, 'resultWord')}: ${c.result}`}</Text> : null}
-              {!c.result && c.resultDate ? <Text style={styles.small}>{formatDate(c.resultDate)}</Text> : null}
+              {!c.result && c.resultDate ? (
+                <Text style={styles.small}>
+                  {t(lang, c.kind === 'ivf' ? 'insIvfTestDate' : 'insIuiTestDate')}: {formatDate(c.resultDate)}
+                </Text>
+              ) : null}
             </View>
             <PillBadge label={ai(lang, label[k])} tone={tone[k]} />
           </View>
@@ -322,9 +350,16 @@ function ChildrenDetail({ lang, data }: { lang: Language; data: Insights }) {
             <KV k={ai(lang, 'vaccinesDoneLbl')} v={`${c.vaccines.given}`} />
             {c.vaccines.next ? <KV k={`${ai(lang, 'nextDue')}: ${c.vaccines.next.vaccine}`} v={formatDate(c.vaccines.next.dueDate)} /> : null}
             {c.vaccines.overdue.map((v) => (
-              <KV key={v.vaccine} k={v.vaccine} v={formatDate(v.dueDate)} />
+              <KV key={v.vaccine} k={v.vaccine} v={formatDate(v.dueDate)} flag={t(lang, 'insOverdueTag')} />
             ))}
           </View>
+          {/* Mark them given on the child's own vaccine list */}
+          <PrimaryButton
+            label={t(lang, 'insOpenVaccines')}
+            tone={c.vaccines.overdueCount ? 'teal' : 'outline'}
+            onPress={() => void openChildVaccines(c.name)}
+            style={{ marginTop: 12 }}
+          />
         </Card>
       ))}
     </>

@@ -1,4 +1,4 @@
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CareBotButton } from '../../../components/ai/CareBotButton';
 import { ProfileAvatar } from '../../../components/AvatarMedia';
@@ -31,16 +31,18 @@ export function AppHeader({
   /** Opens Settings, or takes it back to its main page when it is already open. */
   onAccountPress: () => void;
 }) {
+  // Small phones (360 wide): a smaller logo and title so "AlphaMom Care" fits next to the three
+  // buttons, and no tagline (it could only show cut off there)
+  const narrow = useWindowDimensions().width < 380;
   return (
-    <View style={[styles.topHeader, { paddingTop: topInset + 10 }]}>
-      <View style={styles.headerBrand}>
-        <AlphaMomLogo size={44} variant="mark" />
+    <View style={[styles.topHeader, narrow && styles.topHeaderNarrow, { paddingTop: topInset + 10 }]}>
+      <View style={[styles.headerBrand, narrow && styles.headerBrandNarrow]}>
+        <AlphaMomLogo size={narrow ? 34 : 44} variant="mark" />
         <View style={styles.headerTitles}>
-          <Text style={styles.topTitle} numberOfLines={1}>
+          <Text style={[styles.topTitle, narrow && styles.topTitleNarrow]} numberOfLines={1}>
             {t(lang, 'appName')}
           </Text>
-          {/* Too long for small screens: slides so it reads in full instead of "Care for Every Little Be…" */}
-          <MarqueeText text={t(lang, 'tagline')} style={styles.topSub} />
+          {narrow ? null : <MarqueeText text={t(lang, 'tagline')} style={styles.topSub} />}
         </View>
       </View>
       <View style={styles.headerActions}>

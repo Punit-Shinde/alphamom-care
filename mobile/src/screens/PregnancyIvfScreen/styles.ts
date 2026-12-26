@@ -37,11 +37,24 @@ export const styles = StyleSheet.create({
     backgroundColor: COLORS.softAqua,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    minHeight: 36,
+    // 44: the smallest comfortable tap target
+    minHeight: 44,
     justifyContent: 'center',
+    alignItems: 'center',
     borderRadius: RADII.sm,
   },
   smallBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: COLORS.deepTeal },
+  // Delete: the app's danger look (as on Notes and Health Vitals), never the same as Edit
+  dangerBtn: { backgroundColor: PALETTE.error.lighter },
+  dangerBtnTxt: { color: PALETTE.error.darker },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  stageText: { fontFamily: FONT_FAMILY.bold, fontSize: 13, color: COLORS.deepTeal, marginTop: 8 },
+  stepDotCurrent: { backgroundColor: COLORS.deepTeal, width: 12, height: 12, borderRadius: 6 },
+  stepLabelCurrent: { fontFamily: FONT_FAMILY.bold },
+  detailsToggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  detailsToggleTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: COLORS.deepTeal },
+  // A date never breaks inside: it moves to the next line whole
+  noWrap: { flexShrink: 0 },
   loaderCenter: {
     // Centre in the part of the page the floating nav does not cover
     paddingBottom: NAV_CLEARANCE,

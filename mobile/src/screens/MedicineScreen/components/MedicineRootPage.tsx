@@ -10,7 +10,7 @@ import {
   SummaryLinkCard,
 } from '../../../components/CommonUI';
 import { AppointmentsSummaryCard } from '../../../components/AppointmentsModal';
-import { PHARMACY_INFO } from '../../../constants/pharmacy';
+import { usePharmacy } from '../../../preferences/pharmacyPrefs';
 import { t, type Language } from '../../../i18n/translations';
 import { useSessionState } from '../../../preferences/tabSessionState';
 import { styles } from '../styles';
@@ -45,6 +45,7 @@ export function MedicineRootPage({
   // Two groups, like the Pregnancy tab: medicine tracking, and the care team (visits, doctors, pharmacy).
   const [seg, setSeg] = useSessionState<'medicines' | 'care'>('med:rootSeg', 'medicines');
   const isCare = seg === 'care';
+  const { pharmacy } = usePharmacy();
   return (
     <KeyboardAwareScrollView scrollKey="tab:medicines" style={styles.container} contentContainerStyle={styles.content}>
       <Card style={styles.heroCard}>
@@ -132,7 +133,7 @@ export function MedicineRootPage({
           ) : null}
           <SummaryLinkCard
             title={t(lang, 'yourPharmacyTitle')}
-            subtitle={PHARMACY_INFO.storeName}
+            subtitle={pharmacy?.name || t(lang, 'pharmacyEmptyTitle')}
             imageSource={ILLUSTRATIONS.pharmacy}
             onPress={onOpenPharmacy}
           />

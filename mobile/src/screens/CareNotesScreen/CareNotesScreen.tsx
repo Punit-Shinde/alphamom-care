@@ -3,11 +3,12 @@ import { RequestState } from '../../components/RequestState';
 import { useList, notesList } from '../../stores/lists';
 import React, { useEffect } from 'react';
 import { ViewPhotoLink } from '../../components/ai/ScanStudio/ViewPhotoLink';
-import { BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiRequest } from '../../api/client';
 import {
   Card,
   ConfirmDialog,
+  EditDeleteActions,
   EmptyState,
   ILLUSTRATIONS,
   PillBadge,
@@ -168,8 +169,6 @@ export function CareNotesScreen({
           { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
           { label: t(lang, 'careNotesTitle') },
         ]}
-        left={<Image source={ILLUSTRATIONS.careNotes} style={styles.headerIllus} resizeMode="cover" />}
-        title={t(lang, 'careNotesTitle')}
         subtitle={t(lang, 'careNotesSub')}
         fullWidthAction={{
           label: `+ ${t(lang, 'addNoteBtn')}`,
@@ -207,14 +206,23 @@ export function CareNotesScreen({
       {ready && <FadeInView style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {visibleNotes.length === 0 ? (
           <Card>
-            <EmptyState imageSource={ILLUSTRATIONS.careNotes} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState
+              imageSource={ILLUSTRATIONS.careNotes}
+              title={t(lang, 'notesEmptyTitle')}
+              description={t(lang, 'notesEmptyDesc')}
+              action={{ label: `+ ${t(lang, 'addNoteBtn')}`, onPress: () => openAdd(), testID: 'notes-empty-add' }}
+              compact
+            />
           </Card>
         ) : (
           visibleNotes.map((n) => (
             <View key={n.id} style={styles.noteCard}>
               <View style={styles.rowBetween}>
-                <PillBadge label={catLabel(n.category)} tone={catTone(n.category) as any} />
-                <Text style={styles.dateTxt}>{formatDate(n.date)}</Text>
+                <View style={styles.headLeft}>
+                  <PillBadge label={catLabel(n.category)} tone={catTone(n.category) as any} />
+                  <Text style={styles.dateTxt}>{formatDate(n.date)}</Text>
+                </View>
+                <EditDeleteActions onEdit={() => openEdit(n)} onDelete={() => setDeleteId(n.id)} />
               </View>
               {n.title ? <Text style={styles.noteTitle}>{n.title}</Text> : null}
               {n.moodTag ? (
@@ -224,14 +232,6 @@ export function CareNotesScreen({
               ) : null}
               <Text style={styles.noteContent}>{n.content}</Text>
               <ViewPhotoLink photo={n.photoUri} lang={lang} />
-              <View style={styles.actRow}>
-                <TouchableOpacity onPress={() => openEdit(n)} style={[styles.actBtn, { backgroundColor: COLORS.softAqua }]}>
-                  <Text style={[styles.actTxt, { color: COLORS.deepTeal }]}>{t(lang, 'edit')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setDeleteId(n.id)} style={[styles.actBtn, { backgroundColor: PALETTE.error.lighter }]}>
-                  <Text style={[styles.actTxt, { color: PALETTE.error.darker }]}>{t(lang, 'delete')}</Text>
-                </TouchableOpacity>
-              </View>
             </View>
           ))
         )}
@@ -274,7 +274,6 @@ export function CareNotesScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  headerIllus: { width: 44, height: 44, borderRadius: 13 },
   filterBar: { paddingVertical: 8, backgroundColor: COLORS.appBg },
   filterScroll: { paddingHorizontal: 16, gap: 8 },
   scrollBody: { paddingHorizontal: 16, paddingBottom: NAV_CLEARANCE },
@@ -289,14 +288,12 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rowBetween: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  headLeft: { flex: 1, alignItems: 'flex-start', gap: 4 },
   dateTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.inkMuted },
   noteTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 14.5, color: COLORS.ink, marginTop: 6 },
   moodTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12, color: COLORS.deepTeal, marginTop: 4 },
   noteContent: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[800], marginTop: 6, lineHeight: 19 },
-  actRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  actBtn: { flex: 1, paddingVertical: 8, borderRadius: RADII.sm, alignItems: 'center' },
-  actTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 7,

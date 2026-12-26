@@ -32,6 +32,13 @@ export function resetTabPages(tab: string): void {
   (TAB_PAGE_KEYS[tab] || []).forEach(([key, value]) => setTabSessionValue(key, value));
 }
 
+/** True while a tab shows its own main page (no sub-page such as History or Appointments open). */
+export function useTabOnMainPage(tab: string): boolean {
+  return useStore(session, (state) =>
+    (TAB_PAGE_KEYS[tab] || []).every(([key, value]) => !(key in state) || state[key] === value)
+  );
+}
+
 export const onTabSessionClear = onSessionReset;
 export const clearTabSessionState = resetSession;
 

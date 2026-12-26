@@ -41,9 +41,14 @@ export function AttentionSummaryCard({
   onLateTaken,
   onSnooze,
   onSkip,
+  hasMedicines,
+  onAddMedicine,
 }: {
   lang: Language;
   allCaughtUp: boolean;
+  /** False when she has no medicine at all: the empty card offers to add one */
+  hasMedicines?: boolean;
+  onAddMedicine?: () => void;
   pendingDoses?: any[];
   missedDoses?: any[];
   upcomingVaccinations?: any[];
@@ -60,6 +65,7 @@ export function AttentionSummaryCard({
   const [{ timerKey, busyId }, { timerKey: setTimerKey, busyId: setBusyId }] = useFields(() => ({ timerKey: 0, busyId: field<string | null>(null) }));
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
+  const noMeds = hasMedicines === false && Boolean(onAddMedicine);
   const items = attentionQueue(pendingDoses, missedDoses, upcomingVaccinations, nowHHMM(), getTodayIstDate());
   const pageCount = Math.max(1, items.length);
   const safePage = Math.min(activePage, pageCount - 1);
@@ -222,7 +228,7 @@ export function AttentionSummaryCard({
       <SectionTitle
         title={t(lang, 'needsAttentionToday')}
         right={
-          allCaughtUp ? (
+          allCaughtUp && noMeds ? undefined : allCaughtUp ? (
             <PillBadge icon="all_done" label={t(lang, 'allCaughtUpToday')} tone="success" />
           ) : items.length > 0 ? (
             <View style={styles.attHeadRight}>
@@ -246,10 +252,29 @@ export function AttentionSummaryCard({
         }
       />
 
-      {items.length === 0 ? (
+      {items.length === 0 && noMeds ? (
+        // No medicine at all: say so and offer to add one; the card still opens the full list
         <TouchableOpacity
           onPress={() => openAttentionSubPage('pending')}
           accessibilityRole="button"
+          testID="attention-empty"
+          style={[styles.attSlide, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
+        >
+          <View style={styles.attHead}>
+            <AppIcon name="medicine" size={18} color={COLORS.deepTeal} />
+            <Text style={[styles.attKind, { color: COLORS.deepTeal, flex: 1 }]}>{t(lang, 'attNoMedsTitle')}</Text>
+            <AppIcon name="open" size={18} color={COLORS.deepTeal} />
+          </View>
+          <Text style={styles.attSub}>{t(lang, 'attNoMedsSub')}</Text>
+          <View style={styles.attSlideActions}>
+            {btn('medicine', `+ ${t(lang, 'addMedicineBtn')}`, () => onAddMedicine?.(), 'primary')}
+          </View>
+        </TouchableOpacity>
+      ) : items.length === 0 ? (
+        <TouchableOpacity
+          onPress={() => openAttentionSubPage('pending')}
+          accessibilityRole="button"
+          testID="attention-empty"
           style={[styles.attSlide, { backgroundColor: PALETTE.success.lightest, borderColor: PALETTE.success.lighter }]}
         >
           <View style={styles.attHead}>

@@ -34,11 +34,11 @@ const pregs = async (page) => (await userData(page))?.pregnancies || [];
 
 async function openIvfHistory(page) {
   await openPregTab(page, 'IVF');
-  await tap(page, 'IVF Treatment History & Timeline');
+  await tap(page, 'IVF History');
 }
 async function openIuiHistory(page) {
   await openPregTab(page, 'IUI');
-  await tap(page, 'IUI Treatment History');
+  await tap(page, 'IUI History');
 }
 async function newIvfForm(page) {
   await openIvfHistory(page);
@@ -79,7 +79,7 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
   await qa.check('IVF-01', 'IVF sub-tab with no cycles', 'History card (count 0), "IVF & Transfer Medicines", "+ Log Cycle Event" saying "No active cycle: starts a new one"', async () => {
     await openPregTab(page, 'IVF');
     const txt = await screenText(page);
-    qa.expect(/IVF Treatment History & Timeline\nStimulation, retrieval & transfer\n0/.test(txt), 'History card or its 0 count missing');
+    qa.expect(/IVF History\nStimulation, retrieval & transfer\n0/.test(txt), 'History card or its 0 count missing');
     qa.expect(txt.includes('IVF & Transfer Medicines'), 'Medicines card missing');
     qa.expect(txt.includes('+ Log Cycle Event') && txt.includes('No active cycle: starts a new one'), 'Log Cycle Event card wrong');
     qa.expect(!/\bTransfer\n/.test(txt.split('IUI')[0]), 'A separate Transfer tab is still shown');
@@ -244,6 +244,9 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
     await settle(page, 1000);
     savedFeedback = (await screenText(page)).match(/IVF cycle saved\.|Nova IVF/g) || [];
     await openIvfHistory(page);
+    // Detail lines sit behind "Show details" on each card (summary + timeline stay visible)
+    await clickLikeFinger(page.getByText(/^Show details/).filter({ visible: true }).first());
+    await settle(page, 300);
     const card = await cardText(page, `${fmt(start)} • Nova IVF`);
     qa.expect(card, 'Card heading "<start> • Nova IVF" missing');
     const want = [
@@ -265,12 +268,18 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
 
   await qa.check('IVF-14', 'Wording of the history card', 'Labels read naturally (not "Add Follicle Monitoring Record (date)" form-button text) and are translated', async () => {
     await openIvfHistory(page);
+    // Detail lines sit behind "Show details" on each card (summary + timeline stay visible)
+    await clickLikeFinger(page.getByText(/^Show details/).filter({ visible: true }).first());
+    await settle(page, 300);
     const card = await cardText(page, `${fmt(start)} • Nova IVF`);
     qa.expect(!/• Add Follicle Monitoring Record \(/.test(card), 'History lines reuse the form labels: "• Add Follicle Monitoring Record (21-12-2026): …", "• Add Ultrasound & Blood Test Record (…)"');
   });
 
   await qa.check('IVF-51', 'IVF history card shows every logged detail', 'Eggs retrieved 12, fertilization, embryo development, freezing and transfer details and stimulation notes are visible somewhere after saving', async () => {
     await openIvfHistory(page);
+    // Detail lines sit behind "Show details" on each card (summary + timeline stay visible)
+    await clickLikeFinger(page.getByText(/^Show details/).filter({ visible: true }).first());
+    await settle(page, 300);
     const card = await cardText(page, `${fmt(start)} • Nova IVF`);
     const missing = ['12', '8 fertilized', '4 blastocysts', 'Vitrified', 'Single blastocyst, grade 4AA', 'Gonal-F 225 IU'].filter((s) => !card.includes(s));
     await tap(page, 'Edit', { nth: 'first' });
@@ -294,7 +303,7 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
   });
 
   await qa.check('IVF-16', 'Period predictions during IVF', '"IVF cycle active: future predictions paused."', async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     qa.expect(await hasText(page, 'IVF cycle active: future predictions paused.'), 'Paused notice missing');
   });
 
@@ -403,7 +412,7 @@ test('ivf: IVF cycles, transfer, Beta-hCG and Pregnancy Mode', async ({ page }) 
   });
 
   await qa.check('IVF-25', 'Period tab after the positive result', 'Shows the Pregnancy paused notice (not the IVF one)', async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     qa.expect(await hasText(page, 'Pregnancy Mode active: future predictions paused.'), 'Pregnancy paused notice missing');
   });
 
@@ -507,7 +516,7 @@ test('ivf: IUI cycles', async ({ page }) => {
   await qa.check('IVF-32', 'IUI sub-tab with no cycles', 'History card count 0, "Post-IUI Medicine Reminders", "+ Log Cycle Event" (no active cycle)', async () => {
     await openPregTab(page, 'IUI');
     const txt = await screenText(page);
-    qa.expect(/IUI Treatment History\nTrigger & procedure cycles\n0/.test(txt), 'History card wrong');
+    qa.expect(/IUI History\nTrigger & procedure cycles\n0/.test(txt), 'History card wrong');
     qa.expect(txt.includes('Post-IUI Medicine Reminders'), 'Medicines card missing');
     qa.expect(txt.includes('No active cycle: starts a new one'), 'Log Cycle Event subtitle wrong');
   });
@@ -605,7 +614,7 @@ test('ivf: IUI cycles', async ({ page }) => {
     const h = await homeState(page);
     const line = /IUI Tracker • .*\n.*/.exec(h.text)?.[0] || '';
     qa.expect(line.includes(`Start Date: ${fmt(start)}`) && line.includes(`IUI Procedure Date: ${fmt(proc)}`), `Strip: ${line.replace('\n', ' / ')}`);
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     qa.expect(await hasText(page, 'IUI cycle active: future predictions paused.'), 'Paused notice missing');
   });
 
@@ -640,7 +649,7 @@ test('ivf: IUI cycles', async ({ page }) => {
     qa.expect(/completed/i.test(await screenText(page)), 'No Completed badge');
     const h = await homeState(page);
     qa.expect(!h.text.includes('IUI Tracker •'), 'Home still IUI');
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     qa.expect(!(await hasText(page, 'IUI cycle active: future predictions paused.')), 'Paused notice still shown');
   });
 

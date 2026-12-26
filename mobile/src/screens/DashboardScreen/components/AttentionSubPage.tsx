@@ -13,6 +13,7 @@ import {
   OwnerHeader,
   PillBadge,
   PrimaryButton,
+  showAppAlert,
   SubPageHeader,
 } from '../../../components/CommonUI';
 import { DoseActionGate, DoseActionModals, TimeOfDayHeader } from '../../../components/DoseActionModals';
@@ -25,6 +26,7 @@ import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
+import { missedDoseNodes } from './missedDoseNodes';
 import { statusIcon, medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
 
 type AttentionSection = 'pending' | 'missed' | 'vaccines';
@@ -50,6 +52,9 @@ export function AttentionSubPage({
   setSubPage,
   onNavigateTab,
   onOpenMedicineSubTab,
+  hasMedicines,
+  onAddMedicine,
+  onClearEarlierMissed,
 }: {
   lang: Language;
   cal: ReturnType<typeof useHomeCareCalendar>;
@@ -76,10 +81,37 @@ export function AttentionSubPage({
   setSubPage: (page: 'home' | 'attention' | 'calendarDay') => void;
   onNavigateTab: (tab: MainTab) => void;
   onOpenMedicineSubTab: (sub: 'today' | 'list' | 'history' | 'family') => void;
+  /** False when she has no medicine at all (undefined while not known) */
+  hasMedicines?: boolean;
+  onAddMedicine: () => void;
+  /** Skips these missed doses from earlier days, one after another, then reloads once */
+  onClearEarlierMissed: (doses: any[]) => Promise<void>;
 }) {
   const { formatTimeWithSlot } = useDateTimePrefs();
   const [{ lateTakenTarget }, { lateTakenTarget: setLateTakenTarget }] = useFields(() => ({ lateTakenTarget: field<any>(null) }));
   const nodes: React.ReactNode[] = [];
+  // No medicine at all is not "all caught up": say so, and offer to add one
+  const emptyCard = (key: string) =>
+    hasMedicines === false ? (
+      <Card key={key} style={styles.subPageEmptyCard}>
+        <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'attNoMedsTitle')} subtitle={t(lang, 'attNoMedsSub')} compact />
+        <PrimaryButton label={`+ ${t(lang, 'addMedicineBtn')}`} onPress={onAddMedicine} />
+      </Card>
+    ) : (
+      <Card key={key} style={styles.subPageEmptyCard}>
+        <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'allCaughtUpToday')} compact />
+      </Card>
+    );
+  // One confirm for all of them; each is then skipped with the same note as one by one
+  const confirmClearEarlier = (doses: any[]) =>
+    showAppAlert({
+      title: t(lang, 'attClearEarlierTitle').replace('{n}', String(doses.length)),
+      message: t(lang, 'attClearEarlierMsg'),
+      buttons: [
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+        { label: t(lang, 'attClearEarlier'), tone: 'danger', onPress: () => void onClearEarlierMissed(doses) },
+      ],
+    });
   const stickyIndices: number[] = [];
 
   const pushAttentionSection = (
@@ -109,11 +141,7 @@ export function AttentionSubPage({
   // 1. Pending Doses
   const pendingNodes: React.ReactNode[] = [];
   if (pendingDoses.length === 0) {
-    pendingNodes.push(
-      <Card key="att-pend-empty" style={styles.subPageEmptyCard}>
-        <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'allCaughtUpToday')} compact />
-      </Card>
-    );
+    pendingNodes.push(emptyCard('att-pend-empty'));
   } else {
     // One section per person (Mother, then each child), then by time of day inside it
     const people = groupByOwner(actionableDosesFirst(pendingDoses), (d) => doseOwner(lang, d));
@@ -189,58 +217,23 @@ export function AttentionSubPage({
     pendingNodes
   );
 
-  // 2. Missed Doses (in every phase, like Pending)
-  const missedHasChild = missedDoses.some((d) => doseOwner(lang, d).key !== 'self');
+  // 2. Missed Doses (in every phase, like Pending), one heading per day
   {
     const missedNodes: React.ReactNode[] =
       missedCount > 0
-        ? [<InfoNotice key="att-miss-warn" text={t(lang, 'neverDoubleDose')} tone="warning" />]
-        : [
-            <Card key="att-miss-empty" style={styles.subPageEmptyCard}>
-              <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'allCaughtUpToday')} compact />
-            </Card>,
-          ];
-    for (const d of missedDoses) {
-      missedNodes.push(
-        <View key={`att-miss-${d.id}`} style={styles.subPageItemCard}>
-          <View style={styles.subPageCardTop}>
-            <Text style={styles.subPageTime}>
-              {d.scheduledDate ? `${formatDate(d.scheduledDate)} • ` : ''}
-              {formatTimeWithSlot(d.scheduledTime, lang)}
-            </Text>
-            <PillBadge icon={statusIcon(d.status)}
-                label={translateStatusLabel(lang, d.status)} tone="danger" />
-          </View>
-          {missedHasChild ? <OwnerChip owner={doseOwner(lang, d)} /> : null}
-          <IconLabel
-            icon={medicineFormIcon(d.form)}
-            size={18}
-            label={`${medicineTitle(d.medicineName, d.strength)} • ${doseAmountLine(lang, d.quantity, d.form)}`}
-            textStyle={styles.doseTitle}
-          />
-          <Text style={styles.doseMeta}>
-            {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
-          </Text>
-          {d.notes ? <Text style={styles.doseNote}>{d.notes}</Text> : null}
-          <View style={styles.doseActions}>
-            <TouchableOpacity
-              onPress={() => setLateTakenTarget(d)}
-              accessibilityRole="button"
-              style={[styles.actBtn, styles.actPrimaryBtn]}
-            >
-              <IconLabel icon="status_taken" color="#FFFFFF" label={t(lang, 'taken')} textStyle={[styles.actTxt, { color: '#FFFFFF' }]} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setSkipTarget(d)}
-              accessibilityRole="button"
-              style={[styles.actBtn, styles.actCancelBtn]}
-            >
-              <IconLabel icon="status_skipped" color={PALETTE.grey[700]} label={t(lang, 'skip')} textStyle={[styles.actTxt, { color: PALETTE.grey[700] }]} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      );
-    }
+        ? [
+            <InfoNotice key="att-miss-warn" text={t(lang, 'neverDoubleDose')} tone="warning" />,
+            ...missedDoseNodes({
+              lang,
+              missedDoses,
+              formatDate: (v) => formatDate(v),
+              formatTimeWithSlot,
+              onTakenLate: setLateTakenTarget,
+              onSkip: setSkipTarget,
+              onClearEarlier: confirmClearEarlier,
+            }),
+          ]
+        : [emptyCard('att-miss-empty')];
     pushAttentionSection(
       'missed',
       t(lang, 'missedDoses'),
@@ -329,7 +322,7 @@ export function AttentionSubPage({
         <View style={styles.attentionBottomActions}>
           <PrimaryButton
             tone="outline"
-            label={t(lang, 'openMedicinesTab')}
+            label={t(lang, 'openTabNamed').replace('{tab}', t(lang, 'tab_medicines'))}
             onPress={() => {
               setSubPage('home');
               onOpenMedicineSubTab('today');
@@ -339,7 +332,7 @@ export function AttentionSubPage({
           {showVaccines ? (
             <PrimaryButton
               tone="outline"
-              label={t(lang, 'openChildCareTab')}
+              label={t(lang, 'openTabNamed').replace('{tab}', t(lang, 'nav_children'))}
               onPress={() => {
                 setSubPage('home');
                 onNavigateTab('children');

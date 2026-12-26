@@ -4,7 +4,6 @@ import { useList, doctorsList } from '../../stores/lists';
 import React, { useEffect } from 'react';
 import {
   BackHandler,
-  Image,
   Linking,
   Platform,
   ScrollView,
@@ -15,7 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../../api/client';
-import { Card, ConfirmDialog, EmptyState, ILLUSTRATIONS, showAppAlert, SubPageHeader, FadeInView } from '../../components/CommonUI';
+import { Card, ConfirmDialog, EditDeleteActions, EmptyState, ILLUSTRATIONS, showAppAlert, SubPageHeader, FadeInView } from '../../components/CommonUI';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE, RADII } from '../../theme';
 import { DoctorFormModal } from './components/DoctorFormModal';
@@ -96,8 +95,6 @@ export function DoctorContactsScreen({
           { label: parentBreadcrumb || t(lang, 'tab_home'), onPress: onBack },
           { label: t(lang, 'doctorsClinicsTitle') },
         ]}
-        left={<Image source={ILLUSTRATIONS.doctorAvatar} style={styles.headerIllus} resizeMode="cover" />}
-        title={t(lang, 'doctorsClinicsTitle')}
         subtitle={t(lang, 'doctorContactsSub')}
         fullWidthAction={{
           label: `+ ${t(lang, 'addDoctorBtn')}`,
@@ -109,7 +106,13 @@ export function DoctorContactsScreen({
       {ready && <FadeInView style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {doctors.length === 0 ? (
           <Card>
-            <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState
+              imageSource={ILLUSTRATIONS.doctorAvatar}
+              title={t(lang, 'doctorsEmptyTitle')}
+              description={t(lang, 'doctorsEmptyDesc')}
+              action={{ label: `+ ${t(lang, 'addDoctorBtn')}`, onPress: openAdd, testID: 'doctors-empty-add' }}
+              compact
+            />
           </Card>
         ) : (
           doctors.map((d) => (
@@ -120,12 +123,12 @@ export function DoctorContactsScreen({
                   {d.specialty ? <Text style={styles.meta}>{specialtyLabel(lang, d.specialty)}</Text> : null}
                   {d.clinicOrHospital ? <Text style={styles.meta}>{d.clinicOrHospital}</Text> : null}
                 </View>
-                <TouchableOpacity onPress={() => openEdit(d)} style={styles.iconBtn}>
-                  <Ionicons name="create-outline" size={18} color={COLORS.deepTeal} />
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setDeleteId(d.id)} style={[styles.iconBtn, { backgroundColor: PALETTE.error.lighter }]}>
-                  <Ionicons name="trash-outline" size={18} color={PALETTE.error.darker} />
-                </TouchableOpacity>
+                <EditDeleteActions
+                  onEdit={() => openEdit(d)}
+                  onDelete={() => setDeleteId(d.id)}
+                  editLabel={`${t(lang, 'edit')} Dr. ${d.doctorName}`}
+                  deleteLabel={`${t(lang, 'delete')} Dr. ${d.doctorName}`}
+                />
               </View>
 
               {d.email ? (
@@ -206,7 +209,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   emailRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, alignSelf: 'flex-start' },
   emailTxt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: COLORS.deepTeal, textDecorationLine: 'underline' },
-  headerIllus: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.softAqua },
   scrollBody: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE },
   card: {
     width: '100%',
@@ -219,25 +221,17 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowBetween: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   docName: { fontFamily: FONT_FAMILY.extraBold, fontSize: 15.5, color: COLORS.ink },
   meta: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 2 },
   notesTxt: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, color: COLORS.ink, marginTop: 6 },
-  iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: COLORS.softAqua,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   actBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 44,
     borderRadius: RADII.sm,
   },
   actTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5 },

@@ -96,7 +96,7 @@ async function activatePregnancy(page, lmp) {
 
 /** Setup form: one cycle with start (and optional end), cycle length chip, then Save Cycles. */
 async function setupOneCycle(page, start, end = '') {
-  await goTab(page, 'Period');
+  await goTab(page, 'Periods');
   if (!(await pickDateNth(page, START, 0, start))) throw new Error('start date could not be picked');
   if (end && !(await pickDateNth(page, END, 1, end))) throw new Error('end date could not be picked');
   await tapC(page, 'Save Cycles');
@@ -109,7 +109,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   await register(page);
 
   await qa.check('PER-01', 'New account: Period tab shows the setup form with defaults', 'Setup form; Cycle 1 start = today; end empty; 28 Days chip selected; Regular Cycles; + Add Previous Cycle (1/5)', async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     const txt = await screenText(page);
     for (const s of ['Track Your Cycle', 'Log Last Period Cycles (Up to 5)', 'Cycle 1 (Latest)', '+ Add Previous Cycle (1/5)', 'Cycle Length (Days)', 'Save Cycles']) {
       qa.expect(txt.includes(s), `Missing "${s}"`);
@@ -382,7 +382,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   });
 
   await qa.check('PER-26', 'Logged Period History lists the 3 cycles, newest first', `${fmt(c1)} → ${fmt(addDays(c1, 4))}, then ${fmt(c2)}, then ${fmt(c3)}; breadcrumb Period > Logged Period History`, async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     await tapC(page, 'Logged Period History');
     const txt = await screenText(page);
     const rows = txt.split('\n').filter((l) => / → /.test(l));
@@ -398,7 +398,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   });
 
   await qa.check('PER-27', 'Breadcrumb "Period" returns to the Period tab', 'Period tab root (Your Cycle Overview) shown', async () => {
-    await tapC(page, 'Period', { nth: 'first' });
+    await tapC(page, 'Periods', { nth: 'first' });
     qa.expect(await hasText(page, 'Your Cycle Overview'), 'Not back on the Period root');
     await tapC(page, 'Logged Period History');
   });
@@ -493,7 +493,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   });
 
   await qa.check('PER-35', 'Restore the end date with Clear, then Add End Date', 'Clear empties the end; row shows "End date not set" and an "Add End Date" button', async () => {
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     if (!(await hasText(page, 'Add End Date')) && !(await hasText(page, 'Edit'))) await tapC(page, 'Logged Period History');
     await page.getByText('Edit', { exact: true }).filter({ visible: true }).first().click();
     await settle(page, 400);
@@ -540,7 +540,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   });
 
   await qa.check('PER-38', 'Prediction after the overlapping entry', `Next period stays ${fmt(est.next)} (the overlapping entry is not a new cycle)`, async () => {
-    await tapC(page, 'Period', { nth: 'first' });
+    await tapC(page, 'Periods', { nth: 'first' });
     const got = await windowDates(page);
     qa.expect(got.next === fmt(est.next), `Next period moved to ${got.next}; overview: ${(await screenText(page)).match(/\d+ Logged/)?.[0]}`);
   });
@@ -607,7 +607,7 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
     await tapC(page, 'Remove mistaken entry');
     await tapC(page, 'Delete');
     await settle(page, 600);
-    await tapC(page, 'Period', { nth: 'first' });
+    await tapC(page, 'Periods', { nth: 'first' });
     const got = await windowDates(page);
     const e = expectedEstimates(c2, 28, true);
     qa.expect(got.next === fmt(e.next) && got.ov === fmt(e.ov), `Shown: next ${got.next}, ovulation ${got.ov}`);
@@ -684,7 +684,7 @@ test('period: one cycle, Edit Pattern, pause in Pregnancy Mode', async ({ page }
     await tapC(page, 'Logged Period History');
     const txt = await screenText(page);
     qa.expect(txt.includes(`${fmt(s)} → End date not set`) && txt.includes('Add End Date'), 'Row text differs');
-    await tapC(page, 'Period', { nth: 'first' });
+    await tapC(page, 'Periods', { nth: 'first' });
   });
 
   // Whatever length the Period tab now uses, the calendar must agree with it
@@ -713,7 +713,7 @@ test('period: one cycle, Edit Pattern, pause in Pregnancy Mode', async ({ page }
 
   await qa.check('PER-52', 'Pregnancy Mode: Period tab pauses predictions', 'Notice "Pregnancy Mode active: future predictions paused." and no Fertility Window card', async () => {
     await activatePregnancy(page, s);
-    await goTab(page, 'Period');
+    await goTab(page, 'Periods');
     await settle(page, 800);
     const txt = await screenText(page);
     qa.expect(txt.includes('Pregnancy Mode active: future predictions paused.'), 'No pause notice');
@@ -751,7 +751,7 @@ for (const mode of ['IVF', 'IUI']) {
       qa.expect(await pickPregDate(page, `${mode} Treatment Start Date`, T), 'start date');
       await tapC(page, mode === 'IVF' ? 'Save IVF Cycle' : 'Save IUI Cycle');
       await settle(page, 1000);
-      await goTab(page, 'Period');
+      await goTab(page, 'Periods');
       await settle(page, 800);
       const txt = await screenText(page);
       qa.expect(txt.includes(`${mode} cycle active: future predictions paused.`), `No ${mode} notice; ${txt.includes('Fertility Window') ? 'window still shown' : ''}`);
