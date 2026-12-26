@@ -1,5 +1,5 @@
-import { useFields } from '../../../stores/useFields';
-import React, { useEffect, useRef } from 'react';
+import { createFields, useFields } from '../../../stores/useFields';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -21,9 +21,9 @@ import { scanPhotoSrc } from '../../../services/scanPhotos';
 import { ScanStudio } from '../ScanStudio';
 import { useScanFlow } from './useScanFlow';
 import { t, type Language } from '../../../i18n/translations';
-import { COLORS, PALETTE } from '../../../theme';
-import { PrimaryButton, useKeyboardHeight, useVoiceDictation, VoiceMicButton } from '../../CommonUI';
-import { MicLangSwitch } from './components/MicLangSwitch';
+import { COLORS } from '../../../theme';
+import { PrimaryButton, useKeyboardHeight, useVoiceDictation } from '../../CommonUI';
+import { ChatInputRow } from './components/ChatInputRow';
 import { CareBotVector } from '../CareBotVector';
 import { Bubble } from './components/Bubble';
 import { ChatHistoryList } from './components/ChatHistoryList';
@@ -54,7 +54,11 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const quickPrompts = quickPromptKeys(phase, { hour: istHour, modelUsable: modelUsable || isMockAiEnabled() }).map((k) =>
     k.startsWith('tr_') ? t(lang, k as any) : ai(lang, k as AiKey)
   );
-  const [{ input, showHistory }, { input: setInput, showHistory: setShowHistory }] = useFields(() => ({ input: '', showHistory: false }));
+  const [{ showHistory }, { showHistory: setShowHistory }] = useFields(() => ({ showHistory: false }));
+  // The box's text lives in its own store: only the input row re-renders on a key press
+  const [textFields] = useState(() => createFields({ input: '' }));
+  const getInput = () => textFields.store.getState().input;
+  const setInput = textFields.setters.input;
   const dictation = useVoiceDictation();
   /** The text in the box came from dictation (typing over it makes it typed text again). */
   const dictatedRef = useRef(false);
@@ -81,8 +85,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
           ? 'question'
           : 'idle';
 
-  // Warm the engine when she starts typing, not when the sheet opens: a scan or a look at an
-  // old chat needs no model, and loading the Full one (about 2.6 GB) slowed the whole phone.
+  // Warm the engine once she pauses typing (ChatInputRow), not when the sheet opens or the box
+  // gets focus: loading the Full model (about 2.6 GB) slowed the whole phone, keyboard included.
   const warmEngine = () => {
     if (!chat.mock && model.status === 'installed' && !model.error) void modelManager.ensureEngine();
   };
@@ -129,7 +133,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   };
 
   const submit = () => {
-    const q = input.trim();
+    const q = getInput().trim();
     if (attachment) {
       // Her words go with the photo. "Save it as a note" is a note; anything else is medicines.
       const wantsNote = /\b(note|notes)\b|नोट|नोंद/i.test(q) && !/\b(med|meds|medicine|medicines|tablet|tablets|dose)\b|दवा|औषध/i.test(q);
@@ -149,7 +153,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
 
   const toggleVoice = () =>
     dictation.toggle(
-      input,
+      getInput(),
       (text) => {
         setInput(text);
         dictatedRef.current = true;
@@ -157,6 +161,24 @@ export function CareChatSheet({ lang }: { lang: Language }) {
       // Adds to what is already in the box, so a second tap doesn't wipe the first part
       { maxLength: 500 }
     );
+
+  // Stable handlers that call the latest closures, so the memoised input row skips parent renders
+  const latest = useRef({ submit, toggleVoice, warmEngine, dictation, scan, chat });
+  useLayoutEffect(() => {
+    latest.current = { submit, toggleVoice, warmEngine, dictation, scan, chat };
+  });
+  const [rowHandlers] = useState(() => ({
+    onTyped: () => {
+      const l = latest.current;
+      if (l.dictation.listening) l.dictation.cancel();
+      dictatedRef.current = false;
+    },
+    onWarm: () => latest.current.warmEngine(),
+    onSubmit: () => latest.current.submit(),
+    onStop: () => latest.current.chat.stop(),
+    onScan: () => void latest.current.scan.start(),
+    onVoice: () => latest.current.toggleVoice(),
+  }));
 
   return (
     // Closes only with the X: no swipe, no back gesture, no tap outside.
@@ -259,79 +281,22 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                 <ScanAttachmentBar
                   lang={lang}
                   uri={scanPhotoSrc(attachment.photos.find(Boolean))}
-                  onMedicines={() => sendPhoto('medicines', input.trim())}
+                  onMedicines={() => sendPhoto('medicines', getInput().trim())}
                   onNote={() => sendPhoto('note')}
                   onRemove={() => scan.setAttachment(null)}
                 />
               ) : null}
               <SlowModelNotice lang={lang} />
               <Text style={styles.disclaimer}>{ai(lang, 'chatDisclaimer')}</Text>
-              <View style={styles.inputRow}>
-                {/* The box holds the text and its end icons side by side, so they never overlap */}
-                <View style={styles.inputBox}>
-                  <TextInput
-                    ref={mainInputRef}
-                    onFocus={warmEngine}
-                    value={input}
-                    onChangeText={(v) => {
-                      // Typing takes over from the mic
-                      if (dictation.listening) dictation.cancel();
-                      dictatedRef.current = false;
-                      setInput(v);
-                    }}
-                    placeholder={ai(lang, 'placeholder')}
-                    placeholderTextColor={PALETTE.grey[500]}
-                    style={styles.input}
-                    multiline
-                    maxLength={500}
-                    onSubmitEditing={submit}
-                    submitBehavior="blurAndSubmit"
-                    // The web ignores submitBehavior on a multi-line box: Enter sends, Shift+Enter is a new line
-                    onKeyPress={
-                      Platform.OS === 'web'
-                        ? (e) => {
-                            const k = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
-                            if (k.key === 'Enter' && !k.shiftKey && !k.isComposing) {
-                              e.preventDefault();
-                              submit();
-                            }
-                          }
-                        : undefined
-                    }
-                    returnKeyType="send"
-                  />
-                  {/* End icons: scan a bill or prescription, then voice */}
-                  <View style={styles.inputIcons}>
-                    <TouchableOpacity
-                      onPress={() => void scan.start()}
-                      accessibilityRole="button"
-                      accessibilityLabel={t(lang, 'scanBillBtn')}
-                      hitSlop={4}
-                      style={styles.inputIconBtn}
-                      testID="alphi-scan-btn"
-                    >
-                      <Ionicons name="scan-outline" size={20} color={COLORS.deepTeal} />
-                    </TouchableOpacity>
-                    <MicLangSwitch lang={lang} />
-                    <VoiceMicButton listening={dictation.listening} onPress={toggleVoice} />
-                  </View>
-                </View>
-                {chat.busy ? (
-                  <TouchableOpacity onPress={chat.stop} accessibilityRole="button" accessibilityLabel={ai(lang, 'stop')} style={[styles.sendBtn, { backgroundColor: PALETTE.error.main }]}>
-                    <Ionicons name="stop" size={18} color="#FFFFFF" />
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    onPress={submit}
-                    disabled={!input.trim() && !attachment}
-                    accessibilityRole="button"
-                    accessibilityLabel={ai(lang, 'send')}
-                    style={[styles.sendBtn, !input.trim() && !attachment && { opacity: 0.45 }]}
-                  >
-                    <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
-                  </TouchableOpacity>
-                )}
-              </View>
+              <ChatInputRow
+                lang={lang}
+                store={textFields.store}
+                inputRef={mainInputRef}
+                busy={chat.busy}
+                hasAttachment={!!attachment}
+                listening={dictation.listening}
+                {...rowHandlers}
+              />
             </>
           )}
         </View>
