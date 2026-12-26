@@ -2,14 +2,23 @@ import { useFields, field } from '../../../../stores/useFields';
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { MedicineDraftData } from '../../../../ai/actions/draftTypes';
-import { apiRequest } from '../../../../api/client';
+import { apiRequest, onApiMutation } from '../../../../api/client';
+import { onSessionReset } from '../../../../stores/resource';
 import { t, type Language } from '../../../../i18n/translations';
 import { childOwner, doseOwner } from '../../../../utils/doseDisplay';
 import { OwnerChip } from '../../../CommonUI';
 import { COLORS, FONT_FAMILY, RADII } from '../../../../theme';
 
-// Her children, read once per app run: every medicine card shows the same choices
+// Her children, shared by the cards on screen. Forgotten when a child is added or changed and
+// when the account changes, so a new child shows and another account's children never do.
 let cache: Promise<{ id: string; name: string }[]> | null = null;
+const forget = () => {
+  cache = null;
+};
+onSessionReset(forget);
+onApiMutation((path) => {
+  if (path.startsWith('/children')) forget();
+});
 const loadChildren = () =>
   (cache ??= apiRequest<{ children?: any[] }>('/children')
     .then((r) => (r.children ?? []).filter((c) => c?.id && String(c.name ?? '').trim()).map((c) => ({ id: String(c.id), name: String(c.name) })))

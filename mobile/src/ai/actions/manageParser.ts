@@ -29,6 +29,9 @@ const SNOOZE = /\b(?:snooze|remind me (?:again )?(?:in|after))\b|(?:\s|^)(?:ब�
 
 const NOTE_WORD = /\b(?:notes?)\b|नोट|नोंद/i;
 const APPT_WORD = /\b(?:appointments?|visits?|check-?ups?|consultations?|dr\.?)\b|अपॉइंटमेंट|अपॉइन्टमेंट|डॉक्टर|भेट/i;
+const MED_WORD = /\b(?:medicines?|medications?|meds|tablets?|tabs?|pills?|capsules?|syrups?|injections?|reminders?|doses?|goli|dawa|dawai)\b|दवा|दवाई|गोली|औषध|गोळी|गोळ्या/i;
+/** "delete everything", "sab hatao": never one card for all of it. */
+const EVERYTHING = /\b(?:everything|every\s+thing|all|sab|sabhi|saare|sare)\b|सब|सारे|सगळ|सर्व/i;
 const NOT_MEDICINE = /\b(?:reminders? (?:sound|settings?)|notifications?|alarm sound|account|backup|language)\b/i;
 
 const PERIOD_ENDED =
@@ -43,7 +46,7 @@ const LANG_CMD = /\b(?:language|bhasha|switch to|change to|in hindi|in marathi|i
 
 /** Words that are not the record's name. */
 const FILLER =
-  /\b(?:delete|remove|erase|clear|discard|pause|stop|discontinue|hold|resume|restart|start|again|unpause|continue|cancel|call|off|snooze|remind|me|in|after|for|the|my|a|an|this|that|medicine|medicines|medication|meds|tablet|tablets|tab|pill|pills|capsule|syrup|injection|reminder|reminders|dose|doses|appointment|appointments|visit|check-?up|with|on|note|notes|about|please|it|karo|kar|do|hatao|hata|band|rok|dr|doctor|mera|meri|mere|wali|wala|ki|ka|ke|goli|dawa|dawai|minutes?|mins?|hours?|hrs?|today|tomorrow)\b|\d+/gi;
+  /\b(?:delete|remove|erase|clear|discard|pause|stop|discontinue|hold|resume|restart|start|again|unpause|continue|cancel|call|off|snooze|remind|me|in|after|for|the|my|a|an|this|that|medicine|medicines|medication|meds|tablet|tablets|tab|pill|pills|capsule|syrup|injection|reminder|reminders|dose|doses|appointment|appointments|visit|check-?up|with|on|note|notes|about|please|it|karo|kar|do|hatao|hata|band|rok|dr|doctor|mera|meri|mere|wali|wala|ki|ka|ke|goli|dawa|dawai|minutes?|mins?|hours?|hrs?|today|tomorrow|now|abhi|pls|plz|ok|okay|yes|right|away)\b|\d+/gi;
 
 function queryFrom(text: string): string {
   return text
@@ -101,6 +104,10 @@ export function parseManage(raw: string, today = getTodayIstDate()): PendingDraf
           : null;
   if (!action) return null;
   if (NOT_MEDICINE.test(low)) return null; // settings and the like: their own pages
+  if (EVERYTHING.test(low)) return null;
+  // "stop", "stop it", "cancel", "delete": nothing named, so not a command on a record
+  const query = queryFrom(text);
+  if (!query && !MED_WORD.test(low) && !NOTE_WORD.test(low) && !APPT_WORD.test(low)) return null;
 
   const target: ManageTarget = NOTE_WORD.test(low) ? 'note' : APPT_WORD.test(low) ? 'appointment' : 'medicine';
   // A medicine is stopped by pausing it; an appointment is cancelled, not paused
@@ -112,7 +119,7 @@ export function parseManage(raw: string, today = getTodayIstDate()): PendingDraf
         : target === 'note' && action !== 'delete'
           ? 'delete'
           : action;
-  return draft(act, target, queryFrom(text));
+  return draft(act, target, query);
 }
 
 // "open my medicines", "show vaccines", "go to settings": the page itself, at once

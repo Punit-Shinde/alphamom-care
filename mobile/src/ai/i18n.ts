@@ -373,6 +373,20 @@ const en = {
   ps_failed: 'Couldn\'t add it. Please try again.',
   ps_eddDiff: 'The report\'s due date ({edd}) differs from yours ({mine}). Change it on the Pregnancy page if your doctor agrees.',
   sc_photoOnly: 'Photo of a prescription or report (no text could be read).',
+  // Alphi safety and chat states (chat/safety.ts, useCareChat.ts)
+  ch_urgent: 'This can be serious and needs a doctor now. Please call your doctor or go to the nearest hospital right away. For an ambulance call 108, or 112 for any emergency. Do not wait to see if it gets better, and ask someone to stay with you.',
+  ch_urgentMind: 'I am really sorry you are feeling this way. You are not alone, and help is there right now. Please call Tele-MANAS on 14416 (free, any time) or 112 in an emergency, and tell someone close to you how you feel.',
+  ch_call108: 'Call 108',
+  ch_call112: 'Call 112',
+  ch_callHelpline: 'Call 14416',
+  ch_myDoctors: 'My doctors',
+  ch_doseSafe: 'I can\'t advise changing a dose: doubling, skipping, stopping or taking extra. Please ask your doctor or pharmacist first. If you missed a dose, never take two together to make up for it.',
+  ch_modelFailed: 'Alphi could not start the AI model just now. Please try again in a moment. Quick answers, saving and changes still work without it.',
+  ch_stopped: 'Stopped.',
+  ch_hi: 'Hi! Ask me about your medicines, appointments, pregnancy or your child, or tell me what to add.',
+  ch_thanks: 'You are welcome. Ask me anything else any time.',
+  ch_ok: 'Okay. I am here if you need anything else.',
+  ch_showEarlier: 'Show earlier messages',
 };
 
 type AiKey = keyof typeof en;
@@ -750,6 +764,19 @@ const hi: Record<AiKey, string> = {
   ps_failed: 'जोड़ नहीं सके। फिर से कोशिश करें।',
   ps_eddDiff: 'रिपोर्ट की ड्यू डेट ({edd}) आपकी ड्यू डेट ({mine}) से अलग है। डॉक्टर कहें तो प्रेग्नेंसी पेज पर बदलें।',
   sc_photoOnly: 'पर्चे या रिपोर्ट की फ़ोटो (टेक्स्ट पढ़ा नहीं जा सका)।',
+  ch_urgent: 'यह गंभीर हो सकता है और अभी डॉक्टर को दिखाना ज़रूरी है। तुरंत अपने डॉक्टर को कॉल करें या नज़दीकी अस्पताल जाएँ। एम्बुलेंस के लिए 108 पर, किसी भी इमरजेंसी में 112 पर कॉल करें। ठीक होने का इंतज़ार न करें, और किसी को अपने पास रहने को कहें।',
+  ch_urgentMind: 'मुझे बहुत दुख है कि आप ऐसा महसूस कर रही हैं। आप अकेली नहीं हैं, मदद अभी मिल सकती है। कृपया Tele-MANAS को 14416 पर (मुफ़्त, कभी भी) या इमरजेंसी में 112 पर कॉल करें, और किसी अपने को बताएँ कि आप कैसा महसूस कर रही हैं।',
+  ch_call108: '108 पर कॉल करें',
+  ch_call112: '112 पर कॉल करें',
+  ch_callHelpline: '14416 पर कॉल करें',
+  ch_myDoctors: 'मेरे डॉक्टर',
+  ch_doseSafe: 'मैं खुराक बदलने की सलाह नहीं दे सकती: डबल करना, छोड़ना, बंद करना या ज़्यादा लेना। पहले अपने डॉक्टर या फार्मासिस्ट से पूछें। खुराक छूट जाए तो उसकी भरपाई के लिए कभी दो एक साथ न लें।',
+  ch_modelFailed: 'Alphi अभी AI मॉडल शुरू नहीं कर पाई। थोड़ी देर में फिर से कोशिश करें। जल्दी वाले जवाब, सेव करना और बदलाव इसके बिना भी चलते हैं।',
+  ch_stopped: 'रोक दिया।',
+  ch_hi: 'नमस्ते! अपनी दवाइयों, अपॉइंटमेंट, प्रेग्नेंसी या बच्चे के बारे में पूछें, या बताएँ क्या जोड़ना है।',
+  ch_thanks: 'आपका स्वागत है। कभी भी कुछ और पूछें।',
+  ch_ok: 'ठीक है। कुछ और चाहिए तो मैं यहीं हूँ।',
+  ch_showEarlier: 'पुराने मैसेज देखें',
 };
 
 const mr: Record<AiKey, string> = {
@@ -1125,6 +1152,19 @@ const mr: Record<AiKey, string> = {
   ps_failed: 'जोडता आले नाही. पुन्हा प्रयत्न करा.',
   ps_eddDiff: 'रिपोर्टमधील देय तारीख ({edd}) तुमच्या तारखेपेक्षा ({mine}) वेगळी आहे. डॉक्टर म्हणाले तर गर्भधारणा पेजवर बदला.',
   sc_photoOnly: 'प्रिस्क्रिप्शन किंवा रिपोर्टचा फोटो (मजकूर वाचता आला नाही).',
+  ch_urgent: 'हे गंभीर असू शकते आणि आत्ता डॉक्टरांना दाखवणे गरजेचे आहे. लगेच तुमच्या डॉक्टरांना कॉल करा किंवा जवळच्या हॉस्पिटलमध्ये जा. ॲम्ब्युलन्ससाठी 108 वर, कोणत्याही इमर्जन्सीत 112 वर कॉल करा. बरे होण्याची वाट पाहू नका, आणि कोणाला तरी तुमच्यासोबत राहायला सांगा.',
+  ch_urgentMind: 'तुम्हाला असे वाटते आहे याचे मला खूप वाईट वाटते. तुम्ही एकट्या नाही, मदत आत्ता मिळू शकते. कृपया Tele-MANAS ला 14416 वर (मोफत, कधीही) किंवा इमर्जन्सीत 112 वर कॉल करा, आणि जवळच्या कोणाला तरी तुम्हाला कसे वाटते ते सांगा.',
+  ch_call108: '108 वर कॉल करा',
+  ch_call112: '112 वर कॉल करा',
+  ch_callHelpline: '14416 वर कॉल करा',
+  ch_myDoctors: 'माझे डॉक्टर',
+  ch_doseSafe: 'मी डोस बदलण्याचा सल्ला देऊ शकत नाही: दुप्पट करणे, वगळणे, बंद करणे किंवा जास्त घेणे. आधी तुमच्या डॉक्टरांना किंवा फार्मासिस्टला विचारा. डोस चुकला तर भरपाईसाठी कधीही दोन एकत्र घेऊ नका.',
+  ch_modelFailed: 'Alphi आत्ता AI मॉडेल सुरू करू शकली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा. झटपट उत्तरे, सेव्ह करणे आणि बदल त्याशिवायही चालतात.',
+  ch_stopped: 'थांबवले.',
+  ch_hi: 'नमस्कार! तुमची औषधे, अपॉइंटमेंट, गर्भधारणा किंवा बाळाबद्दल विचारा, किंवा काय जोडायचे ते सांगा.',
+  ch_thanks: 'तुमचे स्वागत आहे. कधीही आणखी काही विचारा.',
+  ch_ok: 'ठीक आहे. आणखी काही लागले तर मी इथेच आहे.',
+  ch_showEarlier: 'आधीचे मेसेज पाहा',
 };
 
 const TABLE: Record<Language, Record<AiKey, string>> = { en, hi, mr };

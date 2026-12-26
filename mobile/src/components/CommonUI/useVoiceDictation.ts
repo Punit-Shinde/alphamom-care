@@ -1,5 +1,5 @@
 import { useFields } from '../../stores/useFields';
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   downloadOfflineVoice,
   isOfflineVoiceAvailable,
@@ -22,18 +22,21 @@ let activeSession: { stop: () => void } | null = null;
  */
 export function useVoiceDictation() {
   const lang = useLanguage();
-  const [{ listening }, { listening: setListening }] = useFields(() => ({ listening: false }));
-  const stopRef = useRef<(() => void) | null>(null);
+  const [{ listening, supported }, { listening: setListening }] = useFields(() => ({
+    listening: false,
+    supported: isVoiceInputSupported(),
+  }));
+  const stopRef = useRef<((o?: { now?: boolean }) => void) | null>(null);
   /** Text from the current session is still wanted (false after cancel: sent or typed over). */
   const liveRef = useRef(false);
   const session = useRef({ stop: () => {} });
-  const [supported] = useState(() => isVoiceInputSupported());
 
   // Closing the form or leaving the screen turns the microphone off
   useEffect(() => {
     const mine = session.current;
     return () => {
-      stopRef.current?.();
+      liveRef.current = false;
+      stopRef.current?.({ now: true });
       stopRef.current = null;
       if (activeSession === mine) activeSession = null;
     };
@@ -48,7 +51,7 @@ export function useVoiceDictation() {
   /** Turns the mic off and drops any words still arriving: the text was sent or typed over. */
   const cancel = useCallback(() => {
     liveRef.current = false;
-    stopRef.current?.();
+    stopRef.current?.({ now: true });
     stopRef.current = null;
     setListening(false);
   }, [setListening]);
@@ -65,12 +68,9 @@ export function useVoiceDictation() {
         return;
       }
       const before = opts?.replace ? '' : current.trim();
-      // Another field's mic is on: turn it off first
+      // Another field's mic is on: end it at once, so none of these words reach that field
       if (activeSession && activeSession !== session.current) activeSession.stop();
-      session.current.stop = () => {
-        stop();
-        setListening(false);
-      };
+      session.current.stop = cancel;
       activeSession = session.current;
       setListening(true);
       liveRef.current = true;
@@ -111,7 +111,7 @@ export function useVoiceDictation() {
         },
       }, { speechLang, preferOffline: offlineOk });
     },
-    [lang, stop, setListening]
+    [lang, stop, cancel, setListening]
   );
 
   return { supported, listening, toggle, stop, cancel };

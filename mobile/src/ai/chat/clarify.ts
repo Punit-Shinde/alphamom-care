@@ -35,6 +35,9 @@ const STATUS =
  */
 const ALL_MEDS_ROUTINE =
   /\b(?:streaks?|list|schedule|took|taken|miss|missed|skip|skipped|due|next dose|remind|reminders?|pending|left|today|tonight|yesterday)\b|स्ट्रीक|सिलसिला|सलग|सूची|यादी|शेड्यूल|ली\?|ली क्या|लिया|छूट|मिस|बाकी|आज|घेतल|चुकल|बुडाल/i;
+/** Short replies to what Alphi just said. */
+const FOLLOW_UP =
+  /^(?:yes|yeah|yep|yup|no|nope|nah|why|why not|how|really|sure|ok|okay|and|what about|haan|ha|han|nahi|nahin|kyu|kyun|kyon|kaise|aur|ho|nako|ka|हाँ|हां|हो|नहीं|नाही|क्यों|क्यूं|का|कैसे|कसे|और|आणि)\b|^(?:हाँ|हां|हो|नहीं|नाही|क्यों|क्यूं|का|कैसे|कसे|और|आणि)/i;
 const ALL_WORDS = /\b(?:all|every|each|both|medicines|tablets|pills|kids|children)\b|सभी|सारी|सब|सगळ्या|सर्व|दोनों|दोन्ही/i;
 
 /**
@@ -47,7 +50,9 @@ export function clarifyQuestion(
   lang: Language,
   today = getTodayIstDate(),
   /** Her stage: topics of hidden modules are not offered */
-  profile?: PhaseProfile
+  profile?: PhaseProfile,
+  /** Right after an Alphi reply: a short "yes", "why?" or "and Aarav?" is a follow-up, not a new topic */
+  followUp = false
 ): Clarification | null {
   const q = question.trim();
   if (!q || GREETING.test(q)) return null;
@@ -103,7 +108,8 @@ export function clarifyQuestion(
   // No subject at all ("how am I doing?", "any update?"): offer what this user actually keeps
   const named = Object.values(topics).some(Boolean);
   const words = low.split(/\s+/).filter(Boolean).length;
-  if (!named && (STATUS.test(low) || words <= 2)) {
+  // The topic picker is for a short message that starts a conversation, never for a reply to Alphi
+  if (!named && (STATUS.test(low) || (words <= 2 && !followUp)) && !(followUp && FOLLOW_UP.test(low))) {
     // Same active mode as the rest of the app: pregnancy, an IVF / IUI cycle, or the period cycle
     const mode = deriveActiveMode(s, s.journey ?? null);
     const opts: { label: string; question: string }[] = [];

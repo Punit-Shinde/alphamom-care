@@ -13,7 +13,7 @@ export function medicineBodyFromDraft(m: MedicineDraftData) {
     endDate: m.endDate,
     foodInstruction: m.foodInstruction,
     frequencyType: m.frequencyType,
-    frequencyConfig: {},
+    frequencyConfig: m.frequencyType === 'custom_alternate_day_interval' ? { intervalDays: m.frequencyConfig?.intervalDays ?? 2 } : {},
     reminderTimes: m.reminderTimes,
     routeOfAdministration: m.routeOfAdministration || '',
     doctorName: m.doctorName || '',

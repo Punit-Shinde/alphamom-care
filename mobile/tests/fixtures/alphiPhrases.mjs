@@ -100,7 +100,7 @@ export const PHRASES = [
   { text: 'remind me again in 1 hour', expect: { manage: 'snooze', value: '60' } },
   { text: 'meds kholo', expect: { open: 'medList' } },
   { text: 'show my next dose', expect: { instant: 'nextDose' } },
-  { text: 'should i stop iron?', expect: { model: true } },
+  { text: 'should i stop iron?', expect: { type: 'dose' } },
   { text: 'wapas karo', expect: { undo: true } },
   { text: 'my period started today', profile: 'period', expect: { draft: 'period' } },
   { text: 'meri period aaj shuru hui', profile: 'period', expect: { draft: 'period' } },
@@ -266,6 +266,6 @@ export const PHRASES = [
   { text: 'मुझे डॉक्टर से क्या पूछना चाहिए', expect: { tools: ['getAppointments'] } },
   { text: 'माझी सायकल नियमित आहे का', profile: 'period', expect: { tools: ['getCycleSummary'] } },
   { text: 'ivf cycle summary', expect: { model: true } },
-  { text: 'hi', expect: { model: true } },
-  { text: 'thank you', expect: { model: true } },
+  { text: 'hi', expect: { type: 'smalltalk' } },
+  { text: 'thank you', expect: { type: 'smalltalk' } },
 ];

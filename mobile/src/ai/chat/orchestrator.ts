@@ -47,8 +47,14 @@ export interface ChatEngine {
 }
 
 export interface TurnCallbacks {
-  onText(fullText: string): void;
+  /**
+   * The reply so far, raw. Cleaning it (cleanModelText) on every token was slow on long replies:
+   * the caller cleans it when it shows it (a few times a second). The final TurnResult is clean.
+   */
+  onText(rawText: string): void;
   onActivity(a: 'thinking' | 'streaming' | 'none'): void;
+  /** Stop pressed (before or during the turn): ends it like cancel(). */
+  signal?: AbortSignal;
 }
 
 export interface TurnResult {
@@ -186,13 +192,31 @@ export interface SessionOptions {
   maxTokens?: number;
 }
 
+/**
+ * The native side closed the conversation (the engine was released or reloaded): sendMessage
+ * and sendToolResponses reject with code ERR_SESSION. The caller starts a fresh session and
+ * asks once more instead of showing an error.
+ */
+export const ERR_SESSION = 'ERR_SESSION';
+
+function sendError(e: any, fallback: string): string {
+  if (e?.code === ERR_SESSION || String(e?.message ?? '').includes(ERR_SESSION)) return ERR_SESSION;
+  return e?.message ?? fallback;
+}
+
 export class CareChatSession {
   private sessionId: string | null = null;
   private busy = false;
   /** Ends the running turn at once (Stop pressed). */
   private abortTurn: (() => void) | null = null;
-  /** A stopped turn can leave the native conversation mid-reply or waiting for tool results. */
+  /**
+   * A turn that did not end normally (stopped, timed out, looped on tools, repeated itself or
+   * failed) can leave the native conversation mid-reply or waiting for tool results: the next
+   * question starts a fresh one.
+   */
   private needsFreshSession = false;
+  /** Counts turns, so events that arrive late from an earlier turn are ignored. */
+  private turn = 0;
   private unsubscribe: (() => void) | null = null;
   private handlers: Partial<EngineEvents> = {};
   /** Tokens already in the model's conversation (estimated). */
@@ -241,9 +265,29 @@ export class CareChatSession {
     return this.busy;
   }
 
+  /**
+   * One turn. When the native side had already closed the conversation (ERR_SESSION, e.g. the
+   * engine was released and loaded again), the turn is asked once more on a fresh conversation.
+   */
   async send(question: string, cb: TurnCallbacks): Promise<TurnResult> {
+    const first = await this.sendOnce(question, cb);
+    if (first.error !== ERR_SESSION || first.text || cb.signal?.aborted) return first;
+    // The native conversation is gone: forget it without waiting on the native side
+    const stale = this.sessionId;
+    this.sessionId = null;
+    this.needsFreshSession = false;
+    this.usedTokens = 0;
+    if (stale) void this.engine.destroySession(stale).catch(() => undefined);
+    return this.sendOnce(question, cb);
+  }
+
+  private async sendOnce(question: string, cb: TurnCallbacks): Promise<TurnResult> {
     if (this.busy) return { text: '', toolsUsed: [], cancelled: false, error: 'busy' };
+    if (cb.signal?.aborted) return { text: '', toolsUsed: [], cancelled: true, error: null };
     this.busy = true;
+    const myTurn = ++this.turn;
+    /** Removes this turn's Stop listener. */
+    const abortHook: { off: (() => void) | null } = { off: null };
     const toolsUsed: string[] = [];
     let text = '';
     let rounds = 0;
@@ -252,7 +296,7 @@ export class CareChatSession {
 
     try {
       if (this.needsFreshSession) {
-        // Start clean after a Stop, so the next question never waits on the cancelled one.
+        // Start clean after a turn that did not end normally, so the next question never waits on it.
         this.needsFreshSession = false;
         await this.closeSession();
       }
@@ -265,6 +309,11 @@ export class CareChatSession {
         await this.closeSession();
       }
       const id = await this.ensureSession();
+      // Stop pressed while the conversation was being set up
+      if (cb.signal?.aborted) {
+        cb.onActivity('none');
+        return { text: '', toolsUsed, cancelled: true, error: null };
+      }
       const asked = carry
         ? `Earlier in this chat the user asked: "${carry.q.slice(0, 200)}"\nYou answered: "${carry.a.slice(0, 300)}"\n\nNow the user asks: ${question}`
         : question;
@@ -276,14 +325,24 @@ export class CareChatSession {
           clearTimeout(timer);
           this.handlers = {};
           this.abortTurn = null;
+          abortHook.off?.();
+          abortHook.off = null;
+          // Anything but a normal answer may leave the native conversation in a bad state
+          if (r.cancelled || r.error) this.needsFreshSession = true;
           cb.onActivity('none');
           resolve({ ...r, toolsUsed });
         };
+        /** Drops events from an earlier turn that arrive after this one started. */
+        const mine = () => this.turn === myTurn && !settled;
         this.abortTurn = () => {
-          this.needsFreshSession = true;
           void this.engine.cancelGeneration(id).catch(() => undefined);
           done({ text: cleanModelText(text), cancelled: true, error: null });
         };
+        if (cb.signal) {
+          const onAbort = () => this.abortTurn?.();
+          cb.signal.addEventListener('abort', onAbort);
+          abortHook.off = () => cb.signal?.removeEventListener('abort', onAbort);
+        }
         const count = (sent: string) => {
           this.usedTokens += estimateTokens(sent);
         };
@@ -294,18 +353,21 @@ export class CareChatSession {
 
         this.handlers = {
           onToken: (_id, t) => {
+            if (!mine()) return;
             if (!text) cb.onActivity('streaming');
             text += t;
-            // Stop a reply that keeps repeating itself instead of letting it run to the timeout
-            if (cutRepetition(text) !== null) {
+            // Stop a reply that keeps repeating itself instead of letting it run to the timeout.
+            // A repeat can only show once a sentence ends, so it is looked for only then.
+            if (/[.!?\u0964\n]/.test(t) && cutRepetition(text) !== null) {
               void this.engine.cancelGeneration(id).catch(() => undefined);
               this.needsFreshSession = true;
               done({ text: cleanModelText(text), cancelled: false, error: null });
               return;
             }
-            cb.onText(cleanModelText(text));
+            cb.onText(text);
           },
           onToolCalls: (_id, calls) => {
+            if (!mine()) return;
             cb.onActivity('thinking');
             rounds += 1;
             if (rounds > MAX_TOOL_ROUNDS + 1) {
@@ -330,18 +392,21 @@ export class CareChatSession {
                 count(json);
                 await this.engine.sendToolResponses(id, json);
               } catch (e: any) {
-                done({ text: cleanModelText(text), cancelled: false, error: e?.message ?? 'tool failed' });
+                done({ text: cleanModelText(text), cancelled: false, error: sendError(e, 'tool failed') });
               }
             })();
           },
           onComplete: () => {
+            if (!mine()) return;
             const answer = cleanModelText(text);
             this.usedTokens += estimateTokens(text);
             this.lastTurn = { q: question, a: answer };
             done({ text: answer, cancelled: false, error: null });
           },
-          onError: (_id, message, cancelled) =>
-            done({ text: cleanModelText(text), cancelled, error: cancelled ? null : message }),
+          onError: (_id, message, cancelled) => {
+            if (!mine()) return;
+            done({ text: cleanModelText(text), cancelled, error: cancelled ? null : message });
+          },
         };
 
         cb.onActivity('thinking');
@@ -366,14 +431,16 @@ export class CareChatSession {
               await this.engine.sendMessage(id, asked);
             }
           } catch (e: any) {
-            done({ text: '', cancelled: false, error: e?.message ?? 'send failed' });
+            done({ text: '', cancelled: false, error: sendError(e, 'send failed') });
           }
         })();
       });
     } catch (e: any) {
+      this.needsFreshSession = true;
       cb.onActivity('none');
-      return { text: '', toolsUsed, cancelled: false, error: e?.message ?? 'session failed' };
+      return { text: '', toolsUsed, cancelled: false, error: sendError(e, 'session failed') };
     } finally {
+      abortHook.off?.();
       this.busy = false;
     }
   }

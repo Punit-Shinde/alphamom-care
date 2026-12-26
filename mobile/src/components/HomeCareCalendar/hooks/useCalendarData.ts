@@ -6,8 +6,8 @@ import type { AppointmentItem } from '../../AppointmentsModal';
 import { t, type Language } from '../../../i18n/translations';
 import { ISO_DATE_RE, type CareMilestone } from '../utils';
 
-/** Saves under these paths change what the calendar shows. */
-const CALENDAR_PATHS = ['/daily-logs/', '/appointments', '/fertility', '/children', '/medicines', '/pregnancy', '/ivf', '/iui'];
+/** Saves under these paths change what the calendar shows. /alphi/restore is Undo of a chat delete. */
+const CALENDAR_PATHS = ['/daily-logs/', '/appointments', '/fertility', '/children', '/medicines', '/pregnancy', '/ivf', '/iui', '/alphi/restore'];
 
 /** Loads every dataset the home calendar draws from, plus the doses of the selected day. */
 export function useCalendarData({

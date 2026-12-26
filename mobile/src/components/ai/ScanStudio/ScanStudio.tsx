@@ -1,6 +1,6 @@
 import { useFields, field } from '../../../stores/useFields';
 import { reportKind } from '../../../ai/actions/reportParser';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -14,7 +14,7 @@ import { showAppAlert } from '../../CommonUI';
 import { ActionBar } from './ActionBar';
 import { CheckPhoto, type Rect } from './CheckPhoto';
 import { PhotoText } from './PhotoText';
-import { pickScanPages } from './pickPages';
+import { discardPdfPages, pickScanPages } from './pickPages';
 import {
   builtMedicineLine,
   findMedicineRows,
@@ -118,6 +118,17 @@ export function ScanStudio({
     fixing: field<{ id: string; text: string } | null>(null),
     busy: false,
   }));
+
+  // PDF pages rendered for this scan are deleted when the screen closes or finishes (unmount)
+  const shown = useRef(new Set<string>());
+  useEffect(() => {
+    uris.forEach((u) => shown.current.add(u));
+    raws.forEach((r) => shown.current.add(r.uri));
+  }, [uris, raws]);
+  useEffect(() => {
+    const all = shown.current;
+    return () => void discardPdfPages(all);
+  }, []);
 
   // The photos' sizes; a new set of photos mounts a new screen (keyed by the caller)
   useEffect(() => {

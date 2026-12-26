@@ -92,6 +92,8 @@ function check(p) {
   if (e.instant) return d.type === 'instant' && d.answer.intent === e.instant ? '' : got;
   if (e.off) return d.type === 'off' && d.module === e.off ? '' : got;
   if (e.clarify) return d.type === 'clarify' ? '' : got;
+  // Safety and small talk: a fixed reply of this kind (decide.ts)
+  if (e.type) return d.type === e.type ? '' : got;
   if (e.model) return d.type === 'model' ? '' : got;
   if (e.tools) return d.type === 'model' && e.tools.every((t) => d.tools.includes(t)) ? '' : got;
   return 'bad expectation';

@@ -18,7 +18,43 @@ export interface RoutedCall {
   args: Record<string, unknown>;
 }
 
-const has = (q: string, words: string[]) => words.some((w) => q.includes(w));
+/**
+ * Keywords match from the start of a word, never inside one: "reason" and "person" are not
+ * "son", "kidney" is not "kid", "again" is not "gain", "chocolate" is not "late". Most entries
+ * are stems ("pregnan", "vaccin") and match any ending; the short words in WHOLE must be the
+ * whole word (an English plural is fine). Devanagari has no \\b in JavaScript, so its edges are
+ * "not a Devanagari letter or sign".
+ */
+const WHOLE = new Set([
+  'son', 'kid', 'late', 'list', 'plan', 'egg', 'pill', 'flow', 'bp', 'edd', 'pain', 'pani', 'nind', 'ulti', 'ob', 'pms', 'lmp', 'tika', 'week', 'note',
+  'किड', 'लस', 'आज', 'पिल', 'एग', 'वेट', 'मूल',
+]);
+const LATIN_EDGE = 'a-z0-9';
+const DEV_EDGE = '\\u0900-\\u097F';
+const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function wordPattern(raw: string): string {
+  const w = raw.trim().toLowerCase();
+  const dev = /[\u0900-\u097F]/.test(w);
+  const edge = dev ? DEV_EDGE : LATIN_EDGE;
+  const end = WHOLE.has(w) ? (dev ? `(?![${edge}])` : `(?:s|es)?(?![${edge}])`) : '';
+  return `(?:^|[^${edge}])${escapeRe(w)}${end}`;
+}
+const listRes = new WeakMap<string[], RegExp>();
+const wordRes = new Map<string, RegExp>();
+function wordsRe(words: string[]): RegExp {
+  let re = listRes.get(words);
+  if (!re) listRes.set(words, (re = new RegExp(words.map(wordPattern).join('|'))));
+  return re;
+}
+/** The first keyword of the list in the question, matched on word edges. */
+function firstWord(q: string, words: string[]): string | undefined {
+  return words.find((w) => {
+    let re = wordRes.get(w);
+    if (!re) wordRes.set(w, (re = new RegExp(wordPattern(w))));
+    return re.test(q);
+  });
+}
+const has = (q: string, words: string[]) => wordsRe(words).test(q);
 
 // Each list: English; English words spelled in Devanagari (how people mix them); Hindi and Marathi;
 // then Hindi and Marathi typed in Roman letters. Very short Roman words are left out: they match inside others.
@@ -147,7 +183,7 @@ export function questionTopics(question: string) {
     vitals: has(q, VITALS),
     treatment: has(q, TREATMENT),
     child: has(q, CHILD),
-    symptoms: SYMPTOMS.some((w) => q.includes(w)),
+    symptoms: has(q, SYMPTOMS),
     notes: has(q, NOTES),
     prepare: has(q, PREPARE),
     daily: has(q, DAILY),
@@ -201,7 +237,7 @@ export function routeQuestion(question: string, snapshot?: HealthSnapshot): Rout
   }
   if (has(q, VISIT)) add('getAppointments', { status: /past|last|previous|पिछल|पिछले|मागील|मागच|लास्ट|पास्ट|गयी|झालेल|pichl|magch/.test(q) ? 'past' : 'upcoming', limit: 3 });
 
-  const symptom = SYMPTOMS.find((s) => q.includes(s));
+  const symptom = firstWord(q, SYMPTOMS)?.trim();
   if (symptom) add('searchNotes', { keyword: symptom });
   else if (has(q, NOTES)) {
     const about = q.match(/(?:about|on|regarding)\s+([a-z]{3,})/);

@@ -6,7 +6,7 @@ import { diffDays, addDays, getTodayIstDate } from '@shared/dateUtils';
 import { InputError, checkVitals, isValidPhone } from '@shared/inputRules';
 import { ALLOWED_ROUTES_OF_ADMINISTRATION } from '@shared/medicineSchedule';
 import { DRAFT_LIMITS, defaultTimesForFrequency } from '../../../../ai/actions/draftParser';
-import type { EditField, MedicineDraftData, NoteDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
+import { PAST_ONLY_KINDS, type EditField, type MedicineDraftData, type NoteDraftData, type PendingDraft } from '../../../../ai/actions/draftTypes';
 import { medicineBodyFromDraft } from '../../../../ai/actions/saveMedicines';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
@@ -58,8 +58,6 @@ const UNIT_FOR_FORM: Record<string, string> = {
   Injection: 'Injections',
   Drops: 'Drops',
 };
-/** Entries that record something that already happened: their date picker stops at today. */
-const PAST_ONLY_KINDS: PendingDraft['kind'][] = ['period', 'health', 'dailyLog', 'vaccine'];
 const ROUTE_FOR_FORM: Record<string, string> = { Injection: 'injection', Drops: 'eye_ear_nose_drops' };
 
 export function ActionPreviewCard({
@@ -290,8 +288,8 @@ export function ActionPreviewCard({
         const d = draft.dose;
         if (!d.doseId) return setErr(t(lang, 'draftPickDose'));
         if (d.action === 'taken') markDoseHandled(d.doseId);
-        // Taken late at a stated time: saved as that time today (IST); the server keeps it within the dose window
-        const takenAt = d.action === 'taken' && d.takenTime ? `${getTodayIstDate()}T${d.takenTime}:00+05:30` : undefined;
+        // Taken late at a stated time: saved as that time on the dose's day (IST); the server keeps it within the dose window
+        const takenAt = d.action === 'taken' && d.takenTime ? `${d.date || getTodayIstDate()}T${d.takenTime}:00+05:30` : undefined;
         await apiRequest(`/medicines/doses/${d.doseId}/action`, { method: 'POST', body: { action: d.action, ...(takenAt ? { takenAt } : {}) } });
         await cancelDoseLocalNotification(d.doseId).catch(() => {});
       }
@@ -705,7 +703,10 @@ export function ActionPreviewCard({
             {draft.dose.medicineName}
             {draft.dose.scheduledTime ? ` • ${formatTimeWithSlot(draft.dose.scheduledTime, lang)}` : ''}
           </Text>
-          <Text style={styles.meta}>{t(lang, draft.dose.action === 'taken' ? 'draftDoseTaken' : 'draftDoseSkip')}</Text>
+          <Text style={styles.meta}>
+            {t(lang, draft.dose.action === 'taken' ? 'draftDoseTaken' : 'draftDoseSkip')}
+            {draft.dose.date ? ` • ${formatDate(draft.dose.date)}` : ''}
+          </Text>
         </View>
       ) : null}
 
@@ -957,12 +958,12 @@ export function MedicineDetailsEditor({
     <View style={styles.detailsWrap}>
       {timesChosenElsewhere ? null : <Text style={styles.detailLabel}>{t(lang, 'reminderFrequency')}</Text>}
       {timesChosenElsewhere ? null : <View style={styles.timesWrap}>
-        {MED_FREQS.map((f) =>
+        {(MED_FREQS.includes(med.frequencyType) ? MED_FREQS : [...MED_FREQS, med.frequencyType]).map((f) =>
           chip(med.frequencyType === f, t(lang, (`freq_${f}`) as any), () => {
             // Fill in usual times when the new frequency needs more than are set
             const need = f === 'three_times_daily' ? 3 : f === 'twice_daily' ? 2 : 1;
             const times = med.reminderTimes.length >= need ? med.reminderTimes : defaultTimesForFrequency(f);
-            onChange({ ...med, frequencyType: f, reminderTimes: f === 'once_daily' ? med.reminderTimes.slice(0, 1) : times });
+            onChange({ ...med, frequencyType: f, frequencyConfig: f === med.frequencyType ? med.frequencyConfig : undefined, reminderTimes: f === 'once_daily' ? med.reminderTimes.slice(0, 1) : times });
           }, f)
         )}
       </View>}

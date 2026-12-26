@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { renderPdfPages } from '../../../ai/native/CareAssistNative';
 import { ai } from '../../../ai/i18n';
 import { t, type Language } from '../../../i18n/translations';
@@ -18,6 +19,17 @@ export async function filesToPages(uris: string[]): Promise<string[]> {
     if (out.length >= MAX_PAGES) break;
   }
   return out.slice(0, MAX_PAGES);
+}
+
+/** A PDF page the native reader rendered into the cache ("pdf-<stamp>-<page>.png"). */
+export function isPdfPageImage(uri: string): boolean {
+  return /\/pdf-\d+-\d+\.png$/.test(uri);
+}
+
+/** Deletes the PDF page images among these uris: they are only needed while the scan is open. */
+export async function discardPdfPages(uris: Iterable<string>): Promise<void> {
+  const pages = [...new Set(uris)].filter(isPdfPageImage);
+  await Promise.all(pages.map((u) => FileSystem.deleteAsync(u, { idempotent: true }).catch(() => undefined)));
 }
 
 async function fromCamera(lang: Language): Promise<string[]> {

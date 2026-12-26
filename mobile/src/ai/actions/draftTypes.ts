@@ -3,6 +3,9 @@ import type { AlphiPage } from '../store';
 export type DraftKind = 'medicine' | 'note' | 'period' | 'health' | 'appointment' | 'dailyLog' | 'doctor' | 'dose' | 'vaccine' | 'family' | 'edit' | 'redirect' | 'manage' | 'pregScan';
 export type DraftStatus = 'pending' | 'added' | 'cancelled';
 
+/** Entries that record something that already happened: their date pickers stop at today. */
+export const PAST_ONLY_KINDS: readonly DraftKind[] = ['period', 'health', 'dailyLog', 'vaccine', 'dose'];
+
 export interface MedicineDraftData {
   medicineName: string;
   strength: string;
@@ -11,7 +14,17 @@ export interface MedicineDraftData {
   quantityValue: string;
   quantityUnit: string;
   foodInstruction: 'before_food' | 'after_food' | 'no_instruction';
-  frequencyType: 'once_daily' | 'twice_daily' | 'three_times_daily';
+  /** Every day, or spaced out: once a week (on the start date's weekday), alternate days, every N days, once a month. */
+  frequencyType:
+    | 'once_daily'
+    | 'twice_daily'
+    | 'three_times_daily'
+    | 'once_a_week'
+    | 'alternate_days'
+    | 'custom_alternate_day_interval'
+    | 'once_a_month';
+  /** custom_alternate_day_interval: days between doses ("every 10 days"). */
+  frequencyConfig?: { intervalDays?: number };
   reminderTimes: string[];
   routeOfAdministration: string;
   startDate: string;
@@ -93,8 +106,10 @@ export interface DoseDraftData {
   action: 'taken' | 'skip';
   doseId: string;
   scheduledTime: string;
-  /** "took it late at 11": when she took it (HH:MM, today, IST). Empty means just now. */
+  /** "took it late at 11": when she took it (HH:MM, IST). Empty means just now. */
   takenTime?: string;
+  /** "I forgot iron yesterday": the day of the dose. Missing means today. */
+  date?: string;
 }
 
 /** Marking a child's vaccine as given. The vaccine is picked by the user from the due list. */
@@ -167,6 +182,8 @@ export type DraftAskKey =
   | 'medFood'
   | 'medDays'
   | 'medStrength'
+  | 'medFreq'
+  | 'medOwner'
   | 'date'
   | 'apptDoctor'
   | 'apptTime'
@@ -189,6 +206,8 @@ export interface DraftAsk {
   options?: { label: string; value: string }[];
   /** vaxWhich: the vaccine named in the message is already recorded (date in the user's format). */
   alreadyGiven?: { vaccine: string; child: string; date: string };
+  /** editWhich / manageWhich: what she named matched nothing saved; the choices are everything. */
+  noMatch?: string;
 }
 
 export interface PendingDraft {

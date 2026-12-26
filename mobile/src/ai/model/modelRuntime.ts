@@ -8,8 +8,6 @@ import { setAiState } from '../store';
 import { createModelManager, type FsLike, type ModelState } from './modelManager';
 
 /** The app's single model manager, wired to the real file system, storage and engine. */
-
-
 export const modelManager = createModelManager({
   fs: FileSystem as unknown as FsLike,
   kv: AsyncStorage,
@@ -34,6 +32,8 @@ export function initModelRuntime() {
   if (started) return;
   started = true;
   void modelManager.init();
+  // An answer that failed in the GPU driver: later loads use the CPU
+  getLiteRTLM()?.addListener('onError', (e) => modelManager.noteGenerationError(e.message ?? '', e.cancelled));
   // A download cut off while the app was in the background continues when it comes back
   AppState.addEventListener('change', (next) => {
     if (next === 'active') void modelManager.onAppActive();

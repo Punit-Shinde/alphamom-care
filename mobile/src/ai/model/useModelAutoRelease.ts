@@ -21,11 +21,15 @@ export function useModelAutoRelease(open: boolean, busy: boolean) {
   useEffect(() => {
     if (busy) return;
     let t: ReturnType<typeof setTimeout> | undefined;
-    const sub = AppState.addEventListener('change', (st) => {
+    const onState = (st: string | null | undefined) => {
       if (t) clearTimeout(t);
       t = undefined;
       if (st === 'background') t = setTimeout(() => void modelManager.releaseEngine(), BACKGROUND_MS);
-    });
+    };
+    const sub = AppState.addEventListener('change', onState);
+    // She left while an answer was being written: no change event comes after it ends, so
+    // start the background timer now or the model stays loaded for good
+    onState(AppState.currentState);
     return () => {
       if (t) clearTimeout(t);
       sub.remove();

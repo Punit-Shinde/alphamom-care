@@ -1,6 +1,8 @@
 import { parseReport, reportKind } from './reportParser';
 import { addDays, diffDays, getDayOfWeek, getTodayIstDate } from '@shared/dateUtils';
-import { durationDays, normalizeNumbers } from './numberWords';
+import { durationDays, normalizeNumbers, NOT_COURSE_RE } from './numberWords';
+import { ABOUT_A_DOSE, DOSE_STATEMENT, parseDoseLog } from './doseLog';
+import { CHILD_PHRASE_RE, CHILD_WORD_RE, doseAmount, isDaily, isLiquidForm, spacedSchedule, stripScheduleWords } from './medicineWords';
 import type { AlphiPage } from '../store';
 import type { DraftAsk, MedicineDraftData, PendingDraft } from './draftTypes';
 import { FAMILY_SHARING_ENABLED } from '../../config/features';
@@ -30,10 +32,6 @@ const ANY_ADD_DEVANAGARI = [
   'जोड़ो', 'जोड़ दो', 'जोडो', 'जोड दो', 'जोड़ें', 'लिखो', 'लिख दो', 'लिख लो', 'लिखें', 'दर्ज करो', 'दर्ज करें', 'सेव करो', 'सेव कर दो', 'सेव करें', 'ऐड करो', 'ऐड कर दो', 'नोट करो', 'नोट कर लो', 'नोट कर दो',
   'जोडा', 'लिहा', 'लिहून ठेवा', 'नोंद करा', 'नोंदवा', 'सेव्ह करा', 'ॲड करा', 'अ‍ॅड करा', 'ऍड करा', 'नोट करा',
 ];
-
-/** "I took my iron", "skipped progesterone today": marking a dose, not a question. */
-const DOSE_STATEMENT =
-  /^(?:i\s+)?(?:(?:have|had|just|already)\s+)*(?:took|taken|skipped|missed|forgot to take)\b|मैंने .*(?:ले ली|ली है|लिया)|मी .*घेतल|^[a-z0-9 .-]{2,40}\s(?:le li|le liya|kha li|kha liya|li hai|le li hai)\s*[.!]*$/i;
 
 /** Changing something already saved. */
 export const EDIT_START =
@@ -112,7 +110,10 @@ export function extractDate(text: string, today: string, direction: 'past' | 'fu
   const dmy = low.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/);
   if (dmy) return validIso(+dmy[3], +dmy[2], +dmy[1]);
   // "on 12/12" without a year (not "1-0-1" doses, "6.5 kg" or "120/80")
-  const dm2 = low.match(/(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?![\d/-])/);
+  // "1/2 tablet" is half a tablet, not 1 February
+  const dm2 = low.match(
+    /(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?![\d/-])(?!\s*(?:(?:a|an|of\s+a)\s+)?(?:tab|tabs|tablets?|caps?|capsules?|pills?|goli|sachets?|drops?|spoons?|ml|mg|mcg|गोली|गोळी|टैबलेट|टॅबलेट|कैप्सूल|कॅप्सूल)(?![a-z\u0900-\u097F]))/
+  );
   if (dm2) {
     const thisYear = Number(today.slice(0, 4));
     const c = validIso(thisYear, +dm2[2], +dm2[1]);
@@ -230,7 +231,7 @@ function slotTimes(line: string): string[] {
   return SLOT_TIMES.filter((s) => s.re.test(low)).map((s) => s.time);
 }
 
-/** Default times for a frequency when the message names none. Once a day is left for the user to pick. */
+/** Default times for a frequency when the message names none. Once a day (or less) is left for the user to pick. */
 export function defaultTimesForFrequency(freq: MedicineDraftData['frequencyType']): string[] {
   if (freq === 'twice_daily') return ['08:00', '21:00'];
   if (freq === 'three_times_daily') return ['08:00', '14:00', '21:00'];
@@ -238,6 +239,9 @@ export function defaultTimesForFrequency(freq: MedicineDraftData['frequencyType'
 }
 
 function detectFrequency(line: string): MedicineDraftData['frequencyType'] {
+  // "once a week", "alternate days", "एक दिन छोड़कर", "दिवसाआड": not every day
+  const spaced = spacedSchedule(line);
+  if (spaced && spaced !== 'ask') return spaced.frequencyType;
   const low = line.toLowerCase();
   if (/\b(tds|tid|three\s*times|3\s*times|thrice|1-1-1|teen\s*baar|3\s*baar)\b|तीन बार|3 बार|तीन वेळा|3 वेळा|तीनदा/.test(low)) return 'three_times_daily';
   if (/\b(bd|bid|twice|two\s*times|2\s*times|1-0-1|1-1-0|0-1-1|do\s*baar|2\s*baar)\b|दो बार|2 बार|दोन वेळा|2 वेळा|दोनदा/.test(low)) return 'twice_daily';
@@ -286,9 +290,12 @@ function extractExplicitTimes(text: string): string[] {
   return [...new Set(matches)].sort();
 }
 
-function extractStrength(line: string): { strength: string; strengthUnknown: boolean } {
-  // "25/50/100 mg" is one strength series, read whole
-  const m = line.match(/(?<![\d.])(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*)\s*(mg|mcg|g|gm|ml|iu)\b/i);
+function extractStrength(line: string, form?: MedicineDraftData['form']): { strength: string; strengthUnknown: boolean } {
+  // "25/50/100 mg" is one strength series, read whole. On a syrup, drops or an injection "5 ml"
+  // is how much per dose, not the strength.
+  const m = isLiquidForm(form ?? 'Tablet')
+    ? line.match(/(?<![\d.])(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*)\s*(mg|mcg|g|gm|iu)\b/i)
+    : line.match(/(?<![\d.])(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*)\s*(mg|mcg|g|gm|ml|iu)\b/i);
   if (m) return { strength: `${m[1].replace(/\s+/g, '')} ${m[2].toLowerCase()}`.slice(0, 30), strengthUnknown: false };
   // Not read: leave it empty and editable. "Don't know" is only ever her own choice.
   return { strength: '', strengthUnknown: false };
@@ -302,6 +309,8 @@ const DEV_DROP = new Set([
   'सुबह', 'सवेरे', 'दोपहर', 'शाम', 'रात', 'रात्री', 'सकाळी', 'दुपारी', 'संध्याकाळी', 'और', 'आणि', 'व',
   'एक', 'तीन', 'बार', 'वेळा', 'दोनदा', 'तीनदा', 'दोन', 'में', 'मध्ये', 'दिन', 'दिवसातून',
   'खाने', 'खाना', 'से', 'पहले', 'बाद', 'खाली', 'पेट', 'जेवणापूर्वी', 'जेवणानंतर', 'जेवणाआधी', 'जेवल्यानंतर', 'उपाशीपोटी',
+  // How much and from when ("आधी गोळी", "कल से", "उद्यापासून")
+  'आधा', 'आधी', 'अर्धा', 'अर्धी', 'डेढ़', 'दीड', 'कल', 'आज', 'उद्या', 'उद्यापासून', 'पासून', 'तक', 'पर्यंत',
 ]);
 
 const MED_WORDS = '(?:medicines?|medications?|meds?|tablets?|tabs?|capsules?|caps?|syrups?|injections?|pills?|dawai|dawa|goli)';
@@ -319,13 +328,23 @@ const INJECTION_ROUTE_RE =
 const NAME_WORD_RE = /[A-Za-z\u0900-\u097F]{3,}/;
 
 function cleanMedicineNameFromLine(line: string): string {
-  return line
+  return stripScheduleWords(line)
+    .trim()
     .replace(POLITE, '')
     .replace(/^(?:add|log|save|create|record|start|note|track|remind me to take|remind me|take)\s+/i, '')
     .replace(/^(?:(?:a|an|my|new|the|one)\s+)+/i, '')
     .replace(new RegExp(`^${MED_WORDS}\\s+(?:(?:called|named|for)\\s+)?`, 'i'), '')
     .replace(/^(?:rx|tab\.?|cap\.?|syp\.?|inj\.?)\s+/i, '')
     .replace(/\bdr\.?\s+[a-z]+(?:\s+[a-z]+)?/gi, '')
+    // When it starts ("starting in 3 days", "from 1 Jan", "from monday") and how often ("once a week")
+    .replace(NOT_COURSE_RE, ' ')
+    .replace(
+      /\b(?:starting|start|beginning|from)\s+(?:on\s+|from\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s*(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|(?:next\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|week|month)|today|tomorrow)\b/gi,
+      ' '
+    )
+    .replace(/(?:^|\s)(?:से शुरू|पासून सुरू|पासून)(?=\s|$)/g, ' ')
+    .replace(/\b(?:starting|from)\s*$/i, ' ')
+    .replace(/(?<![\d./])(?:\d+\s*\/\s*\d+|half|adha|aadha|adhi|aadhi|dedh)\s*(?:(?:a|an|of\s+a)\s+)?(?=(?:tab|tabs|tablets?|caps?|capsules?|pills?|goli)\b)/gi, ' ')
     .replace(/\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*\s*(?:mg|mcg|g|gm|ml|iu)\b/gi, '')
     .replace(ROUTE_TOKEN_RE, ' ')
     .replace(/\b(?:od|bd|tds|tid|bid|1-0-1|1-1-1|1-0-0|0-0-1)\b/gi, '')
@@ -425,24 +444,35 @@ function parseMedicineLine(
     INJECTION_ROUTE_RE.test(line) && !/\b(tab|tablet|tablets|cap|capsule|capsules|syp|syrup|drops?)\b/i.test(line)
       ? 'Injection'
       : detectForm(line);
-  const { strength, strengthUnknown } = extractStrength(line);
+  const { strength, strengthUnknown } = extractStrength(line, form);
+  // "2 tablets", "1/2 tablet", "आधी गोळी", "5 ml" of a syrup: how much per dose
+  const amount = doseAmount(line, form);
+  // Without the dose amount, "1/2" is never read as a date
+  const lineNoAmount = amount ? line.replace(amount.words, ' ') : line;
   const foodInstruction = detectFood(line);
   // Clock times first, then times of day ("morning and night"), then the frequency's usual times
   let reminderTimes = extractExplicitTimes(line);
   if (reminderTimes.length === 0) reminderTimes = slotTimes(line);
-  let frequencyType = detectFrequency(line);
+  const spaced = spacedSchedule(line);
+  // "twice a week" is asked; until she answers it is not every day
+  let frequencyType = spaced === 'ask' ? 'once_a_week' : detectFrequency(line);
   if (reminderTimes.length === 0) reminderTimes = defaultTimesForFrequency(frequencyType);
-  if (reminderTimes.length >= 3) frequencyType = 'three_times_daily';
-  else if (reminderTimes.length === 2 && frequencyType === 'once_daily') frequencyType = 'twice_daily';
+  // A weekly or alternate-day medicine keeps its frequency whatever the number of times
+  if (isDaily(frequencyType)) {
+    if (reminderTimes.length >= 3) frequencyType = 'three_times_daily';
+    else if (reminderTimes.length === 2 && frequencyType === 'once_daily') frequencyType = 'twice_daily';
+  }
   const statedDays = extractDurationDays(line);
   const durationDays = statedDays ?? 30;
   // Anything the message did not say is asked, not assumed
   const asks: DraftAsk[] = [];
+  // "twice a week": which days is hers to pick, never saved as every day
+  if (spaced === 'ask') asks.push({ key: 'medFreq' });
   if (!strength && source !== 'scan') asks.push({ key: 'medStrength' });
   if (extractExplicitTimes(line).length === 0 && slotTimes(line).length === 0) asks.push({ key: 'medTimes' });
   if (foodInstruction === 'no_instruction' && !/any\s*time|no (?:food )?instruction|with or without/i.test(line)) asks.push({ key: 'medFood' });
   if (statedDays === null) asks.push({ key: 'medDays' });
-  const startDate = source === 'scan' ? today : extractDate(line, today, 'future') ?? today;
+  const startDate = source === 'scan' ? today : extractDate(lineNoAmount, today, 'future') ?? today;
   const endDate = addDays(startDate, Math.max(1, Math.min(180, durationDays)) - 1);
   const warnings: string[] = [];
   if (reminderTimes.length === 0) warnings.push('missing_time');
@@ -461,10 +491,11 @@ function parseMedicineLine(
       strength,
       strengthUnknown,
       form,
-      quantityValue: '1',
-      quantityUnit: defaultUnitForForm(form),
+      quantityValue: amount?.value ?? '1',
+      quantityUnit: amount?.unit || defaultUnitForForm(form),
       foodInstruction,
       frequencyType,
+      ...(spaced && spaced !== 'ask' && spaced.intervalDays ? { frequencyConfig: { intervalDays: spaced.intervalDays } } : {}),
       reminderTimes,
       routeOfAdministration: form === 'Injection' ? 'injection' : form === 'Drops' ? 'eye_ear_nose_drops' : 'by_mouth',
       startDate,
@@ -560,6 +591,28 @@ function scanNoteDraft(text: string, today: string): PendingDraft {
   };
 }
 
+const scanNameKey = (d: PendingDraft) => (d.medicine?.medicineName ?? '').toLowerCase().replace(/[^a-z0-9\u0900-\u097F]/g, '');
+
+/**
+ * Two scanned medicine cards with the same key are one medicine read twice: same name, same
+ * strength and same times. Use it wherever scanned rows are merged.
+ */
+export function scanDedupeKey(d: PendingDraft): string {
+  const m = d.medicine;
+  if (!m) return `${d.kind}:${d.id}`;
+  const strength = m.strength.toLowerCase().replace(/\s+/g, '');
+  return [scanNameKey(d), strength, m.frequencyType, [...m.reminderTimes].sort().join(',')].join('|');
+}
+
+/** Same name, and strength and times that match or are missing on one of them. */
+function sameScannedMedicine(a: PendingDraft, b: PendingDraft): boolean {
+  if (!a.medicine || !b.medicine || scanNameKey(a) !== scanNameKey(b)) return false;
+  const strength = (d: PendingDraft) => d.medicine!.strength.toLowerCase().replace(/\s+/g, '');
+  const times = (d: PendingDraft) => [...d.medicine!.reminderTimes].sort().join(',');
+  const fits = (x: string, y: string) => !x || !y || x === y;
+  return fits(strength(a), strength(b)) && fits(times(a), times(b));
+}
+
 /**
  * Cards from a lab or ultrasound report: a pregnancy scan record and the mother's vitals it
  * gives (Hb and thyroid go in the vitals notes). [] when the text is not a report.
@@ -617,10 +670,13 @@ function applyInstructionLine(drafts: PendingDraft[], line: string, today: strin
   if (times.length === 0) times = slotTimes(line);
   const freqWords = /\b(tds|tid|three\s*times|thrice|bd|bid|twice|two\s*times|once)\b|तीन बार|दो बार|दोन वेळा|तीनदा|दोनदा/i.test(line);
   let frequencyType = detectFrequency(line);
+  const spaced = spacedSchedule(line);
   if (times.length === 0 && freqWords) times = defaultTimesForFrequency(frequencyType);
-  if (times.length >= 3) frequencyType = 'three_times_daily';
-  else if (times.length === 2) frequencyType = 'twice_daily';
-  else if (times.length === 1) frequencyType = 'once_daily';
+  if (isDaily(frequencyType)) {
+    if (times.length >= 3) frequencyType = 'three_times_daily';
+    else if (times.length === 2) frequencyType = 'twice_daily';
+    else if (times.length === 1) frequencyType = 'once_daily';
+  }
   const food = detectFood(line);
   const days = extractDurationDays(line);
   const startDate = extractDate(line, today, 'future');
@@ -630,8 +686,15 @@ function applyInstructionLine(drafts: PendingDraft[], line: string, today: strin
     let asks = d.asks ?? [];
     if (times.length) {
       m.reminderTimes = times;
-      m.frequencyType = frequencyType;
+      // Times alone keep a weekly or alternate-day medicine as it is
+      if (isDaily(m.frequencyType) || !isDaily(frequencyType)) m.frequencyType = frequencyType;
       asks = asks.filter((a) => a.key !== 'medTimes');
+    }
+    if (spaced && spaced !== 'ask') {
+      m.frequencyType = spaced.frequencyType;
+      m.frequencyConfig = spaced.intervalDays ? { intervalDays: spaced.intervalDays } : undefined;
+    } else if (spaced === 'ask' && !asks.some((a) => a.key === 'medFreq')) {
+      asks = [{ key: 'medFreq' }, ...asks];
     }
     if (food !== 'no_instruction') {
       m.foodInstruction = food;
@@ -696,19 +759,19 @@ export function parseTextToDrafts(
       /\b(tab|tabs|cap|caps|syp|inj|drops|mg|mcg|ml|iu|1-0-1|1-1-1|1-0-0|0-0-1|od|bd|tds|daily|acid|calcium|iron|vitamin|progesterone|folic)\b/i.test(row) ||
       INJECTION_ROUTE_RE.test(row);
     const medDrafts: PendingDraft[] = [];
-    const byName = new Map<string, PendingDraft>();
     for (const row of rows) {
       if (!looksLikeMed(row)) continue;
       const d = parseMedicineLine(row, 'scan', today, sharedDoctor);
       if (!d?.medicine) continue;
-      // The same medicine read twice (both sides of a bill, a repeated row) is one card
-      const key = d.medicine.medicineName.toLowerCase().replace(/[^a-z0-9\u0900-\u097F]/g, '');
-      const seen = byName.get(key);
-      if (seen?.medicine) {
-        if (!seen.medicine.strength && d.medicine.strength) seen.medicine = { ...seen.medicine, strength: d.medicine.strength };
+      // The same medicine read twice (both sides of a bill, a repeated row) is one card. Two
+      // strengths or two schedules of one medicine ("Progesterone 200 mg 1-0-0" and "100 mg
+      // 0-0-1") are two cards. A repeat missing the strength or times fills in what it can.
+      const same = medDrafts.find((x) => sameScannedMedicine(x, d));
+      if (same?.medicine) {
+        const m = same.medicine;
+        if (!m.strength && d.medicine.strength) same.medicine = { ...m, strength: d.medicine.strength };
         continue;
       }
-      byName.set(key, d);
       medDrafts.push(d);
     }
     if (medDrafts.length > 0) return scan.instruction ? applyScanInstruction(medDrafts, scan.instruction, today) : medDrafts;
@@ -754,7 +817,16 @@ export function parseTextToDrafts(
   // Deleting, stopping, pausing or cancelling: open the page where it is done
   // Reminder settings (sound, quiet hours, on / off) are on the Settings page
   if (/\b(?:turn|switch)\s+(?:off|on)\b.*\b(?:reminders?|notifications?|alarms?)\b|\b(?:reminders?|notifications?|alarms?)\b.*\b(?:off|on|mute|silent|sound|volume)\b/i.test(low) && !MED_RE.test(low.replace(/\b(?:dose|doses)\b/g, ''))) return redirect('settings');
-  if (RESTRICTED_START.test(text.replace(POLITE, ''))) return redirect(pageFor() ?? 'medList');
+  if (RESTRICTED_START.test(text.replace(POLITE, ''))) {
+    // "stop", "cancel", "delete everything": no object named, so no card; Alphi asks instead
+    const rest = text
+      .replace(POLITE, '')
+      .replace(RESTRICTED_START, ' ')
+      .replace(/\b(?:it|this|that|them|all|everything|every\s*thing|sab|sabhi|kuch|please|now|abhi|the|my|off|on)\b|सब|सब कुछ|सगळं|सगळे|सर्व|करो|करा|दो/gi, ' ')
+      .trim();
+    if (!rest || /\b(?:all|everything)\b|सब|सगळ|सर्व/i.test(low)) return [];
+    return redirect(pageFor() ?? 'medList');
+  }
 
   // Things only the app's own forms handle: a child, growth, a custom vaccine, pregnancy and IVF setup, settings
   if (
@@ -878,7 +950,7 @@ export function parseTextToDrafts(
 
   const isNote = NOTE_RE.test(low) || hasAny(low, NOTE_DEV);
   // "I took my progesterone" marks a dose; which dose is asked once today's doses are known
-  const aboutADose = /\b(took|taken|missed|skipped|forgot|le li|le liya|kha li|kha liya)\b|ले ली|ली है|लिया|घेतल/i.test(low);
+  const aboutADose = ABOUT_A_DOSE.test(low);
   const explicitNote = /\bnote\b|नोट|नोंद/i.test(low);
 
   // Period intent ("add a note about my period cramps" is a note, not a new period)
@@ -917,35 +989,14 @@ export function parseTextToDrafts(
     ];
   }
 
-  // Marking a dose taken or skipped
+  // Marking a dose taken or skipped: one card per medicine named
   if (aboutADose && !explicitNote && !PERIOD_RE.test(low) && !hasAny(low, PERIOD_DEV)) {
-    const skipped = /\b(skipped|missed|forgot)\b/i.test(low);
-    // "took my calcium late at 11": the time she took it
-    const bareAt = low.match(/\b(?:at|around|by)\s+(\d{1,2})(?::(\d{2}))?\b(?!\s*(?:am|pm|a\.m|p\.m))/);
-    // A bare "at 11": 7 to 11 is the morning, 1 to 6 the afternoon (the server never saves a future time)
-    const bareTime = bareAt && Number(bareAt[1]) >= 1 && Number(bareAt[1]) <= 12
-      ? `${pad(Number(bareAt[1]) <= 6 ? Number(bareAt[1]) + 12 : Number(bareAt[1]) % 24)}:${bareAt[2] ?? '00'}`
-      : '';
-    const takenTime = !skipped && /\b(?:at|around|by|late)\b|बजे|वाजता|baje/i.test(low) ? (extractExplicitTimes(text)[0] ?? bareTime) : '';
-    const name = cleanMedicineNameFromLine(
-      text.replace(/\b(?:late|at|around)\b\s*(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?/gi, ' ').replace(/\b(?:i|have|has|had|just|already|took|taken|take|missed|skipped|skip|forgot(?:\s+to\s+take)?|mark(?:ed)?|as|my|dose|doses|today|it|this|morning|night|le|li|liya|kha|hai|ki|ka|goli)\b/gi, ' ')
-    ).replace(/^(?:of|the)\s+/i, '');
-    return [
-      {
-        id: nextDraftId(),
-        kind: 'dose',
-        status: 'pending',
-        source,
-        asks: [{ key: 'doseWhich' }],
-        dose: {
-          medicineName: name.slice(0, 80),
-          action: skipped ? 'skip' : 'taken',
-          doseId: '',
-          scheduledTime: '',
-          ...(takenTime ? { takenTime } : {}),
-        },
-      },
-    ];
+    return parseDoseLog(text, source, today, {
+      cleanName: cleanMedicineNameFromLine,
+      explicitTimes: extractExplicitTimes,
+      pastDate: (t) => extractDate(t, today, 'past'),
+      nextId: nextDraftId,
+    });
   }
 
   // A doctor's contact ("add doctor Dr Mehta, gynecologist, 98xxxxxxxx")
@@ -1115,7 +1166,10 @@ export function parseTextToDrafts(
         ? 'mood'
         : 'general';
   const moodMatch = low.match(/\b(calm|happy|tired|anxious|irritable|emotional)\b/);
-  const content = stripCommand(text) || text;
+  // "add", "save", "note" alone: nothing to save yet, so no card; Alphi asks what to add
+  const stripped = stripCommand(text);
+  if (!stripped || /^(?:it|this|that|something|anything|please|a|an|the|new|medicine|note|appointment|entry|record)[.!]*$/i.test(stripped)) return [];
+  const content = stripped;
   if (!isNote && content.length < 3) return [];
   return [
     {
@@ -1137,25 +1191,36 @@ export function parseTextToDrafts(
 /**
  * "Calpol for Aarav", "Aarav ke liye syrup": a medicine card is for the child named in the
  * message. Sets the owner and takes the name (and its joining word) out of the medicine name.
- * Children come from her records; nothing changes when no child is named.
+ * "for my son", "बेटी के लिए", "मुलासाठी", "baby": her only child; with several children she is
+ * asked which. Children come from her records; nothing changes when no child is meant.
  */
 export function assignChildOwner(drafts: PendingDraft[], message: string, children: { id: string; name: string }[]): PendingDraft[] {
   if (!drafts.some((d) => d.kind === 'medicine')) return drafts;
   const low = message.toLowerCase();
   // Devanagari letters are not \w: the word edges are written out
   const edge = '[^a-z\\u0900-\\u097F]';
-  const kid = children
-    .filter((c) => String(c?.name ?? '').trim().length >= 2)
+  const kids = children.filter((c) => String(c?.name ?? '').trim().length >= 2);
+  const kid = [...kids]
     .sort((a, b) => b.name.length - a.name.length)
     .find((c) => new RegExp(`(?:^|${edge})${escapeRe(c.name.toLowerCase())}(?:'s)?(?=$|${edge})`).test(low));
-  if (!kid) return drafts;
-  const nameRe = new RegExp(`\\s*(?:\\bfor\\s+)?${escapeRe(kid.name)}(?:'s)?(?:\\s+(?:ke liye|ko|ka|ki|साठी|के लिए|को))?\\s*`, 'i');
+  const childWord = !kid && kids.length > 0 && CHILD_WORD_RE.test(low);
+  if (!kid && !childWord) return drafts;
+  const only = kid ?? (kids.length === 1 ? kids[0] : null);
+  const nameRe = kid
+    ? new RegExp(`\\s*(?:\\bfor\\s+)?${escapeRe(kid.name)}(?:'s)?(?:\\s+(?:ke liye|ko|ka|ki|साठी|के लिए|को))?\\s*`, 'i')
+    : CHILD_PHRASE_RE;
   return drafts.map((d) => {
     if (d.kind !== 'medicine' || !d.medicine) return d;
     const name = d.medicine.medicineName.replace(nameRe, ' ').replace(/\s+/g, ' ').trim();
-    return {
-      ...d,
-      medicine: { ...d.medicine, medicineName: name || d.medicine.medicineName, forMemberType: 'child', forMemberId: kid.id, forMemberName: kid.name },
-    };
+    const medicineName = name || d.medicine.medicineName;
+    if (only) {
+      return {
+        ...d,
+        medicine: { ...d.medicine, medicineName, forMemberType: 'child', forMemberId: only.id, forMemberName: only.name },
+      };
+    }
+    // "for my son" with more than one child: she picks which
+    const options = kids.slice(0, 6).map((c) => ({ label: c.name, value: `${c.id}|${c.name.replace(/\|/g, ' ')}` }));
+    return { ...d, medicine: { ...d.medicine, medicineName }, asks: [{ key: 'medOwner', options }, ...(d.asks ?? []).filter((a) => a.key !== 'medOwner')] };
   });
 }

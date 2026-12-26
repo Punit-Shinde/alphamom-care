@@ -21,7 +21,7 @@ import { scanPhotoSrc } from '../../../services/scanPhotos';
 import { ScanStudio } from '../ScanStudio';
 import { useScanFlow } from './useScanFlow';
 import { t, type Language } from '../../../i18n/translations';
-import { COLORS } from '../../../theme';
+import { COLORS, PALETTE } from '../../../theme';
 import { PrimaryButton, useKeyboardHeight, useVoiceDictation } from '../../CommonUI';
 import { ChatInputRow } from './components/ChatInputRow';
 import { CareBotVector } from '../CareBotVector';
@@ -37,6 +37,9 @@ import { quickPromptKeys } from '../../../ai/chat/phaseGate';
 import { isMockAiEnabled } from '../../../ai/chat/engines';
 import { getNowIstTime } from '@shared/dateUtils';
 import { usePhaseProfile } from '../../../state/useActiveMode';
+
+/** Messages drawn at first, and added by each "Show earlier messages" tap. */
+const PAGE_MESSAGES = 60;
 
 export function CareChatSheet({ lang }: { lang: Language }) {
   const open = useAiState((s) => s.chatOpen);
@@ -54,7 +57,15 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const quickPrompts = quickPromptKeys(phase, { hour: istHour, modelUsable: modelUsable || isMockAiEnabled() }).map((k) =>
     k.startsWith('tr_') ? t(lang, k as any) : ai(lang, k as AiKey)
   );
-  const [{ showHistory }, { showHistory: setShowHistory }] = useFields(() => ({ showHistory: false }));
+  const [{ showHistory, shownCount }, { showHistory: setShowHistory, shownCount: setShownCount }] = useFields(() => ({
+    showHistory: false,
+    /** How many of the latest messages are drawn; a long chat stays quick ("Show earlier" adds more). */
+    shownCount: PAGE_MESSAGES,
+  }));
+  // Another chat opens at its latest messages
+  useEffect(() => setShownCount(PAGE_MESSAGES), [chat.chatId, setShownCount]);
+  const visible = chat.messages.length > shownCount ? chat.messages.slice(-shownCount) : chat.messages;
+  const hiddenCount = chat.messages.length - visible.length;
   // The box's text lives in its own store: only the input row re-renders on a key press
   const [{ textFields }] = useFields(() => ({ textFields: createFields({ input: '' }) }));
   const getInput = () => textFields.store.getState().input;
@@ -265,16 +276,34 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                     <Bubble message={{ id: 'hello', role: 'assistant', text: ai(lang, 'chatHello') }} lang={lang} />
                     <View style={styles.chips}>
                       {quickPrompts.map((label) => (
-                        <TouchableOpacity key={label} onPress={() => void chat.send(label)} accessibilityRole="button" style={styles.chip}>
-                          <Text style={styles.chipTxt}>{label}</Text>
+                        <TouchableOpacity
+                          key={label}
+                          onPress={() => void chat.send(label)}
+                          disabled={chat.busy}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: chat.busy }}
+                          style={[styles.chip, chat.busy && { borderColor: PALETTE.grey[300] }]}
+                        >
+                          <Text style={[styles.chipTxt, chat.busy && { color: PALETTE.grey[600] }]}>{label}</Text>
                         </TouchableOpacity>
                       ))}
                     </View>
                   </>
                 ) : (
-                  chat.messages.map((m) => (
-                    <Bubble key={m.id} message={m} lang={lang} onUpdateDraft={chat.updateDraft} onClarify={chat.answerClarify} />
-                  ))
+                  <>
+                    {hiddenCount > 0 ? (
+                      <TouchableOpacity
+                        onPress={() => setShownCount((n) => n + PAGE_MESSAGES)}
+                        accessibilityRole="button"
+                        style={[styles.chip, { alignSelf: 'center', marginBottom: 8 }]}
+                      >
+                        <Text style={styles.chipTxt}>{ai(lang, 'ch_showEarlier')}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {visible.map((m) => (
+                      <Bubble key={m.id} message={m} lang={lang} onUpdateDraft={chat.updateDraft} onClarify={chat.answerClarify} />
+                    ))}
+                  </>
                 )}
               </ScrollView>
               {attachment ? (

@@ -106,69 +106,39 @@ export function createMedicineRouter(db: DatabaseSync) {
 
   router.post('/medicines', (req: AuthenticatedRequest, res) => {
     try {
-      const p = createMedicineSchema.parse(req.body);
-      if (p.form === 'Other' && !p.customForm.trim()) {
-        return res.status(400).json({ error: 'Please specify the custom medicine form when selecting Other.' });
-      }
-      checkMedicineEntry(p);
-      validateFrequencyAndTimes({
-        startDate: p.startDate,
-        endDate: p.endDate,
-        frequencyType: p.frequencyType,
-        frequencyConfig: p.frequencyConfig,
-        reminderTimes: p.reminderTimes,
-      });
-
-      const id = crypto.randomUUID();
-      const now = new Date().toISOString();
-
-      db.prepare(
-        `INSERT INTO medicines (
-          id, user_id, medicine_name, brand_name, category, strength, form, custom_form, route_of_administration,
-          quantity_value, quantity_unit, start_date, end_date, food_instruction,
-          frequency_type, frequency_config_json, reminder_times_json, doctor_name,
-          notes_encrypted, status, journey_context, for_member_type, for_member_id, for_member_name, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`
-      ).run(
-        id,
-        req.userId!,
-        p.medicineName.trim(),
-        p.brandName.trim(),
-        p.category.trim(),
-        p.strength.trim(),
-        p.form,
-        p.customForm.trim(),
-        p.routeOfAdministration.trim(),
-        p.quantityValue.trim(),
-        p.quantityUnit.trim(),
-        p.startDate,
-        p.endDate,
-        p.foodInstruction,
-        p.frequencyType,
-        JSON.stringify(p.frequencyConfig),
-        JSON.stringify([...new Set(p.reminderTimes)].sort()),
-        p.doctorName.trim(),
-        encryptText(p.notes.trim()),
-        p.journeyContext,
-        p.forMemberType,
-        p.forMemberId.trim(),
-        p.forMemberName.trim(),
-        now,
-        now
-      );
-
-      syncMedicineDoses(db, id);
-
-      const created = db.prepare('SELECT * FROM medicines WHERE id = ?').get(id) as Record<string, unknown>;
-      const upcomingDoses = getUpcomingDoses(db, id);
-
-      return res.status(201).json({
-        medicine: formatMedicineRow(created),
-        upcomingDoses,
-      });
+      const p = parseNewMedicine(req.body);
+      const id = insertMedicine(db, req.userId!, p);
+      return res.status(201).json(medicineWithDoses(db, id));
     } catch (err) {
       return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create medicine' });
     }
+  });
+
+  // Several medicines saved together (a scanned prescription's "Save & Finish"): every entry is
+  // checked first and all are written in one transaction, so a bad entry never leaves half of
+  // the list added.
+  router.post('/medicines/batch', (req: AuthenticatedRequest, res) => {
+    const list: unknown[] = Array.isArray(req.body?.medicines) ? req.body.medicines : [];
+    if (list.length === 0) return res.status(400).json({ error: 'No medicines to save' });
+    if (list.length > MAX_BATCH_MEDICINES) {
+      return res.status(400).json({ error: `At most ${MAX_BATCH_MEDICINES} medicines can be saved at once.` });
+    }
+    let parsed: NewMedicine[];
+    try {
+      parsed = list.map((b) => parseNewMedicine(b));
+    } catch (err) {
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save medicines' });
+    }
+    const ids: string[] = [];
+    db.exec('BEGIN');
+    try {
+      for (const p of parsed) ids.push(insertMedicine(db, req.userId!, p));
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save medicines' });
+    }
+    return res.status(201).json({ medicines: ids.map((id) => medicineWithDoses(db, id)) });
   });
 
   router.put('/medicines/:id', (req: AuthenticatedRequest, res) => {
@@ -369,8 +339,11 @@ export function createMedicineRouter(db: DatabaseSync) {
   router.post('/medicines/doses/:doseId/action', (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       action: z.enum(['taken', 'snooze', 'skip', 'missed']),
-      snoozeMinutes: z.number().int().min(5).max(120).optional().default(15),
+      // Up to 4 hours: Alphi's snooze offers up to 240 minutes
+      snoozeMinutes: z.number().int().min(5).max(240).optional().default(15),
       notes: z.string().max(300).optional(),
+      /** Taken late: when she says she took it (ISO). Ignored unless between the due time and now. */
+      takenAt: z.string().max(40).optional(),
       skipScope: z.enum(['single', 'today', 'until_date']).optional().default('single'),
       skipUntilDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       /** Custom time: with skipUntilDate, doses on that date before this time are skipped too */
@@ -403,6 +376,14 @@ export function createMedicineRouter(db: DatabaseSync) {
           `UPDATE medicine_doses SET status = ?, snooze_until = NULL, action_at = ?, notes = ?, updated_at = ? WHERE id = ?`
         ).run(mapped, nowIso, parsed.notes || '', nowIso, String(req.params.doseId));
         if (mapped === 'skipped') skippedIds.push(String(dose.id));
+        // Taken late: keep the time she gave, never before the dose was due or in the future
+        if (mapped === 'taken' && parsed.takenAt) {
+          const at = Date.parse(parsed.takenAt);
+          const due = Date.parse(String(dose.scheduled_at));
+          if (Number.isFinite(at) && at <= now.getTime() && (!Number.isFinite(due) || at >= due)) {
+            db.prepare('UPDATE medicine_doses SET action_at = ? WHERE id = ?').run(new Date(at).toISOString(), String(dose.id));
+          }
+        }
 
         if (mapped === 'skipped' && parsed.skipScope !== 'single') {
           const doseDate = String(dose.scheduled_date);
@@ -713,7 +694,77 @@ export function createMedicineRouter(db: DatabaseSync) {
   return router;
 }
 
-function formatMedicineRow(row: Record<string, unknown>) {
+type NewMedicine = z.infer<typeof createMedicineSchema>;
+
+/** Most medicines one batch save may add (a prescription has a handful). */
+const MAX_BATCH_MEDICINES = 30;
+
+/** A new medicine from a form, Alphi card or scan, checked by every rule. Throws on a bad entry. */
+function parseNewMedicine(body: unknown): NewMedicine {
+  const p = createMedicineSchema.parse(body);
+  if (p.form === 'Other' && !p.customForm.trim()) {
+    throw new Error('Please specify the custom medicine form when selecting Other.');
+  }
+  checkMedicineEntry(p);
+  validateFrequencyAndTimes({
+    startDate: p.startDate,
+    endDate: p.endDate,
+    frequencyType: p.frequencyType,
+    frequencyConfig: p.frequencyConfig,
+    reminderTimes: p.reminderTimes,
+  });
+  return p;
+}
+
+/** Inserts a checked medicine for the user and generates its doses. Returns the new id. */
+function insertMedicine(db: DatabaseSync, userId: string, p: NewMedicine): string {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO medicines (
+      id, user_id, medicine_name, brand_name, category, strength, form, custom_form, route_of_administration,
+      quantity_value, quantity_unit, start_date, end_date, food_instruction,
+      frequency_type, frequency_config_json, reminder_times_json, doctor_name,
+      notes_encrypted, status, journey_context, for_member_type, for_member_id, for_member_name, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`
+  ).run(
+    id,
+    userId,
+    p.medicineName.trim(),
+    p.brandName.trim(),
+    p.category.trim(),
+    p.strength.trim(),
+    p.form,
+    p.customForm.trim(),
+    p.routeOfAdministration.trim(),
+    p.quantityValue.trim(),
+    p.quantityUnit.trim(),
+    p.startDate,
+    p.endDate,
+    p.foodInstruction,
+    p.frequencyType,
+    JSON.stringify(p.frequencyConfig),
+    JSON.stringify([...new Set(p.reminderTimes)].sort()),
+    p.doctorName.trim(),
+    encryptText(p.notes.trim()),
+    p.journeyContext,
+    p.forMemberType,
+    p.forMemberId.trim(),
+    p.forMemberName.trim(),
+    now,
+    now
+  );
+  syncMedicineDoses(db, id);
+  return id;
+}
+
+/** A medicine as the app gets it, with its next pending doses for on-device reminders. */
+export function medicineWithDoses(db: DatabaseSync, id: string) {
+  const row = db.prepare('SELECT * FROM medicines WHERE id = ?').get(id) as Record<string, unknown>;
+  return { medicine: formatMedicineRow(row), upcomingDoses: getUpcomingDoses(db, id) };
+}
+
+export function formatMedicineRow(row: Record<string, unknown>) {
   const form = String(row.form);
   const customForm = String(row.custom_form || '');
   const foodInstruction = String(row.food_instruction) as FoodInstruction;
@@ -780,7 +831,7 @@ function formatDoseRow(row: Record<string, unknown>) {
 }
 
 /** Next pending doses of a medicine (raw rows), used by the app to schedule on-device reminders. */
-function getUpcomingDoses(db: DatabaseSync, medicineId: string) {
+export function getUpcomingDoses(db: DatabaseSync, medicineId: string) {
   const today = getTodayIstDate();
   return db
     .prepare(

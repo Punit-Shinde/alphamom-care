@@ -21,16 +21,20 @@ export async function enrichDrafts(
   fmt: DraftFormats = DEFAULT_FORMATS
 ): Promise<PendingDraft[]> {
   const needsDoctors = drafts.some((d) => d.asks?.some((a) => a.key === 'apptDoctor'));
-  const needsDoses = drafts.some((d) => d.kind === 'dose');
+  // Doses of each day named ("I forgot iron yesterday"); today when none is
+  const doseDays = [...new Set(drafts.filter((d) => d.kind === 'dose').map((d) => d.dose?.date ?? ''))];
 
-  const [doctors, doses] = await Promise.all([
+  const [doctors, ...dayDoses] = await Promise.all([
     needsDoctors
       ? apiRequest<{ doctors: any[] }>('/doctors').then((r) => r.doctors ?? []).catch(() => [])
       : Promise.resolve([] as any[]),
-    needsDoses
-      ? apiRequest<{ doses: any[] }>('/medicines/doses/today').then((r) => r.doses ?? []).catch(() => [])
-      : Promise.resolve([] as any[]),
+    ...doseDays.map((day) =>
+      apiRequest<{ doses: any[] }>(day ? `/medicines/doses/today?date=${day}` : '/medicines/doses/today')
+        .then((r) => r.doses ?? [])
+        .catch(() => [] as any[])
+    ),
   ]);
+  const dosesOn = (day = '') => dayDoses[doseDays.indexOf(day)] ?? [];
 
   const out: PendingDraft[] = [];
   for (const d of drafts) {
@@ -54,7 +58,7 @@ export async function enrichDrafts(
       next = { ...next, asks: next.asks!.map((a) => (a.key === 'apptDoctor' ? { ...a, options } : a)) };
     }
     if (next.kind === 'dose' && next.dose) {
-      const open = doses.filter((x) => ['pending', 'snoozed', 'missed'].includes(String(x.status)));
+      const open = dosesOn(next.dose.date).filter((x) => ['pending', 'snoozed', 'missed'].includes(String(x.status)));
       const want = next.dose.medicineName.toLowerCase().trim();
       const words = want.split(/\s+/).filter((w) => w.length >= 3);
       const matching = want
@@ -72,7 +76,7 @@ export async function enrichDrafts(
           asks: [],
           warnings: ['dose_none'],
           dose: undefined,
-          note: { category: 'general', date: getTodayIstDate(), moodTag: '', title: '', content: (message.trim() || originalText(next)).slice(0, 2000) },
+          note: { category: 'general', date: next.dose.date ?? getTodayIstDate(), moodTag: '', title: '', content: (message.trim() || originalText(next)).slice(0, 2000) },
         };
       }
       const options = list.slice(0, 6).map((x) => ({
@@ -103,6 +107,9 @@ const words = (s: string) =>
     .split(/[^a-z0-9\u0900-\u097f]+/)
     .filter((w) => w.length >= 2 && !STOP.has(w));
 const STOP = new Set(['the', 'my', 'of', 'to', 'and', 'for', 'as', 'on', 'at', 'in', 'is', 'was', 'got', 'given', 'gave', 'took', 'taken', 'done', 'today', 'yesterday', 'mark', 'vaccine', 'vaccination', 'shot', 'jab', 'dose', 'his', 'her', 'baby', 'dr']);
+
+/** The query names something (not only filler words). */
+const hasWords = (query: string) => words(query).length > 0;
 
 /** How many words of the query appear in the text. */
 const score = (query: string, text: string) => {
@@ -154,13 +161,15 @@ async function enrichEdit(d: PendingDraft, fmt: DraftFormats): Promise<PendingDr
   const best = Math.max(...scored.map((x) => x.n));
   const matches = best > 0 ? scored.filter((x) => x.n === best).map((x) => x.r) : [];
   const asks = d.asks ?? [];
-  if (matches.length === 1 || rows.length === 1) {
-    const r = matches[0] ?? rows[0];
+  // Only a real match is shown to confirm. A name that matches nothing never picks the only record.
+  if (matches.length === 1) {
+    const r = matches[0];
     return { ...d, asks: asks.filter((a) => a.key !== 'editWhich'), edit: { ...e, recordId: r.id, recordLabel: r.label, recordStart: r.start } };
   }
   const list = (matches.length ? matches : rows).slice(0, 6);
   const options = list.map((r) => ({ label: r.label, value: `${r.id}|${r.label.replace(/\|/g, ' ')}|${r.start}` }));
-  return { ...d, asks: asks.map((a) => (a.key === 'editWhich' ? { ...a, options } : a)) };
+  const noMatch = !matches.length && hasWords(e.query) ? e.query : undefined;
+  return { ...d, asks: asks.map((a) => (a.key === 'editWhich' ? { ...a, options, ...(noMatch ? { noMatch } : {}) } : a)) };
 }
 
 /** The page where a manage command is done by hand, when Alphi finds nothing to act on. */
@@ -215,12 +224,16 @@ async function enrichManage(d: PendingDraft, fmt: DraftFormats): Promise<Pending
   const best = Math.max(...scored.map((x) => x.n));
   const matches = best > 0 ? scored.filter((x) => x.n === best).map((x) => x.r) : [];
   const asks = (d.asks ?? []).filter((a) => a.key !== 'manageWhich');
-  if (matches.length === 1 || rows.length === 1) {
+  // Only a real match is shown to confirm: "delete paracetamol" never offers to delete Iron.
+  // The latest period, and the one open dose when none is named, are the only ones it can be.
+  const onlyOne = rows.length === 1 && (m.target === 'period' || (m.target === 'dose' && !hasWords(m.query)));
+  if (matches.length === 1 || onlyOne) {
     const r = matches[0] ?? rows[0];
     return { ...d, asks, manage: { ...m, recordId: r.id, recordLabel: r.label } };
   }
   const options = (matches.length ? matches : rows).slice(0, 6).map((r) => ({ label: r.label, value: `${r.id}|${r.label.replace(/\|/g, ' ')}` }));
-  return { ...d, asks: [{ key: 'manageWhich', options }, ...asks] };
+  const noMatch = !matches.length && hasWords(m.query) ? m.query : undefined;
+  return { ...d, asks: [{ key: 'manageWhich', options, ...(noMatch ? { noMatch } : {}) }, ...asks] };
 }
 
 /** Finds the vaccine that was given among the children's due vaccines. */

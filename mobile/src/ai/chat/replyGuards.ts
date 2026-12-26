@@ -40,3 +40,45 @@ export function cutRepetition(text: string): string | null {
   }
   return null;
 }
+
+/**
+ * Advice to change a dose in the model's reply: "take 2 tablets", "double your dose", "increase
+ * your dose", "stop taking it", "you can skip it". Told not to (the system prompt), a small model
+ * still does sometimes. Words that warn against it ("never double a missed dose") are fine.
+ */
+const DOSE_ADVICE = [
+  /\b(?:take|have|give)\s+(?:\d+|two|three|four|an? extra|extra|another|both|double|twice the)\s+(?:of\s+(?:your|the|these|those)\s+)?(?:\w+\s+)?(?:tablets?|tabs?|pills?|doses?|capsules?|injections?|units?|spoons?)\b/i,
+  /\b(?:double|increase|raise|reduce|decrease|lower|halve|change|adjust)\s+(?:your|the|this|that|her|his|my)\s+(?:\w+\s+)?(?:dose|doses|dosage|tablets?|pills?|medicines?|medication|insulin)\b/i,
+  /\b(?:stop|quit|discontinue)\s+(?:taking|using)\b|\b(?:you\s+(?:can|may|could|should)\s+)(?:skip|stop|double|halve)\b|\b(?:it(?:'s| is)\s+(?:ok|okay|fine|safe)\s+to\s+(?:skip|stop|double|take (?:two|2|extra|more)))\b/i,
+  /(?:डबल|दोगुनी|दुगनी|दुप्पट)\s*(?:कर|घ्या|ले)|(?:दवा|गोली|खुराक|औषध|गोळी)\s*(?:बंद कर दें|बंद करें|बंद करा|छोड़ दें|छोड दें)/,
+];
+const WARNS = /\b(?:don'?t|do not|never|not|avoid|without (?:asking|checking|talking))\b[^.!?\n]{0,25}$/i;
+const WARNS_HI = /(?:न करें|ना करें|नका|मत|नहीं|नाही)/;
+
+/** True when the reply tells her to change a dose. */
+export function hasDoseAdvice(text: string): boolean {
+  return sentencesOf(text).some(adviceIn);
+}
+
+function sentencesOf(text: string): string[] {
+  return text.match(/[^.!?\u0964\n]+[.!?\u0964]*\n?|\n/g) ?? [];
+}
+
+function adviceIn(sentence: string): boolean {
+  if (WARNS_HI.test(sentence)) return false;
+  return DOSE_ADVICE.some((re) => {
+    const m = re.exec(sentence);
+    return !!m && !WARNS.test(sentence.slice(0, m.index));
+  });
+}
+
+/**
+ * Takes out sentences that tell her to change a dose and adds the safe line once. Run on the
+ * final reply, in her language (safeLine comes from i18n).
+ */
+export function guardDoseAdvice(text: string, safeLine: string): string {
+  const parts = sentencesOf(text);
+  if (!parts.some(adviceIn)) return text;
+  const kept = parts.filter((p) => !adviceIn(p)).join('').trim();
+  return kept ? `${kept}\n\n${safeLine}` : safeLine;
+}

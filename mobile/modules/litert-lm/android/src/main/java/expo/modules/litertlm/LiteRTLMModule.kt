@@ -24,8 +24,10 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.CancellationException
+import java.util.concurrent.TimeUnit
 
 /**
  * Bridges LiteRT-LM to JS. One engine per app (it holds the memory-mapped weights and takes
@@ -36,10 +38,24 @@ import java.util.concurrent.CancellationException
 class LiteRTLMModule : Module() {
   /** All engine work runs on one background thread, so init/close never race. */
   private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "litertlm-worker") }
+  /** Hashing a 2.6 GB file takes many seconds: on its own thread so engine calls never wait behind it. */
+  private val hasher = Executors.newSingleThreadExecutor { r -> Thread(r, "litertlm-hash") }
 
   @Volatile private var engine: Engine? = null
   @Volatile private var engineKey: String? = null
-  private val sessions = ConcurrentHashMap<String, Conversation>()
+  private val sessions = ConcurrentHashMap<String, Session>()
+
+  /**
+   * One chat. sendMessageAsync returns at once and the model keeps generating on LiteRT-LM's own
+   * thread, so `running` is set on send and counted down when the turn ends (done or error).
+   * Closing waits for it: closing a conversation mid-generation can crash in native code.
+   * `lock` and `closed` keep cancel (called straight from JS, off the worker) away from close.
+   */
+  private class Session(val conversation: Conversation) {
+    val lock = Any()
+    @Volatile var closed = false
+    @Volatile var running: CountDownLatch? = null
+  }
 
   override fun definition() = ModuleDefinition {
     Name("LiteRTLM")
@@ -52,7 +68,7 @@ class LiteRTLMModule : Module() {
     Function("isEngineReady") { engine?.isInitialized() == true }
 
     AsyncFunction("sha256File") { path: String, promise: Promise ->
-      worker.execute {
+      hasher.execute {
         try {
           val digest = MessageDigest.getInstance("SHA-256")
           FileInputStream(File(path)).use { input ->
@@ -78,7 +94,8 @@ class LiteRTLMModule : Module() {
           val maxNumTokens = (options["maxNumTokens"] as? Number)?.toInt() ?: 2048
           val key = "$modelPath|$maxNumTokens"
           val current = engine
-          if (current != null && current.isInitialized() && engineKey == key) {
+          // Same model already loaded; unless the app now asks for CPU and this one runs on the GPU
+          if (current != null && current.isInitialized() && engineKey == key && (preferGpu || currentBackend != "gpu")) {
             promise.resolve(mapOf("backend" to (currentBackend ?: "cpu")))
             return@execute
           }
@@ -131,7 +148,7 @@ class LiteRTLMModule : Module() {
               )
             )
           val id = UUID.randomUUID().toString()
-          sessions[id] = conversation
+          sessions[id] = Session(conversation)
           promise.resolve(id)
         } catch (t: Throwable) {
           promise.reject("ERR_SESSION", t.message ?: "Could not start chat", t)
@@ -140,27 +157,18 @@ class LiteRTLMModule : Module() {
     }
 
     AsyncFunction("sendMessage") { sessionId: String, text: String, promise: Promise ->
-      val conversation = sessions[sessionId]
-      if (conversation == null) {
-        promise.reject("ERR_SESSION", "Unknown session", null)
-        return@AsyncFunction
-      }
+      // Looked up on the worker: a destroy or release queued before this has already run there
       worker.execute {
         try {
-          conversation.sendMessageAsync(Message.user(text), StreamCallback(sessionId))
+          send(sessionId, Message.user(text))
           promise.resolve(null)
         } catch (t: Throwable) {
-          promise.reject("ERR_SEND", t.message ?: "Send failed", t)
+          promise.reject(if (t is UnknownSession) "ERR_SESSION" else "ERR_SEND", t.message ?: "Send failed", t)
         }
       }
     }
 
     AsyncFunction("sendToolResponses") { sessionId: String, responsesJson: String, promise: Promise ->
-      val conversation = sessions[sessionId]
-      if (conversation == null) {
-        promise.reject("ERR_SESSION", "Unknown session", null)
-        return@AsyncFunction
-      }
       worker.execute {
         try {
           val arr = JSONArray(responsesJson)
@@ -169,25 +177,34 @@ class LiteRTLMModule : Module() {
               val o = arr.getJSONObject(i)
               Content.ToolResponse(o.getString("name"), parseJsonValue(o.optString("responseJson", "null")))
             }
-          conversation.sendMessageAsync(Message.tool(Contents.of(responses)), StreamCallback(sessionId))
+          send(sessionId, Message.tool(Contents.of(responses)))
           promise.resolve(null)
         } catch (t: Throwable) {
-          promise.reject("ERR_SEND", t.message ?: "Send failed", t)
+          promise.reject(if (t is UnknownSession) "ERR_SESSION" else "ERR_SEND", t.message ?: "Send failed", t)
         }
       }
     }
 
+    // Not on the worker: it must interrupt a generation right away. The session lock makes sure
+    // it never runs on a conversation that is being closed.
     AsyncFunction("cancelGeneration") { sessionId: String ->
-      try {
-        sessions[sessionId]?.cancelProcess()
-      } catch (_: Throwable) {
-        // Already finished or closed.
+      val s = sessions[sessionId]
+      if (s != null) {
+        synchronized(s.lock) {
+          if (!s.closed && s.running != null) {
+            try {
+              s.conversation.cancelProcess()
+            } catch (_: Throwable) {
+              // Already finished.
+            }
+          }
+        }
       }
     }
 
     AsyncFunction("destroySession") { sessionId: String, promise: Promise ->
       worker.execute {
-        sessions.remove(sessionId)?.let { runCatching { it.close() } }
+        sessions.remove(sessionId)?.let { closeSession(it) }
         promise.resolve(null)
       }
     }
@@ -202,6 +219,7 @@ class LiteRTLMModule : Module() {
     OnDestroy {
       worker.execute { closeEverything() }
       worker.shutdown()
+      hasher.shutdownNow()
     }
   }
 
@@ -218,10 +236,46 @@ class LiteRTLMModule : Module() {
     return e
   }
 
+  private class UnknownSession : IllegalStateException("Unknown session")
+
+  /** Sends one turn. Worker thread only. */
+  private fun send(sessionId: String, message: Message) {
+    val s = sessions[sessionId] ?: throw UnknownSession()
+    synchronized(s.lock) {
+      if (s.closed) throw UnknownSession()
+      val turn = CountDownLatch(1)
+      s.running = turn
+      try {
+        s.conversation.sendMessageAsync(message, StreamCallback(sessionId, s, turn))
+      } catch (t: Throwable) {
+        s.running = null
+        turn.countDown()
+        throw t
+      }
+    }
+  }
+
+  /**
+   * Closes one conversation. Worker thread only. A generation still running is cancelled and
+   * waited for (up to 3 s) first, since closing it mid-generation can crash in native code.
+   */
+  private fun closeSession(s: Session) {
+    val running =
+      synchronized(s.lock) {
+        if (s.closed) return
+        s.closed = true
+        s.running
+      }
+    if (running != null && running.count > 0) {
+      runCatching { s.conversation.cancelProcess() }
+      runCatching { running.await(3, TimeUnit.SECONDS) }
+    }
+    runCatching { s.conversation.close() }
+  }
+
   /** Conversations must be closed before the engine, or Engine.close() throws. */
   private fun closeEverything() {
-    sessions.values.forEach { runCatching { it.close() } }
-    sessions.clear()
+    sessions.keys.toList().forEach { id -> sessions.remove(id)?.let { closeSession(it) } }
     engine?.let { runCatching { it.close() } }
     engine = null
     engineKey = null
@@ -229,7 +283,11 @@ class LiteRTLMModule : Module() {
   }
 
   /** Streams one model turn to JS. A turn ends either with tool calls or with the answer. */
-  private inner class StreamCallback(private val sessionId: String) : MessageCallback {
+  private inner class StreamCallback(
+    private val sessionId: String,
+    private val session: Session,
+    private val turn: CountDownLatch,
+  ) : MessageCallback {
     private val toolCalls = mutableListOf<Map<String, Any?>>()
     // LiteRT-LM 0.20 reports no finish reason; JS treats null as a normal stop.
     private val finishReason: String? = null
@@ -246,22 +304,37 @@ class LiteRTLMModule : Module() {
     }
 
     override fun onDone() {
-      if (toolCalls.isNotEmpty()) {
-        sendEvent("onToolCalls", mapOf("sessionId" to sessionId, "calls" to toolCalls.toList()))
-      } else {
-        sendEvent("onComplete", mapOf("sessionId" to sessionId, "finishReason" to finishReason))
+      try {
+        if (toolCalls.isNotEmpty()) {
+          sendEvent("onToolCalls", mapOf("sessionId" to sessionId, "calls" to toolCalls.toList()))
+        } else {
+          sendEvent("onComplete", mapOf("sessionId" to sessionId, "finishReason" to finishReason))
+        }
+      } finally {
+        endTurn()
       }
     }
 
     override fun onError(throwable: Throwable) {
-      sendEvent(
-        "onError",
-        mapOf(
-          "sessionId" to sessionId,
-          "message" to (throwable.message ?: "Generation failed"),
-          "cancelled" to (throwable is CancellationException),
+      try {
+        sendEvent(
+          "onError",
+          mapOf(
+            "sessionId" to sessionId,
+            "message" to (throwable.message ?: "Generation failed"),
+            "cancelled" to (throwable is CancellationException),
+          )
         )
-      )
+      } finally {
+        endTurn()
+      }
+    }
+
+    /** The generation is over: the conversation may be closed now. */
+    // No lock here: cancelProcess() runs under the session lock and may wait for this callback.
+    private fun endTurn() {
+      if (session.running === turn) session.running = null
+      turn.countDown()
     }
   }
 

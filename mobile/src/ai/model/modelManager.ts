@@ -69,6 +69,10 @@ interface Persisted {
 }
 
 const KEY = 'alphamom_ai_model_v1';
+/** Set once the GPU failed on this phone (loading or answering): later loads use the CPU. */
+const CPU_ONLY_KEY = 'alphamom_ai_cpu_only_v1';
+/** Words in an engine error that point at the GPU driver rather than the model or the prompt. */
+const GPU_ERROR = /\b(gpu|opencl|open_cl|vulkan|webgpu|delegate|ml_drift|cl_)\w*/i;
 /** Free space required before a download: the file plus half again as headroom. */
 export const DISK_HEADROOM = 1.5;
 const PROGRESS_STEP = 0.005;
@@ -124,6 +128,13 @@ export function createModelManager(deps: {
   /** Size of the whole file as the server reports it on a fresh download (0 = not known) */
   let serverTotal = 0;
   const resumeFromBytes = deps.resumeFromBytes ?? false;
+  /**
+   * Bumped when a download starts or is cancelled/removed. A check that awaited a long hash
+   * compares it afterwards, so it never touches the files of a download that came after it.
+   */
+  let downloadToken = 0;
+  /** The GPU failed on this phone before: load on the CPU. Read in init(). */
+  let cpuOnly = false;
   const partSize = async () => {
     const info = await fs.getInfoAsync(partUri).catch(() => ({ exists: false, size: 0 }));
     return info.exists ? info.size ?? 0 : 0;
@@ -160,6 +171,7 @@ export function createModelManager(deps: {
 
   async function init() {
     if (!engine) return set({ status: 'unsupported' });
+    cpuOnly = (await kv.getItem(CPU_ONLY_KEY).catch(() => null)) === '1';
     // Too little memory for even the smallest model: same as no AI on this phone, no download offered.
     if (fits.length === 0) return set({ status: 'unsupported', error: 'lowRam', errorDetail: ramGb != null ? String(ramGb) : null });
     const saved = await load();
@@ -250,28 +262,40 @@ export function createModelManager(deps: {
   }
 
   async function verify() {
-    if (!model || !engine) return;
+    // Read once: the hash below takes a long time on a 2.6 GB file, and the model can be removed
+    // (and another download started) meanwhile.
+    const m = model;
+    const part = partUri;
+    const file = fileUri;
+    const token = downloadToken;
+    if (!m || !engine) return;
     set({ status: 'verifying', error: null });
     let ok = false;
     try {
-      const info = await fs.getInfoAsync(partUri);
-      ok =
-        info.exists &&
-        info.size === model.sizeBytes &&
-        (await engine.sha256File(toPath(partUri))).toLowerCase() === model.sha256;
+      const info = await fs.getInfoAsync(part);
+      ok = info.exists && info.size === m.sizeBytes && (await engine.sha256File(toPath(part))).toLowerCase() === m.sha256;
     } catch {
       ok = false;
     }
-    if (!ok) {
-      await fs.deleteAsync(partUri, { idempotent: true });
-      await save({ modelId: model.id, installed: false });
-      return set({ status: 'not_installed', progress: 0, bytesWritten: 0, error: 'checksumFailed' });
+    // Removed or replaced while hashing: these files are not this check's any more
+    if (token !== downloadToken || model !== m) return;
+    try {
+      if (!ok) {
+        await fs.deleteAsync(part, { idempotent: true });
+        await save({ modelId: m.id, installed: false });
+        return set({ status: 'not_installed', progress: 0, bytesWritten: 0, error: 'checksumFailed' });
+      }
+      // Only a verified file ever gets the real name, so a crash mid-download never looks installed.
+      await fs.deleteAsync(file, { idempotent: true });
+      await fs.moveAsync({ from: part, to: file });
+      await save({ modelId: m.id, installed: true });
+      set({ status: 'installed', progress: 1, bytesWritten: m.sizeBytes, error: null });
+    } catch {
+      // Could not rename or save (disk full, file gone): never stay stuck on "verifying"
+      if (token !== downloadToken) return;
+      await save({ modelId: m.id, installed: false }).catch(() => undefined);
+      set({ status: 'not_installed', progress: 0, bytesWritten: 0, error: 'downloadFailed', errorDetail: null });
     }
-    // Only a verified file ever gets the real name, so a crash mid-download never looks installed.
-    await fs.deleteAsync(fileUri, { idempotent: true });
-    await fs.moveAsync({ from: partUri, to: fileUri });
-    await save({ modelId: model.id, installed: true });
-    set({ status: 'installed', progress: 1, bytesWritten: model.sizeBytes, error: null });
   }
 
   /** Starts downloading the chosen model (Lite or Full). Ignored while another download runs. */
@@ -283,6 +307,7 @@ export function createModelManager(deps: {
       set({ error: 'lowRam', errorDetail: ramGb != null ? String(ramGb) : null });
       return;
     }
+    downloadToken += 1;
     selectModel(chosen);
     set({ model: chosen, error: null, errorDetail: null, progress: 0, bytesWritten: 0 });
     if (!(await preflight())) return;
@@ -357,6 +382,7 @@ export function createModelManager(deps: {
   }
 
   async function cancelDownload() {
+    downloadToken += 1;
     const current = task;
     task = null;
     if (current) await current.cancelAsync().catch(() => undefined);
@@ -367,17 +393,49 @@ export function createModelManager(deps: {
     set({ status: engine ? 'not_installed' : 'unsupported', model: null, progress: 0, bytesWritten: 0, error: null });
   }
 
-  /** Deletes the model file; the user can then pick Lite or Full again. */
-  async function removeModel() {
-    if (engine?.isEngineReady()) await engine.releaseEngine().catch(() => undefined);
-    const installed = fileUri;
-    await cancelDownload();
-    if (installed) await fs.deleteAsync(installed, { idempotent: true });
-    set({ backend: null });
-  }
-
   /** Bumped each time the engine is unloaded: chat sessions made before it are gone. */
   let generation = 0;
+  /**
+   * Loading and unloading run one at a time on this chain. Without it a load could start while
+   * a release was still freeing the engine (and report ready for an engine about to close), or
+   * a release could close an engine a load had just finished.
+   */
+  let engineChain: Promise<unknown> = Promise.resolve();
+  const serial = <T,>(fn: () => Promise<T>): Promise<T> => {
+    const next = engineChain.then(fn, fn);
+    engineChain = next.catch(() => undefined);
+    return next;
+  };
+  /** A release is queued or running: the engine may look ready but is about to close. */
+  let releasing = 0;
+  /** The model is being removed: nothing may load it again. */
+  let removing = false;
+
+  /** Frees the engine. Runs on the chain only. */
+  async function unloadNow() {
+    if (!engine || !engine.isEngineReady()) return;
+    generation += 1;
+    await engine.releaseEngine().catch(() => undefined);
+    if (state.status === 'ready') set({ status: 'installed' });
+  }
+
+  /** Deletes the model file; the user can then pick Lite or Full again. */
+  async function removeModel() {
+    // Chat sessions on the old model are gone now, even before the engine is freed
+    generation += 1;
+    removing = true;
+    const installed = fileUri;
+    try {
+      // Waits for a load in flight to finish, then frees the file it opened
+      releasing += 1;
+      await serial(unloadNow).finally(() => (releasing -= 1));
+      await cancelDownload();
+      if (installed) await fs.deleteAsync(installed, { idempotent: true });
+      set({ backend: null });
+    } finally {
+      removing = false;
+    }
+  }
 
   /**
    * Unloads the model from memory (the file stays). The Full model holds about 2.6 GB while
@@ -386,39 +444,74 @@ export function createModelManager(deps: {
    */
   async function releaseEngine() {
     if (!engine || loading || !engine.isEngineReady()) return;
-    generation += 1;
-    await engine.releaseEngine().catch(() => undefined);
-    if (state.status === 'ready') set({ status: 'installed' });
+    releasing += 1;
+    try {
+      // A load queued meanwhile runs after this, so it never sees a half-closed engine
+      await serial(unloadNow);
+    } finally {
+      releasing -= 1;
+    }
+  }
+
+  const rememberCpuOnly = () => {
+    if (cpuOnly) return;
+    cpuOnly = true;
+    void kv.setItem(CPU_ONLY_KEY, '1').catch(() => undefined);
+  };
+
+  /**
+   * An answer failed in the engine. When it was the GPU (driver errors on some chipsets), the
+   * phone uses the CPU from now on and the engine is unloaded so the next question loads there.
+   */
+  function noteGenerationError(message: string, cancelled = false) {
+    if (cancelled || state.backend !== 'gpu' || !GPU_ERROR.test(message)) return;
+    rememberCpuOnly();
+    void releaseEngine();
+  }
+
+  /** Loads the engine. Runs on the chain only. */
+  async function loadNow(): Promise<boolean> {
+    const m = model;
+    const path = fileUri;
+    if (!engine || !m || removing) return false;
+    if (state.status !== 'installed' && state.status !== 'ready' && state.status !== 'loading') return false;
+    const gen = generation;
+    set({ status: 'loading', error: null });
+    const init = (preferGpu: boolean) => engine.initializeEngine({ modelPath: toPath(path), preferGpu, maxNumTokens: m.maxNumTokens });
+    let backend: 'gpu' | 'cpu';
+    try {
+      try {
+        ({ backend } = await init(!cpuOnly));
+      } catch (e) {
+        if (cpuOnly) throw e;
+        // The GPU path failed in a way the engine could not recover from: once more on the CPU
+        ({ backend } = await init(false));
+        rememberCpuOnly();
+      }
+    } catch {
+      if (gen === generation && !removing) set({ status: 'installed', error: 'loadFailed' });
+      return false;
+    }
+    // Removed while loading: the release queued after this frees what was just loaded
+    if (gen !== generation || removing || model !== m) return false;
+    set({ status: 'ready', backend });
+    return true;
   }
 
   /** Loads the engine once; later calls reuse it. Returns false if it cannot run. */
   async function ensureEngine(): Promise<boolean> {
-    if (!engine || !model) return false;
-    if (engine.isEngineReady()) {
+    if (!engine || !model || removing) return false;
+    if (loading) return loading;
+    if (!releasing && engine.isEngineReady()) {
       if (state.status !== 'ready') set({ status: 'ready' });
       return true;
     }
     if (state.status !== 'installed' && state.status !== 'ready' && state.status !== 'loading') return false;
-    if (!loading) {
-      loading = (async () => {
-        set({ status: 'loading', error: null });
-        try {
-          const { backend } = await engine.initializeEngine({
-            modelPath: toPath(fileUri),
-            preferGpu: true,
-            maxNumTokens: model.maxNumTokens,
-          });
-          set({ status: 'ready', backend });
-          return true;
-        } catch {
-          set({ status: 'installed', error: 'loadFailed' });
-          return false;
-        } finally {
-          loading = null;
-        }
-      })();
-    }
-    return loading;
+    const run = serial(loadNow).finally(() => {
+      if (loading === run) loading = null;
+    });
+    loading = run;
+    return run;
   }
 
   return {
@@ -431,6 +524,7 @@ export function createModelManager(deps: {
     removeModel,
     ensureEngine,
     releaseEngine,
+    noteGenerationError,
     getGeneration: () => generation,
     getState: () => state,
   };

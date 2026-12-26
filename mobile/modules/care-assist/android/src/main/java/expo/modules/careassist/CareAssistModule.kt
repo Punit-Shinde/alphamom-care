@@ -41,6 +41,12 @@ class CareAssistModule : Module() {
 
     Events("onSpeechResult", "onSpeechError", "onSpeechEnd", "onShareIntent")
 
+    // PDF pages and shared files are copied into the cache for one scan; drop any left behind
+    OnCreate {
+      val cache = appContext.reactContext?.cacheDir
+      if (cache != null) Thread { deleteStaleCacheFiles(cache) }.start()
+    }
+
     /**
      * Reads the photo and returns every word with its box, grouped into printed rows, plus the
      * size the boxes are measured against. The scan screen draws the words over the photo from it.
@@ -328,12 +334,31 @@ class CareAssistModule : Module() {
     }
 
     AsyncFunction("startListening") { locale: String, promise: Promise ->
-      listen(locale, false, promise)
+      listen(locale, false, "", promise)
     }
 
     /** Same as startListening; preferOffline asks the recogniser to work without the internet. */
     AsyncFunction("startListeningWith") { locale: String, preferOffline: Boolean, promise: Promise ->
-      listen(locale, preferOffline, promise)
+      listen(locale, preferOffline, "", promise)
+    }
+
+    /**
+     * Same as startListeningWith; every speech event carries sessionId, so a field's listeners
+     * can ignore words heard for another field.
+     */
+    AsyncFunction("startListeningFor") { locale: String, preferOffline: Boolean, sessionId: String, promise: Promise ->
+      listen(locale, preferOffline, sessionId, promise)
+    }
+
+    /** Ends the current session at once: no more words or errors come from it. */
+    AsyncFunction("cancelListening") { promise: Promise ->
+      mainHandler.post {
+        val sr = speechRecognizer
+        speechRecognizer = null
+        try { sr?.cancel() } catch (_: Throwable) {}
+        try { sr?.destroy() } catch (_: Throwable) {}
+        promise.resolve(true)
+      }
     }
 
     AsyncFunction("stopListening") { promise: Promise ->
@@ -355,7 +380,20 @@ class CareAssistModule : Module() {
     }
   }
 
-  private fun listen(locale: String, preferOffline: Boolean, promise: Promise) {
+  /** Deletes PDF page images and shared-file copies more than a day old from the cache. */
+  private fun deleteStaleCacheFiles(cache: java.io.File) {
+    try {
+      val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+      cache.listFiles()?.forEach { f ->
+        val ours = (f.name.startsWith("pdf-") && f.name.endsWith(".png")) || f.name.startsWith("shared-")
+        if (ours && f.isFile && f.lastModified() < cutoff) f.delete()
+      }
+    } catch (_: Throwable) {
+      // Best effort: Android clears the cache itself when space runs low
+    }
+  }
+
+  private fun listen(locale: String, preferOffline: Boolean, sessionId: String, promise: Promise) {
       val ctx = appContext.reactContext
       if (ctx == null) {
         promise.reject("ERR_CONTEXT", "React context unavailable", null)
@@ -376,8 +414,8 @@ class CareAssistModule : Module() {
           fun endWith(text: String) {
             if (ended) return
             ended = true
-            sendEvent("onSpeechResult", mapOf("text" to text, "isFinal" to true))
-            sendEvent("onSpeechEnd", mapOf("done" to true))
+            sendEvent("onSpeechResult", mapOf("text" to text, "isFinal" to true, "sessionId" to sessionId))
+            sendEvent("onSpeechEnd", mapOf("done" to true, "sessionId" to sessionId))
           }
           sr.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
@@ -395,14 +433,14 @@ class CareAssistModule : Module() {
                 return
               }
               ended = true
-              sendEvent("onSpeechError", mapOf("code" to error))
+              sendEvent("onSpeechError", mapOf("code" to error, "sessionId" to sessionId))
             }
             override fun onResults(results: Bundle?) {
               if (speechRecognizer !== sr) return
               val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
               val text = matches?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial
               if (text.isEmpty()) {
-                if (!ended) { ended = true; sendEvent("onSpeechError", mapOf("code" to SpeechRecognizer.ERROR_NO_MATCH)) }
+                if (!ended) { ended = true; sendEvent("onSpeechError", mapOf("code" to SpeechRecognizer.ERROR_NO_MATCH, "sessionId" to sessionId)) }
                 return
               }
               endWith(text)
@@ -413,7 +451,7 @@ class CareAssistModule : Module() {
               val text = matches?.firstOrNull() ?: ""
               if (text.isNotEmpty()) {
                 lastPartial = text
-                sendEvent("onSpeechResult", mapOf("text" to text, "isFinal" to false))
+                sendEvent("onSpeechResult", mapOf("text" to text, "isFinal" to false, "sessionId" to sessionId))
               }
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}

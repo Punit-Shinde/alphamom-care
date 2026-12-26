@@ -7,6 +7,10 @@ interface CareAssistNativeModule {
   recognizeTextFromImage(uri: string): Promise<string>;
   startListening(locale: string): Promise<boolean>;
   startListeningWith?(locale: string, preferOffline: boolean): Promise<boolean>;
+  /** Newer builds: every speech event carries this session id. */
+  startListeningFor?(locale: string, preferOffline: boolean, sessionId: string): Promise<boolean>;
+  /** Newer builds: ends the current session at once, no more events from it. */
+  cancelListening?(): Promise<boolean>;
   recognizeTextLayout?(uri: string): Promise<OcrLayout>;
   renderPdfPages?(uri: string, maxPages: number): Promise<string[]>;
   takeSharedFiles?(): string[];
@@ -187,6 +191,15 @@ function speechErrorMessage(lang: Language, code: number | string | undefined): 
   }
 }
 
+/** Ends the dictation running now (another field's mic), right away. */
+let abortActive: (() => void) | null = null;
+let dictationSeq = 0;
+
+/**
+ * Starts dictation; returns the function that stops it. Stopping waits a moment for the last
+ * words; `{ now: true }` ends it at once and drops words still on the way. Starting a new
+ * dictation ends the one before it at once, so one field's words never land in another.
+ */
 export function startVoiceDictation(
   lang: Language,
   handlers: {
@@ -195,7 +208,7 @@ export function startVoiceDictation(
     onError: (msg: string) => void;
   },
   opts: { speechLang?: Language; preferOffline?: boolean } = {}
-): () => void {
+): (o?: { now?: boolean }) => void {
   // The language she speaks can differ from the app's (the mic's EN / हिं / मरा switch)
   const locale = langToSpeechLocale(opts.speechLang ?? lang);
   /** Offline first when the phone can; a language with no offline pack falls back to online once. */
@@ -237,6 +250,12 @@ export function startVoiceDictation(
     return () => {};
   }
 
+  // The phone has one recognizer: the session before this one ends now, before this one starts
+  abortActive?.();
+  const sessionId = `dictation-${++dictationSeq}`;
+  /** Events from a newer build carry the session they belong to; others' are ignored. */
+  const mine = (p: { sessionId?: string } | undefined) => p?.sessionId == null || p.sessionId === '' || p.sessionId === sessionId;
+
   const subs: EventSubscription[] = [];
   // Every way a session ends removes its listeners exactly once, or they pile up across sessions
   let finished = false;
@@ -263,6 +282,7 @@ export function startVoiceDictation(
   const finish = (error?: string) => {
     if (finished) return;
     finished = true;
+    if (abortActive === abort) abortActive = null;
     if (stopTimer) clearTimeout(stopTimer);
     if (restartTimer) clearTimeout(restartTimer);
     subs.forEach((s) => s.remove());
@@ -273,7 +293,8 @@ export function startVoiceDictation(
   };
   const start = async () => {
     try {
-      if (native.startListeningWith) await native.startListeningWith(locale, offline);
+      if (native.startListeningFor) await native.startListeningFor(locale, offline, sessionId);
+      else if (native.startListeningWith) await native.startListeningWith(locale, offline);
       else await native.startListening(locale);
     } catch (e: any) {
       finish(e?.message || t(lang, 'voiceMicBusy'));
@@ -290,8 +311,8 @@ export function startVoiceDictation(
     }, 250);
   };
   subs.push(
-    native.addListener('onSpeechResult', (p: { text?: string; isFinal?: boolean }) => {
-      if (finished || !p?.text) return;
+    native.addListener('onSpeechResult', (p: { text?: string; isFinal?: boolean; sessionId?: string }) => {
+      if (finished || !p?.text || !mine(p)) return;
       busyRetries = 0; // the recognizer is working again
       if (p.isFinal) {
         committed = join(committed, p.text);
@@ -302,10 +323,10 @@ export function startVoiceDictation(
       }
     })
   );
-  subs.push(native.addListener('onSpeechEnd', () => nextRound()));
+  subs.push(native.addListener('onSpeechEnd', (p: { sessionId?: string }) => mine(p) && nextRound()));
   subs.push(
-    native.addListener('onSpeechError', (p: { code?: number }) => {
-      if (finished) return;
+    native.addListener('onSpeechError', (p: { code?: number; sessionId?: string }) => {
+      if (finished || !mine(p)) return;
       if (stoppedByUser) return finish();
       // Recognizer still busy with the last round: try again shortly
       if ((p?.code === 8 || p?.code === 5) && busyRetries < 3) {
@@ -333,6 +354,18 @@ export function startVoiceDictation(
     })
   );
 
+  /** Ends this session at once: listeners off, the recognizer stopped, late words dropped. */
+  function abort() {
+    if (finished) return;
+    stoppedByUser = true;
+    // Words already shown stay in their field; nothing more is sent to it
+    lastShown = '';
+    finish();
+    if (native?.cancelListening) void native.cancelListening().catch(() => {});
+    else void native?.stopListening().catch(() => {});
+  }
+  abortActive = abort;
+
   void (async () => {
     const ok = await requestMicPermission();
     if (finished || stoppedByUser) return finish(); // stopped while the permission prompt was open
@@ -340,7 +373,8 @@ export function startVoiceDictation(
     await start();
   })();
 
-  return () => {
+  return (o) => {
+    if (o?.now) return abort();
     if (finished || stoppedByUser) return;
     stoppedByUser = true;
     if (restartTimer) {

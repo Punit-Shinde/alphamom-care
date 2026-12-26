@@ -52,22 +52,55 @@ export function normalizeNumbers(text: string): string {
   });
 }
 
-/** "15 दिन", "2 hafte", "1 महिना": a course length in days, in any of the three languages. */
+const DAY_UNIT = 'days?|d|din|dino|divas|diwas|दिन|दिनों|दिवस|दिवसां';
+const WEEK_UNIT = 'weeks?|wks?|hafte|hafta|hafton|saptah|हफ्ते|हफ्ता|हफ़्ते|हफ़्ता|हफ्तों|सप्ताह|आठवडे|आठवडा|आठवड्या';
+const MONTH_UNIT = 'months?|mahine|mahina|mahino|महीने|महीना|महीनों|महिने|महिना|महिन्या';
+const UNIT_END = '(?![a-z\\u0900-\\u097F])';
+
+/**
+ * Words that say when a course starts or how often a dose comes, not how long it lasts:
+ * "starting in 3 days", "after 2 days", "3 din baad", "every 2 days", "एक दिन छोड़कर".
+ * Taken out before the course length is read.
+ */
+export const NOT_COURSE_RE = new RegExp(
+  [
+    `\\b(?:starting|start|beginning|begin|from)\\s+(?:in|after)\\s+\\d{1,3}\\s*(?:${DAY_UNIT}|${WEEK_UNIT})${UNIT_END}`,
+    `\\b(?:in|after)\\s+\\d{1,3}\\s*(?:${DAY_UNIT}|${WEEK_UNIT})${UNIT_END}`,
+    `\\d{1,3}\\s*(?:${DAY_UNIT})\\s*(?:baad|bad|बाद|नंतर|ago|pehle|pahle|पहले|आधी)${UNIT_END}`,
+    `\\d{1,3}\\s*(?:दिवसांनी|दिवसानंतर)`,
+    `\\bevery\\s+\\d{1,3}\\s*(?:${DAY_UNIT}|${WEEK_UNIT})${UNIT_END}`,
+    `(?:\\bhar|हर)\\s+\\d{1,3}\\s*(?:${DAY_UNIT})${UNIT_END}`,
+    `\\d{1,3}\\s*(?:${DAY_UNIT})\\s*(?:chhod\\w*|chod\\w*|छोड़\\S*|छोड\\S*|आड)`,
+  ].join('|'),
+  'gi'
+);
+
+/**
+ * "15 दिन", "2 hafte", "1 महिना": a course length in days, in any of the three languages.
+ * A length marked as one ("for 2 weeks", "x 5 days", "15 दिन तक") wins over a bare one, and a
+ * start ("starting in 3 days") or a gap between doses ("every 2 days") is never a length.
+ */
 export function durationDays(text: string): number | null {
   // "for a week", "for a month": one, but never the "a" of "twice a day"
   const low = normalizeNumbers(text)
     .toLowerCase()
-    .replace(/\bfor an? (day|week|month)\b/g, 'for 1 $1');
-  const n = (re: RegExp) => {
-    const m = low.match(re);
-    return m ? Number(m[1]) : null;
-  };
-  const end = '(?![a-z\\u0900-\\u097F])';
-  const days = n(new RegExp(`(?:for|x|×)?\\s*(\\d{1,3})\\s*(?:days?|d|din|dino|divas|diwas|दिन|दिनों|दिवस|दिवसां)${end}(?!\\s*(?:ago|pehle|पहले|आधी))`));
-  if (days !== null) return days;
-  const weeks = n(new RegExp(`(?:for|x|×)?\\s*(\\d{1,2})\\s*(?:weeks?|wks?|hafte|hafta|hafton|saptah|हफ्ते|हफ्ता|हफ़्ते|हफ़्ता|हफ्तों|सप्ताह|आठवडे|आठवडा|आठवड्या)${end}`));
-  if (weeks !== null) return weeks * 7;
-  const months = n(new RegExp(`(?:for|x|×)?\\s*(\\d{1,2})\\s*(?:months?|mahine|mahina|mahino|महीने|महीना|महीनों|महिने|महिना|महिन्या)${end}`));
-  if (months !== null) return months * 30;
+    .replace(/\bfor an? (day|week|month)\b/g, 'for 1 $1')
+    .replace(NOT_COURSE_RE, ' ');
+  const units: [string, number][] = [
+    [DAY_UNIT, 1],
+    [WEEK_UNIT, 7],
+    [MONTH_UNIT, 30],
+  ];
+  // Marked: "for 8 weeks", "x 5 days", "15 दिन तक", "2 आठवडे पर्यंत", "10 din ke liye"
+  for (const [unit, mult] of units) {
+    const m =
+      low.match(new RegExp(`(?:\\bfor|\\bx|×)\\s*(\\d{1,3})\\s*(?:${unit})${UNIT_END}`)) ??
+      low.match(new RegExp(`(\\d{1,3})\\s*(?:${unit})\\s*(?:tak|तक|पर्यंत|साठी|ke liye|के लिए)`));
+    if (m) return Number(m[1]) * mult;
+  }
+  for (const [unit, mult] of units) {
+    const m = low.match(new RegExp(`(\\d{1,3})\\s*(?:${unit})${UNIT_END}`));
+    if (m) return Number(m[1]) * mult;
+  }
   return null;
 }

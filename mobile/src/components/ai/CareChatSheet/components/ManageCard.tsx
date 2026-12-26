@@ -1,5 +1,5 @@
 import { useFields } from '../../../../stores/useFields';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ManageDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
@@ -42,6 +42,9 @@ export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lan
   const m = draft.manage!;
   const { formatDate, formatTime } = useDateTimePrefs();
   const [{ busy, err, now }, { busy: setBusy, err: setErr, now: setNow }] = useFields(() => ({ busy: false, err: '', now: Date.now() }));
+  /** Set at once on the first tap: state only changes on the next render, so two quick taps would both run. */
+  const ranRef = useRef(false);
+  const undoingRef = useRef(false);
   const undoOpen = draft.status === 'added' && !!m.undo && !m.undone && !!m.undoUntil && now < m.undoUntil;
 
   // The countdown on Undo; stops when the window closes
@@ -52,13 +55,17 @@ export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lan
   }, [undoOpen, setNow]);
 
   const confirm = async () => {
+    if (ranRef.current || draft.status !== 'pending') return;
+    ranRef.current = true;
     setBusy(true);
     setErr('');
     try {
       const done = await runManage(m, lang as 'en' | 'hi' | 'mr');
       setNow(Date.now());
+      // ranRef stays set: the change is done and must never run a second time
       onUpdate({ ...draft, status: 'added', manage: done });
     } catch {
+      ranRef.current = false;
       setErr(ai(lang, 'mg_failed'));
     } finally {
       setBusy(false);
@@ -66,11 +73,17 @@ export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lan
   };
 
   const undo = async () => {
+    if (undoingRef.current || m.undone) return;
+    undoingRef.current = true;
     setBusy(true);
-    const ok = await undoManage(m);
-    setBusy(false);
-    if (ok) onUpdate({ ...draft, manage: { ...m, undone: true } });
-    else setErr(ai(lang, 'mg_undoFailed'));
+    try {
+      const ok = await undoManage(m);
+      if (ok) onUpdate({ ...draft, manage: { ...m, undone: true } });
+      else setErr(ai(lang, 'mg_undoFailed'));
+    } finally {
+      undoingRef.current = false;
+      setBusy(false);
+    }
   };
 
   if (draft.status === 'cancelled') {

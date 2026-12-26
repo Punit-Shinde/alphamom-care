@@ -24,8 +24,10 @@ const SLOTS = [
 ] as const;
 const MAX_SLOTS = 3;
 
-const freqFor = (n: number): MedicineDraftData['frequencyType'] =>
-  n >= 3 ? 'three_times_daily' : n === 2 ? 'twice_daily' : 'once_daily';
+const DAILY: MedicineDraftData['frequencyType'][] = ['once_daily', 'twice_daily', 'three_times_daily'];
+/** Picking times changes how many a day, but never turns a weekly or alternate-day medicine daily */
+const freqFor = (n: number, current: MedicineDraftData['frequencyType']): MedicineDraftData['frequencyType'] =>
+  current && !DAILY.includes(current) ? current : n >= 3 ? 'three_times_daily' : n === 2 ? 'twice_daily' : 'once_daily';
 
 /**
  * Several medicines from one scan, one at a time ("1 of 7"): check the name, pick when to take
@@ -84,7 +86,7 @@ export function ScanStepperCard({
     if (!has && m.reminderTimes.length >= MAX_SLOTS) return;
     const times = (has ? m.reminderTimes.filter((x) => x !== time) : [...m.reminderTimes, time]).sort();
     setMed(
-      { reminderTimes: times, frequencyType: freqFor(times.length) },
+      { reminderTimes: times, frequencyType: freqFor(times.length, m.frequencyType) },
       { warnings: draft.warnings?.filter((w) => w !== 'missing_time') }
     );
   };

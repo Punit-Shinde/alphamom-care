@@ -2,6 +2,17 @@ import { addDays, getTodayIstDate } from '@shared/dateUtils';
 import { t, translateFoodInstruction, type Language } from '../../i18n/translations';
 import { ai } from '../i18n';
 import type { DraftAsk, EditField, MedicineDraftData, PendingDraft } from './draftTypes';
+import { isDaily } from './medicineWords';
+
+/** Choices offered when "twice a week" or similar needs her to say how often. */
+const FREQ_CHOICES: MedicineDraftData['frequencyType'][] = ['once_a_week', 'alternate_days', 'once_daily'];
+
+/** "I couldn't find X": shown above the full list when what she named matched nothing saved. */
+const NO_MATCH: Record<Language, string> = {
+  en: 'I couldn\'t find “{q}”. Pick one below, or keep everything as it is.',
+  hi: '“{q}” नहीं मिला। नीचे से कोई एक चुनें, या सब जैसा है वैसा रहने दें।',
+  mr: '“{q}” सापडले नाही. खालीलपैकी एक निवडा, किंवा सर्व जसे आहे तसे राहू द्या.',
+};
 
 /**
  * Questions Alphi asks before showing a save card, when the message left something out.
@@ -92,9 +103,16 @@ export function buildQuestion(
     case 'familyMobile':
       return { title: t(lang, 'askFamilyMobile'), options: [], other: 'phone' };
     case 'editWhich':
-      return { title: t(lang, 'askEditWhich'), options: ask.options ?? [], other: 'search' };
+      return { title: ask.noMatch ? fill(NO_MATCH[lang] ?? NO_MATCH.en, { q: ask.noMatch }) : t(lang, 'askEditWhich'), options: ask.options ?? [], other: 'search' };
     case 'manageWhich':
-      return { title: ai(lang, 'mg_which'), options: ask.options ?? [], other: 'search' };
+      return { title: ask.noMatch ? fill(NO_MATCH[lang] ?? NO_MATCH.en, { q: ask.noMatch }) : ai(lang, 'mg_which'), options: ask.options ?? [], other: 'search' };
+    case 'medFreq':
+      return {
+        title: name ? `${name}: ${t(lang, 'reminderFrequency')}` : t(lang, 'reminderFrequency'),
+        options: FREQ_CHOICES.map((f) => ({ label: t(lang, `freq_${f}` as any), value: f })),
+      };
+    case 'medOwner':
+      return { title: t(lang, 'medForWhomLabel'), options: ask.options ?? [] };
     case 'editField':
       return {
         title: t(lang, 'askEditField'),
@@ -252,10 +270,32 @@ export function answerAsk(d: PendingDraft, value: string | null): PendingDraft {
       if (!next.medicine) break;
       const times = [...new Set(v.split(',').filter((x) => /^\d{2}:\d{2}$/.test(x)))].sort();
       if (!times.length) break;
-      const frequencyType: MedicineDraftData['frequencyType'] =
-        times.length >= 3 ? 'three_times_daily' : times.length === 2 ? 'twice_daily' : 'once_daily';
+      // A weekly or alternate-day medicine stays so; a daily one follows the number of times
+      const frequencyType: MedicineDraftData['frequencyType'] = !isDaily(next.medicine.frequencyType)
+        ? next.medicine.frequencyType
+        : times.length >= 3
+          ? 'three_times_daily'
+          : times.length === 2
+            ? 'twice_daily'
+            : 'once_daily';
       next.medicine = { ...next.medicine, reminderTimes: times, frequencyType };
       next.warnings = (next.warnings ?? []).filter((w) => w !== 'missing_time');
+      break;
+    }
+    case 'medFreq':
+      if (next.medicine && FREQ_CHOICES.includes(v as MedicineDraftData['frequencyType'])) {
+        const f = v as MedicineDraftData['frequencyType'];
+        next.medicine = {
+          ...next.medicine,
+          frequencyType: f,
+          frequencyConfig: undefined,
+          reminderTimes: f === 'once_daily' ? next.medicine.reminderTimes.slice(0, 1) : next.medicine.reminderTimes,
+        };
+      }
+      break;
+    case 'medOwner': {
+      const [id, childName] = v.split('|');
+      if (next.medicine && id) next.medicine = { ...next.medicine, forMemberType: 'child', forMemberId: id, forMemberName: childName || '' };
       break;
     }
     case 'medFood': {
@@ -279,6 +319,8 @@ export function answerAsk(d: PendingDraft, value: string | null): PendingDraft {
       if (next.appointment) next.appointment = { ...next.appointment, appointmentDate: v };
       if (next.dailyLog) next.dailyLog = { ...next.dailyLog, date: v };
       if (next.note) next.note = { ...next.note, date: v };
+      // "Aarav got BCG": the day it was given
+      if (next.vaccine) next.vaccine = { ...next.vaccine, actualDate: v };
       break;
     case 'apptDoctor': {
       if (!next.appointment) break;

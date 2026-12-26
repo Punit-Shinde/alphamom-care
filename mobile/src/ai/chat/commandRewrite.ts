@@ -25,11 +25,23 @@ Keep medicine names, numbers, dates and times exactly as she said them. Translat
 If it is a question or not something to save or change, answer NONE.
 Answer with the command only, one line, no quotes, no explanation.`;
 
-/** Asks the model for the command; '' when it says NONE, fails or takes too long. */
-export async function rewriteAsCommand(engine: ChatEngine, text: string, today: string, timeoutMs = 20000): Promise<string> {
+/**
+ * Asks the model for the command; '' when it says NONE, fails, takes too long or Stop is pressed
+ * (signal): Stop ends the wait at once and cancels the model's work.
+ */
+export async function rewriteAsCommand(engine: ChatEngine, text: string, today: string, timeoutMs = 20000, signal?: AbortSignal): Promise<string> {
+  if (signal?.aborted) return '';
   let sessionId = '';
   let out = '';
   let unsub: (() => void) | null = null;
+  let stopped = false;
+  let wake: (() => void) | null = null;
+  const onAbort = () => {
+    stopped = true;
+    if (sessionId) void engine.cancelGeneration(sessionId).catch(() => {});
+    (wake as (() => void) | null)?.();
+  };
+  signal?.addEventListener('abort', onAbort);
   try {
     const done = new Promise<void>((resolve) => {
       unsub = engine.subscribe({
@@ -41,6 +53,7 @@ export async function rewriteAsCommand(engine: ChatEngine, text: string, today: 
         onError: (id) => id === sessionId && resolve(),
       });
     });
+    const aborted = new Promise<void>((r) => (wake = r));
     sessionId = await engine.createSession({
       systemPrompt: `${SYSTEM}\nToday is ${today}.`,
       toolsJson: '[]',
@@ -48,13 +61,16 @@ export async function rewriteAsCommand(engine: ChatEngine, text: string, today: 
       topK: 1,
       topP: 1,
     });
+    if (stopped) return '';
     await engine.sendMessage(sessionId, text);
     let timer: ReturnType<typeof setTimeout> | null = null;
-    await Promise.race([done, new Promise<void>((r) => (timer = setTimeout(r, timeoutMs)))]);
+    await Promise.race([done, aborted, new Promise<void>((r) => (timer = setTimeout(r, timeoutMs)))]);
     if (timer) clearTimeout(timer);
+    if (stopped) return '';
   } catch {
     out = '';
   } finally {
+    signal?.removeEventListener('abort', onAbort);
     (unsub as (() => void) | null)?.();
     if (sessionId) await engine.destroySession(sessionId).catch(() => {});
   }

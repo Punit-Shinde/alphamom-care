@@ -368,6 +368,33 @@ export function createDatabase(dbPath = config.dbPath): DatabaseSync {
       updated_at TEXT NOT NULL
     );
 
+    -- Daily log: sleep, water, baby kicks and a home pregnancy test, one row per date
+    CREATE TABLE IF NOT EXISTS daily_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      log_date TEXT NOT NULL,
+      sleep_hours REAL,
+      water_glasses REAL,
+      kick_count REAL,
+      pregnancy_test TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, log_date)
+    );
+
+    -- Copies of rows taken before a delete from Alphi chat, so its Undo can put them back.
+    -- Kept on the server: restore uses these, never rows sent by the app.
+    CREATE TABLE IF NOT EXISTS alphi_snapshots (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      ref_id TEXT NOT NULL,
+      rows_encrypted TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_alphi_snapshots_user ON alphi_snapshots(user_id, expires_at);
     CREATE INDEX IF NOT EXISTS idx_medicine_doses_user_date ON medicine_doses(user_id, scheduled_date, status);
     CREATE INDEX IF NOT EXISTS idx_appointments_user_date ON appointments(user_id, appointment_date);
     CREATE INDEX IF NOT EXISTS idx_vaccine_records_child ON vaccine_records(child_id, source_type, recommended_date);

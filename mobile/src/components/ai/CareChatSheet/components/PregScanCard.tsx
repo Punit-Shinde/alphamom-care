@@ -1,5 +1,5 @@
 import { useFields } from '../../../../stores/useFields';
-import React from 'react';
+import React, { useRef } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { PendingDraft } from '../../../../ai/actions/draftTypes';
@@ -20,9 +20,14 @@ export function PregScanCard({ draft, lang, onUpdate }: { draft: PendingDraft; l
   const s = draft.pregScan!;
   const { formatDate } = useDateTimePrefs();
   const [{ busy, err, eddNote }, { busy: setBusy, err: setErr, eddNote: setEddNote }] = useFields(() => ({ busy: false, err: '', eddNote: '' }));
+  /** Set at once on the first tap, so a quick second tap does not add the scan twice. */
+  const savingRef = useRef(false);
   const set = (patch: Partial<typeof s>) => onUpdate({ ...draft, pregScan: { ...s, ...patch } });
 
   const save = async () => {
+    if (savingRef.current || draft.status !== 'pending') return;
+    savingRef.current = true;
+    let saved = false;
     setBusy(true);
     setErr('');
     try {
@@ -37,10 +42,13 @@ export function PregScanCard({ draft, lang, onUpdate }: { draft: PendingDraft; l
       if (s.eddDate && p.eddDate && Math.abs(Date.parse(s.eddDate) - Date.parse(p.eddDate)) > 3 * 86_400_000) {
         setEddNote(fill(ai(lang, 'ps_eddDiff'), { edd: formatDate(s.eddDate), mine: formatDate(p.eddDate) }));
       }
+      saved = true;
       onUpdate({ ...draft, status: 'added' });
     } catch {
       setErr(ai(lang, 'ps_failed'));
     } finally {
+      // Saved stays locked: the scan must never be added twice
+      if (!saved) savingRef.current = false;
       setBusy(false);
     }
   };

@@ -11,6 +11,9 @@ import {
   type FrequencyType,
 } from '../../../shared/src/medicineSchedule.js';
 import { syncMedicineDoses } from './medicineScheduler.js';
+import { formatDailyLogRow } from '../routes/dailyLogRoutes.js';
+import { checkDailyLogValue } from '../../../shared/src/inputRules.js';
+import { checkPregnancyTestValue } from '../../../shared/src/phaseProfile.js';
 
 /**
  * Portable backup format: camelCase keys and plaintext values, the same shape the offline
@@ -44,7 +47,7 @@ function decryptAny(val: string): unknown {
   return text;
 }
 
-function rowToPortable(row: Record<string, unknown> | undefined | null): Record<string, unknown> | null {
+export function rowToPortable(row: Record<string, unknown> | undefined | null): Record<string, unknown> | null {
   if (!row) return null;
   const out: Record<string, unknown> = {};
   for (const [col, val] of Object.entries(row)) {
@@ -170,6 +173,16 @@ function validateRow(table: string, row: Record<string, unknown>): void {
     if (!Array.isArray(offsets) || offsets.some((o) => !Number.isInteger(o) || o < 0 || o > 30)) {
       throw new Error('Invalid reminder offsets');
     }
+  }
+  if (table === 'daily_logs') {
+    for (const [col, kind] of [
+      ['sleep_hours', 'sleepHours'],
+      ['water_glasses', 'waterGlasses'],
+      ['kick_count', 'kickCount'],
+    ] as const) {
+      if (row[col] !== undefined) row[col] = checkDailyLogValue(kind, row[col]);
+    }
+    if (row.pregnancy_test !== undefined) row.pregnancy_test = checkPregnancyTestValue(row.pregnancy_test);
   }
   if (table === 'medicine_doses' && !['taken', 'skipped', 'missed'].includes(String(row.status))) {
     // Pending doses are regenerated from the schedule; restoring old ones would mark them all missed
@@ -313,6 +326,8 @@ export function buildPortableBackup(db: DatabaseSync, uid: string) {
     careNotes: all('SELECT * FROM care_notes WHERE user_id = ?'),
     doctorContacts: all('SELECT * FROM doctor_contacts WHERE user_id = ?'),
     familyCareProfiles: all('SELECT * FROM family_care_profiles WHERE user_id = ?'),
+    // Same shape as the app's daily log (date, not log_date)
+    dailyLogs: (db.prepare('SELECT * FROM daily_logs WHERE user_id = ?').all(uid) as Array<Record<string, unknown>>).map(formatDailyLogRow),
   };
 }
 
@@ -333,6 +348,7 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
     careNotes: 0,
     doctorContacts: 0,
     familyCareProfiles: 0,
+    dailyLogs: 0,
   };
   const pick = (raw: Record<string, unknown>, camel: string, snake: string) =>
     raw[camel] !== undefined ? raw[camel] : raw[snake];
@@ -401,6 +417,16 @@ export function restorePortableBackup(db: DatabaseSync, uid: string, b: Record<s
     counts.careNotes = restoreTable(db, uid, 'care_notes', b.careNotes, userOnly);
     counts.doctorContacts = restoreTable(db, uid, 'doctor_contacts', b.doctorContacts, userOnly);
     counts.familyCareProfiles = restoreTable(db, uid, 'family_care_profiles', b.familyCareProfiles, userOnly);
+    // One log per date: a date the account already has is left as it is
+    counts.dailyLogs = restoreTable(
+      db,
+      uid,
+      'daily_logs',
+      Array.isArray(b.dailyLogs)
+        ? b.dailyLogs.map((l: unknown) => (l && typeof l === 'object' ? { ...l, logDate: (l as any).date ?? (l as any).logDate } : l))
+        : undefined,
+      userOnly
+    );
 
     // Restored medicines need their future doses generated, or they never remind
     for (const id of restoredMedicineIds) {

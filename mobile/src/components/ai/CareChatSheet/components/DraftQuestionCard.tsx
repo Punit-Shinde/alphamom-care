@@ -3,7 +3,8 @@ import React from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { answerAsk, buildQuestion } from '../../../../ai/actions/draftQuestions';
-import type { PendingDraft } from '../../../../ai/actions/draftTypes';
+import { PAST_ONLY_KINDS, type PendingDraft } from '../../../../ai/actions/draftTypes';
+import { getTodayIstDate } from '@shared/dateUtils';
 import { t, type Language } from '../../../../i18n/translations';
 import { useDateTimePrefs } from '../../../../preferences/dateTimePrefs';
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
@@ -148,6 +149,8 @@ export function DraftQuestionCard({
       <CalendarPickerModal
         visible={picker === 'date'}
         title={t(lang, 'askPickDate')}
+        // Things that already happened cannot be in the future, as on the save card
+        maxDate={PAST_ONLY_KINDS.includes(draft.kind) ? getTodayIstDate() : undefined}
         onSelect={(iso) => answer(iso)}
         onClose={() => setPicker(null)}
       />
