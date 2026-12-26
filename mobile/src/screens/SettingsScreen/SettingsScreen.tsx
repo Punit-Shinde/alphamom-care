@@ -9,7 +9,7 @@ import {
   ensureExactAlarmPermission,
   initializeNotifications,
 } from '../../services/localNotifications';
-import { loadDemoData } from '../../services/demoData';
+import { loadDemoData, type DemoScenario } from '../../services/demoData';
 import {
   ConfirmDialog,
   InfoNotice,
@@ -108,8 +108,10 @@ export function SettingsScreen({
   const [aboutOpen, setAboutOpen] = useSessionState('settings:aboutOpen', false);
   const [helpOpen, setHelpOpen] = useSessionState('settings:helpOpen', false);
   const [phaseOpen, setPhaseOpen] = useSessionState('settings:phaseOpen', false);
-  const [{ demoConfirmOpen, demoStep, demoMsg, profileModalOpen }, {
+  const [{ demoConfirmOpen, demoStep, demoMsg, profileModalOpen, demoScenario, demoWithChildren }, {
     demoConfirmOpen: setDemoConfirmOpen,
+    demoScenario: setDemoScenario,
+    demoWithChildren: setDemoWithChildren,
     demoStep: setDemoStep,
     demoMsg: setDemoMsg,
     profileModalOpen: setProfileModalOpenRaw,
@@ -118,6 +120,8 @@ export function SettingsScreen({
     demoStep: field<string | null>(null),
     demoMsg: '',
     profileModalOpen: false,
+    demoScenario: field<DemoScenario>('full'),
+    demoWithChildren: false,
   }));
   const setProfileModalOpen: React.Dispatch<React.SetStateAction<boolean>> = (next) => {
     const open = typeof next === 'function' ? next(profileModalOpen) : next;
@@ -136,7 +140,9 @@ export function SettingsScreen({
     setDemoMsg('');
     setDemoStep('...');
     try {
-      await loadDemoData((s) => setDemoStep(s));
+      const updated = await loadDemoData((s) => setDemoStep(s), demoScenario, demoWithChildren);
+      // A scenario switches her phase: the app follows it without a restart
+      if (updated) onUserUpdated(updated);
       setDemoMsg(t(lang, 'demoDataLoaded'));
     } catch (e) {
       setDemoMsg(e instanceof Error ? e.message : t(lang, 'errLoadSample'));
@@ -318,6 +324,10 @@ export function SettingsScreen({
           demoStep={demoStep}
           demoMsg={demoMsg}
           setDemoConfirmOpen={setDemoConfirmOpen}
+          demoScenario={demoScenario}
+          setDemoScenario={setDemoScenario}
+          demoWithChildren={demoWithChildren}
+          setDemoWithChildren={setDemoWithChildren}
         />
       ) : null}
 
@@ -389,7 +399,11 @@ export function SettingsScreen({
       <ConfirmDialog
         visible={demoConfirmOpen}
         title={t(lang, 'loadDemoData')}
-        message={t(lang, 'loadDemoDataConfirm')}
+        message={
+          demoScenario === 'full'
+            ? t(lang, 'loadDemoDataConfirm')
+            : t(lang, 'demoScenarioConfirm').replace('{scenario}', t(lang, `demoScenario_${demoScenario}` as any))
+        }
         confirmLabel={t(lang, 'loadDemoDataBtn')}
         cancelLabel={t(lang, 'cancel')}
         tone="teal"

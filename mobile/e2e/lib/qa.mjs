@@ -445,13 +445,35 @@ export async function openAdminTools(page) {
   await tap(page, 'Advanced & Demo Tools');
 }
 
-/** Account > Advanced & Demo Tools > Load sample data. Waits until the app says it is loaded. */
-export async function loadDemoData(page) {
+export const DEMO_SCENARIO_LABELS = {
+  full: 'Everything (all modules)',
+  period: 'Period tracking',
+  trying: 'Trying naturally',
+  ivf: 'IVF cycle in progress',
+  iui: 'IUI cycle in progress',
+  pregnancy_natural: 'Natural pregnancy (24 weeks)',
+  pregnancy_ivf: 'IVF pregnancy (14 weeks)',
+  pregnancy_iui: 'IUI pregnancy (10 weeks)',
+  child: 'Child care only',
+};
+
+/**
+ * Account > Advanced & Demo Tools > Load sample data. `scenario` picks one module's data (and
+ * switches her phase to it); the default loads everything. Waits until the app says it is loaded.
+ */
+export async function loadDemoData(page, { scenario = 'full', withChildren = false } = {}) {
   await goTab(page, 'Account');
   await openAdminTools(page);
+  if (scenario !== 'full') {
+    await tap(page, 'Sample data for');
+    await settle(page, 300);
+    await tap(page, DEMO_SCENARIO_LABELS[scenario]);
+    await settle(page, 400);
+    if (withChildren) await page.getByRole('switch').filter({ visible: true }).last().click();
+  }
   await tap(page, 'Load sample data (last 6 months)');
   // Wait for the confirm dialog before pressing its Load button
-  await page.getByText(/This adds a full sample set/).first().waitFor({ timeout: 10_000 });
+  await page.getByText(scenario === 'full' ? /This adds a full sample set/ : /sample data dated around today and switches/).first().waitFor({ timeout: 10_000 });
   await settle(page, 500);
   // The page freezes while the sample data is written, so the click can time out although it
   // landed: don't wait on it, wait for the "loaded" message instead

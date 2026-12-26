@@ -1,4 +1,6 @@
 import React from 'react';
+import { Text, View } from 'react-native';
+import { Switch } from 'react-native-paper';
 // LOCAL-ONLY: storage mode switch is hidden
 // import { setApiBaseUrl, setAppMode } from '../../../api/client';
 import { type AppMode } from '../../../api/client';
@@ -7,8 +9,11 @@ import {
   InfoNotice,
   // LabeledInput, // LOCAL-ONLY
   PrimaryButton,
-  // SelectDropdown, // LOCAL-ONLY
+  SelectDropdown,
 } from '../../../components/CommonUI';
+import { DEMO_SCENARIOS, scenarioTakesChildren, type DemoScenario } from '../../../services/demoData';
+import { COLORS } from '../../../theme';
+import { styles } from '../styles';
 import { t, type Language } from '../../../i18n/translations';
 import { setAdminTools } from '../../../preferences/adminTools';
 import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
@@ -27,6 +32,10 @@ export function AdvancedToolsCard({
   demoStep,
   demoMsg,
   setDemoConfirmOpen,
+  demoScenario,
+  setDemoScenario,
+  demoWithChildren,
+  setDemoWithChildren,
 }: {
   lang: Language;
   appMode: AppMode;
@@ -37,6 +46,10 @@ export function AdvancedToolsCard({
   demoStep: string | null;
   demoMsg: string;
   setDemoConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  demoScenario: DemoScenario;
+  setDemoScenario: (s: DemoScenario) => void;
+  demoWithChildren: boolean;
+  setDemoWithChildren: (v: boolean) => void;
 }) {
   const [open, toggleOpen] = useSettingsCardOpen('advanced');
   return (
@@ -97,6 +110,21 @@ export function AdvancedToolsCard({
         ) : null}
         */}
 
+        <SelectDropdown
+          label={t(lang, 'demoScenarioLabel')}
+          value={demoScenario}
+          options={DEMO_SCENARIOS.map((s) => ({ value: s, label: t(lang, `demoScenario_${s}` as any) }))}
+          onChange={(v) => setDemoScenario(v as DemoScenario)}
+        />
+        {scenarioTakesChildren(demoScenario) ? (
+          <View style={[styles.notifSwitchRow, { marginBottom: 6 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.notifTitle}>{t(lang, 'demoWithChildren')}</Text>
+              <Text style={styles.notifSub}>{t(lang, 'demoWithChildrenSub')}</Text>
+            </View>
+            <Switch value={demoWithChildren} onValueChange={setDemoWithChildren} color={COLORS.deepTeal} />
+          </View>
+        ) : null}
         <PrimaryButton
           label={demoStep ? `${t(lang, 'loadingDemoData')}: ${demoStep}` : t(lang, 'loadDemoData')}
           tone="teal"
