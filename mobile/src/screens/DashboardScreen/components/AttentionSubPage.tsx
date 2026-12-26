@@ -15,7 +15,7 @@ import {
   PrimaryButton,
   SubPageHeader,
 } from '../../../components/CommonUI';
-import { DoseActionModals, TimeOfDayHeader } from '../../../components/DoseActionModals';
+import { DoseActionGate, DoseActionModals, TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { HomeCalendarModals, useHomeCareCalendar } from '../../../components/HomeCareCalendar';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { childOwner, doseAmountLine, doseOwner, groupByOwner, medicineTitle } from '../../../utils/doseDisplay';
@@ -150,7 +150,7 @@ export function AttentionSubPage({
               {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
             </Text>
             {d.notes ? <Text style={styles.doseNote}>{d.notes}</Text> : null}
-            <View style={styles.doseActions}>
+            <DoseActionGate id={d.id} style={styles.doseActions}>
               <TouchableOpacity
                 onPress={() => handleDoseAction(d, 'taken')}
                 accessibilityRole="button"
@@ -174,7 +174,7 @@ export function AttentionSubPage({
               >
                 <IconLabel icon="status_skipped" color={PALETTE.grey[700]} label={t(lang, 'skip')} textStyle={[styles.actTxt, { color: PALETTE.grey[700] }]} />
               </TouchableOpacity>
-            </View>
+            </DoseActionGate>
           </View>
         );
       }

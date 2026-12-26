@@ -234,6 +234,7 @@ export function MedicineScreen({
           history={history}
           total={historyTotal}
           onLoadMore={() => void loadMoreHistory()}
+          loadStatus={pageStatus}
           formatDate={formatDate}
           formatTime={formatTimeWithTag}
           onBack={goRoot}
@@ -270,7 +271,6 @@ export function MedicineScreen({
   return (
     <>
       <RequestState status={status} retry={loadAll} />
-      <RequestState status={pageStatus === "idle" ? "success" : pageStatus} retry={loadMoreHistory} />
       {subPage !== 'root' ? (
         renderSubPage()
       ) : (

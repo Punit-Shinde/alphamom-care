@@ -1,6 +1,7 @@
 import { useFields, field } from '../../../stores/useFields';
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { DoseActionGate } from '../../../components/DoseActionModals';
 import { AppIcon, Card, IconLabel, OwnerChip, PillBadge, SectionTitle } from '../../../components/CommonUI';
 import { medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
 import { ai } from '../../../ai/i18n';
@@ -188,7 +189,7 @@ export function AttentionSummaryCard({
             .filter(Boolean)
             .join(' • ')}
         </Text>
-        <View style={styles.attSlideActions}>
+        <DoseActionGate id={d.id} style={styles.attSlideActions}>
           {missed
             ? [
                 btn('status_taken', t(lang, 'taken'), () => onLateTaken(d), 'primary', busy),
@@ -199,7 +200,7 @@ export function AttentionSummaryCard({
                 d.status !== 'snoozed' ? btn('status_snoozed', t(lang, 'snooze'), () => onSnooze(d), 'secondary', busy) : null,
                 btn('status_skipped', t(lang, 'skip'), () => onSkip(d), 'cancel', busy),
               ]}
-        </View>
+        </DoseActionGate>
       </View>
     );
   };

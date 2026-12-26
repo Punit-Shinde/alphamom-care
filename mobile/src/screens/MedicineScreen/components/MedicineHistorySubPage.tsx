@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import type { Status } from '../../../stores/resource';
 import { Card, EmptyState, IconLabel, ILLUSTRATIONS, OwnerChip, PillBadge, SubPageHeader } from '../../../components/CommonUI';
 import { doseOwner, medicineTitle } from '../../../utils/doseDisplay';
 import {
@@ -9,7 +10,7 @@ import {
   translateStatusLabel,
   type Language,
 } from '../../../i18n/translations';
-import { COLORS } from '../../../theme';
+import { COLORS, PALETTE } from '../../../theme';
 import { styles } from '../styles';
 import { translateDoseQuantityText } from '../doseUnits';
 import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
@@ -19,6 +20,7 @@ export function MedicineHistorySubPage({
   history,
   total,
   onLoadMore,
+  loadStatus = 'idle',
   formatDate,
   formatTime,
   onBack,
@@ -28,6 +30,8 @@ export function MedicineHistorySubPage({
   /** All history rows; the list shows the newest first, a page at a time */
   total?: number;
   onLoadMore?: () => void;
+  /** State of the "show more" request: its spinner and retry sit here, at the end of the list */
+  loadStatus?: Status;
   formatDate: (iso: string) => string;
   formatTime: (hhmm: string) => string;
   onBack: () => void;
@@ -85,9 +89,12 @@ export function MedicineHistorySubPage({
             <Text style={styles.meta}>
               {t(lang, 'historyShowingOf').replace('{n}', String(history.length)).replace('{total}', String(total))}
             </Text>
-            {onLoadMore ? (
+            {loadStatus === 'error' ? <Text style={[styles.meta, { color: PALETTE.error.dark }]}>{t(lang, 'actionFailed')}</Text> : null}
+            {loadStatus === 'loading' || loadStatus === 'refreshing' ? (
+              <ActivityIndicator accessibilityLabel={t(lang, 'loading')} style={{ paddingVertical: 8 }} />
+            ) : onLoadMore ? (
               <TouchableOpacity onPress={onLoadMore} accessibilityRole="button" style={{ paddingVertical: 8, paddingHorizontal: 16 }}>
-                <Text style={[styles.bold, { color: COLORS.deepTeal }]}>{t(lang, 'historyShowMore')}</Text>
+                <Text style={[styles.bold, { color: COLORS.deepTeal }]}>{t(lang, loadStatus === 'error' ? 'retry' : 'historyShowMore')}</Text>
               </TouchableOpacity>
             ) : null}
           </View>

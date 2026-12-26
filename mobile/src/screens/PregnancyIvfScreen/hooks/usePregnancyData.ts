@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { apiRequest } from '../../../api/client';
-import { sessionResource } from '../../../stores/resource';
+import { isFailed, isFirstLoad, sessionResource } from '../../../stores/resource';
 
 const defaults = {
   ivfCycles: [] as any[], iuiCycles: [] as any[], pregData: null as any,
@@ -29,6 +29,6 @@ async function loadAll() {
 export function usePregnancyData() {
   const { data, status } = useStore(pregnancy);
   useEffect(() => { void loadAll(); }, []);
-  return { ...(data ?? defaults), status, failed: !data && status === 'error',
-    loading: !data && status !== 'error', loadAll };
+  return { ...(data ?? defaults), status, failed: isFailed(status, !!data),
+    loading: isFirstLoad(status, !!data), loadAll };
 }

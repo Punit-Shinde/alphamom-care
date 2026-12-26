@@ -45,7 +45,8 @@ export function SnoozeModal({
           <PrimaryButton
             label={`${t(lang, 'snoozeConfirmBtn')} (${minutesLabel(lang, minutes)})`}
             onPress={() => {
-              if (target) onConfirm(target, minutes);
+              // Returned so the button stays busy until the snooze is saved
+              if (target) return onConfirm(target, minutes);
             }}
             style={{ flex: 1 }}
           />

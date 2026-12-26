@@ -391,7 +391,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
       {loadFailed ? (
         <Card>
           <InfoNotice text={t(lang, 'couldNotRefreshFertility')} tone="warning" />
-          <PrimaryButton label={t(lang, 'retry')} onPress={() => void loadAll(true)} />
+          <PrimaryButton label={t(lang, 'retry')} onPress={() => loadAll(true)} />
         </Card>
       ) : null}
       {msg ? <InfoNotice text={msg} tone="success" /> : null}

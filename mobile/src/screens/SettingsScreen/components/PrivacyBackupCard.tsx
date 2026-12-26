@@ -45,7 +45,7 @@ export function PrivacyBackupCard({
         <PrimaryButton
           label={`${ai(lang, 'removeModel')}${aiModel.model ? ` (${formatBytes(aiModel.model.sizeBytes)})` : ''}`}
           tone="cancel"
-          onPress={() => void modelManager.removeModel()}
+          onPress={() => modelManager.removeModel()}
           style={{ marginBottom: 10 }}
         />
       ) : null}

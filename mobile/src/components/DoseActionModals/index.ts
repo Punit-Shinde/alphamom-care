@@ -3,5 +3,6 @@
  * the old import path working for every screen.
  */
 export { DoseActionModals } from './DoseActionModals';
+export { DoseActionGate } from './DoseActionGate';
 export { TimeOfDayHeader } from './TimeOfDayHeader';
 export { SNOOZE_CHOICES } from './shared';

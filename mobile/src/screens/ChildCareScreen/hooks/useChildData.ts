@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useStore } from 'zustand';
 import { apiRequest } from '../../../api/client';
 import { getTabSessionValue, useSessionState } from '../../../preferences/tabSessionState';
-import { sessionResource } from '../../../stores/resource';
+import { isFailed, isFirstLoad, sessionResource } from '../../../stores/resource';
 
 const childrenStore = sessionResource<any[]>(list => !list.length);
 const details = sessionResource<{ id: string; vaccines: any; growth: any }>();
@@ -35,10 +35,10 @@ export function useChildData() {
     if (!id) details.reset();
   }, [setSelectedChildId]);
   const detailStatus = !selectedChildId ? 'success' :
-    !current && detail.status !== 'error' ? 'loading' : detail.status;
+    !current && detail.status !== 'error' && detail.status !== 'cancelled' ? 'loading' : detail.status;
   return {
     selectedChildId, setSelectedChildId, children: data ?? [],
-    status, detailStatus, detailsReady: !selectedChildId || !!current, failed: !data && status === 'error', loading: !data && status !== 'error',
+    status, detailStatus, detailsReady: !selectedChildId || !!current, failed: isFailed(status, !!data), loading: isFirstLoad(status, !!data),
     vaxData: current?.vaccines ?? null, growthData: current?.growth ?? null,
     loadChildDetails, loadChildren,
   };

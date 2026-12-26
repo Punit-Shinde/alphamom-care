@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { useDoseChangeRefresh } from '../../../services/doseRefresh';
 import { apiRequest } from '../../../api/client';
-import { sessionResource } from '../../../stores/resource';
+import { isFailed, isFirstLoad, sessionResource } from '../../../stores/resource';
 
 const defaults = {
   todayDoses: [] as any[],
@@ -53,6 +53,6 @@ export function useMedicineData() {
   const pageStatus = useStore(page, state => state.status);
   useEffect(() => { void loadAll(); }, []);
   useDoseChangeRefresh(() => { void loadAll(); });
-  return { ...(data ?? defaults), status, pageStatus, failed: !data && status === 'error',
-    loading: !data && status !== 'error', loadMoreHistory, loadAll };
+  return { ...(data ?? defaults), status, pageStatus, failed: isFailed(status, !!data),
+    loading: isFirstLoad(status, !!data), loadMoreHistory, loadAll };
 }

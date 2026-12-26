@@ -105,7 +105,7 @@ export function AdvancedToolsCard({
           style={{ marginBottom: 10 }}
         />
         {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
-          <PrimaryButton label={t(lang, 'adminHide')} tone="cancel" onPress={() => void setAdminTools(false)} />
+          <PrimaryButton label={t(lang, 'adminHide')} tone="cancel" onPress={() => setAdminTools(false)} />
         </>
       ) : null}
     </Card>

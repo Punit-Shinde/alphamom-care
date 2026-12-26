@@ -1,6 +1,5 @@
-import { useOperation } from '../../../stores/operations';
 import React from 'react';
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   Card,
   EmptyState,
@@ -14,16 +13,11 @@ import {
 } from '../../../components/CommonUI';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { doseAmountLine, doseOwner, groupByOwner, medicineTitle } from '../../../utils/doseDisplay';
-import { TimeOfDayHeader } from '../../../components/DoseActionModals';
+import { DoseActionGate, TimeOfDayHeader } from '../../../components/DoseActionModals';
 import { COLORS, PALETTE } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import { styles } from '../styles';
 import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
-
-function DoseActions({ id, children }: { id: string; children: React.ReactNode }) {
-  const operation = useOperation('POST', `/medicines/doses/${id}/action`);
-  return <View style={styles.actRow}>{operation?.pending ? <ActivityIndicator /> : children}</View>;
-}
 
 export function TodayDosesSubPage({
   lang,
@@ -100,7 +94,7 @@ export function TodayDosesSubPage({
                   </Text>
                   {d.notes ? <Text style={styles.meta}>{d.notes}</Text> : null}
                   {d.status !== 'taken' ? (
-                  <DoseActions id={d.id}>
+                  <DoseActionGate id={d.id} style={styles.actRow}>
                     {d.status !== 'taken' ? (
                       <TouchableOpacity
                         onPress={() => {
@@ -143,7 +137,7 @@ export function TodayDosesSubPage({
                         <IconLabel icon="status_missed" color={PALETTE.error.darker} label={t(lang, 'missed')} textStyle={[styles.actTxt, { color: PALETTE.error.darker }]} />
                       </TouchableOpacity>
                     ) : null}
-                  </DoseActions>
+                  </DoseActionGate>
                   ) : null}
                 </View>
               ))}

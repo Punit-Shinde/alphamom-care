@@ -48,6 +48,12 @@ export function PrimaryButton({
       ? COLORS.deepTeal
       : bg;
   const { outerStyle } = splitPaddingStyle(style);
+  // Paper paints a disabled button a near-transparent grey, which left our white label unreadable.
+  // Disabled: solid grey with dark text. Busy (saving): keeps its colour so the spinner shows.
+  const off = !!disabled && !busy;
+  const shownText = off ? (isOutlined ? PALETTE.grey[600] : PALETTE.grey[700]) : textColor;
+  const shownBg = off ? (isOutlined ? 'transparent' : PALETTE.grey[300]) : bg;
+  const shownBorder = off ? PALETTE.grey[400] : borderColor;
 
   return (
     <PaperButton
@@ -60,12 +66,13 @@ export function PrimaryButton({
       onPress={handlePress}
       style={[
         styles.button,
-        isOutlined && { borderColor, borderWidth: 1.5 },
-        (disabled || busy) && { opacity: 0.6 },
+        { backgroundColor: shownBg },
+        isOutlined && { borderColor: shownBorder, borderWidth: 1.5 },
+        busy && { opacity: 0.85 },
         outerStyle,
       ]}
       contentStyle={styles.buttonContent}
-      labelStyle={[styles.buttonText, { color: textColor }]}
+      labelStyle={[styles.buttonText, { color: shownText }]}
     >
       {label}
     </PaperButton>

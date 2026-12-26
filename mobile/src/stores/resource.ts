@@ -54,6 +54,12 @@ export function resource<T>(empty?: (data: T) => boolean, partial?: (data: T) =>
   return { ...store, run, cancel, reset };
 }
 
+/** Nothing to show yet and a read is still on its way: show the page loader. */
+export const isFirstLoad = (status: Status, hasData: boolean) =>
+  !hasData && (status === 'idle' || status === 'loading' || status === 'refreshing');
+/** Nothing to show and no read running (it failed or was cancelled): show the full-page retry. */
+export const isFailed = (status: Status, hasData: boolean) => !hasData && (status === 'error' || status === 'cancelled');
+
 export function sessionResource<T>(empty?: (data: T) => boolean, partial?: (data: T) => boolean) {
   const result = resource(empty, partial);
   onSessionReset(result.reset);

@@ -23,7 +23,7 @@ export function StatusReasonModal({
   setStatusPreset: React.Dispatch<React.SetStateAction<string>>;
   statusCustomNote: string;
   setStatusCustomNote: (value: string) => void;
-  executePauseOrResume: () => void;
+  executePauseOrResume: () => void | Promise<void>;
 }) {
   return (
     <FormModal
@@ -53,7 +53,8 @@ export function StatusReasonModal({
               const restock =
                 statusReasonTarget?.mode === 'pause' && statusPreset === t(lang, 'pauseReason_outOfStock');
               const name = statusReasonTarget?.medicine?.medicineName;
-              void Promise.resolve(executePauseOrResume()).then(() => {
+              // Returned so the button stays busy (and cannot be tapped twice) until it is saved
+              return Promise.resolve(executePauseOrResume()).then(() => {
                 if (restock) offerPharmacyRestock(lang, name);
               });
             }}

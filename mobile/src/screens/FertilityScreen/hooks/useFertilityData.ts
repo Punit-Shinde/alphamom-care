@@ -2,7 +2,7 @@ import { useFields } from '../../../stores/useFields';
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { apiRequest } from '../../../api/client';
-import { sessionResource } from '../../../stores/resource';
+import { isFailed, isFirstLoad, sessionResource } from '../../../stores/resource';
 
 const store = sessionResource<{ fertility: any; medicines: any[]; partial: boolean }>(undefined, d => d.partial);
 
@@ -30,6 +30,6 @@ export function useFertilityData() {
   useEffect(() => {
     if (data?.fertility?.profile?.irregularCycles !== undefined) setIrregular(Boolean(data.fertility.profile.irregularCycles));
   }, [data, setIrregular]);
-  return { loading: !data && status !== 'error', loadFailed: status === 'error' || status === 'partial',
+  return { loading: isFirstLoad(status, !!data), loadFailed: isFailed(status, !!data) || status === 'error' || status === 'partial',
     fertility: data?.fertility ?? null, medicines: data?.medicines ?? [], irregular, setIrregular, loadAll };
 }

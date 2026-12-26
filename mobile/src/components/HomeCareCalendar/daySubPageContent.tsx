@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { DoseActionGate } from '../DoseActionModals';
 import type { AppointmentItem } from '../AppointmentsModal';
 import { AccordionHeaderBar, IconLabel, OwnerChip, PillBadge } from '../CommonUI';
 import { childOwner, doseAmountLine, doseOwner, medicineSummaryParts, medicineTitle } from '../../utils/doseDisplay';
@@ -339,7 +340,7 @@ export function buildDaySubPageContent(
         </Text>
         {d.notes ? <Text style={styles.eventMeta}>{d.notes}</Text> : null}
         {selectedDate <= today && (d.status === 'pending' || d.status === 'snoozed') ? (
-          <View style={styles.eventActionRow}>
+          <DoseActionGate id={d.id} style={styles.eventActionRow}>
             <TouchableOpacity
               onPress={() => handleDoseAction(d, 'taken')}
               accessibilityRole="button"
@@ -363,7 +364,7 @@ export function buildDaySubPageContent(
             >
               <IconLabel icon="status_skipped" color={PALETTE.grey[700]} label={t(lang, 'skip')} textStyle={[styles.inlineBtnTxt, { color: PALETTE.grey[700] }]} />
             </TouchableOpacity>
-          </View>
+          </DoseActionGate>
         ) : null}
       </View>
     )),
