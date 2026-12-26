@@ -53,6 +53,18 @@ function sanitizePrefs(raw: Partial<NotificationPrefs> | null | undefined): Noti
   };
 }
 
+/**
+ * Whether a reminder of this kind may show. Kinds: phone reminder `data.type` (medicine,
+ * appointment, betaHcg, vaccine) or an in-app notification `category` (medicine, appointment,
+ * vaccination). Anything else (family, safety) always shows.
+ */
+export function isNotificationKindOn(prefs: NotificationPrefs, kind: string | undefined | null): boolean {
+  if (kind === 'medicine') return prefs.medicineAlarms;
+  if (kind === 'appointment' || kind === 'betaHcg') return prefs.appointmentAlerts;
+  if (kind === 'vaccine' || kind === 'vaccination') return prefs.vaccinationAlerts;
+  return true;
+}
+
 export function getCachedNotificationPrefs(): NotificationPrefs {
   return usePrefs.getState() ?? DEFAULT_NOTIFICATION_PREFS;
 }

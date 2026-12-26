@@ -3,7 +3,7 @@ import {
   formatLocalizedNotification,
   type Language,
 } from '../i18n/translations';
-import { getCachedNotificationPrefs } from '../preferences/notificationPrefs';
+import { getNotificationPrefs, type NotificationPrefs } from '../preferences/notificationPrefs';
 import { addDays, diffDays, getNowIstTime, getTodayIstDate } from '@shared/dateUtils';
 import { makeId } from './ids';
 import {
@@ -437,7 +437,13 @@ function isNotificationVisible(n: any, profile: ReturnType<typeof getPhaseProfil
   return true;
 }
 
-function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate(), nowTime = getNowIstTime()) {
+/** `notifPrefs`: her saved switches, loaded first (the cache holds all-on defaults until then). */
+function runNotificationTickLocal(
+  ud: OfflineUserData,
+  notifPrefs: NotificationPrefs,
+  nowDate = getTodayIstDate(),
+  nowTime = getNowIstTime()
+) {
   completeEndedMedicines(ud);
   const nowIso = new Date().toISOString();
   const existingKeys = new Set(ud.notifications.map((n) => n.dedupeKey));
@@ -458,7 +464,6 @@ function runNotificationTickLocal(ud: OfflineUserData, nowDate = getTodayIstDate
   const snoozeGraceIso = new Date(Date.parse(nowIso) - 60 * 60_000).toISOString();
   const userLang: Language = ud.user?.language === 'hi' || ud.user?.language === 'mr' ? ud.user.language : 'en';
   const idFmt = (v?: string | null) => String(v || '');
-  const notifPrefs = getCachedNotificationPrefs();
 
   for (const dose of ud.medicineDoses) {
     const med = activeMeds.get(dose.medicineId);
@@ -2092,7 +2097,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     return { ok: true } as T;
   }
   if (pathname === '/notifications/tick' && method === 'POST') {
-    const summary = runNotificationTickLocal(ud, body.nowDate, body.nowTime);
+    const summary = runNotificationTickLocal(ud, await getNotificationPrefs(), body.nowDate, body.nowTime);
     await saveDb(db);
     return { summary } as T;
   }
@@ -2112,7 +2117,7 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
   if (pathname === '/dashboard' && method === 'GET') {
     const today = getTodayIstDate();
     const next14 = addDays(today, 14);
-    runNotificationTickLocal(ud, today, getNowIstTime());
+    runNotificationTickLocal(ud, await getNotificationPrefs(), today, getNowIstTime());
     await saveDb(db);
 
     const activeMedsMap = new Map(ud.medicines.filter((m) => m.status === 'active').map((m) => [m.id, m]));

@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { AndroidAudioContentType, AndroidAudioUsage, AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
-import { getCachedNotificationPrefs, getNotificationPrefs } from '../preferences/notificationPrefs';
+import { getNotificationPrefs, isNotificationKindOn } from '../preferences/notificationPrefs';
 import { apiRequest, getStoredLanguage } from '../api/client';
 import { doseWithForm, medicineWithStrength, t, translateFoodInstruction, TRANSLATIONS } from '../i18n/translations';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,11 +22,16 @@ const MEDICINE_SILENT_CHANNEL = 'medicine-alarm-silent';
 const ALARM_SOUND = 'dose_alarm.wav';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => {
-    const soundEnabled = getCachedNotificationPrefs().alarmSound;
+  handleNotification: async (notification) => {
+    const prefs = await getNotificationPrefs();
+    // A reminder of a kind switched off stays silent and hidden, even one set before the switch
+    const type = (notification.request.content.data as { type?: string } | undefined)?.type;
+    if (!isNotificationKindOn(prefs, type)) {
+      return { shouldShowAlert: false, shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: false, shouldShowList: false };
+    }
     return {
       shouldShowAlert: true,
-      shouldPlaySound: soundEnabled,
+      shouldPlaySound: prefs.alarmSound,
       shouldSetBadge: true,
       shouldShowBanner: true,
       shouldShowList: true,
@@ -131,6 +136,8 @@ export async function scheduleMedicineLocalNotification(dose: {
   if (!at && (await isDoseAlarmInTray(dose.id))) return;
 
   const lang = await getStoredLanguage();
+  // Switched off while this was being prepared: set nothing
+  if (!(await getNotificationPrefs()).medicineAlarms) return;
   const { formText, foodText } = localizeDoseParts(lang, dose.form, dose.foodInstructionLabel);
   await scheduleMedicineAlarm(
     `dose-${dose.id}`,
@@ -159,6 +166,8 @@ export async function scheduleMedicineAlarm(
   date: Date
 ): Promise<void> {
   const prefs = await getNotificationPrefs();
+  // Medicine alarms off: nothing rings, not even a snooze pressed on an alarm already showing
+  if (!prefs.medicineAlarms) return;
   await Notifications.scheduleNotificationAsync({
     identifier,
     content: {
@@ -181,6 +190,10 @@ export async function scheduleMedicineAlarm(
       delivery: 'alarmClock',
     },
   });
+  // Switched off while it was being set (the switch cancels only what is already scheduled)
+  if (!(await getNotificationPrefs()).medicineAlarms) {
+    await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
+  }
 }
 
 /**
@@ -362,7 +375,8 @@ export async function cancelAllScheduledMedicineNotifications(): Promise<void> {
   for (const req of scheduled) {
     const data = req.content.data as { type?: string } | undefined;
     if (data?.type === 'medicine' || req.identifier.startsWith('dose-')) {
-      await Notifications.cancelScheduledNotificationAsync(req.identifier);
+      // One that fails must not leave the rest set
+      await Notifications.cancelScheduledNotificationAsync(req.identifier).catch(() => {});
     }
   }
   await dismissPresentedMedicineNotifications(() => true);

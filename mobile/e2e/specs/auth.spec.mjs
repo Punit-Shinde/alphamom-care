@@ -472,11 +472,15 @@ test('auth: account card, edit profile, delete account', async ({ page }) => {
     return 'Mother (default), Expecting, Family, Bloom all selectable; choice saved';
   });
 
-  await qa.check('AUTH-42', 'Edit Profile: Upload Photo on web', 'File chooser opens; picked image previews; saved photo shows on the card and header', async () => {
+  await qa.check('AUTH-42', 'Edit Profile: Upload Photo on web', 'File chooser opens; Adjust Photo opens at once; Done applies it; saved photo shows on the card and header', async () => {
     await ensureEdit(page);
     const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 8000 }), tap(page, 'Upload Photo')]);
     await fc.setFiles(samplePng());
     await settle(page, 1500);
+    // The adjuster opens straight after picking a photo
+    qa.expect(await hasText(page, 'Adjust Photo', { exact: true }), 'Adjuster did not open after upload');
+    await tap(page, 'Done');
+    await settle(page, 1000);
     qa.expect(await hasText(page, 'Reset', { exact: true }), 'Photo not applied (no Reset)');
     await tap(page, 'Save');
     await settle(page, 800);

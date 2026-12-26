@@ -40,7 +40,10 @@ export function AvatarPickerSection({
       const picked = await pickImageAssetWithSource();
       if (picked) {
         setRawSourceUri(picked.sourceUri);
+        // A centred crop is kept at once; the adjuster opens straight away to move, zoom or rotate
+        // it (Cancel keeps the centred crop)
         onChange(picked.uri);
+        setAdjustOpen(true);
       }
     } catch {
       showAppAlert({ title: t(lang, 'actionFailed') });

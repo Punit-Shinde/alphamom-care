@@ -16,7 +16,7 @@ import {
   setStoredLanguage,
 } from '../api/client';
 import { formatLocalizedNotification, type Language } from '../i18n/translations';
-import { getNotificationPrefs } from '../preferences/notificationPrefs';
+import { getNotificationPrefs, isNotificationKindOn } from '../preferences/notificationPrefs';
 import { cleanOrphanPhotos } from '../services/scanPhotos';
 import {
   initializeNotifications,
@@ -89,7 +89,9 @@ export function useAppBootstrap() {
     }, true);
     if (loaded) {
       const list = notificationStore.getState().data ?? [];
-      const unread = list.find((n) => n.status !== 'read');
+      // No pop-up for a kind she switched off (cards made before the switch stay in the bell)
+      const prefs = await getNotificationPrefs();
+      const unread = list.find((n) => n.status !== 'read' && isNotificationKindOn(prefs, n.category));
       if (unread) {
         setLiveAlert(unread);
         const loc = formatLocalizedNotification(

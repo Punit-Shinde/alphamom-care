@@ -35,11 +35,11 @@ function at(dateIso: string, hhmm: string, addDays = 0): Date {
   return new Date(y, m - 1, d + addDays, h || 0, min || 0, 0, 0);
 }
 
-async function cancelKinds(): Promise<void> {
+async function cancelKinds(kinds: readonly Kind[] = KINDS): Promise<void> {
   const all = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     all
-      .filter((n) => KINDS.includes((n.content.data as any)?.type))
+      .filter((n) => kinds.includes((n.content.data as any)?.type))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {}))
   );
 }
@@ -81,6 +81,13 @@ export async function syncCareReminders(): Promise<void> {
 
 async function rebuild(): Promise<void> {
   const prefs = await getNotificationPrefs();
+  // A switch that is off clears its reminders first, whether or not the records load below
+  const off: Kind[] = [
+    ...(prefs.appointmentAlerts ? [] : (['appointment', 'betaHcg'] as const)),
+    ...(prefs.vaccinationAlerts ? [] : (['vaccine'] as const)),
+  ];
+  if (off.length) await cancelKinds(off).catch(() => {});
+  if (off.length === KINDS.length) return;
   let data: Upcoming;
   try {
     data = await apiRequest<Upcoming>('/reminders/upcoming');

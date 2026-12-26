@@ -896,17 +896,22 @@ test('home: demo data', async ({ page }) => {
     qa.expect(k >= 3, `Kicks value ${k}`);
   });
 
-  await qa.check('HOME-77', 'Next 30 Days on Insights lists the upcoming appointments', 'Every appointment dated today..+30 appears in Next 30 Days', async () => {
+  await qa.check('HOME-77', 'Next 30 Days on Insights lists the upcoming appointments', 'Every appointment dated today..+30 appears on the Next 30 Days Details page', async () => {
     db = await userDb(page);
     const end = addDaysIso(TODAY, 30);
     const appts = (db.appointments || []).filter((a) => a.appointmentDate >= TODAY && a.appointmentDate <= end);
     await page.getByTestId('nav-insights').filter({ visible: true }).first().click();
     await settle(page, 1500);
-    const sec = page.getByText('Next 30 Days', { exact: true }).filter({ visible: true }).first();
-    await sec.scrollIntoViewIfNeeded();
+    // The list is on the card's Details page (the card itself is a chart)
+    const details = page.getByTestId('ins-upcoming-details').filter({ visible: true }).first();
+    await details.scrollIntoViewIfNeeded();
+    await details.click();
+    await settle(page, 800);
     const ins = await screenText(page);
+    // Back from Details to the charts, then from Insights to Home
     await backToHome(page);
-    const part = ins.slice(ins.indexOf('Next 30 Days'));
+    await backToHome(page);
+    const part = ins.slice(ins.lastIndexOf('Next 30 Days'));
     const missing = appts.filter((a) => !part.includes(a.doctorName));
     qa.expect(missing.length === 0, `Missing from Next 30 Days: ${missing.map((a) => `${a.doctorName} ${a.appointmentDate}`).join(', ')}`);
     return `${appts.length} appointments in range`;
