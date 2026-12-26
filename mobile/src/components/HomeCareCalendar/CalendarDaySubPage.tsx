@@ -49,9 +49,13 @@ export function CalendarDaySubPage({
   const filterListMaxHeight = Math.max(240, Math.min(520, windowHeight - 220));
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
+  // Only a new day or a changed filter resets the open section. activeFilters is a new array on
+  // every render, so keyed on its contents: a dose marked here must not close the Medicine list.
+  const filterKey = activeFilters.join(',');
   useEffect(() => {
-    setExpandedLegend(activeFilters.length === 1 ? activeFilters[0] : null);
-  }, [selectedDate, activeFilters, setExpandedLegend]);
+    const keys = filterKey ? (filterKey.split(',') as LegendFilterKey[]) : [];
+    setExpandedLegend(keys.length === 1 ? keys[0] : null);
+  }, [selectedDate, filterKey, setExpandedLegend]);
 
   const handleToggleLegend = (key: LegendFilterKey) => {
     setExpandedLegend((prev) => (prev === key ? null : key));

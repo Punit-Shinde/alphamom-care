@@ -210,13 +210,83 @@ export function createDashboardRouter(db: DatabaseSync) {
     });
   });
 
+  // Phone reminders for appointments, child vaccines and the Beta-hCG / IUI test in the next 60
+  // days (mobile/src/services/careReminders.ts). Same rules as the app's offline answer: a hidden
+  // module gets no reminders.
+  router.get('/reminders/upcoming', (req: AuthenticatedRequest, res) => {
+    const uid = req.userId!;
+    const today = getTodayIstDate();
+    const until = addDays(today, 60);
+    const profile = phaseProfileFor(db, uid);
+    const childrenOn = isModuleVisible(profile, 'children');
+    const ivfOn = isModuleVisible(profile, 'ivf');
+    const iuiOn = isModuleVisible(profile, 'iui');
+    const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+    const appointments = (
+      db
+        .prepare(
+          `SELECT id, child_id, appointment_date, appointment_time, doctor_name, appointment_type FROM appointments
+           WHERE user_id = ? AND status = 'scheduled' AND appointment_date >= ? AND appointment_date <= ?
+           ORDER BY appointment_date, appointment_time`
+        )
+        .all(uid, today, until) as Array<Record<string, unknown>>
+    )
+      // A child's visit needs the Child module, like its vaccines
+      .filter((a) => childrenOn || !a.child_id)
+      .map((a) => ({
+        id: str(a.id),
+        date: str(a.appointment_date),
+        time: a.appointment_time ? str(a.appointment_time) : null,
+        doctorName: str(a.doctor_name),
+        appointmentType: str(a.appointment_type),
+      }));
+    const vaccines = childrenOn
+      ? (
+          db
+            .prepare(
+              `SELECT v.id, v.child_id, v.vaccine_name, COALESCE(v.reminder_date, v.recommended_date) AS d, c.name AS child_name
+               FROM vaccine_records v JOIN children c ON c.id = v.child_id
+               WHERE c.user_id = ? AND v.actual_date IS NULL AND COALESCE(v.reminder_date, v.recommended_date) BETWEEN ? AND ?
+               ORDER BY d`
+            )
+            .all(uid, today, until) as Array<Record<string, unknown>>
+        ).map((v) => ({ id: str(v.id), childId: str(v.child_id), childName: str(v.child_name), vaccineName: str(v.vaccine_name), date: str(v.d) }))
+      : [];
+    // Only while the cycle is open and no result is entered yet
+    const tests = (table: 'ivf_cycles' | 'iui_cycles', dateCol: string, resultCol: string) =>
+      (
+        db
+          .prepare(
+            `SELECT id, ${dateCol} AS d FROM ${table}
+             WHERE user_id = ? AND status NOT IN ('completed', 'cancelled') AND TRIM(COALESCE(${resultCol}, '')) = ''
+               AND ${dateCol} BETWEEN ? AND ?`
+          )
+          .all(uid, today, until) as Array<Record<string, unknown>>
+      ).map((c) => ({ id: str(c.id), date: str(c.d) }));
+    const betaHcg = [
+      ...(ivfOn ? tests('ivf_cycles', 'beta_hcg_date', 'beta_hcg_result') : []),
+      ...(iuiOn ? tests('iui_cycles', 'pregnancy_test_date', 'pregnancy_test_result') : []),
+    ];
+    return res.json({ appointments, vaccines, betaHcg });
+  });
+
   router.get('/notifications', (req: AuthenticatedRequest, res) => {
     const rows = db
       .prepare('SELECT * FROM notification_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60')
       .all(req.userId!) as Array<Record<string, unknown>>;
     // Cards of a hidden module are left out (nothing is deleted): vaccines need the Child module
     const childrenOn = isModuleVisible(phaseProfileFor(db, req.userId!), 'children');
-    return res.json({ notifications: rows.filter((n) => childrenOn || n.category !== 'vaccination') });
+    // A child's visit is the Child module's too
+    const childAppts = childrenOn
+      ? new Set<string>()
+      : new Set(
+          (db.prepare('SELECT id FROM appointments WHERE user_id = ? AND child_id IS NOT NULL').all(req.userId!) as Array<{ id: string }>).map((r) => String(r.id))
+        );
+    return res.json({
+      notifications: rows.filter(
+        (n) => childrenOn || (n.category !== 'vaccination' && !(n.category === 'appointment' && childAppts.has(String(n.ref_id))))
+      ),
+    });
   });
 
   router.post('/notifications/:id/read', (req: AuthenticatedRequest, res) => {

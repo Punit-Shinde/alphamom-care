@@ -184,3 +184,77 @@ export async function selectOption(page, label, option) {
   await page.getByText(option, { exact: true }).filter({ visible: true }).last().click();
   await settle(page, 400);
 }
+
+/**
+ * Calendar cells with what each shows: { 'DD-MM-YYYY': { kinds: [...shown symbols], more: N } }.
+ * A day with more than three kinds shows the first two symbols and "+N" (HomeCalendarCard).
+ */
+export async function calendarCells(page) {
+  return page.evaluate(() => {
+    const out = {};
+    for (const cell of document.querySelectorAll('[aria-label]')) {
+      const label = cell.getAttribute('aria-label');
+      if (!/^\d{2}-\d{2}-\d{4}$/.test(label) || !cell.offsetParent) continue;
+      const kinds = [...cell.querySelectorAll('[data-testid^="cal-ev-"]')].map((el) => el.getAttribute('data-testid').slice(7));
+      const more = [...cell.querySelectorAll('div')].map((d) => (d.children.length === 0 ? d.innerText.trim() : '')).find((s) => /^\+\d+$/.test(s));
+      out[label] = { kinds, more: more ? Number(more.slice(1)) : 0 };
+    }
+    return out;
+  });
+}
+
+/**
+ * Cards of Home's "Needs attention today" carousel, each as its text lines without icon glyphs.
+ * The first line is the kind: "Missed Doses", "Due now", "Next today" or "Vaccines Due".
+ * Every card is in the page (the carousel scrolls sideways), so all are read, not only the one showing.
+ */
+export async function attentionSlides(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="attention-page"]')].map((el) =>
+      el.innerText
+        .split('\n')
+        .map((s) => s.trim())
+        .filter((s) => s && !/^\p{Co}+$/u.test(s))
+    )
+  );
+}
+
+/**
+ * Home > Needs Attention Today: opens the full list ("See all" on the carousel, or the
+ * "All caught up" card when it is empty) and, when given, opens that section ("Pending Doses",
+ * "Missed Doses", "Vaccines Due"). Returns the section headers.
+ */
+export async function openAttention(page, section = null) {
+  const seeAll = page.getByTestId('attention-see-all').filter({ visible: true });
+  if (await seeAll.count()) await seeAll.first().click();
+  else await page.getByText('All caught up for today', { exact: true }).filter({ visible: true }).last().click();
+  await page.getByText('Open Medicines Tab ›', { exact: true }).first().waitFor({ timeout: 8000 });
+  await settle(page, 400);
+  let hdr = await accordionHeaders(page);
+  if (section && !hdr.find((h) => h.title === section)?.expanded) {
+    await tap(page, section);
+    await settle(page, 300);
+    hdr = await accordionHeaders(page);
+  }
+  return hdr;
+}
+
+/** Number on a section header of the open Needs Attention page. */
+export async function attentionCount(page, section) {
+  return (await accordionHeaders(page)).find((h) => h.title === section)?.count ?? null;
+}
+
+/** Dose "Taken" buttons showing (not the "Taken" status badges). */
+export function takenButtons(page) {
+  return page.getByRole('button').filter({ hasText: /^[^A-Za-z]*Taken\s*$/ }).filter({ visible: true });
+}
+
+/** "Taken" status badges showing (text "Taken", shown in capitals, outside a button). */
+export async function takenBadges(page) {
+  return page.evaluate(
+    () =>
+      [...document.querySelectorAll('div')].filter(
+        (d) => d.children.length === 0 && /^taken$/i.test(d.innerText.trim()) && d.offsetParent && !d.closest('[role=button],button')
+      ).length
+  );
+}

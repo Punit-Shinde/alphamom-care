@@ -52,12 +52,13 @@ export function useHomeCareCalendar({
   const profile = usePhaseProfile();
   const legendKeys = useMemo(() => getVisibleCalendarLegend(profile) as LegendFilterKey[], [profile]);
   const legendOn = (key: LegendFilterKey) => legendKeys.includes(key);
-  const activeFilters = storedFilters.filter(legendOn);
+  // Same array between renders, so effects keyed on it run only when the filters change
+  const activeFilters = useMemo(() => storedFilters.filter((k) => legendKeys.includes(k)), [storedFilters, legendKeys]);
   const [{ skipTarget, snoozeTarget }, { skipTarget: setSkipTarget, snoozeTarget: setSnoozeTarget }] = useFields(() => ({ skipTarget: field<any | null>(null), snoozeTarget: field<any | null>(null) }));
 
   const {
     fertility,
-    appointments,
+    appointments: allAppointments,
     childrenList: allChildren,
     vaccines: allVaccines,
     activeMedicines,
@@ -70,7 +71,13 @@ export function useHomeCareCalendar({
     loadSelectedDateDoses,
   } = useCalendarData({ lang, refreshTrigger, selectedDate });
   // Records of a hidden module are not drawn (nothing is deleted)
-  const childrenList = isModuleVisible(profile, 'children') ? allChildren : [];
+  const childrenOn = isModuleVisible(profile, 'children');
+  const childrenList = childrenOn ? allChildren : [];
+  // A child's visit needs the Child module too
+  const appointments = useMemo(
+    () => (childrenOn ? allAppointments : allAppointments.filter((a: any) => !a.childId)),
+    [allAppointments, childrenOn]
+  );
   const vaccines = legendOn('vaccination') ? allVaccines : [];
   const milestones = useMemo(
     () => allMilestones.filter((m) => !m.module || isModuleVisible(profile, m.module)),

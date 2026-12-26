@@ -198,12 +198,21 @@ export function runNotificationTick(
     );
   });
 
+  // No vaccine reminders (nor a child's visits) while her Child module is hidden; they come back when it is turned on
+  const childModuleOn = new Map<string, boolean>();
+  const childModuleVisible = (uid: string) => {
+    if (!childModuleOn.has(uid)) childModuleOn.set(uid, moduleVisibleFor(db, uid, 'children'));
+    return childModuleOn.get(uid)!;
+  };
+
   // 3. Appointment reminders (5, 4, 3, 0 days before)
   const appointments = db
     .prepare(`SELECT * FROM appointments WHERE status = 'scheduled' AND appointment_date >= ?`)
     .all(nowDate) as Array<Record<string, unknown>>;
 
   eachSafely(appointments, 'appointment', (appt) => {
+    // A child's visit needs the Child module, like its vaccines
+    if (appt.child_id && !childModuleVisible(String(appt.user_id))) return;
     // An appointment earlier today has passed: no "Today" reminder for it
     if (String(appt.appointment_date) === nowDate && String(appt.appointment_time || '') < nowTime) return;
     const daysUntil = diffDays(nowDate, String(appt.appointment_date));
@@ -247,12 +256,6 @@ export function runNotificationTick(
     )
     .all() as Array<Record<string, unknown>>;
 
-  // No vaccine reminders while her Child module is hidden; they come back when it is turned on
-  const childModuleOn = new Map<string, boolean>();
-  const childModuleVisible = (uid: string) => {
-    if (!childModuleOn.has(uid)) childModuleOn.set(uid, moduleVisibleFor(db, uid, 'children'));
-    return childModuleOn.get(uid)!;
-  };
 
   eachSafely(vaccines, 'vaccination', (v) => {
     if (!childModuleVisible(String(v.user_id))) return;

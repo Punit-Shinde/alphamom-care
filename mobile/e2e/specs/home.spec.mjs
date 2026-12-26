@@ -15,6 +15,7 @@ import {
   fill,
   closeDialogs,
   dismissTour,
+  setPhase,
 } from '../lib/qa.mjs';
 import {
   loadDemo,
@@ -23,9 +24,13 @@ import {
   addDaysIso,
   calendarDots,
   accordionHeaders,
-  numberAfter,
-  selectOption,
   legendSelected,
+  calendarCells,
+  attentionSlides,
+  openAttention,
+  attentionCount,
+  takenButtons,
+  takenBadges,
 } from '../lib/home-helpers.mjs';
 import { createMergedQA } from '../lib/home-helpers.mjs';
 import { pickTypedDate } from '../lib/children-helpers.mjs';
@@ -119,12 +124,41 @@ async function openDailyLog(page, iso) {
   await settle(page, 600);
 }
 
-async function setJourney(page, label) {
-  await goTab(page, 'Account');
-  await tap(page, 'Edit');
-  await selectOption(page, 'Select Your Current Journey', label);
-  await tap(page, 'Save');
-  await settle(page, 800);
+/**
+ * The journey picker became Account > My Phase & Modules (stage, method, child switch).
+ * A conflict dialog (open cycle / active pregnancy) is not expected here; if one shows, the
+ * check fails on the next step.
+ */
+async function setJourney(page, phase) {
+  await setPhase(page, phase);
+  await settle(page, 600);
+}
+
+/** Missed doses Home's carousel counts: today's missed cards plus the "N doses missed on earlier days" card. */
+function homeMissed(slides) {
+  let n = 0;
+  for (const s of slides) {
+    if (s[0] !== 'Missed Doses') continue;
+    const m = s.join(' ').match(/(\d+) doses? missed on (?:an )?earlier days?/);
+    n += m ? Number(m[1]) : 1;
+  }
+  return n;
+}
+
+const attentionCountOf = (hdr, title) => hdr.find((h) => h.title === title)?.count ?? null;
+
+const SLOTS = ['morning', 'afternoon', 'evening', 'night'];
+/** Same split as the app's getTimeOfDaySlot (utils/listOrder.ts). */
+function slotOf(hhmm) {
+  const h = Number(String(hhmm || '08:00').split(':')[0]);
+  if (h >= 5 && h < 12) return 'morning';
+  if (h >= 12 && h < 17) return 'afternoon';
+  if (h >= 17 && h < 21) return 'evening';
+  return 'night';
+}
+function nowIstHHMM() {
+  const d = new Date(Date.now() + 5.5 * 3600_000);
+  return d.toISOString().slice(11, 16);
 }
 
 // --------------------------------------------------------------------------------------------
@@ -149,16 +183,23 @@ test('home: new account', async ({ page }) => {
     await homeTop(page);
   });
 
-  await qa.check('HOME-03', 'Needs Attention on a new account', 'Pending 0, Vaccines 0, no Missed card, "All caught up for today" badge', async () => {
+  // Home has no count tiles any more: a carousel of cards (one per thing to do) and "See all"
+  // opening the Needs Attention page, whose section headers carry the counts.
+  await qa.check('HOME-03', 'Needs Attention on a new account', 'No cards on Home (no Missed card), "All caught up for today" badge; Needs Attention page counts Pending 0, Missed 0, Vaccines 0', async () => {
     const txt = await screenText(page);
-    qa.expect(numberAfter(txt, 'Pending Doses') === 0, `Pending count ${numberAfter(txt, 'Pending Doses')}`);
-    qa.expect(numberAfter(txt, 'Vaccines Due') === 0, `Vaccine count ${numberAfter(txt, 'Vaccines Due')}`);
+    const slides = await attentionSlides(page);
+    qa.expect(slides.length === 0, `Cards on Home: ${JSON.stringify(slides)}`);
     qa.expect(!txt.includes('Missed Doses'), 'Missed card shown with no missed doses');
     qa.expect(txt.includes('All caught up for today'), 'No all-caught-up badge');
+    const hdr = await openAttention(page);
+    const c = Object.fromEntries(hdr.map((h) => [h.title, h.count]));
+    await homeTop(page);
+    qa.expect(c['Pending Doses'] === 0 && c['Missed Doses'] === 0 && c['Vaccines Due'] === 0, `Counts ${JSON.stringify(c)}`);
   });
 
-  await qa.check('HOME-04', 'Pending Doses card opens Needs Attention page', 'Breadcrumb "Home > Needs Attention Today", Pending section open with empty state; Back returns Home', async () => {
-    await tap(page, 'Pending Doses');
+  await qa.check('HOME-04', '"All caught up" card opens Needs Attention page', 'Breadcrumb "Home > Needs Attention Today", Pending section open with empty state; Back returns Home', async () => {
+    // The "All caught up" card is the way in when there is nothing to do
+    await openAttention(page);
     const txt = await screenText(page);
     qa.expect(txt.includes('Needs Attention Today'), 'Breadcrumb missing');
     const hdr = await accordionHeaders(page);
@@ -170,10 +211,8 @@ test('home: new account', async ({ page }) => {
     qa.expect(await hasText(page, 'Care Calendar'), 'Breadcrumb Home did not return to Home');
   });
 
-  await qa.check('HOME-05', 'Vaccines Due card on a new account', 'Opens Needs Attention with Vaccines section open and "No items yet"', async () => {
-    await page.getByText('Vaccines Due', { exact: true }).filter({ visible: true }).first().click();
-    await settle(page, 600);
-    const hdr = await accordionHeaders(page);
+  await qa.check('HOME-05', 'Vaccines Due on a new account', 'Needs Attention page: Vaccines section opens with "No records added yet"', async () => {
+    const hdr = await openAttention(page, 'Vaccines Due');
     const v = hdr.find((h) => h.title === 'Vaccines Due');
     qa.expect(v && v.expanded, `Vaccines section not open: ${JSON.stringify(hdr)}`);
     const txt = await screenText(page);
@@ -200,7 +239,7 @@ test('home: new account', async ({ page }) => {
 
   await qa.check('HOME-08', 'Needs Attention: "Open Child Care Tab" button', 'Opens Children', async () => {
     await homeTop(page);
-    await tap(page, 'Pending Doses');
+    await openAttention(page);
     await tap(page, 'Open Child Care Tab ›');
     await settle(page, 700);
     await dismissTour(page);
@@ -536,6 +575,22 @@ test('home: new account', async ({ page }) => {
     const dots = await calendarDots(page);
     qa.expect((dots[fmtDate(addDaysIso(TODAY, -1))] || []).includes('dailyLog') || TODAY.slice(8) === '01', `Yesterday's dot gone: ${JSON.stringify(dots[fmtDate(addDaysIso(TODAY, -1))])}`);
   });
+  // Period, fertile and ovulation chips show only in the Periods phase (getVisibleCalendarLegend),
+  // so these three run here, with a logged period, and not on the pregnant demo account.
+  for (const [i, lbl] of ['Period / Next Est.', 'Fertile Window (Est.)', 'Ovulation (Est.)'].entries()) {
+    await qa.check(`HOME-${66 + i}`, `Legend filter "${lbl}" alone`, 'Only that kind is marked on the calendar (other dots hidden)', async () => {
+      await homeTop(page);
+      const before = await calendarDots(page);
+      await legendChip(page, lbl).click();
+      await settle(page, 300);
+      const dots = await calendarDots(page);
+      await legendChip(page, 'All').click();
+      const wrong = Object.entries(dots).filter(([, k]) => k.length > 0);
+      qa.expect(wrong.length === 0, `Other dots shown: ${wrong.slice(0, 5).map(([d, k]) => `${d} [${k}]`).join('; ')}`);
+      return `${Object.values(before).filter((k) => k.length).length} days had dots before the filter`;
+    });
+  }
+
   qa.record('HOME-38', 'Pull to refresh on Home', 'Pulling down reloads the dashboard', 'Blocked', 'RefreshControl has no pull gesture in a desktop browser; covered on the phone checklist');
 });
 
@@ -544,16 +599,17 @@ test('home: journey modes', async ({ page }) => {
   const qa = createMergedQA(page, 'home');
   await register(page, { name: 'Mode Test' });
 
+  // The journey list became phases (My Phase & Modules). "Embryo Transfer" is no longer a choice
+  // (IVF covers it), so HOME-42 was removed.
   const modes = [
-    { id: 'HOME-40', label: 'IVF Treatment', title: 'IVF Tracker', sub: 'Log your IVF cycle & milestones', tab: /Pregnancy & IVF Tracker/ },
-    { id: 'HOME-41', label: 'IUI Treatment', title: 'IUI Tracker', sub: 'Log your IUI cycle & milestones', tab: /Pregnancy & IVF Tracker/ },
-    { id: 'HOME-42', label: 'Embryo Transfer', title: 'Embryo Transfer', sub: 'Log your IVF cycle & milestones', tab: /Pregnancy & IVF Tracker/ },
-    { id: 'HOME-43', label: 'Pregnancy Mode', title: 'Pregnancy Mode', sub: 'Activate Pregnancy Mode to track weeks', tab: /Pregnancy & IVF Tracker/ },
-    { id: 'HOME-44', label: 'Child Care & Vaccination', title: 'Child Care & Vaccination', sub: 'Add a child profile to track vaccines', tab: /Child Profiles/ },
+    { id: 'HOME-40', phase: { stage: 'trying', method: 'ivf' }, label: 'IVF Treatment', title: 'IVF Tracker', sub: 'Log your IVF cycle & milestones', tab: /IVF \/ IUI/ },
+    { id: 'HOME-41', phase: { stage: 'trying', method: 'iui' }, label: 'IUI Treatment', title: 'IUI Tracker', sub: 'Log your IUI cycle & milestones', tab: /IVF \/ IUI/ },
+    { id: 'HOME-43', phase: { stage: 'pregnancy' }, label: 'Pregnancy Mode', title: 'Pregnancy Mode', sub: 'Activate Pregnancy Mode to track weeks', tab: /Pregnancy Tracker/ },
+    { id: 'HOME-44', phase: { stage: 'child_only' }, label: 'Child Care & Vaccination', title: 'Child Care & Vaccination', sub: 'Add a child profile to track vaccines', tab: /Child Profiles/ },
   ];
   for (const m of modes) {
     await qa.check(m.id, `Journey strip for "${m.label}" with no records`, `Pill "${m.label}", strip "${m.title} / ${m.sub}", tap opens the right tab`, async () => {
-      await setJourney(page, m.label);
+      await setJourney(page, m.phase);
       await homeTop(page);
       const txt = await screenText(page);
       const top = txt.slice(0, txt.indexOf('Needs Attention Today'));
@@ -567,9 +623,11 @@ test('home: journey modes', async ({ page }) => {
   }
 
   await qa.check('HOME-45', 'IVF journey strip with an active IVF cycle', 'Strip "IVF Tracker • <clinic>" and "Start Date: <date>"; tap opens Pregnancy tab', async () => {
-    await setJourney(page, 'IVF Treatment');
-    await goTab(page, 'Pregnancy');
-    await tap(page, 'IVF');
+    await setJourney(page, { stage: 'trying', method: 'ivf' });
+    // In treatment the middle tab is named after the method ("IVF" / "IUI"); the IVF / IUI switch is the first match
+    await goTab(page, 'IVF');
+    await page.getByText('IVF', { exact: true }).filter({ visible: true }).first().click();
+    await settle(page, 400);
     await tap(page, '+ Log Cycle Event');
     const start = addDaysIso(TODAY, -10);
     if (!(await pickPregDate(page, 'IVF Treatment Start Date', start))) throw new Error('start date not pickable');
@@ -585,12 +643,17 @@ test('home: journey modes', async ({ page }) => {
   });
 
   await qa.check('HOME-46', 'Child care strip with a child', 'Strip shows the child\'s name and next vaccine', async () => {
-    await setJourney(page, 'Child Care & Vaccination');
+    // Leaving treatment with an open IVF cycle asks to close it first (My Phase & Modules);
+    // record what Home says after the cycle is closed as Cancelled
+    await setJourney(page, { stage: 'child_only' });
+    if (await hasText(page, 'Close this cycle?')) {
+      await tap(page, 'Cancelled');
+      await settle(page, 800);
+    }
     await homeTop(page);
     const txt = await screenText(page);
     const top = txt.slice(0, txt.indexOf('Needs Attention Today'));
-    // An active IVF cycle sets the mode, so the child strip may not show; record what Home says
-    return `Home top with IVF active and journey Child Care: ${top.replace(/\n+/g, ' | ').slice(0, 220)}`;
+    return `Home top after closing the IVF cycle, phase Child Care: ${top.replace(/\n+/g, ' | ').slice(0, 220)}`;
   });
 });
 
@@ -609,48 +672,58 @@ test('home: demo data', async ({ page }) => {
 
   await qa.check('HOME-50', 'Pregnancy journey strip with demo data', 'Pill "Pregnancy Mode • Week N", strip "Week N, Day D • EDD", same week on the Pregnancy tab', async () => {
     const txt = await screenText(page);
-    const m = txt.match(/Week (\d+), Day (\d+) • Estimated Delivery Date \(EDD\): (\d{2}-\d{2}-\d{4})/);
+    // Strip reads "10 weeks 3 days • Estimated Delivery Date (EDD): <d>"; the pill "Pregnancy Mode • 10 weeks"
+    const m = txt.match(/(\d+) weeks?(?: (\d+) days?)? • Estimated Delivery Date \(EDD\): (\d{2}-\d{2}-\d{4})/);
     qa.expect(m, 'Strip text not found');
-    qa.expect(txt.includes(`Pregnancy Mode • Week ${m[1]}`), 'Pill week differs from strip');
-    await page.getByText(/Week \d+, Day \d+ •/).filter({ visible: true }).first().click();
+    qa.expect(new RegExp(`Pregnancy Mode • ${m[1]} weeks?\\b`).test(txt), 'Pill week differs from strip');
+    await page.getByText(/\d+ weeks?.* • Estimated Delivery Date/).filter({ visible: true }).first().click();
     await settle(page, 800);
     await dismissTour(page);
     const p = await screenText(page);
     qa.expect(p.includes(`Week ${m[1]}`) || p.includes(`${m[1]} weeks`), `Pregnancy tab does not show week ${m[1]}`);
     qa.expect(p.includes(m[3]), `Pregnancy tab EDD differs from ${m[3]}`);
-    return `Week ${m[1]} Day ${m[2]}, EDD ${m[3]} on both`;
+    return `${m[1]} weeks ${m[2] || 0} days, EDD ${m[3]} on both`;
   });
 
   let db = await userDb(page);
   const activeMedIds = new Set((db.medicines || []).filter((x) => x.isActive !== false && x.status !== 'paused').map((x) => x.id));
 
-  await qa.check('HOME-51', 'Pending Doses count vs today\'s pending doses', 'Home count = doses listed on Needs Attention = pending/snoozed doses today in Meds & Care', async () => {
+  // Home shows today's doses due by now (this time of day or earlier) as cards, or the next one
+  // ("Next today") when none is due yet; the full count is on the Needs Attention page header.
+  await qa.check('HOME-51', 'Pending Doses count vs today\'s pending doses', 'Needs Attention header = doses listed there = pending/snoozed doses today in the stored data; Home\'s dose cards = those due by now (or the next one)', async () => {
     await homeTop(page);
-    const txt = await screenText(page);
-    const home = numberAfter(txt, 'Pending Doses');
-    await tap(page, 'Pending Doses');
-    const hdr = await accordionHeaders(page);
-    const sub = hdr.find((h) => h.title === 'Pending Doses')?.count;
-    const cards = await page.getByText('✓ Taken', { exact: true }).filter({ visible: true }).count();
+    const now = nowIstHHMM();
+    const slides = await attentionSlides(page);
+    const homeCards = slides.filter((s) => s[0] === 'Due now' || s[0] === 'Next today').length;
+    await openAttention(page, 'Pending Doses');
+    const sub = await attentionCount(page, 'Pending Doses');
+    const cards = await takenButtons(page).count();
     db = await userDb(page);
-    const stored = (db.medicineDoses || []).filter((d) => d.scheduledDate === TODAY && (d.status === 'pending' || d.status === 'snoozed')).length;
+    const pending = (db.medicineDoses || []).filter((d) => d.scheduledDate === TODAY && (d.status === 'pending' || d.status === 'snoozed') && activeMedIds.has(d.medicineId));
+    const dueNow = pending.filter((d) => String(d.scheduledTime || '') <= now || SLOTS.indexOf(slotOf(d.scheduledTime)) <= SLOTS.indexOf(slotOf(now))).length;
+    const wantHome = dueNow || (pending.length ? 1 : 0);
     await backToHome(page);
-    qa.expect(home === sub && sub === cards, `Home ${home}, sub page header ${sub}, cards ${cards}`);
-    return `Home ${home}, sub page ${sub}, cards ${cards}, stored pending today ${stored}`;
+    qa.expect(sub === cards && cards === pending.length, `Sub page header ${sub}, cards ${cards}, stored pending today ${pending.length}`);
+    qa.expect(homeCards === wantHome, `Home dose cards ${homeCards}, stored due by ${now}: ${dueNow} (of ${pending.length})`);
+    return `Sub page ${sub}, cards ${cards}, stored ${pending.length}; Home cards ${homeCards} at ${now}`;
   });
 
   await qa.check('HOME-52', 'Missed Doses count vs stored missed doses', 'Home Missed count = every missed dose of active medicines', async () => {
-    const txt = await screenText(page);
-    const home = numberAfter(txt, 'Missed Doses');
+    // Home: today's missed cards + "N doses missed on earlier days"; page: the section header
+    await homeTop(page);
+    const home = homeMissed(await attentionSlides(page));
+    await openAttention(page);
+    const sub = await attentionCount(page, 'Missed Doses');
+    await backToHome(page);
     db = await userDb(page);
     const meds = new Map((db.medicines || []).map((x) => [x.id, x]));
     const stored = (db.medicineDoses || []).filter((d) => d.status === 'missed' && meds.get(d.medicineId)?.status === 'active').length;
-    qa.expect(home === stored, `Home says ${home}, stored missed doses of active medicines: ${stored}`);
+    qa.expect(home === stored && sub === stored, `Home says ${home}, Needs Attention header ${sub}, stored missed doses of active medicines: ${stored}`);
   });
 
   await qa.check('HOME-53', 'Missed list order', 'Missed Doses list shows the most recent missed dose first', async () => {
-    await tap(page, 'Missed Doses');
-    await settle(page, 500);
+    await homeTop(page);
+    await openAttention(page, 'Missed Doses');
     const txt = await screenText(page);
     const dates = [...txt.matchAll(/(\d{2}-\d{2}-\d{4}) • \d{2}:\d{2}/g)].map((m) => m[1].split('-').reverse().join('-'));
     await backToHome(page);
@@ -660,14 +733,10 @@ test('home: demo data', async ({ page }) => {
     return `Dates: ${dates.slice(0, 10).join(', ')}`;
   });
 
-  await qa.check('HOME-54', 'Vaccines Due count: card vs Needs Attention vs records', 'Card count = sub page header = vaccines not given with status due or missed', async () => {
+  await qa.check('HOME-54', 'Vaccines Due count: Home cards vs Needs Attention vs records', 'Vaccine cards on Home = sub page header = vaccines not given with status due or missed', async () => {
     await homeTop(page);
-    const txt = await screenText(page);
-    const card = numberAfter(txt, 'Vaccines Due');
-    await page.getByText('Vaccines Due', { exact: true }).filter({ visible: true }).first().click();
-    await settle(page, 500);
-    const hdr = await accordionHeaders(page);
-    const sub = hdr.find((h) => h.title === 'Vaccines Due')?.count;
+    const card = (await attentionSlides(page)).filter((s) => s[0] === 'Vaccines Due').length;
+    const sub = attentionCountOf(await openAttention(page), 'Vaccines Due');
     await backToHome(page);
     db = await userDb(page);
     const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
@@ -677,9 +746,9 @@ test('home: demo data', async ({ page }) => {
   });
 
   await qa.check('HOME-55', 'Vaccine row opens Children', 'Tapping a vaccine on Needs Attention opens the Children tab', async () => {
-    await page.getByText('Vaccines Due', { exact: true }).filter({ visible: true }).first().click();
-    await settle(page, 500);
-    const rows = page.getByText(/\(Vihaan\)|\(Aarohi\)/).filter({ visible: true });
+    await homeTop(page);
+    await openAttention(page, 'Vaccines Due');
+    const rows = page.getByRole('button').filter({ hasText: /Due: \d{2}-\d{2}-\d{4}/ }).filter({ visible: true });
     if ((await rows.count()) === 0) throw new Error('No vaccine rows listed');
     await rows.first().click();
     await settle(page, 700);
@@ -698,25 +767,47 @@ test('home: demo data', async ({ page }) => {
     qa.expect(cut.length === 0, `Cut off with "…": ${cut.join(', ')}`);
   });
 
-  await qa.check('HOME-57', 'Taken from Needs Attention', 'Pending count drops by 1; the dose is Taken in the stored data and on today\'s day page', async () => {
+  // The counts are the Needs Attention section headers (Home has no count tiles): read before,
+  // act on the page, go back Home and reopen to read after.
+  const pendingNow = async () => {
     await homeTop(page);
-    const before = numberAfter(await screenText(page), 'Pending Doses');
-    await tap(page, 'Pending Doses');
-    const first = await page.getByText('✓ Taken', { exact: true }).filter({ visible: true }).first();
-    const card = first.locator('xpath=../../..');
-    const name = (await card.innerText()).split('\n').find((l) => l.includes(' • ') && !/\d{2}:\d{2}/.test(l)) || '';
+    await openAttention(page, 'Pending Doses');
+    return attentionCount(page, 'Pending Doses');
+  };
+  const storedToday = async (status) => {
+    db = await userDb(page);
+    return (db.medicineDoses || []).filter((d) => d.scheduledDate === TODAY && d.status === status);
+  };
+
+  await qa.check('HOME-57', 'Taken from Needs Attention', 'Pending count drops by 1; the dose is Taken in the stored data and on today\'s day page', async () => {
+    const before = await pendingNow();
+    const takenBefore = (await storedToday('taken')).length;
+    const first = takenButtons(page).first();
+    const name = (await first.locator('xpath=../..').innerText()).split('\n').find((l) => l.includes(' • ') && !/\d{2}:\d{2}/.test(l)) || '';
     await first.click();
     await settle(page, 900);
+    const taken = await storedToday('taken');
+    const after = await pendingNow();
     await backToHome(page);
-    const after = numberAfter(await screenText(page), 'Pending Doses');
+    await openDay(page, TODAY);
+    const hdr = await accordionHeaders(page);
+    let dayTaken = 0;
+    if (hdr.some((h) => h.title === 'Medicine')) {
+      if (!hdr.find((h) => h.title === 'Medicine').expanded) await tap(page, 'Medicine');
+      dayTaken = await takenBadges(page);
+    }
+    await backToHome(page);
     qa.expect(after === before - 1, `Pending ${before} → ${after}`);
-    return `Pending ${before} → ${after} (${name})`;
+    qa.expect(taken.length === takenBefore + 1, `Stored taken today ${takenBefore} → ${taken.length}`);
+    qa.expect(dayTaken === taken.length, `Day page shows ${dayTaken} Taken, stored ${taken.length}`);
+    return `Pending ${before} → ${after} (${name.trim()})`;
   });
 
   await qa.check('HOME-58', 'Snooze from Needs Attention', 'Snooze sheet with minute choices; after confirm the dose shows "Snoozed" and its Snooze button is gone; count unchanged', async () => {
-    const before = numberAfter(await screenText(page), 'Pending Doses');
-    await tap(page, 'Pending Doses');
-    await page.getByText('Snooze', { exact: true }).filter({ visible: true }).first().click();
+    const before = await pendingNow();
+    const snoozeBtns = page.getByRole('button').filter({ hasText: /^[^A-Za-z]*Snooze\s*$/ }).filter({ visible: true });
+    const nBefore = await snoozeBtns.count();
+    await snoozeBtns.first().click();
     await settle(page, 500);
     const sheet = await screenText(page);
     qa.expect(sheet.includes('Snooze Reminder'), 'Snooze sheet missing');
@@ -724,17 +815,18 @@ test('home: demo data', async ({ page }) => {
     await page.getByText(/^Snooze \(\d+ min\)$/).filter({ visible: true }).last().click();
     await settle(page, 900);
     const txt = await screenText(page);
+    const nAfter = await snoozeBtns.count();
     qa.expect(/Snoozed/i.test(txt), 'No Snoozed badge');
+    qa.expect(nAfter === nBefore - 1, `Snooze buttons ${nBefore} → ${nAfter}`);
+    const after = await pendingNow();
     await backToHome(page);
-    const after = numberAfter(await screenText(page), 'Pending Doses');
     qa.expect(after === before, `Pending ${before} → ${after}`);
     return `Choices: ${[...new Set(mins)].join(', ')} min`;
   });
 
   await qa.check('HOME-59', 'Skip from Needs Attention (reason + "This dose only")', 'Skip sheet with reasons and scope; confirm drops the pending count by 1 and stores the reason', async () => {
-    const before = numberAfter(await screenText(page), 'Pending Doses');
-    await tap(page, 'Pending Doses');
-    await page.getByText('Skip', { exact: true }).filter({ visible: true }).last().click();
+    const before = await pendingNow();
+    await page.getByRole('button').filter({ hasText: /^[^A-Za-z]*Skip\s*$/ }).filter({ visible: true }).last().click();
     await settle(page, 500);
     const sheet = await screenText(page);
     for (const s of ['Side effects / Nausea', 'Doctor advised', 'Out of medicine', 'Forgot / Busy', 'Other reason', 'This dose only', 'Until tomorrow', 'Custom time']) qa.expect(sheet.includes(s), `"${s}" missing on skip sheet`);
@@ -742,39 +834,41 @@ test('home: demo data', async ({ page }) => {
     await tap(page, 'This dose only');
     await tap(page, 'Confirm Skip');
     await settle(page, 900);
+    const skipped = await storedToday('skipped');
+    const after = await pendingNow();
     await backToHome(page);
-    const after = numberAfter(await screenText(page), 'Pending Doses');
-    db = await userDb(page);
-    const skipped = (db.medicineDoses || []).filter((d) => d.scheduledDate === TODAY && d.status === 'skipped');
     qa.expect(after === before - 1, `Pending ${before} → ${after}`);
     qa.expect(skipped.some((d) => /Doctor advised/.test(d.notes || '')), `Reason not stored: ${JSON.stringify(skipped.map((d) => d.notes))}`);
   });
 
   await qa.check('HOME-60', 'Skip sheet Cancel', 'Nothing changes', async () => {
-    const before = numberAfter(await screenText(page), 'Pending Doses');
-    await tap(page, 'Pending Doses');
-    await page.getByText('Skip', { exact: true }).filter({ visible: true }).last().click();
+    const before = await pendingNow();
+    await page.getByRole('button').filter({ hasText: /^[^A-Za-z]*Skip\s*$/ }).filter({ visible: true }).last().click();
     await settle(page, 400);
     await tap(page, 'Cancel');
+    const after = await pendingNow();
     await backToHome(page);
-    const after = numberAfter(await screenText(page), 'Pending Doses');
     qa.expect(after === before, `Pending ${before} → ${after}`);
   });
 
   await qa.check('HOME-61', 'Taken on a missed dose', 'Asks "Consult Your Doctor First"; Confirm Taken drops the missed count by 1', async () => {
-    const before = numberAfter(await screenText(page), 'Missed Doses');
-    await tap(page, 'Missed Doses');
-    await page.getByText('✓ Taken', { exact: true }).filter({ visible: true }).first().click();
+    await homeTop(page);
+    await openAttention(page, 'Missed Doses');
+    const before = await attentionCount(page, 'Missed Doses');
+    await takenButtons(page).first().click();
     await settle(page, 500);
     qa.expect(await hasText(page, 'Consult Your Doctor First'), 'No late-taken warning');
     await tap(page, 'Confirm Taken');
     await settle(page, 900);
     await backToHome(page);
-    const after = numberAfter(await screenText(page), 'Missed Doses');
+    await homeTop(page);
+    await openAttention(page);
+    const after = await attentionCount(page, 'Missed Doses');
+    await backToHome(page);
     db = await userDb(page);
     const meds = new Map((db.medicines || []).map((x) => [x.id, x]));
     const stored = (db.medicineDoses || []).filter((d) => d.status === 'missed' && meds.get(d.medicineId)?.status === 'active').length;
-    qa.expect(after === before - 1 || (after === before && stored >= before), `Missed ${before} → ${after} (stored ${stored})`);
+    qa.expect(after === before - 1 && after === stored, `Missed ${before} → ${after} (stored ${stored})`);
     return `Missed ${before} → ${after}; stored missed ${stored}`;
   });
 
@@ -798,20 +892,26 @@ test('home: demo data', async ({ page }) => {
     qa.expect(n === total && total === sum, `Pill ${n}, filter All ${total}, sum of sections ${sum} (${hdr.map((h) => `${h.title} ${h.count}`).join(', ')})`);
   });
 
-  await qa.check('HOME-63', 'Calendar dots match the day page for every day this month', 'Each day: dot kinds (appointment, vaccination, medicine, milestone, daily log) = sections on its day page', async () => {
+  // A day with more than three kinds shows the first two symbols (in legend order) and "+N"
+  await qa.check('HOME-63', 'Calendar dots match the day page for every day this month', 'Each day: symbols (appointment, vaccination, medicine, milestone, daily log; past three: the first two and "+N") = sections on its day page', async () => {
     await homeTop(page);
-    const dots = await calendarDots(page);
+    const cells = await calendarCells(page);
     const [y, m] = TODAY.split('-');
-    const days = Object.keys(dots).filter((k) => k.endsWith(`-${m}-${y}`)).sort();
+    const days = Object.keys(cells).filter((k) => k.endsWith(`-${m}-${y}`)).sort();
     const bad = [];
     const map = { Appointment: 'appointment', Vaccination: 'vaccination', Medicine: 'medicine', Milestone: 'milestone', 'Daily log': 'dailyLog' };
+    const order = ['appointment', 'vaccination', 'medicine', 'milestone', 'dailyLog'];
     for (const d of days) {
       const iso = d.split('-').reverse().join('-');
       await openDay(page, iso);
       const hdr = await accordionHeaders(page);
-      const secs = hdr.map((h) => map[h.title]).filter(Boolean).sort();
-      const want = [...new Set(dots[d])].sort();
-      if (JSON.stringify(secs) !== JSON.stringify(want)) bad.push(`${d}: dots [${want}] vs page [${secs}]`);
+      const secs = [...new Set(hdr.map((h) => map[h.title]).filter(Boolean))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const wantShown = secs.length > 3 ? secs.slice(0, 2) : secs;
+      const wantMore = secs.length - wantShown.length;
+      const { kinds, more } = cells[d];
+      if (JSON.stringify(kinds) !== JSON.stringify(wantShown) || more !== wantMore) {
+        bad.push(`${d}: cell [${kinds}]${more ? ` +${more}` : ''} vs page [${secs}]`);
+      }
       await backToHome(page);
     }
     qa.expect(bad.length === 0, `${bad.length} of ${days.length} days differ: ${bad.slice(0, 8).join('; ')}`);
@@ -841,8 +941,8 @@ test('home: demo data', async ({ page }) => {
     qa.expect(hdr.length === 1 && hdr[0].title === 'Appointment', `Sections ${JSON.stringify(hdr)}`);
   });
 
-  for (const [i, lbl] of ['Period / Next Est.', 'Fertile Window (Est.)', 'Ovulation (Est.)', 'Vaccination', 'Medicine', 'Milestone', 'Daily log'].entries()) {
-    await qa.check(`HOME-${66 + i}`, `Legend filter "${lbl}" alone`, 'Only that kind is marked on the calendar (other dots hidden)', async () => {
+  for (const [i, lbl] of ['Vaccination', 'Medicine', 'Milestone', 'Daily log'].entries()) {
+    await qa.check(`HOME-${69 + i}`, `Legend filter "${lbl}" alone`, 'Only that kind is marked on the calendar (other dots hidden)', async () => {
       await homeTop(page);
       await legendChip(page, lbl).click();
       await settle(page, 300);
@@ -858,18 +958,18 @@ test('home: demo data', async ({ page }) => {
   await qa.check('HOME-73', 'Day page: dose actions on today', 'Today\'s Medicine section lists doses with Taken / Snooze / Skip; Taken updates the badge to Taken', async () => {
     await homeTop(page);
     await openDay(page, TODAY);
-    await page.getByText('Medicine', { exact: true }).filter({ visible: true }).first().click();
-    await settle(page, 500);
-    const taken = page.getByText('✓ Taken', { exact: true }).filter({ visible: true });
+    if (!(await accordionHeaders(page)).find((h) => h.title === 'Medicine')?.expanded) {
+      await page.getByText('Medicine', { exact: true }).filter({ visible: true }).first().click();
+      await settle(page, 500);
+    }
+    const taken = takenButtons(page);
     const n = await taken.count();
     if (!n) throw new Error('No actionable dose on the day page');
-    const txtBefore = await screenText(page);
-    const takenBefore = (txtBefore.match(/\nTaken\n/gi) || []).length;
+    const takenBefore = await takenBadges(page);
     await taken.first().click();
     await settle(page, 900);
-    const txt = await screenText(page);
-    const takenAfter = (txt.match(/\nTaken\n/gi) || []).length;
-    const n2 = await page.getByText('✓ Taken', { exact: true }).filter({ visible: true }).count();
+    const takenAfter = await takenBadges(page);
+    const n2 = await takenButtons(page).count();
     await backToHome(page);
     qa.expect(n2 === n - 1, `Taken buttons ${n} → ${n2}`);
     qa.expect(takenAfter === takenBefore + 1, `"Taken" badges ${takenBefore} → ${takenAfter}`);
@@ -879,9 +979,11 @@ test('home: demo data', async ({ page }) => {
     await openDay(page, addDaysIso(TODAY, 1));
     const hdr = await accordionHeaders(page);
     if (!hdr.some((h) => h.title === 'Medicine')) return 'No medicines tomorrow';
-    await page.getByText('Medicine', { exact: true }).filter({ visible: true }).first().click();
-    await settle(page, 400);
-    const n = await page.getByText('✓ Taken', { exact: true }).filter({ visible: true }).count();
+    if (!hdr.find((h) => h.title === 'Medicine').expanded) {
+      await page.getByText('Medicine', { exact: true }).filter({ visible: true }).first().click();
+      await settle(page, 400);
+    }
+    const n = await takenButtons(page).count();
     await backToHome(page);
     qa.expect(n === 0, `${n} Taken buttons on a future day`);
   });
@@ -1002,8 +1104,11 @@ test('home: IUI strip', async ({ page }) => {
 
   await qa.check('HOME-47', 'IUI journey strip with an active IUI cycle', 'Pill "IUI Treatment"; strip "IUI Tracker • Start Date: <d>" and "IUI Procedure Date: <d>"; tap opens Pregnancy tab', async () => {
     await dismissTour(page);
-    await goTab(page, 'Pregnancy');
-    await tap(page, 'IUI');
+    // A new account is in the Periods phase; IUI is picked first so the Pregnancy tab shows
+    await setJourney(page, { stage: 'trying', method: 'iui' });
+    await goTab(page, 'IUI');
+    await page.getByText('IUI', { exact: true }).filter({ visible: true }).first().click();
+    await settle(page, 400);
     await tap(page, '+ Log Cycle Event');
     const start = addDaysIso(TODAY, -6);
     const proc = addDaysIso(TODAY, -1);
@@ -1020,7 +1125,7 @@ test('home: IUI strip', async ({ page }) => {
     await page.getByText(/^IUI Tracker •/).filter({ visible: true }).first().click();
     await settle(page, 700);
     await dismissTour(page);
-    qa.expect(/Pregnancy & IVF Tracker/.test(await screenText(page)), 'Strip did not open Pregnancy tab');
+    qa.expect(/IVF \/ IUI/.test(await screenText(page)), 'Strip did not open the IVF / IUI tab');
   });
 });
 
@@ -1029,7 +1134,7 @@ test('home: child care strip', async ({ page }) => {
   await register(page, { name: 'Child Mom' });
 
   await qa.check('HOME-48', 'Child care journey strip with a child', 'Strip shows the child\'s name and "Next Vaccine: <name> (<date>)"; tap opens Children', async () => {
-    await setJourney(page, 'Child Care & Vaccination');
+    await setJourney(page, { stage: 'child_only' });
     await dismissTour(page);
     await goTab(page, 'Children');
     await dismissTour(page);
@@ -1052,8 +1157,8 @@ test('home: child care strip', async ({ page }) => {
 
   await qa.check('HOME-49', 'Vaccines Due count for a 40-day-old', 'Card count = vaccines not given that are due or overdue; the strip\'s next vaccine is one of them', async () => {
     await homeTop(page);
-    const txt = await screenText(page);
-    const card = numberAfter(txt, 'Vaccines Due');
+    // Home: one "Vaccines Due" card per vaccine due or overdue
+    const card = (await attentionSlides(page)).filter((s) => s[0] === 'Vaccines Due').length;
     const db = await userDb(page);
     const day = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
     const t = day(TODAY);

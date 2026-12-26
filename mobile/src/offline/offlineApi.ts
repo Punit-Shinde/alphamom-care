@@ -431,9 +431,10 @@ function tidyNotificationsLocal(ud: OfflineUserData) {
   ud.notifications = keep;
 }
 
-/** In-app cards of a hidden module are not listed (vaccines need the Child module). */
-function isNotificationVisible(n: any, profile: ReturnType<typeof getPhaseProfile>): boolean {
+/** In-app cards of a hidden module are not listed (vaccines and a child's visits need the Child module). */
+function isNotificationVisible(n: any, profile: ReturnType<typeof getPhaseProfile>, childApptIds?: Set<string>): boolean {
   if (n?.category === 'vaccination' || n?.meta?.kind === 'vaccination') return isModuleVisible(profile, 'children');
+  if (n?.category === 'appointment' && childApptIds?.has(String(n.ref_id))) return isModuleVisible(profile, 'children');
   return true;
 }
 
@@ -565,9 +566,13 @@ function runNotificationTickLocal(
     }
   }
 
+  // The Child module: its vaccines and a child's visits
+  const vaccinesVisible = isModuleVisible(phaseProfileLocal(ud), 'children');
   for (const appt of ud.appointments) {
     if (!notifPrefs.appointmentAlerts) break;
     if (appt.status !== 'scheduled' || appt.appointmentDate < nowDate) continue;
+    // A child's visit needs the Child module, like its vaccines
+    if (appt.childId && !vaccinesVisible) continue;
     // An appointment earlier today has passed: no "Today" reminder for it
     if (appt.appointmentDate === nowDate && String(appt.appointmentTime || '') < nowTime) continue;
     const daysUntil = diffDays(nowDate, appt.appointmentDate);
@@ -603,7 +608,6 @@ function runNotificationTickLocal(
   }
 
   const childNames = new Map(ud.children.map((c) => [c.id, c.name]));
-  const vaccinesVisible = isModuleVisible(phaseProfileLocal(ud), 'children');
   for (const v of ud.vaccineRecords) {
     if (!notifPrefs.vaccinationAlerts || !vaccinesVisible) break;
     if (v.actualDate) continue;
@@ -1540,7 +1544,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     const showIui = isModuleVisible(profile, 'iui');
     return {
       appointments: ud.appointments
-        .filter((a) => a.status === 'scheduled' && inRange(a.appointmentDate))
+        // A child's visit needs the Child module, like its vaccines
+        .filter((a) => a.status === 'scheduled' && inRange(a.appointmentDate) && (showVaccines || !a.childId))
         .map((a) => ({
           id: a.id,
           date: a.appointmentDate,
@@ -2087,7 +2092,8 @@ function repairPregnancyStatusesLocal(ud: OfflineUserData): boolean {
     tidyNotificationsLocal(ud);
     // Nothing is deleted when a module is hidden: its cards are only left out of the list
     const profile = phaseProfileLocal(ud);
-    return { notifications: ud.notifications.filter((n) => isNotificationVisible(n, profile)) } as T;
+    const childApptIds = new Set(ud.appointments.filter((a) => a.childId).map((a) => String(a.id)));
+    return { notifications: ud.notifications.filter((n) => isNotificationVisible(n, profile, childApptIds)) } as T;
   }
   if (pathname.startsWith('/notifications/') && pathname.endsWith('/read') && method === 'POST') {
     const id = pathname.split('/')[2];
