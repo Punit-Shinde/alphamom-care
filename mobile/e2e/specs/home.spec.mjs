@@ -1,5 +1,5 @@
 // Home dashboard: hero and journey strip in every mode, Needs Attention, dose actions from Home,
-// Care Calendar (month nav, legend filters, day page, + Log, daily log), Insights card,
+// Care Calendar (month nav, legend filters, day page, + Log, daily log), Today's log card,
 // notification bell, header buttons.
 import { test } from '@playwright/test';
 import {
@@ -468,16 +468,15 @@ test('home: new account', async ({ page }) => {
     qa.expect(/Track Your Cycle|Cycle/.test(txt) && !txt.includes('Needs Attention Today'), 'Period tab not opened');
   });
 
-  await qa.check('HOME-31', 'Insights card on a sparse account', 'Avg cycle "—" or a number of days, adherence "—" (no medicines)', async () => {
+  await qa.check('HOME-31', 'Home has no Insights card, only Today\'s log', 'No "View Full Analytics" or "Avg cycle" on Home; "Today\'s log" card with Water and Sleep', async () => {
     await homeTop(page);
     const txt = await screenText(page);
-    const i = txt.indexOf('Medicine Adherence');
-    const after = txt.slice(i, i + 80);
-    qa.expect(/—/.test(after), `Adherence shows "${after.replace(/\n/g, ' ')}" with no medicines`);
+    qa.expect(!txt.includes('View Full Analytics') && !txt.includes('Medicine Adherence'), 'Insights card still on Home');
+    qa.expect(txt.includes("Today's log"), "No Today's log card");
   });
 
-  await qa.check('HOME-32', 'View Full Analytics opens Insights; Back returns Home', 'Insights screen then Home', async () => {
-    await tap(page, 'View Full Analytics');
+  await qa.check('HOME-32', 'Insights in the bottom bar opens Insights; Back returns Home', 'Insights screen then Home', async () => {
+    await page.getByTestId('nav-insights').filter({ visible: true }).first().click();
     await settle(page, 1000);
     const txt = await screenText(page);
     qa.expect(/Health Insights/.test(txt), 'Insights not shown');
@@ -486,7 +485,7 @@ test('home: new account', async ({ page }) => {
   });
 
   await qa.check('HOME-33', 'Ask Alphi opens the chat', 'Chat sheet opens and closes', async () => {
-    await tap(page, 'Ask Alphi');
+    await page.getByLabel('Alphi, your care assistant', { exact: true }).filter({ visible: true }).first().click();
     await settle(page, 800);
     const txt = await screenText(page);
     qa.expect(/Alphi/.test(txt), 'Chat not shown');
@@ -897,27 +896,11 @@ test('home: demo data', async ({ page }) => {
     qa.expect(k >= 3, `Kicks value ${k}`);
   });
 
-  await qa.check('HOME-76', 'Insights card numbers vs Insights screen', 'Avg cycle and 30-day adherence on Home equal those on Health Insights', async () => {
-    await homeTop(page);
-    const txt = await screenText(page);
-    const avg = (txt.match(/Avg cycle\n+(.+)/) || [])[1];
-    const adh = (txt.match(/Medicine Adherence · Last 30 days\n+(.+)/) || [])[1];
-    await tap(page, 'View Full Analytics');
-    await settle(page, 1500);
-    const ins = await screenText(page);
-    await backToHome(page);
-    const avgN = (avg || '').match(/\d+/)?.[0];
-    const adhN = (adh || '').match(/\d+/)?.[0];
-    qa.expect(avgN && new RegExp(`\\b${avgN}\\b`).test(ins), `Home avg cycle "${avg}" not on Insights`);
-    qa.expect(adhN && ins.includes(`${adhN}%`), `Home adherence "${adh}" not on Insights`);
-    return `Avg ${avg}, adherence ${adh}`;
-  });
-
   await qa.check('HOME-77', 'Next 30 Days on Insights lists the upcoming appointments', 'Every appointment dated today..+30 appears in Next 30 Days', async () => {
     db = await userDb(page);
     const end = addDaysIso(TODAY, 30);
     const appts = (db.appointments || []).filter((a) => a.appointmentDate >= TODAY && a.appointmentDate <= end);
-    await tap(page, 'View Full Analytics');
+    await page.getByTestId('nav-insights').filter({ visible: true }).first().click();
     await settle(page, 1500);
     const sec = page.getByText('Next 30 Days', { exact: true }).filter({ visible: true }).first();
     await sec.scrollIntoViewIfNeeded();

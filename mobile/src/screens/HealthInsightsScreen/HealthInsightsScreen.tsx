@@ -142,7 +142,8 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
     <View style={styles.shell}>
       <SubPageHeader
         onBack={onBack}
-        breadcrumbs={[{ label: t(lang, 'tab_home'), onPress: onBack }, { label: ai(lang, 'insightsTitle') }]}
+        // Its own page from the bottom bar, not a page under Home
+        breadcrumbs={[{ label: ai(lang, 'insightsTitle') }]}
         subtitle={ai(lang, 'insightsSub')}
       />
       {data && error && <RequestState status="error" retry={reload} />}

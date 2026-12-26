@@ -1,4 +1,4 @@
-// Health Insights screen (Home > View Full Analytics) and the Home Insights card.
+// Health Insights screen, its own page from the bottom bar (Home has no Insights card).
 import { test } from '@playwright/test';
 import { createQA, register, goTab, tap, screenText, hasText, todayIst, settle } from '../lib/qa.mjs';
 import {
@@ -24,21 +24,9 @@ const START = 'Period Start Date *';
 const END = 'Period End Date (Optional)';
 
 async function openInsights(page) {
-  await goTab(page, 'Home');
-  await page.getByText('View Full Analytics', { exact: true }).first().scrollIntoViewIfNeeded();
-  await tapC(page, 'View Full Analytics');
+  await page.getByTestId('nav-insights').filter({ visible: true }).first().click();
   await page.getByText('Health Insights & Trends', { exact: true }).first().waitFor({ timeout: 15000 });
   await settle(page, 1200);
-}
-
-/** Home Insights card: the two numbers. */
-async function homeCard(page) {
-  await goTab(page, 'Home');
-  await settle(page, 1500);
-  const ls = await lines(page);
-  const i = ls.indexOf('Avg cycle');
-  const j = ls.findIndex((l) => l.startsWith('Medicine Adherence ·'));
-  return { avg: i > -1 ? ls[i + 1] : null, adh: j > -1 ? ls[j + 1] : null, adhLabel: j > -1 ? ls[j] : null };
 }
 
 /** Lines of one card: from its title to the next card title. */
@@ -196,19 +184,20 @@ test('insights: new account (empty)', async ({ page }) => {
   const qa = sharedQA(page, 'insights');
   await register(page, { name: 'Ins Empty', mobile: '9876500041' });
 
-  await qa.check('INS-01', 'Home Insights card on a new account', 'Avg cycle "—", Medicine Adherence · Last 30 days "—", View Full Analytics link', async () => {
-    const h = await homeCard(page);
-    await page.getByText('View Full Analytics', { exact: true }).first().scrollIntoViewIfNeeded();
-    qa.expect(h.avg === '—' && h.adh === '—', `Avg ${h.avg}, adherence ${h.adh}`);
-    qa.expect(h.adhLabel === 'Medicine Adherence · Last 30 days', `Label ${h.adhLabel}`);
+  await qa.check('INS-01', 'No Insights card on Home', 'Home has no Avg cycle or adherence numbers; Insights is in the bottom bar', async () => {
+    await goTab(page, 'Home');
+    await settle(page, 1200);
+    const txt = await screenText(page);
+    qa.expect(!txt.includes('Medicine Adherence') && !txt.includes('Avg cycle'), 'Insights card still on Home');
+    qa.expect((await page.getByTestId('nav-insights').filter({ visible: true }).count()) > 0, 'No Insights button in the bottom bar');
   });
 
-  await qa.check('INS-02', 'Open Health Insights on a new account', 'Breadcrumb Home > Health Insights & Trends; empty state "Start logging periods, medicines or appointments..."; no range chips', async () => {
+  await qa.check('INS-02', 'Open Health Insights on a new account', 'Header "Health Insights & Trends" with no Home crumb; empty state "Start logging periods, medicines or appointments..."; no range chips', async () => {
     await openInsights(page);
     const txt = await screenText(page);
     qa.expect(txt.includes('Start logging periods, medicines or appointments to see your trends here.'), 'No empty state');
     qa.expect(!txt.includes('30 days'), 'Range chips shown with no data');
-    qa.expect(txt.includes('Worked out on your phone from your logs') || true, '');
+    qa.expect(!/Home\s*Health Insights & Trends/.test(txt), 'Breadcrumb still starts at Home');
   });
 
   await qa.check('INS-03', 'Ask Alphi about these charts (web)', 'Opens the Alphi sheet (web: "not available in this version") without an error', async () => {
@@ -234,8 +223,8 @@ test('insights: new account (empty)', async ({ page }) => {
     qa.expect(!(await hasText(page, 'Runs fully on your phone')), 'Sheet still open');
   });
 
-  await qa.check('INS-04', 'Breadcrumb "Home" goes back', 'Home screen shown', async () => {
-    if (!(await hasText(page, 'View Full Analytics'))) await tapC(page, 'Home', { nth: 'first' });
+  await qa.check('INS-04', 'Home in the bottom bar leaves Insights', 'Home screen shown', async () => {
+    await goTab(page, 'Home');
     await settle(page, 600);
     qa.expect(await hasText(page, 'Care Calendar'), 'Not on Home');
   });
@@ -366,13 +355,6 @@ test('insights: one cycle, outlier cycles, pregnancy mode', async ({ page }) => 
     return `${n} bars`;
   });
 
-  await qa.check('INS-13', 'Home card avg cycle vs Insights', 'Home shows the same average as Insights', async () => {
-    const ls = await lines(page);
-    const insAvg = statAbove(ls, 'Avg cycle');
-    const h = await homeCard(page);
-    qa.expect(h.avg === insAvg, `Home "${h.avg}", Insights "${insAvg}"`);
-  });
-
   await qa.check('INS-14', 'Pregnancy Mode: Next period (est.) hidden, This pregnancy chip and card shown', 'No "Next period (est.)"; "This pregnancy" chip; Pregnancy Progress card', async () => {
     await goTab(page, 'Pregnancy');
     qa.expect(await pickPregDate(page, 'Last Menstrual Period (LMP)', c), 'LMP');
@@ -453,19 +435,12 @@ test('insights: demo data', async ({ page }) => {
     qa.expect(v === `${want.pct}%`, `Shown ${v}, by hand ${want.pct}%`);
   });
 
-  await qa.check('INS-23', 'Home card adherence = Insights 30 days', 'Home "Medicine Adherence · Last 30 days" equals the 30-day number', async () => {
-    const want = adherence(ud, 30);
-    const h = await homeCard(page);
-    qa.expect(h.adh === `${want.pct}%`, `Home ${h.adh}, 30-day by hand ${want.pct}%`);
-  });
-
-  await qa.check('INS-24', 'Home card stays on 30 days after picking 7 days in Insights', 'Insights 7 days; Home still shows the 30-day number; Insights remembers 7 days', async () => {
+  await qa.check('INS-24', 'Insights remembers 7 days after leaving it', 'Pick 7 days, go Home, open Insights again: 7 days still selected', async () => {
     await openInsights(page);
     await tapC(page, '7 days', { nth: 'first' });
     await settle(page, 600);
-    const h = await homeCard(page);
-    const want = adherence(ud, 30);
-    qa.expect(h.adh === `${want.pct}%`, `Home shows ${h.adh} (30-day is ${want.pct}%, 7-day is ${adherence(ud, 7).pct}%)`);
+    await goTab(page, 'Home');
+    await settle(page, 600);
     await openInsights(page);
     qa.expect(await isSelected(page, '7 days'), 'Range not remembered');
     await tapC(page, '30 days', { nth: 'first' });
@@ -498,18 +473,17 @@ test('insights: demo data', async ({ page }) => {
     await page.getByText('When Doses Get Missed', { exact: true }).first().scrollIntoViewIfNeeded();
   });
 
-  await qa.check('INS-27', 'Avg cycle by hand (Insights rule) and vs Period tab and Home', 'Insights avg = gaps 18-60 days over 6 months, whole days; Home and Period tab show the same number', async () => {
+  await qa.check('INS-27', 'Avg cycle by hand (Insights rule) and vs Period tab', 'Insights avg = gaps 18-60 days over 6 months, whole days; Period tab shows the same number', async () => {
     const want = insightsCycle(ud.periodCycles, T);
     const ls = await lines(page);
     const ins = statAbove(section(ls, 'Cycle & Ovulation', ['Pregnancy Progress']), 'Avg cycle');
     qa.expect(ins === `${want.avg} days`, `Insights ${ins}, by hand ${want.avg} days`);
-    const h = await homeCard(page);
     await goTab(page, 'Period');
     await settle(page, 800);
     const pls = await lines(page);
     const per = pls[pls.indexOf('Avg Cycle') - 1];
-    const diff = [ins, h.avg, per].map((x) => String(x).toLowerCase());
-    qa.expect(new Set(diff).size === 1, `Insights "${ins}", Home "${h.avg}", Period tab "${per}"`);
+    const diff = [ins, per].map((x) => String(x).toLowerCase());
+    qa.expect(new Set(diff).size === 1, `Insights "${ins}", Period tab "${per}"`);
   });
 
   await qa.check('INS-28', 'Next period hidden in pregnancy mode (demo has a pregnancy)', 'No "Next period (est.)" in the cycle card', async () => {

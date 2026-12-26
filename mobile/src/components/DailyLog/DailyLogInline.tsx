@@ -18,7 +18,18 @@ const EMPTY: Vals = { sleepHours: 0, waterGlasses: 0, kickCount: 0 };
  * Changes not saved by midnight are saved to their own day when the date changes (or the app
  * goes to the background). Earlier days stay editable from the Care Calendar.
  */
-export function DailyLogInline({ lang, showKicks, onSaved }: { lang: Language; showKicks: boolean; onSaved?: () => void }) {
+export function DailyLogInline({
+  lang,
+  showKicks,
+  onSaved,
+  standalone = false,
+}: {
+  lang: Language;
+  showKicks: boolean;
+  onSaved?: () => void;
+  /** Its own card (Home), not a section under other content: no divider above it */
+  standalone?: boolean;
+}) {
   const [{ date, vals }, { date: setDate, vals: setVals }] = useFields(() => ({ date: getTodayIstDate(), vals: field<Vals>(EMPTY) }));
   /** The day whose saved values are in; Save waits for it, so zeros never overwrite them */
   const [{ loadedDate }, { loadedDate: setLoadedDate }] = useFields(() => ({ loadedDate: '' }));
@@ -109,7 +120,7 @@ export function DailyLogInline({ lang, showKicks, onSaved }: { lang: Language; s
   };
 
   return (
-    <View style={styles.box}>
+    <View style={standalone ? undefined : styles.box}>
       <View style={styles.head}>
         <Text style={styles.title}>{ai(lang, 'todayLogTitle')}</Text>
         {savedAt && !dirty ? (

@@ -463,7 +463,7 @@ test('appointments: new account', async ({ page }) => {
     await tap(page, 'Save');
     await settle(page, 600);
     await homeTop(page);
-    await tap(page, 'View Full Analytics');
+    await page.getByTestId('nav-insights').filter({ visible: true }).first().click();
     await settle(page, 1500);
     const ins = await screenText(page);
     await back(page);

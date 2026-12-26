@@ -13,7 +13,7 @@ import {
 import { journeyStatusLabel } from '../../hooks/useJourneyStatus';
 import { useDoseChangeRefresh } from '../../services/doseRefresh';
 import { apiRequest } from '../../api/client';
-import { InfoNotice, useRememberedScroll, showAppAlert, FadeInView, SkeletonPage } from '../../components/CommonUI';
+import { Card, InfoNotice, useRememberedScroll, showAppAlert, FadeInView, SkeletonPage } from '../../components/CommonUI';
 import {
   CalendarDaySubPage,
   HomeCalendarCard,
@@ -31,7 +31,7 @@ import {
   ensureExactAlarmPermission,
   triggerWebOrFallbackToast,
 } from '../../services/localNotifications';
-import { InsightsHomeCard } from '../../components/ai/InsightsHomeCard';
+import { DailyLogInline } from '../../components/DailyLog';
 import { setAiState } from '../../ai/store';
 import { botFlagsFromDashboard } from '../../ai/botFlags';
 import { styles } from './styles';
@@ -310,14 +310,11 @@ export function DashboardScreen({
       {/* 3. CARE CALENDAR HUB */}
       <HomeCalendarCard cal={cal} onOpenDaySubPage={() => setSubPage('calendarDay')} />
 
-      {/* 4. HEALTH INSIGHTS & AI ENTRY */}
+      {/* 4. TODAY'S LOG (charts and trends are on their own Insights page in the bottom bar) */}
       <View style={styles.shellSection}>
-        <InsightsHomeCard
-          lang={lang}
-          refreshKey={data}
-          showCycle={profile.middleView === 'periods'}
-          showKicks={profile.middleView === 'pregnancy'}
-        />
+        <Card>
+          <DailyLogInline lang={lang} showKicks={profile.middleView === 'pregnancy'} standalone />
+        </Card>
       </View>
 
       {/* 5. SUPPORT & UTILITIES FOOTER */}

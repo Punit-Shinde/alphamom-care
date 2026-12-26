@@ -926,7 +926,7 @@ test('medicines: dose actions and lists', async ({ page }) => {
     for (const d of ud.medicineDoses) if (c[d.status] !== undefined && d.scheduledDate <= TODAY) c[d.status]++;
     const pct = Math.round((c.taken / (c.taken + c.skipped + c.missed)) * 100);
     await goTab(page, 'Home');
-    await tap(page, 'View Full Analytics');
+    await page.getByTestId('nav-insights').filter({ visible: true }).first().click();
     await settle(page, 1500);
     const t = await screenText(page);
     const g = (k) => Number((t.match(new RegExp(`${k} (\\d+)`)) || [])[1]);
@@ -1105,7 +1105,7 @@ test('medicines: demo data', async ({ page }) => {
     const c = { taken: 0, skipped: 0, missed: 0 };
     for (const d of ud.medicineDoses) if (ids.has(d.medicineId) && d.scheduledDate >= from && d.scheduledDate <= TODAY && c[d.status] !== undefined) c[d.status]++;
     await goTab(page, 'Home');
-    await tap(page, 'View Full Analytics');
+    await page.getByTestId('nav-insights').filter({ visible: true }).first().click();
     await settle(page, 2000);
     const t = await screenText(page);
     const g = (k) => Number((t.match(new RegExp(`${k} (\\d+)`)) || [])[1]);
