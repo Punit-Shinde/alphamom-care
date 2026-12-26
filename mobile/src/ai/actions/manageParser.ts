@@ -1,6 +1,6 @@
 import { getTodayIstDate } from '@shared/dateUtils';
 import type { AlphiPage } from '../store';
-import { extractDate } from './draftParser';
+import { extractDate } from './dateParse';
 import type { ManageAction, ManageTarget, PendingDraft } from './draftTypes';
 import { normalizeNumbers } from './numberWords';
 

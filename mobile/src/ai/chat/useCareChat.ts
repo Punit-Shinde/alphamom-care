@@ -79,6 +79,9 @@ export function useCareChat(lang: Language) {
   const busyRef = useRef(false);
   /** Stop for the running turn: ends the wait for the model, the rewrite and the answer. */
   const abortRef = useRef<AbortController | null>(null);
+  /** A clarify choice tapped while a turn runs: asked as soon as that turn ends, not dropped. */
+  const queuedRef = useRef<string | null>(null);
+  const sendRef = useRef<((question: string, source?: 'chat' | 'voice', opts?: { skipClarify?: boolean }) => Promise<void>) | null>(null);
   const sessionRef = useRef<CareChatSession | null>(null);
   const langRef = useRef(lang);
   const mock = isMockAiEnabled();
@@ -348,10 +351,17 @@ export function useCareChat(lang: Language) {
         busyRef.current = false;
         setAiState({ activity: 'none' });
         setBusy(false);
+        const queued = queuedRef.current;
+        queuedRef.current = null;
+        // Same chat: New chat, History and switching are blocked while a turn runs
+        if (queued && chatIdRef.current === turnChat) void sendRef.current?.(queued, 'chat', { skipClarify: true });
       }
     },
     [getSession, lang, mock, formatDate, formatTime, profile, setMessages, setBusy]
   );
+  useLayoutEffect(() => {
+    sendRef.current = send;
+  }, [send]);
 
   const proposeScanDrafts = useCallback(
     async (ocrText: string, opts: ScanOptions & { imageUri?: string } = {}) => {
@@ -390,11 +400,18 @@ export function useCareChat(lang: Language) {
   /** A choice on a clarification card: lock the card and ask the clearer question. */
   const answerClarify = useCallback(
     (messageId: string, label: string, question: string) => {
-      if (busyRef.current) return;
+      const card = messagesRef.current.find((msg) => msg.id === messageId);
+      // One waiting choice at most: a second card tapped mid-answer stays open
+      if (!card?.clarify || card.clarify.chosen || (busyRef.current && queuedRef.current)) return;
       dirtyRef.current = true;
+      // The card locks on her choice at once, even while Alphi is still answering
       setMessages((m) =>
         m.map((msg) => (msg.id === messageId && msg.clarify ? { ...msg, clarify: { ...msg.clarify, chosen: label } } : msg))
       );
+      if (busyRef.current) {
+        queuedRef.current = question;
+        return;
+      }
       void send(question, 'chat', { skipClarify: true });
     },
     [send, setMessages]
