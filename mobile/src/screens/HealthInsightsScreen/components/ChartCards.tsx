@@ -100,7 +100,7 @@ function useChartTabs<K extends string>(keys: { value: K; label: string }[]) {
   const [{ tab }, { tab: setTab }] = useFields(() => ({ tab: field<K | null>(null) }));
   const active = keys.find((k) => k.value === tab)?.value ?? keys[0]?.value ?? null;
   const tabs =
-    keys.length > 1 ? <SegmentedTabs scrollable centered value={active ?? ''} onChange={(v) => setTab(v as K)} options={keys} /> : null;
+    keys.length > 1 ? <SegmentedTabs wrap value={active ?? ''} onChange={(v) => setTab(v as K)} options={keys} /> : null;
   return { active, tabs };
 }
 
