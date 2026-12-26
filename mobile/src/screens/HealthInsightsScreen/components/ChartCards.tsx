@@ -410,6 +410,8 @@ export function DailyLogChart({ lang, data }: { lang: Language; data: Insights }
         series={[{ name: '', color, values: last.map((p) => p.value) }]}
         refLine={{ y: 8, label: target }}
         yUnit={unit}
+        // Half hours of sleep stay as logged (6.5 h, not 7 h)
+        decimals={1}
         describe={(i) => formatDate(last[i].date)}
       />
     );
