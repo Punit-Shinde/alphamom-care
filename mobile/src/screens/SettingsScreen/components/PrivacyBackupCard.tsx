@@ -9,7 +9,6 @@ import { ai } from '../../../ai/i18n';
 import { formatBytes } from '../../../ai/model/catalog';
 import { modelManager, useModelState } from '../../../ai/model/modelRuntime';
 import { openCareChat } from '../../../ai/store';
-import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 export function PrivacyBackupCard({
   lang,
@@ -18,7 +17,6 @@ export function PrivacyBackupCard({
   setRestoreError,
   setRestoreFileLabel,
   setRestoreOpen,
-  setDisclaimerOpen,
 }: {
   lang: Language;
   aiModel: ReturnType<typeof useModelState>;
@@ -26,19 +24,9 @@ export function PrivacyBackupCard({
   setRestoreError: React.Dispatch<React.SetStateAction<string>>;
   setRestoreFileLabel: React.Dispatch<React.SetStateAction<string>>;
   setRestoreOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  setDisclaimerOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
-  const [open, toggleOpen] = useSettingsCardOpen('privacy');
   return (
     <Card>
-      <ExpandableSectionHeader
-        title={t(lang, 'privacyBackupTitle')}
-        subtitle={t(lang, 'privacyShortSub')}
-        expanded={open}
-        onToggle={toggleOpen}
-      />
-      {open ? (
-        <>
       <InfoNotice text={t(lang, 'privacyComplianceBody')} tone="aqua" />
       <InfoNotice text={ai(lang, 'aiPrivacyNote')} tone="aqua" />
       {['installed', 'ready', 'paused'].includes(aiModel.status) ? (
@@ -72,10 +60,7 @@ export function PrivacyBackupCard({
         }}
         style={{ marginBottom: 10 }}
       />
-      <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={() => setDisclaimerOpen(true)} />
 
-        </>
-      ) : null}
     </Card>
   );
 }

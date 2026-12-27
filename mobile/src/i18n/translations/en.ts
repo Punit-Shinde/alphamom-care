@@ -132,6 +132,8 @@ export const en = {
   tab_pregnancy: 'Pregnancy',
   tab_medicines: 'Meds & Care',
   tab_children: 'Child Care',
+  accountSettings: 'Settings',
+  accountSettingsSub: 'Preferences, phase and reminders',
   tab_settings: 'Account',
 
   // Dashboard

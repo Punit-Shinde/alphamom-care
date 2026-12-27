@@ -1,5 +1,5 @@
 import { useFields, field } from '../../stores/useFields';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -53,7 +53,7 @@ import { BottomNav } from './components/BottomNav';
 import { LiveAlertBanner } from './components/LiveAlertBanner';
 import { MarkAllReadDialog } from './components/MarkAllReadDialog';
 import { NotificationDrawer } from './components/NotificationDrawer';
-import { useDrawerAnimation } from './hooks/useDrawerAnimation';
+import { useDrawerAnimation } from '../../components/useDrawerAnimation';
 import { isNotificationShown } from './utils';
 import { isTabVisible } from '../tabLabels';
 import { styles } from './styles';
@@ -186,6 +186,7 @@ export function MainAppShell({
     setMedShortcutSeq((s) => s + 1);
     setActiveTab('medicines');
   };
+  const [accountActive, setAccountActive] = useState(false);
   const { slideAnim, fadeAnim, closeDrawer } = useDrawerAnimation(drawerOpen, setDrawerOpen);
 
   // "Open page" buttons in Alphi's chat, for things Alphi cannot do there
@@ -193,6 +194,10 @@ export function MainAppShell({
   useEffect(() => {
     openPageRef.current = (page) => {
       if (drawerOpen) closeDrawer();
+      if (page === 'settings') {
+        setAccountActive(true);
+        return;
+      }
       closeOverlays();
       const medSub: Partial<Record<AlphiPage, 'today' | 'list' | 'family' | 'appointments'>> = {
         medicines: 'today',
@@ -221,6 +226,7 @@ export function MainAppShell({
   });
   useEffect(() => {
     const unsubscribe = subscribeAi(() => {
+      if (getAiState().chatOpen) setAccountActive(false);
       const page = getAiState().navRequest;
       if (!page) return;
       setAiState({ navRequest: null });
@@ -239,15 +245,17 @@ export function MainAppShell({
   useEffect(() => {
     setTourTabFilter((tab) => isTabVisible(profile, tab));
   }, [profile]);
-  useFirstVisitTour(pharmacyOpen || insightsOpen ? null : activeTab);
+  const chatOpen = useAiState((s) => s.chatOpen);
+  useFirstVisitTour(accountActive ? 'settings' : pharmacyOpen || insightsOpen ? null : activeTab);
   /** Replays a tour from Get help: open its page first so the tour points at the right things. */
   const playTour = (id: TourId) => {
-    closeOverlays();
+    if (id !== 'settings') closeOverlays();
     setAiState({ chatOpen: false, playgroundOpen: false });
     if (drawerOpen) closeDrawer();
     const tab = TOURS[id].tab;
     if (tab && !tabShown(tab)) return;
-    if (tab) {
+    setAccountActive(tab === 'settings');
+    if (tab && tab !== 'settings') {
       resetTabPages(tab);
       setActiveTab(tab);
     }
@@ -329,7 +337,6 @@ export function MainAppShell({
   };
 
   const overlayOpen = pharmacyOpen || doctorsOpen || notesOpen || healthOpen || insightsOpen;
-  const accountActive = !overlayOpen && activeTab === 'settings';
   // The alert strip shows on a tab's main page only: on a sub-page it would sit above that page's
   // own header and push its content down. The bell keeps every alert.
   const tabOnMainPage = useTabOnMainPage(activeTab);
@@ -354,11 +361,7 @@ export function MainAppShell({
         accountActive={accountActive}
         refreshNotifications={refreshNotifications}
         setDrawerOpen={setDrawerOpen}
-        closeOverlays={closeOverlays}
-        onAccountPress={() => {
-          resetTabPages('settings');
-          setActiveTab('settings');
-        }}
+        onAccountPress={() => setAccountActive(true)}
       />
 
       {alertStripOn ? (
@@ -380,9 +383,7 @@ export function MainAppShell({
           <DoctorContactsScreen
             lang={lang}
             parentBreadcrumb={
-              activeTab === 'settings'
-                ? t(lang, 'tab_settings')
-                : activeTab === 'medicines'
+              activeTab === 'medicines'
                   ? t(lang, 'tab_medicines')
                   : t(lang, 'tab_home')
             }
@@ -404,9 +405,7 @@ export function MainAppShell({
           <PharmacyContactScreen
             lang={lang}
             parentBreadcrumb={
-              activeTab === 'settings'
-                ? t(lang, 'tab_settings')
-                : activeTab === 'medicines'
+              activeTab === 'medicines'
                   ? t(lang, 'tab_medicines')
                   : t(lang, 'tab_home')
             }
@@ -417,6 +416,7 @@ export function MainAppShell({
             lang={lang}
             user={user}
             onNavigateTab={(tab) => {
+              if (tab === 'settings') return setAccountActive(true);
               if (!tabShown(tab)) return;
               closeOverlays();
               // Home's links open a tab's main page; Meds & Care pages come from their own shortcut
@@ -475,28 +475,34 @@ export function MainAppShell({
           />
         ) : activeTab === 'children' ? (
           <ChildCareScreen lang={lang} />
-        ) : (
-          <SettingsScreen
-            lang={lang}
-            user={user}
-            onChangeLang={handleChangeLang}
-            onUserUpdated={setUser}
-            onLoggedOut={() => {
-              closeOverlays();
-              void clearCareReminders();
-              // Analytics caches hold the previous user's records.
-              invalidateHealthSnapshot();
-              clearInsightsCache();
-              void clearChatHistory();
-              setAiState({ chatOpen: false, insightsOpen: false, playgroundOpen: false, seedPrompt: null });
-              resetTourSession();
-              setUser(null);
-            }}
-            onStartTour={playTour}
-            onReplayAllTours={() => playTours(TOUR_ORDER.filter((id) => !TOURS[id].tab || tabShown(TOURS[id].tab!)))}
-          />
-        )}
+        ) : null}
       </View>
+
+      {accountActive && !chatOpen && !drawerOpen && (
+        <SettingsScreen
+          onClose={() => setAccountActive(false)}
+          lang={lang}
+          user={user}
+          onChangeLang={handleChangeLang}
+          onUserUpdated={setUser}
+          onLoggedOut={() => {
+            closeOverlays();
+            void clearCareReminders();
+            // Analytics caches hold the previous user's records.
+            invalidateHealthSnapshot();
+            clearInsightsCache();
+            void clearChatHistory();
+            setAiState({ chatOpen: false, insightsOpen: false, playgroundOpen: false, seedPrompt: null });
+            resetTourSession();
+            setUser(null);
+          }}
+          onStartTour={playTour}
+          onReplayAllTours={() => {
+            setAccountActive(false);
+            playTours(TOUR_ORDER.filter((id) => !TOURS[id].tab || tabShown(TOURS[id].tab!)));
+          }}
+        />
+      )}
 
       <CareChatSheet lang={lang} />
       <BotPlayground
@@ -516,7 +522,7 @@ export function MainAppShell({
           closeOverlays();
           setAiState({ insightsOpen: true });
         }}
-        hideDock={hideDock}
+        hideDock={hideDock || accountActive}
         bottomInset={bottomInset}
         closeOverlays={closeOverlays}
         setActiveTab={setActiveTab}
@@ -525,7 +531,7 @@ export function MainAppShell({
       {/* NOTIFICATION DRAWER (SLIDES FROM RIGHT) */}
       <NotificationDrawer
         lang={lang}
-        drawerOpen={drawerOpen}
+        drawerOpen={drawerOpen && !chatOpen}
         closeDrawer={closeDrawer}
         fadeAnim={fadeAnim}
         slideAnim={slideAnim}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Dimensions } from 'react-native';
 
-/** Slides the notification drawer in from the right and fades its backdrop. */
+/** Slides a full-screen drawer in from the right and fades its backdrop. */
 export function useDrawerAnimation(drawerOpen: boolean, setDrawerOpen: (open: boolean) => void) {
   const drawerWidth = Dimensions.get('window').width;
   const [slideAnim] = useState(() => new Animated.Value(drawerWidth));
@@ -38,7 +38,7 @@ export function useDrawerAnimation(drawerOpen: boolean, setDrawerOpen: (open: bo
         duration: 180,
         useNativeDriver: true,
       }),
-    ]).start(() => setDrawerOpen(false));
+    ]).start(({ finished }) => { if (finished) setDrawerOpen(false); });
   };
 
   return { slideAnim, fadeAnim, closeDrawer };

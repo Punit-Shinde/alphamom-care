@@ -1,25 +1,20 @@
 import { StyleSheet } from 'react-native';
-import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
-  content: { padding: 16, paddingBottom: NAV_CLEARANCE },
-  // Centred profile hero at the top of Account
-  profileHero: { ...HEADER_DIVIDER, alignItems: 'center', gap: 4, paddingVertical: 12 },
-  profileEditCorner: { position: 'absolute', top: 0, right: 0 },
-  // Long names wrap inside the card (a word longer than the card breaks; web needs wordBreak).
-  // Side padding keeps the first line clear of the Edit button in the corner.
+  content: { padding: 16, paddingBottom: 24 },
+  drawerHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6,
+    borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  drawerTitle: { flex: 1, marginHorizontal: 6, fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
+  profileHero: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 },
   profileNameText: {
     fontFamily: FONT_FAMILY.extraBold,
     fontSize: 21,
     color: COLORS.ink,
-    marginTop: 10,
-    textAlign: 'center',
-    alignSelf: 'stretch',
-    paddingHorizontal: 8,
     ...({ wordBreak: 'break-word' } as object),
   },
-  profileMetaText: { fontFamily: FONT_FAMILY.regular, fontSize: 14, color: PALETTE.grey[700], textAlign: 'center' },
+  profileMetaText: { fontFamily: FONT_FAMILY.regular, fontSize: 14, color: PALETTE.grey[700] },
   editPillBtn: {
     backgroundColor: COLORS.softAqua,
     paddingHorizontal: 12,
