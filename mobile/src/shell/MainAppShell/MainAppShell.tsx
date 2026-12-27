@@ -375,7 +375,7 @@ export function MainAppShell({
           is raised by the extra amount and the last card (e.g. Get help) never sits under the nav. */}
       <View style={{ flex: 1, paddingBottom: Math.max(0, bottomInset - 16), backgroundColor: COLORS.appBg }}>
         {insightsOpen ? (
-          <HealthInsightsScreen lang={lang} onBack={() => setAiState({ insightsOpen: false })} />
+          <HealthInsightsScreen lang={lang} />
         ) : doctorsOpen ? (
           <DoctorContactsScreen
             lang={lang}

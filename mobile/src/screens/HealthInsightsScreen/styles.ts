@@ -1,10 +1,16 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../../theme';
 
 export const styles = StyleSheet.create({
   loaderCenter: { paddingBottom: NAV_CLEARANCE, flex: 1, alignItems: 'center', justifyContent: 'center' },
   shell: { flex: 1, backgroundColor: COLORS.appBg },
   scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: NAV_CLEARANCE + 24 },
+  heroCard: { borderWidth: 1.5, borderColor: COLORS.aquaBorder },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroDivider: HEADER_DIVIDER,
+  heroIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: COLORS.softAqua },
+  heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
+  heroSubtitle: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[700], marginTop: 4 },
   statRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   stat: { flex: 1, backgroundColor: COLORS.softAqua, borderRadius: RADII.sm, paddingVertical: 10, alignItems: 'center' },
   statVal: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17, color: COLORS.deepTeal },

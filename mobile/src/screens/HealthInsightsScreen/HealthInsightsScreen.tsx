@@ -1,7 +1,7 @@
 import { RequestState } from '../../components/RequestState';
 import { useFields, field } from '../../stores/useFields';
 import React, { useEffect } from 'react';
-import { BackHandler, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BackHandler, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ai } from '../../ai/i18n';
 import { insightsSeedPrompt, type InsightsRange } from '../../ai/insights';
@@ -10,11 +10,9 @@ import { useInsights } from '../../ai/useInsights';
 import {
   Card,
   FadeInView,
-  EmptyState,
   Footnote,
   ILLUSTRATIONS,
   InfoNotice,
-  SectionTitle,
   PrimaryButton,
   SegmentedTabs,
   SkeletonPage,
@@ -44,7 +42,7 @@ import { styles } from './styles';
 import { usePhaseProfile } from '../../state/useActiveMode';
 import { isModuleVisible } from '@shared/phaseProfile';
 
-export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack: () => void }) {
+export function HealthInsightsScreen({ lang }: { lang: Language }) {
   // Remembered while moving around the app, like other page state
   const [range, setRange] = useSessionState<InsightsRange>('insights:range', '30');
   const { data, loading, error, reload } = useInsights(0, true, range);
@@ -81,38 +79,17 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
     if (!data && error) {
       return (
         <Card>
-          <SectionTitle title={ai(lang, 'insightsTitle')} subtitle={ai(lang, 'insightsSub')} />
           <InfoNotice text={ai(lang, 'loadFailed')} tone="warning" />
           <PrimaryButton label={ai(lang, 'retry')} onPress={() => reload(true)} />
         </Card>
       );
     }
     if (!data) return null;
-    if (!data.hasAnyData) {
-      return (
-        <Card>
-          <EmptyState imageSource={ILLUSTRATIONS.healthInsights} title={ai(lang, 'insightsTitle')} description={ai(lang, 'emptyInsights')} compact />
-        </Card>
-      );
-    }
+    if (!data.hasAnyData) return null;
 
     const open = (d: InsightDetail) => setDetail(d);
     return (
       <>
-        <SegmentedTabs
-          scrollable
-          centered
-          value={range}
-          onChange={(v) => setRange(v as InsightsRange)}
-          options={[
-            { value: '7', label: ai(lang, 'range7') },
-            { value: '30', label: ai(lang, 'range30') },
-            { value: '90', label: ai(lang, 'range90') },
-            ...(data.pregnancyActive ? [{ value: 'pregnancy', label: ai(lang, 'rangePregnancy') }] : []),
-          ]}
-          style={{ marginBottom: 12 }}
-        />
-
         <UpcomingChart lang={lang} data={data} onDetails={() => open('upcoming')} />
         {showCycleCard ? (
           <CycleChart lang={lang} data={data} showStats={showCycleStats} onDetails={() => open('cycle')} ask={<AskLink section="cycle" />} />
@@ -142,19 +119,37 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
 
   return (
     <View style={styles.shell}>
-      <SubPageHeader
-        onBack={onBack}
-        // Its own page from the bottom bar, not a page under Home
-        breadcrumbs={[{ label: ai(lang, 'insightsTitle') }]}
-        subtitle={ai(lang, 'insightsSub')}
-      />
       {data && error && <RequestState status="error" retry={reload} />}
       {!data && loading ? (
         // Chart cards in their places until the numbers arrive
-        <SkeletonPage hero={0} cards={3} chart={140} />
+        <SkeletonPage hero={144} cards={3} chart={140} />
       ) : (
         <FadeInView style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <Card style={styles.heroCard}>
+            <View style={[styles.heroRow, data?.hasAnyData && styles.heroDivider]}>
+              <Image source={ILLUSTRATIONS.healthInsights} style={styles.heroIllus} resizeMode="cover" />
+              <View style={{ flex: 1 }}>
+                <Text accessibilityRole="header" style={styles.heroTitle}>{ai(lang, 'insightsTitle')}</Text>
+                <Text style={styles.heroSubtitle}>{ai(lang, data && !data.hasAnyData ? 'emptyInsights' : 'insightsSub')}</Text>
+              </View>
+            </View>
+            {data?.hasAnyData ? (
+              <SegmentedTabs
+                scrollable
+                centered
+                value={range}
+                onChange={(v) => setRange(v as InsightsRange)}
+                options={[
+                  { value: '7', label: ai(lang, 'range7') },
+                  { value: '30', label: ai(lang, 'range30') },
+                  { value: '90', label: ai(lang, 'range90') },
+                  ...(data.pregnancyActive ? [{ value: 'pregnancy', label: ai(lang, 'rangePregnancy') }] : []),
+                ]}
+                style={{ marginTop: 12 }}
+              />
+            ) : null}
+          </Card>
           {body()}
           {/* At the end of the page, not floating, so it never covers a card */}
           {data ? (
