@@ -211,7 +211,7 @@ export async function attentionSlides(page) {
 }
 
 /**
- * Home > Needs Attention Today: opens the full list ("See all" on the carousel, or the
+ * Home > Needs Attention Today: opens the full list (dose details, vaccine action, earlier doses or the
  * "All caught up" / "No medicines yet" card when it is empty) and, when given, opens that section ("Pending Doses",
  * "Missed Doses", "Vaccines Due"). Returns the section headers.
  */

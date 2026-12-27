@@ -36,7 +36,6 @@ import { setAiState } from '../../ai/store';
 import { botFlagsFromDashboard } from '../../ai/botFlags';
 import { styles } from './styles';
 import { AttentionSubPage } from './components/AttentionSubPage';
-import { AttentionSummaryCard } from './components/AttentionSummaryCard';
 import { DoseActionModals } from '../../components/DoseActionModals';
 import { HeroCard } from './components/HeroCard';
 import { UtilitiesFooter } from './components/UtilitiesFooter';
@@ -194,10 +193,6 @@ export function DashboardScreen({
   // True totals from the dashboard (the lists are sorted most urgent first)
   const missedCount: number = data?.missedDosesCount ?? missedDoses.length;
   const upcomingVaccinations: any[] = showVaccines ? data?.upcomingVaccinations || [] : [];
-  const dueVaxCount: number = showVaccines
-    ? (data?.vaccinesDueCount ?? upcomingVaccinations.filter((v: any) => v.status === 'due' || v.status === 'missed').length)
-    : 0;
-  const allCaughtUp = pendingDoses.length === 0 && missedCount === 0 && dueVaxCount === 0;
   const hasMedicines = useHasMedicines(data);
 
   // Missed doses from earlier days, cleared together (one confirm, then one reload)
@@ -309,6 +304,19 @@ export function DashboardScreen({
         profile={profile}
         formatDate={formatDate}
         onNavigateTab={onNavigateTab}
+        attention={{
+          paused: Boolean(skipTarget || snoozeTarget || lateTakenTarget),
+          pendingDoses,
+          missedDoses,
+          upcomingVaccinations,
+          openAttentionSubPage,
+          onTaken: (d) => handleDoseAction(d, 'taken'),
+          onLateTaken: setLateTakenTarget,
+          onSnooze: setSnoozeTarget,
+          onSkip: setSkipTarget,
+          hasMedicines,
+          onAddMedicine: openAddMedicine,
+        }}
       />
 
       {safetyMsg ? (
@@ -316,22 +324,6 @@ export function DashboardScreen({
           <InfoNotice text={safetyMsg} tone="warning" />
         </View>
       ) : null}
-
-      {/* 2. NEEDS ATTENTION TODAY (Swipeable Carousel) */}
-      <AttentionSummaryCard
-        lang={lang}
-        allCaughtUp={allCaughtUp}
-        pendingDoses={pendingDoses}
-        missedDoses={missedDoses}
-        upcomingVaccinations={upcomingVaccinations}
-        openAttentionSubPage={openAttentionSubPage}
-        onTaken={(d) => handleDoseAction(d, 'taken')}
-        onLateTaken={setLateTakenTarget}
-        onSnooze={setSnoozeTarget}
-        onSkip={setSkipTarget}
-        hasMedicines={hasMedicines}
-        onAddMedicine={openAddMedicine}
-      />
 
       {/* 3. CARE CALENDAR HUB */}
       <HomeCalendarCard cal={cal} onOpenDaySubPage={() => setSubPage('calendarDay')} />

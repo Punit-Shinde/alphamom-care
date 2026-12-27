@@ -15,6 +15,28 @@ export function medicineTitle(name?: string | null, strength?: string | null): s
   return s ? `${n} (${s})` : n;
 }
 
+/** Preview distinct medicines and the span of their scheduled dates on the earlier-dose slide. */
+export function missedDosePreview(
+  rows: { medicineName?: string; strength?: string; scheduledDate?: string }[],
+  formatDate: (date: string) => string
+) {
+  const medicines = new Set<string>();
+  let first = '';
+  let last = '';
+  for (const row of rows) {
+    if (row.medicineName?.trim()) medicines.add(medicineTitle(row.medicineName, row.strength));
+    const date = row.scheduledDate;
+    if (!date) continue;
+    if (!first || date < first) first = date;
+    if (date > last) last = date;
+  }
+  const names = [...medicines].slice(0, 2).join(', ');
+  return {
+    medicines: medicines.size > 2 ? names + ' (+' + (medicines.size - 2) + ')' : names,
+    dates: !first ? '' : first === last ? formatDate(first) : formatDate(first) + ' \u2192 ' + formatDate(last),
+  };
+}
+
 /** The form adds nothing when the unit already names it: "1 Tablet", not "1 Tablet (Tablet)". */
 function formRepeatsUnit(unit?: string | null, form?: string | null): boolean {
   const u = doseUnitKey(unit);

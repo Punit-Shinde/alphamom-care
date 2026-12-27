@@ -7,7 +7,8 @@ import { t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
-import { JourneyStrip } from './JourneyStrip';
+import { HeroCarousel } from './AttentionSummaryCard';
+import { renderJourneyStrip } from './JourneyStrip';
 import type { PhaseProfile } from '@shared/phaseProfile';
 
 /** No photo of her own: a picture of her stage. A baby only when she has a child to track. */
@@ -26,7 +27,9 @@ export function HeroCard({
   profile,
   formatDate,
   onNavigateTab,
+  attention,
 }: {
+  attention: Omit<React.ComponentProps<typeof HeroCarousel>, 'lang' | 'journey' | 'motherName'>;
   lang: Language;
   data: any;
   user: any;
@@ -59,13 +62,11 @@ export function HeroCard({
           </View>
         </View>
       </View>
-      <JourneyStrip
+      <HeroCarousel
+        {...attention}
+        motherName={user?.fullName}
         lang={lang}
-        data={data}
-        user={user}
-        profile={profile}
-        formatDate={formatDate}
-        onNavigateTab={onNavigateTab}
+        journey={renderJourneyStrip({ lang, data, user, profile, formatDate, onNavigateTab })}
       />
     </Card>
   );

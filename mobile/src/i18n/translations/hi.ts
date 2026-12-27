@@ -220,6 +220,7 @@ export const hi: Translations = {
   regularShort: 'रेगुलर',
   irregularShort: 'इर्रेगुलर',
   fertilityWindowTitle: 'फर्टाइल विंडो (Fertility Window)',
+  fertilityEstimateTitle: 'प्रजनन क्षमता का अनुमान',
   estimatesOnlyLabel: 'सिर्फ़ अंदाज़ा',
   estimatesNotMedical: 'अंदाज़न तारीखें (मेडिकल सलाह नहीं)',
   couldNotRefreshFertility: 'अभी फर्टिलिटी डेटा रीफ़्रेश नहीं हो सका।',

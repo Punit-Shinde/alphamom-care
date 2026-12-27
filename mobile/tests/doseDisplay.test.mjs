@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { doseAmountLine, doseOwner, groupByOwner, medicineSummaryParts, medicineTitle } from '../src/utils/doseDisplay.ts';
+import { doseAmountLine, doseOwner, groupByOwner, medicineSummaryParts, medicineTitle, missedDosePreview } from '../src/utils/doseDisplay.ts';
 import { doseWithForm, medicineWithStrength } from '../src/i18n/translations/index.ts';
 
 test('the form shows once: "1 Tablet", "1 Injection • Once Daily"', () => {
@@ -63,4 +63,17 @@ test('Needs attention: missed first, then doses due by now, later ones wait; one
   const early = attentionQueue([{ id: 'a', scheduledTime: '14:00' }], [], [], '06:00');
   assert.equal(early.length, 1);
   assert.equal(early[0].upcoming, true);
+});
+
+test('missed dose preview counts distinct medicines and formats unsorted date bounds', () => {
+  const rows = [
+    { medicineName: 'A', strength: '5 mg', scheduledDate: '2026-12-26' },
+    { medicineName: 'B', scheduledDate: '2026-12-21' },
+    { medicineName: 'A', strength: '5 mg', scheduledDate: '2026-12-22' },
+    { medicineName: 'C', scheduledDate: '2026-12-23' },
+  ];
+  const day = date => date.slice(-2);
+  assert.deepEqual(missedDosePreview(rows, day), { medicines: 'A (5 mg), B (+1)', dates: '21 \u2192 26' });
+  assert.deepEqual(missedDosePreview([rows[0]], day), { medicines: 'A (5 mg)', dates: '26' });
+  assert.deepEqual(missedDosePreview([{}], day), { medicines: '', dates: '' });
 });

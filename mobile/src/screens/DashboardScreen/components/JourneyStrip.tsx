@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { childOwner, doseOwner } from '../../../utils/doseDisplay';
+import { SlideHeader, SlideLink, SlideOwner } from './HeroSlide';
 import { getWeeklyDevelopment } from '@shared/content/weeklyDevelopmentI18n';
 import { gestationalAgeOf, t, type Language } from '../../../i18n/translations';
 import { COLORS } from '../../../theme';
@@ -18,7 +19,7 @@ function stripKind(profile: PhaseProfile): StripKind {
   return 'child';
 }
 
-export function JourneyStrip({
+export function renderJourneyStrip({
   lang,
   data,
   user,
@@ -34,176 +35,96 @@ export function JourneyStrip({
   onNavigateTab: (tab: MainTab) => void;
 }) {
   const kind = stripKind(profile);
-  if (kind === 'pregnancy' && data?.pregnancySummary) {
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => onNavigateTab('pregnancy')}
-        accessibilityRole="button"
-        style={[styles.journeyStrip, { backgroundColor: '#FFF5F7', borderColor: COLORS.lightPink }]}
+  if (!data) return null;
+  const mother = doseOwner(lang, {});
+  const aqua = { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder };
+  const cream = { backgroundColor: COLORS.cream, borderColor: COLORS.peach };
+  const headers = {
+    child: 'journey_child_care',
+    pregnancy: 'tab_pregnancy',
+    periods: data.fertilitySummary ? 'fertilityEstimateTitle' : 'sub_fertility',
+    ivf: 'journey_ivf',
+    iui: 'journey_iui',
+  } as const;
+  const slide = (tab: MainTab, title: string, details: string[], owner = mother, tint = aqua) => (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={() => onNavigateTab(tab)}
+      accessibilityRole="button"
+      style={[styles.attSlide, tint]}
+    >
+      <SlideHeader
+        icon={kind === 'pregnancy' ? 'pregnancy' : kind === 'child' ? 'person_child' : 'sched_week'}
+        title={t(lang, headers[kind])}
+        color={kind === 'pregnancy' ? COLORS.pinkDeep : COLORS.deepTeal}
       >
-        <View style={{ flex: 1 }}>
-          <Text style={styles.journeyTitle}>
-            {gestationalAgeOf(lang, data.pregnancySummary)} • {t(lang, 'eddLabel')}: {formatDate(data.pregnancySummary.eddDate)}
-          </Text>
-          <Text style={styles.journeySub} numberOfLines={3}>
-            {(() => {
-              // Week guide in the app language (the summary's weeklyInfo is English only)
-              const info = getWeeklyDevelopment(Number(data.pregnancySummary.gestationalWeek) || 1, lang);
-              return `${info.babySizeComparison} — ${info.summary}`;
-            })()}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.pinkDeep} />
-      </TouchableOpacity>
-    );
+        <SlideOwner lang={lang} owner={owner} motherName={user?.fullName} />
+      </SlideHeader>
+      <View style={styles.slideBody}>
+        <Text style={styles.journeyTitle}>{title}</Text>
+        {details.filter(Boolean).map((line, index) => (
+          <Text key={index} style={styles.journeySub}>{line}</Text>
+        ))}
+      </View>
+      <SlideLink label={t(lang, 'viewDetails')} />
+    </TouchableOpacity>
+  );
+
+  const pregnancy = data.pregnancySummary;
+  if (kind === 'pregnancy' && pregnancy) {
+    const info = getWeeklyDevelopment(Number(pregnancy.gestationalWeek) || 1, lang);
+    const title = gestationalAgeOf(lang, pregnancy) + ' \u2022 ' + t(lang, 'eddLabel') + ': ' + formatDate(pregnancy.eddDate);
+    return slide('pregnancy', title, [info.babySizeComparison + ' \u2014 ' + info.summary], mother, { backgroundColor: '#FFF5F7', borderColor: COLORS.lightPink });
   }
 
-  if (kind === 'ivf' && data?.ivfSummary) {
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => onNavigateTab('pregnancy')}
-        accessibilityRole="button"
-        style={[styles.journeyStrip, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={styles.journeyTitle}>
-            {/* No clinic: no stand-in word ("Pending" read as the cycle's status) */}
-            {t(lang, 'sub_ivf')}
-            {data.ivfSummary.clinic_name ? ` • ${data.ivfSummary.clinic_name}` : ''}
-          </Text>
-          <Text style={styles.journeySub}>
-            {[
-              data.ivfSummary.start_date ? `${t(lang, 'startDate')}: ${formatDate(data.ivfSummary.start_date)}` : '',
-              !data.ivfSummary.start_date && data.ivfSummary.embryo_transfer_date
-                ? `${t(lang, 'embryoTransferDate')}: ${formatDate(data.ivfSummary.embryo_transfer_date)}`
-                : '',
-              data.ivfSummary.beta_hcg_date ? `${t(lang, 'betaHcgReminder')}: ${formatDate(data.ivfSummary.beta_hcg_date)}` : '',
-            ]
-              .filter(Boolean)
-              .join(' • ') || t(lang, 'ivfHistorySub')}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
-      </TouchableOpacity>
-    );
+  const ivf = data.ivfSummary;
+  if (kind === 'ivf' && ivf) {
+    const dates = [
+      ivf.start_date ? t(lang, 'startDate') + ': ' + formatDate(ivf.start_date) : '',
+      !ivf.start_date && ivf.embryo_transfer_date ? t(lang, 'embryoTransferDate') + ': ' + formatDate(ivf.embryo_transfer_date) : '',
+      ivf.beta_hcg_date ? t(lang, 'betaHcgReminder') + ': ' + formatDate(ivf.beta_hcg_date) : '',
+    ].filter(Boolean);
+    const [title, ...details] = [ivf.clinic_name, ...dates].filter(Boolean);
+    return slide('pregnancy', title || t(lang, 'ivfHistoryTitle'), details.length ? details : [t(lang, 'ivfHistorySub')]);
   }
 
-  if (kind === 'iui' && data?.iuiSummary) {
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => onNavigateTab('pregnancy')}
-        accessibilityRole="button"
-        style={[styles.journeyStrip, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={styles.journeyTitle}>
-            {t(lang, 'sub_iui')} •{' '}
-            {data.iuiSummary.start_date
-              ? `${t(lang, 'startDate')}: ${formatDate(data.iuiSummary.start_date)}`
-              : `${t(lang, 'iuiProcedureDate')}: ${formatDate(data.iuiSummary.iui_procedure_date)}`}
-          </Text>
-          <Text style={styles.journeySub}>
-            {t(lang, 'iuiProcedureDate')}: {data.iuiSummary.iui_procedure_date ? formatDate(data.iuiSummary.iui_procedure_date) : t(lang, 'pendingLabel')}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
-      </TouchableOpacity>
-    );
+  const iui = data.iuiSummary;
+  if (kind === 'iui' && iui) {
+    const procedure = iui.iui_procedure_date ? formatDate(iui.iui_procedure_date) : t(lang, 'pendingLabel');
+    return slide('pregnancy', t(lang, 'iuiProcedureDate') + ': ' + procedure,
+      iui.start_date ? [t(lang, 'startDate') + ': ' + formatDate(iui.start_date)] : []);
   }
 
-  if (kind === 'child' && data?.childSummary) {
-    const cs = data.childSummary;
-    const hasChildren = Number(cs.childrenCount || 0) > 0;
-    const titleText = hasChildren
-      ? `${cs.childName}${cs.childrenCount > 1 ? ` (+${cs.childrenCount - 1})` : ''}`
-      : t(lang, 'journey_child_care');
-    const subText = !hasChildren
-      ? t(lang, 'addChildStripHint')
-      : cs.nextVaccineName && cs.nextVaccineDate
-        ? `${t(lang, 'nextVaccineLabel')}: ${cs.nextVaccineName} (${formatDate(cs.nextVaccineDate)})`
-        : t(lang, 'childCareStripSub');
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => onNavigateTab('children')}
-        accessibilityRole="button"
-        style={[styles.journeyStrip, { backgroundColor: COLORS.softAqua, borderColor: COLORS.aquaBorder }]}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={styles.journeyTitle}>{titleText}</Text>
-          <Text style={styles.journeySub}>{subText}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
-      </TouchableOpacity>
-    );
-  }
-
-  if (kind === 'periods' && data?.fertilitySummary) {
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => onNavigateTab('fertility')}
-        accessibilityRole="button"
-        style={[styles.journeyStrip, { backgroundColor: COLORS.cream, borderColor: COLORS.peach }]}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={styles.journeyTitle}>
-            {t(lang, 'estimatedFertileWindow')}: {formatDate(data.fertilitySummary.estimatedFertileWindowStart)} → {formatDate(data.fertilitySummary.estimatedFertileWindowEnd)}
-          </Text>
-          <Text style={styles.journeySub}>
-            {t(lang, 'estimatedOvulation')}: {formatDate(data.fertilitySummary.estimatedOvulationDate)}
-            {data.fertilitySummary.expectedNextPeriodDate
-              ? ` • ${t(lang, 'expectedNextPeriod')}: ${formatDate(data.fertilitySummary.expectedNextPeriodDate)}`
-              : ''}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
-      </TouchableOpacity>
-    );
-  }
-
-  if (data) {
-    const journey = data.activeJourney || user?.activeJourney;
-    const stage =
-      kind === 'pregnancy'
-        ? 'pregnancy'
-        : kind === 'ivf'
-          ? journey === 'embryo_transfer'
-            ? 'embryo_transfer'
-            : 'ivf'
-          : kind === 'iui'
-            ? 'iui'
-            : kind === 'periods'
-              ? 'planning'
-              : 'child_care';
-    const emptyPromptMap: Record<string, { titleKey: any; subKey: any; tab: MainTab }> = {
-      ivf: { titleKey: 'sub_ivf', subKey: 'addIvfStripHint', tab: 'pregnancy' },
-      embryo_transfer: { titleKey: 'sub_transfer', subKey: 'addIvfStripHint', tab: 'pregnancy' },
-      iui: { titleKey: 'sub_iui', subKey: 'addIuiStripHint', tab: 'pregnancy' },
-      pregnancy: { titleKey: 'sub_pregnancy', subKey: 'addPregStripHint', tab: 'pregnancy' },
-      planning: { titleKey: 'sub_fertility', subKey: 'addPeriodStripHint', tab: 'fertility' },
-    };
-    const promptCfg = emptyPromptMap[stage];
-    if (promptCfg) {
-      return (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab(promptCfg.tab)}
-          accessibilityRole="button"
-          style={[styles.journeyStrip, { backgroundColor: COLORS.cream, borderColor: COLORS.peach }]}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={styles.journeyTitle}>{t(lang, promptCfg.titleKey)}</Text>
-            <Text style={styles.journeySub}>{t(lang, promptCfg.subKey)}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.deepTeal} />
-        </TouchableOpacity>
-      );
+  const cs = data.childSummary;
+  if (kind === 'child' && cs) {
+    if (!cs.childrenCount) return slide('children', t(lang, 'addChildStripHint'), [], childOwner());
+    const next = data.upcomingVaccinations?.find((v: any) =>
+      v.vaccineName === cs.nextVaccineName && v.recommendedDate === cs.nextVaccineDate);
+    if (cs.nextVaccineName && cs.nextVaccineDate) {
+      const name = next?.childName || (cs.childrenCount === 1 ? cs.childName : undefined);
+      return slide('children', t(lang, 'nextVaccineLabel') + ': ' + cs.nextVaccineName,
+        [formatDate(cs.nextVaccineDate)], childOwner(next?.childId, name));
     }
+    return slide('children', t(lang, 'childCareStripSub'), [], childOwner(null, cs.childName));
   }
 
-  return null;
+  const fertility = data.fertilitySummary;
+  if (kind === 'periods' && fertility) {
+    return slide('fertility', t(lang, 'estimatedFertileWindow'), [
+      formatDate(fertility.estimatedFertileWindowStart) + ' \u2192 ' + formatDate(fertility.estimatedFertileWindowEnd),
+      t(lang, 'estimatedOvulation') + ': ' + formatDate(fertility.estimatedOvulationDate),
+      fertility.expectedNextPeriodDate ? t(lang, 'expectedNextPeriod') + ': ' + formatDate(fertility.expectedNextPeriodDate) : '',
+    ], mother, cream);
+  }
+
+  if (kind === 'child') return null;
+  const transfer = (data.activeJourney || user?.activeJourney) === 'embryo_transfer';
+  const prompt = {
+    periods: 'addPeriodStripHint',
+    pregnancy: 'addPregStripHint',
+    ivf: 'addIvfStripHint',
+    iui: 'addIuiStripHint',
+  } as const;
+  return slide(kind === 'periods' ? 'fertility' : 'pregnancy', t(lang, prompt[kind]),
+    kind === 'ivf' && transfer ? [t(lang, 'sub_transfer')] : [], mother, cream);
 }

@@ -226,6 +226,7 @@ export const en = {
   regularShort: 'Regular',
   irregularShort: 'Irregular',
   fertilityWindowTitle: 'Fertility Window',
+  fertilityEstimateTitle: 'Fertility Estimate',
   estimatesOnlyLabel: 'Estimates Only',
   estimatesNotMedical: 'Estimated dates (not medical advice)',
   couldNotRefreshFertility: 'Could not refresh fertility records right now.',

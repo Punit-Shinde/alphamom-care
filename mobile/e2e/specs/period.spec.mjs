@@ -314,8 +314,8 @@ test('period: setup form, 3 cycles, predictions, calendar, edit and delete', asy
   await qa.check('PER-19', 'Home journey strip shows the same window as the Period tab', `Strip: fertile ${fmt(est.fertileStart)} → ${fmt(est.fertileEnd)}, ovulation ${fmt(est.ov)}, next ${fmt(est.next)}`, async () => {
     await goTab(page, 'Home');
     await settle(page, 800);
-    const txt = await screenText(page);
-    const want = [`Estimated Fertile Window: ${fmt(est.fertileStart)} → ${fmt(est.fertileEnd)}`, `Estimated Ovulation Date: ${fmt(est.ov)}`, `Expected Next Period (Est.): ${fmt(est.next)}`];
+    const txt = await page.getByTestId('journey-page').innerText();
+    const want = ['Estimated Fertile Window', `${fmt(est.fertileStart)} → ${fmt(est.fertileEnd)}`, `Estimated Ovulation Date: ${fmt(est.ov)}`, `Expected Next Period (Est.): ${fmt(est.next)}`];
     const missing = want.filter((w) => !txt.includes(w));
     const strip = txt.split('\n').filter((l) => /Estimated|Expected/.test(l)).join(' / ');
     qa.expect(missing.length === 0, `Strip reads: ${strip || '(no window shown)'}`);
