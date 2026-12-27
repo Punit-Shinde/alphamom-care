@@ -53,13 +53,17 @@ export function RedirectCard({ draft, lang }: { draft: PendingDraft; lang: Langu
     const mod = pageModule(page);
     return (
       <View style={card.card}>
+        <Text style={card.headerTitle}>{name}</Text>
         <Text style={card.meta}>{mod ? moduleOffReply(lang, mod) : name}</Text>
+        <View style={card.headerDivider} />
       </View>
     );
   }
   return (
     <View style={card.card}>
+      <Text style={card.headerTitle}>{name}</Text>
       <Text style={card.meta}>{t(lang, 'redirectBody').replace('{page}', name)}</Text>
+      <View style={card.headerDivider} />
       <TouchableOpacity onPress={() => openAppPage(page)} style={[card.btn, card.btnPrimary]} accessibilityRole="button">
         <Ionicons name="open-outline" size={14} color="#FFFFFF" />
         <Text style={card.btnPrimaryTxt}>{t(lang, 'redirectOpen').replace('{page}', name)}</Text>

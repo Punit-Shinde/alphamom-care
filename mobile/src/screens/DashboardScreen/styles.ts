@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../../theme';
 
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
@@ -55,7 +55,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLORS.aquaBorder,
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  heroTop: { ...HEADER_DIVIDER, flexDirection: 'row', alignItems: 'center', gap: 14 },
   heroIllus: {
     width: 80,
     height: 80,

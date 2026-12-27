@@ -51,8 +51,7 @@ export function HelpScreen({
 
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Card>
-          <SectionTitle title={t(lang, 'helpToursTitle')} />
-          <Text style={styles.hint}>{t(lang, 'helpToursHint')}</Text>
+          <SectionTitle title={t(lang, 'helpToursTitle')} subtitle={t(lang, 'helpToursHint')} />
           {shownTours.map((id, i) => (
             <TouchableOpacity
               key={id}

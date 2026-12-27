@@ -1,3 +1,5 @@
+import { formHeadingStrings } from './formHeadings';
+import { headingStrings } from './headings';
 import { accountStrings } from './account';
 import { alphiStrings } from './alphi';
 import { childrenStrings } from './children';
@@ -19,6 +21,8 @@ import { formsMiscStrings } from './formsMisc';
 import { adminStrings } from './admin';
 
 const groups = [
+  headingStrings,
+  formHeadingStrings,
   accountStrings,
   alphiStrings,
   childrenStrings,

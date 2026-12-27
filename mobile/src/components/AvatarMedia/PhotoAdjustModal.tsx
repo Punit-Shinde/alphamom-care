@@ -385,6 +385,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   hintText: {
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.24)',
     fontFamily: FONT_FAMILY.regular,
     fontSize: 12.5,
     color: 'rgba(255,255,255,0.72)',

@@ -10,7 +10,7 @@ import {
 } from '../../../components/CommonUI';
 import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
-import { COLORS } from '../../../theme';
+import { COLORS, RECORD_DIVIDER } from '../../../theme';
 import { pendingVaccinesFirst } from '../../../utils/listOrder';
 import { getTodayIstDate } from '@shared/dateUtils';
 import type { CompleteVaccineForm } from '../hooks/useCompleteVaccineForm';
@@ -78,7 +78,7 @@ export function CustomVaccinesPage({
         <InfoNotice text={t(lang, 'customVaxInfo')} tone="info" />
         {customItems.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.customVaccine} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.customVaccine} title={t(lang, 'childCustomVaxTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           customItems.map((v: any) => (
@@ -94,6 +94,7 @@ export function CustomVaccinesPage({
               <Text style={styles.meta}>
                 {v.brandName ? `${v.brandName} • ` : ''}{v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
               </Text>
+              <View style={RECORD_DIVIDER} />
               {v.actualDate ? <Text style={styles.meta}>{t(lang, 'givenWord')}: {formatDate(v.actualDate)}</Text> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                 {v.status !== 'completed' ? (

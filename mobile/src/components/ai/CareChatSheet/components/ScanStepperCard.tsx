@@ -4,6 +4,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import type { MedicineDraftData, PendingDraft } from '../../../../ai/actions/draftTypes';
 import { medicineBodyFromDraft, medicineDraftProblem } from '../../../../ai/actions/saveMedicines';
+import { openAppPage } from '../../../../ai/store';
 import { invalidateHealthSnapshot } from '../../../../ai/tools/snapshot';
 import { apiRequest } from '../../../../api/client';
 import { diffDays } from '@shared/dateUtils';
@@ -53,10 +54,25 @@ export function ScanStepperCard({
   const total = drafts.length;
   const done = drafts.every((d) => d.status !== 'pending');
   if (done) {
+    const added = drafts.filter((d) => d.status === 'added').length;
     // After Save & Finish: a short list of what was added and what was skipped
     return (
       <View style={styles.card}>
         <Text style={styles.headerTitle}>{t(lang, 'scanStepDoneTitle')}</Text>
+        <Text style={styles.meta}>
+          {added} {t(lang, 'scanStepAdded')} {'/'} {total - added} {t(lang, 'scanStepSkipped')}
+        </Text>
+        <View style={styles.headerDivider} />
+        {added > 0 && (
+          <TouchableOpacity
+            onPress={() => openAppPage('medList')}
+            style={[styles.btn, styles.btnPrimary]}
+            accessibilityRole="button"
+          >
+            <Ionicons name="open-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.btnPrimaryTxt}>{t(lang, 'redirectOpen').replace('{page}', t(lang, 'allMedicinesTab'))}</Text>
+          </TouchableOpacity>
+        )}
         {drafts.map((d) => (
           <View key={d.id} style={st.doneRow}>
             <Ionicons
@@ -158,6 +174,8 @@ export function ScanStepperCard({
           {idx + 1} {t(lang, 'scanStepOf')} {total}
         </Text>
       </View>
+      <Text style={styles.meta}>{t(lang, 'scanReviewSub')}</Text>
+      <View style={styles.headerDivider} />
       <View style={st.track}>
         <View style={[st.fill, { width: `${((idx + 1) / total) * 100}%` }]} />
       </View>

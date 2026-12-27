@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS, NAV_CLEARANCE } from '../../theme';
 
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
@@ -18,7 +18,7 @@ export const styles = StyleSheet.create({
   },
   accDot: { width: 9, height: 9, borderRadius: 4.5, flexShrink: 0 },
   heroCard: { borderWidth: 1.5, borderColor: '#F5C7D0' },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroRow: { ...HEADER_DIVIDER, flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroIllus: { width: 56, height: 56, borderRadius: 15, backgroundColor: COLORS.lightPink },
   heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
   listRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: PALETTE.grey[200] },

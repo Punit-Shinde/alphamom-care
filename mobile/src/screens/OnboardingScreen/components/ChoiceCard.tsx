@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../../theme';
 
 /**
  * One choice in a list (a stage, Yes / No): icon, title and a short line, with a tick when
@@ -17,7 +17,7 @@ export function ChoiceCard({
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
-  subtitle?: string;
+  subtitle: string;
   selected: boolean;
   onPress: () => void;
   compact?: boolean;
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   },
   iconBoxCompact: { width: 36, height: 36, borderRadius: 11 },
   iconBoxSelected: { backgroundColor: COLORS.deepTeal, borderColor: COLORS.deepTeal },
-  textCol: { flex: 1, flexShrink: 1 },
+  textCol: { ...HEADER_DIVIDER, flex: 1, flexShrink: 1 },
   title: { fontFamily: FONT_FAMILY.bold, fontSize: 15.5, lineHeight: 22, color: COLORS.ink },
   titleCompact: { fontSize: 14, lineHeight: 20 },
   subtitle: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, lineHeight: 18, color: PALETTE.grey[600], marginTop: 2 },

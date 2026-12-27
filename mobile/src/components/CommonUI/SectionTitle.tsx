@@ -1,28 +1,26 @@
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 
 export function SectionTitle({
   title,
   subtitle,
   left,
   right,
-  divider = true,
   alone = false,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle: string;
   left?: React.ReactNode;
   right?: React.ReactNode;
-  divider?: boolean;
-  /** Nothing below it in the card (a link card or a closed card): drop the gap under the title. */
+  /** Nothing below it in the card (a link card or a closed card): drop the space after the divider. */
   alone?: boolean;
 }) {
   return (
-    <View style={[styles.sectionHeaderWrap, divider && styles.sectionHeaderDivider, alone && styles.alone] as StyleProp<ViewStyle>}>
+    <View style={[styles.sectionHeaderWrap, alone && styles.alone]}>
       {left}
       <View style={{ flex: 1, flexShrink: 1 }}>
-        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
         {subtitle ? (
           <Text style={styles.sectionSubtitle} numberOfLines={2} ellipsizeMode="tail">
             {subtitle}
@@ -35,19 +33,14 @@ export function SectionTitle({
 }
 
 const styles = StyleSheet.create({
-  alone: { marginBottom: 0, paddingBottom: 0, borderBottomWidth: 0 },
+  alone: { marginBottom: 0 },
   sectionHeaderWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    marginBottom: 10,
-  },
-  sectionHeaderDivider: {
-    paddingBottom: 10,
+    ...HEADER_DIVIDER,
     marginBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: PALETTE.grey[200],
   },
   sectionTitle: {
     fontFamily: FONT_FAMILY.bold,

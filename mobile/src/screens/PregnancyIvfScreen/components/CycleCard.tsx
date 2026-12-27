@@ -4,7 +4,7 @@ import { PillBadge } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { useFields } from '../../../stores/useFields';
-import { COLORS } from '../../../theme';
+import { HEADER_DIVIDER, COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { DateLine } from './DateLine';
 import { cycleStageStep, cycleStatusText, doctorDisplayName, testResultText, timelineStepLabel } from '../utils';
@@ -49,7 +49,7 @@ export function CycleCard({
 
   return (
     <View style={styles.subPageItemCard}>
-      <View style={styles.rowBetween}>
+      <View style={[styles.rowBetween, HEADER_DIVIDER]}>
         <Text style={[styles.bold, { flex: 1 }]}>{heading}</Text>
         <PillBadge label={cycleStatusText(lang, cycle.status)} tone={active ? 'success' : 'teal'} />
       </View>

@@ -86,7 +86,7 @@ export function WeekInfoModal({
               ? `${t(lang, 'weekLabel')} ${selectedWeekInfo.week} • T${trimester}`
               : ''
           }
-          subtitle={selectedWeekInfo?.babySizeComparison || ''}
+          subtitle={selectedWeekInfo?.babySizeComparison || t(lang, 'weeklyTimelineSub')}
         />
       }
       footer={

@@ -1,3 +1,4 @@
+import { DialogHeader } from '../../../components/CommonUI';
 import React from 'react';
 import { Modal, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -32,7 +33,9 @@ export function LanguagePickerModal({
         onPress={() => setLangMenuOpen(false)}
       >
         <View style={[styles.langPopover, { top: topInset + 56 }]}>
-          <Text style={styles.langPopoverTitle}>{t(lang, 'selectLanguage')}</Text>
+          <View style={styles.langPopoverTitle}>
+            <DialogHeader title={t(lang, 'selectLanguage')} subtitle={LANGUAGE_LABELS[lang]} />
+          </View>
           {(['en', 'hi', 'mr'] as Language[]).map((l) => (
             <TouchableOpacity
               key={l}

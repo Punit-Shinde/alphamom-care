@@ -134,7 +134,7 @@ export function DoctorFormModal({
         </View>
       }
     >
-      <FormCard step={1} title={t(lang, 'docCardWho')}>
+      <FormCard step={1} title={t(lang, 'docCardWho')} subtitle={t(lang, 'docCardWhoHintLine')}>
         <LabeledInput
           {...lead('doctor')}
           label={`${t(lang, 'doctorName')} *`}
@@ -154,7 +154,7 @@ export function DoctorFormModal({
         ) : null}
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'docCardReach')}>
+      <FormCard step={2} title={t(lang, 'docCardReach')} subtitle={t(lang, 'docCardReachHintLine')}>
         <LabeledInput
           {...lead('phone')}
           label={t(lang, 'phoneNumberLabel')}
@@ -190,7 +190,7 @@ export function DoctorFormModal({
         />
       </FormCard>
 
-      <FormCard step={3} title={t(lang, 'docCardPlace')}>
+      <FormCard step={3} title={t(lang, 'docCardPlace')} subtitle={t(lang, 'docCardPlaceHintLine')}>
         <LabeledInput {...lead('clinic')} label={t(lang, 'clinicName')} value={clinicOrHospital} onChangeText={setClinicOrHospital} />
         <LabeledInput {...lead('address')} label={t(lang, 'addressLabel')} value={address} onChangeText={setAddress} multiline />
         <LabeledInput label={t(lang, 'notes')} value={notes} onChangeText={setNotes} multiline />

@@ -3,6 +3,7 @@ import { defineStrings } from './define';
 // Onboarding after registration and Account > My Phase & Modules (mobile/e2e/PHASES-BRIEF.md)
 export const onboardingStrings = defineStrings({
   en: {
+    onbExitTitle: 'Log out and return to the welcome screen?',
     onbStepOf: 'Step {n} of {total}',
     onbWelcome: 'Welcome, {name}',
     onbStageTitle: 'Where are you in your journey?',
@@ -29,7 +30,7 @@ export const onboardingStrings = defineStrings({
     onbCycleCustom: 'Custom',
     onbCycleCustomLabel: 'Cycle length (days)',
     onbCycleRange: 'Enter a cycle length between 20 and 45 days.',
-    onbStartRequired: 'Pick the date your last period started, or tap Skip.',
+    onbStartRequired: 'Pick the date your last period started.',
     onbTreatmentNote: 'Log your {method} cycle on the IVF/IUI tab when you start it. Its dates and reminders are kept there.',
     onbPregTitle: 'Your pregnancy dates',
     onbPregSub: 'Pick the way you know best. You can correct it later on the Pregnancy tab.',
@@ -64,6 +65,7 @@ export const onboardingStrings = defineStrings({
     myPhaseLater: 'Later',
   },
   hi: {
+    onbExitTitle: 'लॉगआउट करके स्वागत स्क्रीन पर वापस जाएँ?',
     onbStepOf: 'चरण {n} / {total}',
     onbWelcome: 'स्वागत है, {name}',
     onbStageTitle: 'आप अपनी यात्रा में कहाँ हैं?',
@@ -90,7 +92,7 @@ export const onboardingStrings = defineStrings({
     onbCycleCustom: 'अपनी संख्या',
     onbCycleCustomLabel: 'चक्र की लंबाई (दिन)',
     onbCycleRange: '20 से 45 दिन के बीच चक्र की लंबाई लिखें।',
-    onbStartRequired: 'पिछला पीरियड शुरू होने की तारीख चुनें, या स्किप करें दबाएँ।',
+    onbStartRequired: 'पिछला पीरियड शुरू होने की तारीख चुनें।',
     onbTreatmentNote: 'अपना {method} चक्र शुरू होने पर उसे IVF/IUI टैब पर दर्ज करें। उसकी तारीखें और रिमाइंडर वहीं रहते हैं।',
     onbPregTitle: 'आपकी गर्भावस्था की तारीखें',
     onbPregSub: 'जो तरीका आपको सबसे अच्छी तरह पता हो, वह चुनें। बाद में गर्भावस्था टैब पर सुधार सकती हैं।',
@@ -125,6 +127,7 @@ export const onboardingStrings = defineStrings({
     myPhaseLater: 'बाद में',
   },
   mr: {
+    onbExitTitle: 'लॉगआउट करून स्वागत स्क्रीनवर परत जायचे का?',
     onbStepOf: 'पायरी {n} / {total}',
     onbWelcome: 'स्वागत आहे, {name}',
     onbStageTitle: 'तुम्ही तुमच्या प्रवासात कुठे आहात?',
@@ -151,7 +154,7 @@ export const onboardingStrings = defineStrings({
     onbCycleCustom: 'स्वतःची संख्या',
     onbCycleCustomLabel: 'चक्र लांबी (दिवस)',
     onbCycleRange: '20 ते 45 दिवसांमधील चक्र लांबी लिहा.',
-    onbStartRequired: 'मागील पाळी सुरू झाल्याची तारीख निवडा, किंवा स्किप दाबा.',
+    onbStartRequired: 'मागील पाळी सुरू झाल्याची तारीख निवडा.',
     onbTreatmentNote: 'तुमचे {method} चक्र सुरू झाल्यावर ते IVF/IUI टॅबवर नोंदवा. त्याच्या तारखा आणि रिमाइंडर तिथेच राहतात.',
     onbPregTitle: 'तुमच्या गरोदरपणाच्या तारखा',
     onbPregSub: 'तुम्हाला नीट माहीत असलेली पद्धत निवडा. नंतर गरोदरपण टॅबवर दुरुस्त करू शकता.',

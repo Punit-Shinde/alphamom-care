@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 
 export const fs = StyleSheet.create({
   card: {
@@ -10,7 +10,7 @@ export const fs = StyleSheet.create({
     padding: 14,
     marginBottom: 12,
   },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  cardHead: { ...HEADER_DIVIDER, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   stepBadge: {
     width: 28,
     height: 28,
@@ -20,7 +20,8 @@ export const fs = StyleSheet.create({
     justifyContent: 'center',
   },
   stepBadgeText: { fontFamily: FONT_FAMILY.extraBold, fontSize: 13, color: COLORS.deepTeal },
-  cardTitle: { flex: 1, fontFamily: FONT_FAMILY.extraBold, fontSize: 16, color: COLORS.ink },
+  cardSubtitle: { fontFamily: FONT_FAMILY.regular, fontSize: 12.5, lineHeight: 17, color: COLORS.inkMuted, marginTop: 2 },
+  cardTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 16, color: COLORS.ink },
   headBadge: {
     flexDirection: 'row',
     alignItems: 'center',

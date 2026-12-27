@@ -75,6 +75,8 @@ export function DraftQuestionCard({
         <Ionicons name="help-circle-outline" size={18} color={COLORS.deepTeal} />
         <Text style={styles.title}>{q.title}</Text>
       </View>
+      <Text style={card.meta}>{t(lang, typing ? 'askTypeAnswer' : 'selectOptionSub')}</Text>
+      <View style={card.headerDivider} />
       {ask.alreadyGiven ? (
         <Text style={card.warnTxt}>
           {t(lang, 'vaxAlreadyGiven')

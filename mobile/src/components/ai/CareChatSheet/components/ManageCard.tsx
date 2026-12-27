@@ -89,7 +89,9 @@ export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lan
   if (draft.status === 'cancelled') {
     return (
       <View style={card.card} testID="alphi-manage-done">
+        <Text style={card.headerTitle}>{m.recordLabel || ai(lang, 'chatTitle')}</Text>
         <Text style={card.meta}>{ai(lang, 'mg_kept')}</Text>
+        <View style={card.headerDivider} />
       </View>
     );
   }
@@ -112,7 +114,8 @@ export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lan
             {m.undone ? ai(lang, 'mg_undone') : fill(ai(lang, `mg_done_${m.action}` as AiKey), { time: snoozeAt })}
           </Text>
         </View>
-        {!m.undone && m.recordLabel ? <Text style={card.meta}>{m.recordLabel}</Text> : null}
+        <Text style={card.meta}>{m.recordLabel || ai(lang, 'chatTitle')}</Text>
+        <View style={card.headerDivider} />
         {undoOpen ? (
           <TouchableOpacity
             onPress={undo}
@@ -133,7 +136,9 @@ export function ManageCard({ draft, lang, onUpdate }: { draft: PendingDraft; lan
   const destructive = m.action === 'delete' || m.action === 'cancel';
   return (
     <View style={card.card} testID="alphi-manage-card">
+      <Text style={card.headerTitle}>{m.recordLabel || ai(lang, 'chatTitle')}</Text>
       <SimpleMarkdown text={question(lang, m, formatDate)} />
+      <View style={card.headerDivider} />
       {destructive ? <Text style={card.warnTxt}>{ai(lang, 'mg_deleteWarn')}</Text> : null}
       {err ? <Text style={card.errTxt}>{err}</Text> : null}
       <View style={card.actions}>

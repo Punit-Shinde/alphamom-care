@@ -4,7 +4,7 @@ import { IconLabel, OwnerChip, PillBadge } from '../../../components/CommonUI';
 import { medicineFormIcon, type AppIconName } from '../../../utils/appIcons';
 import { t, translateFoodInstruction, type Language } from '../../../i18n/translations';
 import { doseOwner, medicineSummaryParts, medicineTitle } from '../../../utils/doseDisplay';
-import { COLORS, PALETTE } from '../../../theme';
+import { HEADER_DIVIDER, COLORS, PALETTE } from '../../../theme';
 import { FREQUENCY_OPTIONS } from '../utils';
 import { styles } from '../styles';
 import { ViewPhotoLink } from '../../../components/ai/ScanStudio/ViewPhotoLink';
@@ -40,7 +40,7 @@ export function MedicineCard({
         />
       </View>
       {/* Whose medicine, first and in colour: several children's medicines share this list */}
-      <View style={{ marginTop: 4 }}>
+      <View style={[HEADER_DIVIDER, { marginTop: 4, marginBottom: 6 }]}>
         <OwnerChip owner={doseOwner(lang, m)} />
       </View>
       <Text style={styles.meta}>

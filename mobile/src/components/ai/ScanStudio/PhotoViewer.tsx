@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ai } from '../../../ai/i18n';
 import type { ScanSource } from '../../../ai/actions/draftTypes';
-import type { Language } from '../../../i18n/translations';
+import { t, type Language } from '../../../i18n/translations';
 import { scanPhotoSrc } from '../../../services/scanPhotos';
 import { COLORS, FONT_FAMILY } from '../../../theme';
 
@@ -48,7 +48,10 @@ export function PhotoViewer({
     <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={[s.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]} testID="photo-viewer">
         <View style={s.top}>
-          <Text style={s.title}>{ai(lang, 'sc_viewPhoto')}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={s.title}>{ai(lang, 'sc_viewPhoto')}</Text>
+            <Text style={s.subtitle}>{t(lang, 'photoPreviewSub')}</Text>
+          </View>
           <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={ai(lang, 'close')} style={s.close}>
             <Ionicons name="close" size={22} color="#FFFFFF" />
           </TouchableOpacity>
@@ -89,8 +92,9 @@ export function PhotoViewer({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#101415' },
-  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8 },
-  title: { flex: 1, fontFamily: FONT_FAMILY.bold, fontSize: 15, color: '#FFFFFF' },
+  top: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.24)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8 },
+  subtitle: { color: COLORS.aquaBorder, fontSize: 12, marginTop: 2 },
+  title: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: '#FFFFFF' },
   close: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   msg: { fontFamily: FONT_FAMILY.semiBold, fontSize: 13, color: '#FFFFFF', textAlign: 'center', marginTop: 40 },
   box: { position: 'absolute', borderWidth: 3, borderColor: COLORS.deepTeal, borderRadius: 6, backgroundColor: 'rgba(122, 214, 222, 0.18)' },

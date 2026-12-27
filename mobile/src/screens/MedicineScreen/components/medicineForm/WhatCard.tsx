@@ -52,7 +52,7 @@ export function WhatCard({
   };
 
   return (
-    <FormCard step={1} title={t(lang, 'medCardWhat' as any)}>
+    <FormCard step={1} title={t(lang, 'medCardWhat')} subtitle={t(lang, 'medCardWhatHintLine')}>
       <View style={fs.row}>
         <View style={{ flex: 2 }}>
           <LabeledInput

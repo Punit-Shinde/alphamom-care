@@ -1,4 +1,4 @@
-// Area: onboarding (ONB). The three onboarding steps for each stage / method / child answer, Skip
+// Area: onboarding (ONB). The three onboarding steps for each stage / method / child answer, Back
 // paths, the saved period and pregnancy on their own screens, Account > My Phase & Modules
 // switching back and forth (records kept), the conflict prompt, and a Hindi run for cut-off text.
 import { test } from '@playwright/test';
@@ -60,23 +60,27 @@ test('onboarding: track periods with a saved cycle', async ({ page }) => {
   const start = todayIst(-12);
   const end = todayIst(-8);
 
-  await qa.check('ONB-01', 'Stage step after Accept & Continue', 'Step 1 of 3, four stages (child one smaller), Skip and Continue, nothing cut off at 412 px', async () => {
+  await qa.check('ONB-01', 'Stage step after Accept & Continue', 'Step 1 of 3, four stages (child one smaller), Continue only, nothing cut off at 412 px', async () => {
     const txt = await screenText(page);
     for (const s of Object.values(ONB.stages)) qa.expect(txt.includes(s), `Missing stage "${s}"`);
     qa.expect((await stepText(page)) === 'Step 1 of 3', 'Step counter missing');
-    qa.expect(await hasText(page, 'Skip', { exact: true }), 'No Skip');
+    await page.getByLabel('Back', { exact: true }).first().click();
+    await tap(page, 'Cancel');
+    qa.expect((await stepText(page)) === 'Step 1 of 3', 'Cancel left onboarding');
+    qa.expect(!(await hasText(page, 'Skip', { exact: true })), 'Unexpected Skip');
     qa.expect(await hasText(page, 'Continue', { exact: true }), 'No Continue');
     const clipped = await clippedTexts(page);
     qa.expect(clipped.length === 0, `Cut off: ${JSON.stringify(clipped.slice(0, 3))}`);
   });
 
-  await qa.check('ONB-02', 'Continue without picking a stage', 'Defaults to Track my periods: the period setup opens (Step 2 of 3)', async () => {
+  await qa.check('ONB-02', 'Select Track my periods', 'Period setup opens (Step 2 of 3)', async () => {
+    await tap(page, ONB.stages.period);
     await tap(page, 'Continue');
     qa.expect((await stepText(page)) === 'Step 2 of 3', `Step: ${await stepText(page)}`);
     qa.expect(await hasText(page, 'Your last period', { exact: true }), 'Period setup not shown');
   });
 
-  await qa.check('ONB-03', 'Continue with no period start date', 'Error asks for the date (or Skip); stays on step 2', async () => {
+  await qa.check('ONB-03', 'Continue with no period start date', 'Error asks for the date; stays on step 2', async () => {
     await tap(page, 'Continue');
     qa.expect(await hasText(page, /Pick the date your last period started/), 'No error');
     qa.expect((await stepText(page)) === 'Step 2 of 3', 'Moved on');
@@ -151,8 +155,9 @@ test('onboarding: trying naturally, with a child', async ({ page }) => {
     qa.expect(await hasText(page, 'Last period start date', { exact: true }), 'No period setup for Natural');
   });
 
-  await qa.check('ONB-12', 'Skip the setup, Yes to a child, Finish', 'Tabs: Home, Period, Child, Meds & Care', async () => {
-    await tap(page, 'Skip');
+  await qa.check('ONB-12', 'Save the setup, Yes to a child, Finish', 'Tabs: Home, Period, Child, Meds & Care', async () => {
+    await pickDate(page, 'Last period start date', todayIst(-12));
+    await tap(page, 'Continue');
     await finishWith(page, true);
     const labels = await navLabels(page);
     qa.expect(has(labels, PERIOD_TAB), `No Period tab: ${labels.join(', ')}`);
@@ -167,10 +172,10 @@ test('onboarding: trying naturally, with a child', async ({ page }) => {
     qa.expect(await page.getByRole('switch', { name: ONB.childSwitch }).last().isChecked(), 'Child switch off');
   });
 
-  await qa.check('ONB-14', 'Skipped setup saved no period', 'Period screen has no logged period', async () => {
+  await qa.check('ONB-14', 'Natural setup saved a period', 'Period screen has a logged period', async () => {
     await goTabMatching(page, PERIOD_TAB);
     const txt = await screenText(page);
-    qa.expect(!/[1-9]\d* Logged/.test(txt), 'A period was saved');
+    qa.expect(/[1-9]\d* Logged/.test(txt), 'No period was saved');
   });
 });
 
@@ -279,14 +284,14 @@ test('onboarding: pregnant naturally, then the conflict prompt', async ({ page }
   });
 });
 
-test('onboarding: just my child, and Skip everything', async ({ page, browser }) => {
+test('onboarding: just my child, and required steps', async ({ page, browser }) => {
   const qa = createQA(page, 'onboarding');
   await register(page, { phase: null });
 
   await qa.check('ONB-24', 'Just my child / family meds', 'Finish right away; tabs Home, Child, Meds & Care; no Period / Pregnancy', async () => {
     await tap(page, ONB.stages.child_only);
-    qa.expect(await hasText(page, 'Finish', { exact: true }), 'Button is not Finish');
-    await tap(page, 'Finish');
+    qa.expect(!(await hasText(page, 'Finish', { exact: true })), 'Unexpected Finish');
+    await tap(page, 'Continue');
     await page.getByLabel('Notifications', { exact: false }).first().waitFor({ timeout: 30_000 });
     await settle(page, 1000);
     await dismissTourIfAny(page);
@@ -307,19 +312,21 @@ test('onboarding: just my child, and Skip everything', async ({ page, browser })
   const page2 = await browser.newPage();
   const qa2 = createQA(page2, 'onboarding');
   await register(page2, { phase: null, mobile: '9876500001' });
-  await qa2.check('ONB-26', 'Skip on every step', 'Steps 1 > 2 > 3 then the app; Period tab, no Child tab, "Now: Track my periods"', async () => {
-    await tap(page2, 'Skip');
-    qa2.expect((await stepText(page2)) === 'Step 2 of 3', 'Step 1 Skip did not go to step 2');
-    await tap(page2, 'Skip');
-    qa2.expect((await stepText(page2)) === 'Step 3 of 3', 'Step 2 Skip did not go to step 3');
-    await tap(page2, 'Skip');
-    await page2.getByLabel('Notifications', { exact: false }).first().waitFor({ timeout: 30_000 });
-    await settle(page2, 1000);
-    await dismissTourIfAny(page2);
+  await qa2.check('ONB-26', 'Required onboarding steps', 'Back returns one step and keeps the period date', async () => {
+    await tap(page2, ONB.stages.period);
+    await tap(page2, 'Continue');
+    await tap(page2, 'Back');
+    qa2.expect((await stepText(page2)) === 'Step 1 of 3', 'Did not return to stage selection');
+    await tap(page2, 'Continue');
+    await pickDate(page2, 'Last period start date', todayIst(-12));
+    await tap(page2, 'Continue');
+    qa2.expect((await stepText(page2)) === 'Step 3 of 3', 'Child step missing');
+    await tap(page2, 'Back');
+    qa2.expect((await stepText(page2)) === 'Step 2 of 3', 'Did not return to setup');
+    await tap(page2, 'Continue');
+    await finishWith(page2, false);
     const labels = await navLabels(page2);
     qa2.expect(has(labels, PERIOD_TAB) && !has(labels, CHILD_TAB), labels.join(', '));
-    const now = await phaseNow(page2);
-    qa2.expect(now === 'Now: Track my periods', now);
   });
   await page2.close();
 });
@@ -420,7 +427,11 @@ test('onboarding: Hindi', async ({ page }) => {
   });
 
   await qa.check('ONB-36', 'Hindi: child step and finish', 'All in Hindi, nothing cut off; app opens', async () => {
-    await tap(page, L(lang, 'skip'));
+    await tap(page, L(lang, 'back'));
+    await tap(page, L(lang, 'stageTryingTitle'));
+    await tap(page, L(lang, 'onbContinue'));
+    await tap(page, 'IVF');
+    await tap(page, L(lang, 'onbContinue'));
     await checkClean('step 3');
     await tap(page, L(lang, 'yes'));
     await tap(page, L(lang, 'onbFinish'));

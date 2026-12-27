@@ -9,7 +9,7 @@ import {
   SubPageHeader,
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
-import { COLORS } from '../../../theme';
+import { COLORS, RECORD_DIVIDER } from '../../../theme';
 import { styles } from '../styles';
 import { childCrumbs, type ChildSubPage } from '../utils';
 
@@ -62,7 +62,7 @@ export function DevMilestonesPage({
       >
         {milestones.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.devMilestones} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.devMilestones} title={t(lang, 'bcDevMilestones')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           milestones.map((m: any, idx: number) => {
@@ -92,6 +92,7 @@ export function DevMilestonesPage({
                   {now ? <PillBadge label={t(lang, 'milestoneNowBadge')} tone="teal" /> : null}
                 </View>
                 <Text style={styles.meta}>{m.items.join(' • ')}</Text>
+                <View style={RECORD_DIVIDER} />
               </View>
             );
           })

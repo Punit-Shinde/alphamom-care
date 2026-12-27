@@ -37,6 +37,8 @@ export function ClarifyCard({
         <Ionicons name="help-circle-outline" size={18} color={COLORS.deepTeal} />
         <Text style={styles.title}>{c.title}</Text>
       </View>
+      <Text style={card.meta}>{c.chosen || t(lang, 'selectOptionSub')}</Text>
+      <View style={card.headerDivider} />
       {options.map((o) => {
         const picked = c.chosen === o.label;
         return (

@@ -10,7 +10,7 @@ import {
   groupDosesByDay,
 } from '../../../components/DoseActionModals';
 import { t, translateFoodInstruction, translateStatusLabel, type Language } from '../../../i18n/translations';
-import { PALETTE } from '../../../theme';
+import { PALETTE, RECORD_DIVIDER } from '../../../theme';
 import { doseAmountLine, doseOwner, medicineTitle } from '../../../utils/doseDisplay';
 import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
 import { styles } from '../styles';
@@ -64,6 +64,7 @@ export function missedDoseNodes({
             textStyle={styles.doseTitle}
           />
           <Text style={styles.doseMeta}>{translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}</Text>
+          <View style={RECORD_DIVIDER} />
           {d.notes ? <Text style={styles.doseNote}>{d.notes}</Text> : null}
           <DoseActionGate id={d.id} style={styles.doseActions}>
             <TouchableOpacity onPress={() => onTakenLate(d)} accessibilityRole="button" style={[styles.actBtn, styles.actPrimaryBtn]}>

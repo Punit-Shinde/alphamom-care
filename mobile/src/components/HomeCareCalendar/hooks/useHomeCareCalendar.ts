@@ -15,7 +15,7 @@ import {
 } from '../../../services/localNotifications';
 import type { MainTab } from '../../../screens/DashboardScreen';
 import { buildDaySubPageContent } from '../daySubPageContent';
-import { MONTH_NAMES, type LegendFilterKey } from '../utils';
+import { calendarLogActions, MONTH_NAMES, type LegendFilterKey } from '../utils';
 import { useCalendarData } from './useCalendarData';
 import { useCalendarIndexes } from './useCalendarIndexes';
 import { usePeriodModal } from './usePeriodModal';
@@ -347,6 +347,7 @@ export function useHomeCareCalendar({
       onToggleLegend
     );
 
+  const logActions = calendarLogActions(legendKeys, activeFilters, selectedDate > today);
   const clearFilters = () => setActiveFilters([]);
 
   return {
@@ -401,6 +402,9 @@ export function useHomeCareCalendar({
     selectedDayTotalAll,
     getDaySubPageContent,
     selLoggedCycle,
+    logActions,
+    canLog: Object.values(logActions).some(Boolean),
+    openLog: () => logActions.dailyLog ? setDailyLogOpen(true) : setLogMenuOpen(true),
     logMenuOpen,
     setLogMenuOpen,
     openAddPeriodModal,

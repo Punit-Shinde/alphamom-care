@@ -77,7 +77,7 @@ export function NoteFormModal({
     >
       {err ? <InfoNotice text={err} tone="error" /> : null}
 
-      <FormCard step={1} title={t(lang, 'fmNoteAboutQ')}>
+      <FormCard step={1} title={t(lang, 'fmNoteAboutQ')} subtitle={t(lang, 'fmNoteAboutQHintLine')}>
         <View style={fs.wrap}>
           {NOTE_CATEGORIES.map((c) => (
             <IconChip
@@ -110,11 +110,11 @@ export function NoteFormModal({
         ) : null}
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'fmNoteWhenQ')}>
+      <FormCard step={2} title={t(lang, 'fmNoteWhenQ')} subtitle={t(lang, 'fmNoteWhenQHintLine')}>
         <QuickDateField lang={lang} testID="note-date" label={t(lang, 'date')} value={f.noteDate} onChange={f.setNoteDate} />
       </FormCard>
 
-      <FormCard step={3} title={t(lang, 'fmNoteWriteQ')}>
+      <FormCard step={3} title={t(lang, 'fmNoteWriteQ')} subtitle={t(lang, 'fmNoteWriteQHintLine')}>
         <Text style={fs.label}>{t(lang, 'fmNoteTitleIdeas')}</Text>
         <View style={fs.wrap}>
           {ideas.map((idea, i) => (

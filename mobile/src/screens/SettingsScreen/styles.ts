@@ -1,11 +1,11 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII, NAV_CLEARANCE } from '../../theme';
 
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: NAV_CLEARANCE },
   // Centred profile hero at the top of Account
-  profileHero: { alignItems: 'center', gap: 4, paddingVertical: 12 },
+  profileHero: { ...HEADER_DIVIDER, alignItems: 'center', gap: 4, paddingVertical: 12 },
   profileEditCorner: { position: 'absolute', top: 0, right: 0 },
   // Long names wrap inside the card (a word longer than the card breaks; web needs wordBreak).
   // Side padding keeps the first line clear of the Edit button in the corner.

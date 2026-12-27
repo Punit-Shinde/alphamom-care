@@ -61,7 +61,7 @@ export function NotificationDrawer({
         >
           <View style={styles.drawerHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.drawerTitle}>{t(lang, 'notificationsTitle')} ({notifications.length})</Text>
+              <Text accessibilityRole="header" style={styles.drawerTitle}>{t(lang, 'notificationsTitle')} ({notifications.length})</Text>
               <Text style={styles.drawerSub}>
                 {unreadCount > 0 ? `${unreadCount} ${t(lang, 'unreadSuffix')}` : t(lang, 'allCaughtUp')}
               </Text>

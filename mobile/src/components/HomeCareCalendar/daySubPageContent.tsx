@@ -16,7 +16,7 @@ import type { useDateTimePrefs } from '../../preferences/dateTimePrefs';
 import type { MainTab } from '../../screens/DashboardScreen';
 import { ai } from '../../ai/i18n';
 import { setTabSessionValue } from '../../preferences/tabSessionState';
-import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RECORD_DIVIDER } from '../../theme';
 import { styles } from './styles';
 import { CALENDAR_COLORS, type CareMilestone, type LegendFilterKey } from './utils';
 import { EventIcon } from './EventIcon';
@@ -147,6 +147,7 @@ export function buildDaySubPageContent(
           {formatDate(selLoggedCycle.startDate)} →{' '}
           {selLoggedCycle.endDate ? formatDate(selLoggedCycle.endDate) : t(lang, 'endDateNotSet')}
         </Text>
+        <View style={RECORD_DIVIDER} />
         {formatPeriodMarkingsLine(lang, selLoggedCycle) ? (
           <Text style={styles.eventMeta}>{formatPeriodMarkingsLine(lang, selLoggedCycle)}</Text>
         ) : null}
@@ -159,6 +160,7 @@ export function buildDaySubPageContent(
       <View key="period-predicted" style={styles.eventCard}>
         <PillBadge label={t(lang, 'predictedPeriodLabel')} tone="pink" />
         <Text style={styles.eventMeta}>{t(lang, 'estimatesNotMedical')}</Text>
+        <View style={RECORD_DIVIDER} />
       </View>
     );
   }
@@ -185,6 +187,7 @@ export function buildDaySubPageContent(
       <View key="fertile-est" style={styles.eventCard}>
         <PillBadge label={t(lang, 'legendFertileEst')} tone="blue" />
         <Text style={styles.eventMeta}>{t(lang, 'estimatesNotMedical')}</Text>
+        <View style={RECORD_DIVIDER} />
       </View>
     );
   }
@@ -211,6 +214,7 @@ export function buildDaySubPageContent(
       <View key="ovulation-est" style={styles.eventCard}>
         <PillBadge label={t(lang, 'legendOvulationEst')} tone="cobalt" />
         <Text style={styles.eventMeta}>{t(lang, 'estimatesNotMedical')}</Text>
+        <View style={RECORD_DIVIDER} />
       </View>
     );
   }
@@ -233,6 +237,7 @@ export function buildDaySubPageContent(
           <PillBadge label={translateAppointmentType(lang, a.appointmentType)} tone="peach" />
         </View>
         <Text style={styles.eventTitle}>Dr. {a.doctorName}</Text>
+        <View style={RECORD_DIVIDER} />
         {a.childName ? (
           <Text style={[styles.eventMeta, { fontFamily: FONT_FAMILY.semiBold, color: COLORS.pinkDeep }]}>
             {t(lang, 'apptForChild').replace('{name}', a.childName)}
@@ -307,6 +312,7 @@ export function buildDaySubPageContent(
           {v.recommendedAgeLabel ? `${v.recommendedAgeLabel} • ` : ''}
           {v.sourceType === 'government' ? t(lang, 'badgeGovNis') : t(lang, 'badgeCustom')}
         </Text>
+        <View style={RECORD_DIVIDER} />
       </TouchableOpacity>
     ))
   );
@@ -335,6 +341,7 @@ export function buildDaySubPageContent(
         <Text style={styles.eventTitle}>
           {medicineTitle(d.medicineName, d.strength)} • {doseAmountLine(lang, d.quantity, d.form)}
         </Text>
+        <View style={RECORD_DIVIDER} />
         <Text style={styles.eventMeta}>
           {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
         </Text>
@@ -388,6 +395,7 @@ export function buildDaySubPageContent(
           {medicineTitle(item.medicine.medicineName, item.medicine.strength)} •{' '}
           {medicineSummaryParts(lang, item.medicine)[0]}
         </Text>
+        <View style={RECORD_DIVIDER} />
         <Text style={styles.eventMeta}>
           {translateFoodInstruction(lang, item.medicine.foodInstruction, item.medicine.foodInstructionLabel)}
         </Text>
@@ -420,6 +428,7 @@ export function buildDaySubPageContent(
         <PillBadge label={m.badge} tone="slate" />
         <Text style={styles.eventTitle}>{m.title}</Text>
         {m.subtitle ? <Text style={styles.eventMeta}>{m.subtitle}</Text> : null}
+        <View style={RECORD_DIVIDER} />
       </TouchableOpacity>
     ))
   );
@@ -441,6 +450,7 @@ export function buildDaySubPageContent(
                 <Text style={styles.inlineBtnTxt}>{t(lang, 'edit')}</Text>
               </TouchableOpacity>
             </View>
+            <View style={RECORD_DIVIDER} />
             {sleep ? <Text style={styles.eventTitle}>{ai(lang, 'sleepWord')}: {sleep}</Text> : null}
             {water ? <Text style={styles.eventTitle}>{ai(lang, 'waterWord')}: {water}</Text> : null}
             {kicks ? <Text style={styles.eventTitle}>{ai(lang, 'kicksWord')}: {kicks}</Text> : null}

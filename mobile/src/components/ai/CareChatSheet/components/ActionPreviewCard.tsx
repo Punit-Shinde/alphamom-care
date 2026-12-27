@@ -332,9 +332,10 @@ export function ActionPreviewCard({
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>
-          {t(lang, 'draftPreviewTitle')} • {titleLabel}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>{titleLabel}</Text>
+          <Text style={styles.meta}>{t(lang, 'draftPreviewTitle')}</Text>
+        </View>
         {draft.status === 'added' ? (
           <View style={[styles.badge, { backgroundColor: PALETTE.success.lighter }]}>
             <Text style={[styles.badgeTxt, { color: PALETTE.success.darker }]}>✓ {t(lang, 'draftAddedBadge')}</Text>
@@ -345,6 +346,7 @@ export function ActionPreviewCard({
           </View>
         ) : null}
       </View>
+      <View style={styles.headerDivider} />
 
       {draft.kind === 'medicine' && draft.medicine ? (
         <View style={styles.body}>
@@ -1062,6 +1064,7 @@ export const draftCardStyles = StyleSheet.create({
     padding: 12,
     gap: 8,
   },
+  headerDivider: { height: 1, backgroundColor: PALETTE.grey[200] },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1072,7 +1075,7 @@ export const draftCardStyles = StyleSheet.create({
     fontFamily: FONT_FAMILY.extraBold,
     fontSize: 12,
     color: COLORS.deepTeal,
-    flex: 1,
+    flexShrink: 1,
   },
   badge: {
     paddingHorizontal: 8,

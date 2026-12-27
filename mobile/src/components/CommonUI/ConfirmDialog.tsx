@@ -1,3 +1,4 @@
+import { t, useLanguage } from '../../i18n/translations';
 import { StyleSheet, Text, View } from 'react-native';
 import { Dialog, Portal } from 'react-native-paper';
 import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
@@ -23,11 +24,12 @@ export function ConfirmDialog({
   onConfirm: () => void | Promise<unknown>;
   onCancel: () => void;
 }) {
+  const lang = useLanguage();
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onCancel} style={styles.confirmCard}>
         <View style={styles.confirmHeader}>
-          <DialogHeader title={title} />
+          <DialogHeader title={title} subtitle={t(lang, 'reviewChoiceSub')} />
         </View>
         <Dialog.Content style={styles.confirmContent}>
           <Text style={styles.confirmMessage}>{message}</Text>

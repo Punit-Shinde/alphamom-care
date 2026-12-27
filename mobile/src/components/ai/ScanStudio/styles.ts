@@ -3,8 +3,9 @@ import { COLORS, FONT_FAMILY, PALETTE } from '../../../theme';
 
 export const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#101415' },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  topTitle: { flex: 1, fontFamily: FONT_FAMILY.bold, fontSize: 15, color: '#FFFFFF' },
+  top: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.24)', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  topSubtitle: { color: '#FFFFFF', fontSize: 12, marginTop: 2 },
+  topTitle: { fontFamily: FONT_FAMILY.bold, fontSize: 15, color: '#FFFFFF' },
   topBtn: { minWidth: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   topBtnOn: { backgroundColor: COLORS.deepTeal },
   topBtnTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12, color: '#FFFFFF' },

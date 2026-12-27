@@ -49,7 +49,7 @@ function DoseTimeForm({ lang, target, onClose, onConfirm }: React.ComponentProps
     <FormModal
       visible={Boolean(target)}
       onRequestClose={onClose}
-      header={<DialogHeader title={t(lang, 'lateTakenTitle')} subtitle={target?.medicineName || undefined} />}
+      header={<DialogHeader title={t(lang, 'lateTakenTitle')} subtitle={target?.medicineName || t(lang, 'draftDoseTitle')} />}
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={onClose} style={{ flex: 1 }} />

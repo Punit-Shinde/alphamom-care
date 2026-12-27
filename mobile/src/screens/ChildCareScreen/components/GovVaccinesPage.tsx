@@ -13,7 +13,7 @@ import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { pendingVaccinesFirst } from '../../../utils/listOrder';
 import { getTodayIstDate } from '@shared/dateUtils';
 import type { CompleteVaccineForm } from '../hooks/useCompleteVaccineForm';
-import { COLORS } from '../../../theme';
+import { COLORS, RECORD_DIVIDER } from '../../../theme';
 import { styles } from '../styles';
 import { childCrumbs, filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
 import { StatusFilterChips } from './StatusFilterChips';
@@ -56,7 +56,7 @@ export function GovVaccinesPage({
         ) : null}
         {govItems.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.govVaccine} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.govVaccine} title={t(lang, 'childGovVaxTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           govItems.map((v: any) => (
@@ -73,6 +73,7 @@ export function GovVaccinesPage({
                 {v.recommendedAgeLabel} • {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)}
                 {v.actualDate ? ` • ${t(lang, 'givenWord')}: ${formatDate(v.actualDate)}` : ''}
               </Text>
+              <View style={RECORD_DIVIDER} />
               {v.status !== 'completed' ? (
                 <TouchableOpacity
                   onPress={() => {

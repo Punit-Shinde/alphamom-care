@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { recognizeImageLayout } from '../../../ai/native/CareAssistNative';
 import { ai } from '../../../ai/i18n';
-import type { Language } from '../../../i18n/translations';
+import { t, type Language } from '../../../i18n/translations';
 import { keepScanPhoto } from '../../../services/scanPhotos';
 import { showAppAlert } from '../../CommonUI';
 import { ActionBar } from './ActionBar';
@@ -248,7 +248,10 @@ export function ScanStudio({
           <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={ai(lang, 'close')} style={styles.topBtn}>
             <Ionicons name="close" size={22} color="#FFFFFF" />
           </TouchableOpacity>
-          <Text style={styles.topTitle}>{ai(lang, step === 'text' ? 'sc_titleText' : 'sc_title')}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.topTitle}>{ai(lang, step === 'text' ? 'sc_titleText' : 'sc_title')}</Text>
+            <Text style={styles.topSubtitle}>{t(lang, step === 'text' ? 'scanReviewSub' : 'photoPreviewSub')}</Text>
+          </View>
           {step === 'check' ? (
             <>
               <TouchableOpacity onPress={rotate} accessibilityRole="button" accessibilityLabel={ai(lang, 'sc_rotate')} style={styles.topBtn} testID="scan-rotate">

@@ -120,7 +120,7 @@ export function PeriodEntryModal({
     >
       {modalError ? <InfoNotice text={modalError} tone="error" /> : null}
 
-      <FormCard step={1} title={t(lang, 'fpStartQ')}>
+      <FormCard step={1} title={t(lang, 'fpStartQ')} subtitle={t(lang, 'fpStartQHintLine')}>
         <QuickDateField
           lang={lang}
           testID="period-start"
@@ -140,7 +140,7 @@ export function PeriodEntryModal({
         />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'fpLengthQ')}>
+      <FormCard step={2} title={t(lang, 'fpLengthQ')} subtitle={t(lang, 'fpLengthQHintLine')}>
         <View style={fs.wrap}>
           {lengths.map((n) => (
             <IconChip
@@ -191,7 +191,7 @@ export function PeriodEntryModal({
         )}
       </FormCard>
 
-      <FormCard step={3} title={t(lang, 'fpFlowQ')}>
+      <FormCard step={3} title={t(lang, 'fpFlowQ')} subtitle={t(lang, 'fpFlowQHintLine')}>
         <PeriodMarkingsFields
           lang={lang}
           flowIntensity={periodFlow}

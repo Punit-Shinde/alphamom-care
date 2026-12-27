@@ -79,6 +79,7 @@ function UpcomingList({ lang, data }: { lang: Language; data: Insights }) {
   return (
     <>
     <Card>
+      <SectionTitle title={ai(lang, 'next30Title')} subtitle={t(lang, 'upcomingInfoSub')} />
       {chips.length > 1 ? (
         <SegmentedTabs
           scrollable
@@ -112,7 +113,7 @@ function UpcomingList({ lang, data }: { lang: Language; data: Insights }) {
     {/* Next visits, also those more than 30 days away */}
     {visits.length > 0 ? (
       <Card>
-        <SectionTitle title={ai(lang, 'apptCardTitle')} />
+        <SectionTitle title={ai(lang, 'apptCardTitle')} subtitle={t(lang, 'appointmentsSub')} />
         {visits.map((a, i) => (
           <View key={i} style={styles.apptRow}>
             <View style={styles.apptWhen}>
@@ -141,6 +142,7 @@ function CycleDetail({ lang, data, showStats }: { lang: Language; data: Insights
   const days = ai(lang, 'daysUnit');
   return (
     <Card>
+      <SectionTitle title={ai(lang, 'cycleCardTitle')} subtitle={t(lang, 'cycleSummarySub')} />
       {c.cycleLengthDays && showStats ? (
         <View style={styles.statRow}>
           <View style={styles.stat}>
@@ -165,7 +167,7 @@ function CycleDetail({ lang, data, showStats }: { lang: Language; data: Insights
       </View>
       {data.cycleSeries.length > 0 ? (
         <View style={styles.block}>
-          <SectionTitle title={ai(lang, 'cycleLengthTrend')} />
+          <SectionTitle title={ai(lang, 'cycleLengthTrend')} subtitle={t(lang, 'periodHistorySub')} />
           {[...data.cycleSeries].reverse().map((p) => (
             <KV key={p.start} k={formatDate(p.start)} v={`${p.length} ${days}`} />
           ))}
@@ -184,7 +186,7 @@ function PregnancyDetail({ lang, data }: { lang: Language; data: Insights }) {
   return (
     <>
     <Card>
-      <Text style={styles.big}>{gestationalAgeOf(lang, preg)}</Text>
+      <SectionTitle title={ai(lang, 'pregnancyCardTitle')} subtitle={gestationalAgeOf(lang, preg)} />
       <PercentBar percent={pct} />
       <Text style={styles.small}>{ai(lang, 'pregDoneOf40', { p: pct })}</Text>
       <View style={styles.kvList}>
@@ -216,7 +218,7 @@ function VitalsDetail({ lang, data }: { lang: Language; data: Insights }) {
   const section = (title: string, rows: { date: string; text: string; high?: boolean }[]) =>
     rows.length ? (
       <Card key={title}>
-        <SectionTitle title={title} />
+        <SectionTitle title={title} subtitle={t(lang, 'recentReadingsSub')} />
         {rows
           .slice(-30)
           .reverse()
@@ -250,6 +252,7 @@ function MedsDetail({ lang, data }: { lang: Language; data: Insights }) {
   return (
     <>
       <Card>
+        <SectionTitle title={ai(lang, 'medsCardTitle')} subtitle={t(lang, 'medHeaderSub')} />
         <View style={styles.statRow}>
           <View style={styles.stat}>
             <Text style={styles.statVal}>{o.adherencePercent == null ? '—' : `${o.adherencePercent}%`}</Text>
@@ -273,7 +276,7 @@ function MedsDetail({ lang, data }: { lang: Language; data: Insights }) {
         ) : null}
       </Card>
       <Card>
-        <SectionTitle title={ai(lang, 'perMedicine')} />
+        <SectionTitle title={ai(lang, 'perMedicine')} subtitle={ai(lang, 'lastNDays', { n: data.rangeDays })} />
         {data.adherence30.medications.map((m) => (
           <View key={m.name} style={styles.medRow}>
             <View style={styles.rowBetween}>
@@ -298,6 +301,7 @@ function TreatmentsDetail({ lang, data }: { lang: Language; data: Insights }) {
   const label = { positive: 'resultPositive', negative: 'resultNegative', pending: 'resultPending', other: 'resultOther' } as const;
   return (
     <Card>
+      <SectionTitle title={ai(lang, 'treatCardTitle')} subtitle={t(lang, 'treatmentInfoSub')} />
       {data.treatments.map((c) => {
         const k = resultKind(c.result);
         return (
@@ -338,6 +342,7 @@ function ChildrenDetail({ lang, data }: { lang: Language; data: Insights }) {
         <Card key={c.name}>
           <SectionTitle
             title={c.name}
+            subtitle={ai(lang, 'childrenCardTitle')}
             right={
               <PillBadge
                 label={c.vaccines.overdueCount ? ai(lang, 'overdueN', { n: c.vaccines.overdueCount }) : ai(lang, 'upToDate')}

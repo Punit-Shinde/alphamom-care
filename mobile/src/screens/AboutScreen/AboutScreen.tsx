@@ -87,7 +87,7 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
         </Card>
 
         <Card>
-          <SectionTitle title={t(lang, 'appDetailsTitle')} />
+          <SectionTitle title={t(lang, 'appDetailsTitle')} subtitle={t(lang, 'versionInfoSub')} />
           {rows.map((r, i) => (
             <View key={r.label} style={[styles.detailRow, i === rows.length - 1 && styles.lastRow]}>
               <View style={styles.iconBox}>
@@ -102,12 +102,12 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
         </Card>
 
         <Card>
-          <SectionTitle title={t(lang, 'privacyTitle')} />
+          <SectionTitle title={t(lang, 'privacyTitle')} subtitle={t(lang, 'privacyInfoSub')} />
           <Text style={styles.body}>{t(lang, 'privacyAboutBody')}</Text>
         </Card>
 
         <Card>
-          <SectionTitle title={t(lang, 'medicalNoteTitle')} />
+          <SectionTitle title={t(lang, 'medicalNoteTitle')} subtitle={t(lang, 'medicalInfoSub')} />
           <Text style={styles.body}>{t(lang, 'medicalNoteBody')}</Text>
         </Card>
       </KeyboardAwareScrollView>

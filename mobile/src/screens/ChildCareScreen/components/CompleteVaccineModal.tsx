@@ -84,7 +84,7 @@ export function CompleteVaccineModal({
         </View>
       }
     >
-      <FormCard step={1} title={t(lang, 'vaxCardWhen')}>
+      <FormCard step={1} title={t(lang, 'vaxCardWhen')} subtitle={t(lang, 'vaxCardWhenHintLine')}>
         <QuickDateField
           lang={lang}
           testID="vax-done-date"
@@ -101,7 +101,7 @@ export function CompleteVaccineModal({
         />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'vaxCardWhere')}>
+      <FormCard step={2} title={t(lang, 'vaxCardWhere')} subtitle={t(lang, 'vaxCardWhereHintLine')}>
         {places.length ? (
           <View style={fs.wrap}>
             {places.map((p) => (

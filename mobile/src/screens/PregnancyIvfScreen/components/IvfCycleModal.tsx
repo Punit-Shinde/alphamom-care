@@ -85,7 +85,7 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
       }
     >
       {err.top ? <InfoNotice text={err.top} tone="error" /> : null}
-      <FormCard step={1} title={t(lang, 'pfCycleClinic')}>
+      <FormCard step={1} title={t(lang, 'pfCycleClinic')} subtitle={t(lang, 'pfCycleClinicHintLine')}>
         <QuickDateField
           testID="ivf-start-date"
           lang={lang}
@@ -99,7 +99,7 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
         <LabeledInput label={t(lang, 'doctorName')} value={ivfDoctor} onChangeText={setIvfDoctor} />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'pfEggRetrieval')}>
+      <FormCard step={2} title={t(lang, 'pfEggRetrieval')} subtitle={t(lang, 'pfEggRetrievalHintLine')}>
         <QuickDateField
           testID="ivf-egg-date"
           lang={lang}
@@ -131,11 +131,11 @@ export function IvfCycleModal({ lang, ivf }: { lang: Language; ivf: IvfForm }) {
         <FieldError text={err.of('counts')} />
       </FormCard>
 
-      <FormCard step={3} title={t(lang, 'pfEmbryoTransfer')}>
+      <FormCard step={3} title={t(lang, 'pfEmbryoTransfer')} subtitle={t(lang, 'pfEmbryoTransferHintLine')}>
         <TransferFields lang={lang} ivf={ivf} transferError={err.of('transfer')} />
       </FormCard>
 
-      <FormCard step={4} title={t(lang, 'pfPregTest')}>
+      <FormCard step={4} title={t(lang, 'pfPregTest')} subtitle={t(lang, 'pfPregTestHintLine')}>
         <ResultTiles lang={lang} label={t(lang, 'betaHcgResult')} value={betaHcgResult} onChange={setBetaHcgResult} testIDPrefix="ivf-result" />
       </FormCard>
 

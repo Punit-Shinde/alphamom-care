@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import { PrimaryButton } from './PrimaryButton';
 
 /**
@@ -56,7 +56,11 @@ export function EmptyState({
         </View>
       )}
       <Text style={[styles.emptyStateTitle, isHeading && styles.emptyStateHeading]}>{title}</Text>
-      {line ? <Text style={styles.emptyStateSub}>{line}</Text> : null}
+      {line ? (
+        <View style={styles.emptyHeader}>
+          <Text style={styles.emptyStateSub}>{line}</Text>
+        </View>
+      ) : null}
       {action ? (
         <View testID={action.testID} style={styles.emptyAction}>
           <PrimaryButton label={action.label} onPress={action.onPress} />
@@ -98,6 +102,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: COLORS.ink,
   },
+  emptyHeader: { ...HEADER_DIVIDER, alignSelf: 'stretch' },
   emptyStateSub: {
     fontFamily: FONT_FAMILY.regular,
     fontSize: 12.5,

@@ -40,7 +40,7 @@ export function ChildProfilesCard({
         right={<HeaderActionButton label={`+ ${t(lang, 'add')}`} onPress={openNewChild} />}
       />
       {childList.length === 0 ? (
-        <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'addChildHint')} compact />
+        <EmptyState imageSource={ILLUSTRATIONS.childCare} title={t(lang, 'addChildStripHint')} description={t(lang, 'addChildHint')} compact />
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.childChipRow}>
           {childList.map((ch) => {

@@ -24,7 +24,6 @@ import {
   addDaysIso,
   calendarDots,
   accordionHeaders,
-  legendSelected,
   calendarCells,
   attentionSlides,
   openAttention,
@@ -63,16 +62,19 @@ async function homeTop(page) {
   await settle(page, 300);
 }
 
-/** The legend chip (TouchableOpacity with aria-selected) whose text is `label`. */
+async function openFilters(page) {
+  await page.getByLabel('Filter', { exact: true }).filter({ visible: true }).first().click();
+  await page.getByText('Close', { exact: true }).last().waitFor();
+}
+
 function legendChip(page, label) {
-  const c = page.locator('button').filter({ has: page.getByText(label, { exact: true }) }).filter({ visible: true }).first();
-  return {
-    click: async () => {
-      await c.click();
-      await settle(page, 120);
-    },
-    getAttribute: async () => String(await legendSelected(page, label)),
-  };
+  return page.getByRole('button', { name: label, exact: true }).last();
+}
+
+async function selectFilter(page, label) {
+  await openFilters(page);
+  await legendChip(page, label).click();
+  await tap(page, 'Close');
 }
 
 async function openDay(page, iso) {
@@ -113,14 +115,10 @@ async function stepperTap(page, label, sign, times = 1) {
 
 async function openDailyLog(page, iso) {
   await openDay(page, iso);
-  // empty day: "+ Log" button in the empty card; otherwise go back and use the calendar's + Log
-  if (await hasText(page, '+ Log', { exact: true })) {
-    await tap(page, '+ Log');
-  } else {
-    await backToHome(page);
-    await tap(page, '+ Log');
-  }
-  await tap(page, 'Daily log (sleep, water)');
+  await backToHome(page);
+  await selectFilter(page, 'All');
+  await selectFilter(page, 'Daily log');
+  await tap(page, '+ Log');
   await settle(page, 600);
 }
 
@@ -283,7 +281,8 @@ test('home: new account', async ({ page }) => {
     qa.expect(ok, `Header not "${want}"`);
   });
 
-  await qa.check('HOME-12', 'Legend filter chips: each one selects alone', 'Each of the 8 chips becomes selected and "All" is unselected; tapping it again clears', async () => {
+  await qa.check('HOME-12', 'Legend filter options: each one selects alone', 'Each of the 8 options becomes selected and "All" is unselected; tapping it again clears', async () => {
+    await openFilters(page);
     const bad = [];
     for (const lbl of LEGEND) {
       const chip = legendChip(page, lbl);
@@ -298,24 +297,29 @@ test('home: new account', async ({ page }) => {
       if (all2 !== 'true') bad.push(`${lbl}: All not reselected after untap`);
     }
     qa.expect(bad.length === 0, bad.join('; '));
+    await tap(page, 'Close');
   });
 
-  await qa.check('HOME-13', 'Legend filter chips: picking all 8 resets to All', 'After the 8th chip, every chip is unselected and All is selected', async () => {
+  await qa.check('HOME-13', 'Legend filter options: picking all 8 resets to All', 'After the 8th chip, every chip is unselected and All is selected', async () => {
+    await openFilters(page);
     for (const lbl of LEGEND) await legendChip(page, lbl).click();
     await settle(page, 200);
     const all = await legendChip(page, 'All').getAttribute('aria-selected');
     const anySel = [];
     for (const lbl of LEGEND) if ((await legendChip(page, lbl).getAttribute('aria-selected')) === 'true') anySel.push(lbl);
     qa.expect(all === 'true' && anySel.length === 0, `All=${all}, still selected: ${anySel.join(', ')}`);
+    await tap(page, 'Close');
   });
 
-  await qa.check('HOME-14', 'Legend "All" clears filters', 'With two chips picked, All clears both', async () => {
+  await qa.check('HOME-14', 'Legend "All" clears filters', 'With two options picked, All clears both', async () => {
+    await openFilters(page);
     await legendChip(page, 'Appointment').click();
     await legendChip(page, 'Medicine').click();
     await legendChip(page, 'All').click();
     await settle(page, 200);
     qa.expect((await legendChip(page, 'All').getAttribute('aria-selected')) === 'true', 'All not selected');
     qa.expect((await legendChip(page, 'Appointment').getAttribute('aria-selected')) === 'false', 'Appointment still selected');
+    await tap(page, 'Close');
   });
 
   await qa.check('HOME-15', 'Tap today on the calendar opens the day page', 'Breadcrumb Home > Care Calendar > date, "Today • <weekday>", empty state with + Log', async () => {
@@ -347,6 +351,10 @@ test('home: new account', async ({ page }) => {
     await page.getByLabel('Filter', { exact: true }).filter({ visible: true }).last().click();
     await settle(page, 400);
     const txt = await screenText(page);
+    await tap(page, 'Close');
+    const filter = page.getByLabel('Filter', { exact: true }).filter({ visible: true }).last();
+    qa.expect((await filter.getAttribute('aria-expanded')) === 'false', 'Filter stayed open');
+    await filter.click();
     const missing = LEGEND.filter((l) => !txt.includes(l));
     qa.expect(missing.length === 0, `Missing options: ${missing.join(', ')}`);
     await page.getByText('Medicine', { exact: true }).filter({ visible: true }).last().click();
@@ -366,10 +374,11 @@ test('home: new account', async ({ page }) => {
     qa.expect(await hasText(page, 'Needs Attention Today'), 'Not back on Home');
   });
 
-  await qa.check('HOME-19', '+ Log chooser for today', 'Title "Log on this date", today\'s date, Log Period, Add Appointment, Daily log, Cancel', async () => {
+  await qa.check('HOME-19', '+ Log chooser for today', 'Title "Log on this date", today\'s date, Log Period, Add Appointment, Cancel', async () => {
     await tap(page, '+ Log');
     const txt = await screenText(page);
-    for (const s of ['Log on this date', 'Add Appointment', 'Daily log (sleep, water)', 'Cancel']) qa.expect(txt.includes(s), `"${s}" missing`);
+    for (const s of ['Log on this date', 'Add Appointment', 'Cancel']) qa.expect(txt.includes(s), `"${s}" missing`);
+    qa.expect(!txt.includes('Daily log (sleep, water)'), 'Unexpected daily log action');
     qa.expect(/Log Period/i.test(txt), 'Log Period missing');
     await tap(page, 'Cancel');
     qa.expect(!(await hasText(page, 'Log on this date')), 'Cancel did not close');
@@ -423,6 +432,7 @@ test('home: new account', async ({ page }) => {
     await stepperTap(page, 'Sleep (hours)', '+', 15);
     await stepperTap(page, 'Water (glasses)', '+', 6);
     await tap(page, 'Save');
+    await selectFilter(page, 'All');
     await settle(page, 600);
     await homeTop(page);
     const dots = await calendarDots(page);
@@ -473,6 +483,7 @@ test('home: new account', async ({ page }) => {
     qa.expect(sub.includes(fmtDate(y)), 'Dialog subtitle is not yesterday');
     await stepperTap(page, 'Water (glasses)', '+', 3);
     await tap(page, 'Save');
+    await selectFilter(page, 'All');
     await settle(page, 600);
     const db = await userDb(page);
     const row = (db.dailyLogs || []).find((l) => l.date === y);
@@ -581,10 +592,10 @@ test('home: new account', async ({ page }) => {
     await qa.check(`HOME-${66 + i}`, `Legend filter "${lbl}" alone`, 'Only that kind is marked on the calendar (other dots hidden)', async () => {
       await homeTop(page);
       const before = await calendarDots(page);
-      await legendChip(page, lbl).click();
+      await selectFilter(page, lbl);
       await settle(page, 300);
       const dots = await calendarDots(page);
-      await legendChip(page, 'All').click();
+      await selectFilter(page, 'All');
       const wrong = Object.entries(dots).filter(([, k]) => k.length > 0);
       qa.expect(wrong.length === 0, `Other dots shown: ${wrong.slice(0, 5).map(([d, k]) => `${d} [${k}]`).join('; ')}`);
       return `${Object.values(before).filter((k) => k.length).length} days had dots before the filter`;
@@ -924,7 +935,7 @@ test('home: demo data', async ({ page }) => {
   });
 
   await qa.check('HOME-64', 'Legend filter "Appointment" hides other dots', 'Only appointment dots remain; days without appointments show no dots', async () => {
-    await legendChip(page, 'Appointment').click();
+    await selectFilter(page, 'Appointment');
     await settle(page, 300);
     const dots = await calendarDots(page);
     const others = Object.entries(dots).filter(([, k]) => k.some((x) => x !== 'appointment'));
@@ -941,7 +952,7 @@ test('home: demo data', async ({ page }) => {
     const btn = await page.getByLabel('Filter', { exact: true }).filter({ visible: true }).last().innerText();
     const hdr = await accordionHeaders(page);
     await backToHome(page);
-    await legendChip(page, 'All').click();
+    await selectFilter(page, 'All');
     qa.expect(btn.includes('Appointment'), `Filter button "${btn}"`);
     qa.expect(hdr.length === 1 && hdr[0].title === 'Appointment', `Sections ${JSON.stringify(hdr)}`);
   });
@@ -949,10 +960,10 @@ test('home: demo data', async ({ page }) => {
   for (const [i, lbl] of ['Vaccination', 'Medicine', 'Milestone', 'Daily log'].entries()) {
     await qa.check(`HOME-${69 + i}`, `Legend filter "${lbl}" alone`, 'Only that kind is marked on the calendar (other dots hidden)', async () => {
       await homeTop(page);
-      await legendChip(page, lbl).click();
+      await selectFilter(page, lbl);
       await settle(page, 300);
       const dots = await calendarDots(page);
-      await legendChip(page, 'All').click();
+      await selectFilter(page, 'All');
       const key = LEGEND_KEY[lbl];
       const wrong = Object.entries(dots).filter(([, k]) => k.some((x) => x !== key));
       qa.expect(wrong.length === 0, `Other dots shown: ${wrong.slice(0, 5).map(([d, k]) => `${d} [${k}]`).join('; ')}`);
@@ -1000,6 +1011,7 @@ test('home: demo data', async ({ page }) => {
     await stepperTap(page, 'Baby kicks', '+', 3);
     const k = await stepperValue(page, 'Baby kicks');
     await tap(page, 'Cancel');
+    await selectFilter(page, 'All');
     qa.expect(k >= 3, `Kicks value ${k}`);
   });
 

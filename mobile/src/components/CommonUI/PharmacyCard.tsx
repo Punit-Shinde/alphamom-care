@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { t, useLanguage } from '../../i18n/translations';
 import { usePharmacy } from '../../preferences/pharmacyPrefs';
-import { COLORS, FONT_FAMILY, RADII, SHADOWS } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, RADII, SHADOWS } from '../../theme';
 import { ILLUSTRATIONS } from './illustrations';
 
 /** Her pharmacy (saved on this phone), or an invite to add one. Dashboard and Medicines page. */
@@ -12,7 +12,7 @@ export function PharmacyCard({ onPress }: { onPress: () => void }) {
   return (
     <TouchableOpacity activeOpacity={0.86} style={styles.pharmacyCard} onPress={onPress}>
       <Image source={ILLUSTRATIONS.pharmacy} style={styles.pharmacyIllus} resizeMode="cover" />
-      <View style={{ flex: 1 }}>
+      <View style={[HEADER_DIVIDER, { flex: 1 }]}>
         <Text style={styles.pharmacyTitle}>
           {pharmacy ? `${t(lang, 'yourPharmacyTitle')} • ${pharmacy.name}` : t(lang, 'pharmacyEmptyTitle')}
         </Text>

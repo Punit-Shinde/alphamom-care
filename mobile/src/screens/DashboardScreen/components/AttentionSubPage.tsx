@@ -22,7 +22,7 @@ import { t, translateFoodInstruction, translateStatusLabel, type Language } from
 import { childOwner, doseAmountLine, doseOwner, groupByOwner, medicineTitle } from '../../../utils/doseDisplay';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
 import { setTabSessionValue } from '../../../preferences/tabSessionState';
-import { COLORS, PALETTE } from '../../../theme';
+import { COLORS, PALETTE, RECORD_DIVIDER } from '../../../theme';
 import { actionableDosesFirst, groupDosesByTimeOfDay } from '../../../utils/listOrder';
 import type { MainTab } from '../DashboardScreen';
 import { styles } from '../styles';
@@ -99,7 +99,7 @@ export function AttentionSubPage({
       </Card>
     ) : (
       <Card key={key} style={styles.subPageEmptyCard}>
-        <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'allCaughtUpToday')} compact />
+        <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'needsAttentionToday')} description={t(lang, 'allCaughtUpToday')} compact />
       </Card>
     );
   // One confirm for all of them; each is then skipped with the same note as one by one
@@ -177,6 +177,7 @@ export function AttentionSubPage({
             <Text style={styles.doseMeta}>
               {translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel)}
             </Text>
+            <View style={RECORD_DIVIDER} />
             {d.notes ? <Text style={styles.doseNote}>{d.notes}</Text> : null}
             <DoseActionGate id={d.id} style={styles.doseActions}>
               <TouchableOpacity
@@ -249,7 +250,7 @@ export function AttentionSubPage({
     if (upcomingVaccinations.length === 0) {
       vaxNodes.push(
         <Card key="att-vax-empty" style={styles.subPageEmptyCard}>
-          <EmptyState imageSource={ILLUSTRATIONS.vaccineTimeline} title={t(lang, 'noItemsYet')} compact />
+          <EmptyState imageSource={ILLUSTRATIONS.vaccineTimeline} title={t(lang, 'legendVaccination')} description={t(lang, 'noItemsYet')} compact />
         </Card>
       );
     } else {
@@ -287,6 +288,7 @@ export function AttentionSubPage({
               {t(lang, 'dueWord')}: {formatDate(v.recommendedDate)} ({v.recommendedAgeLabel}) •{' '}
               {v.sourceType === 'government' ? t(lang, 'badgeGovNis') : t(lang, 'badgeCustom')}
             </Text>
+            <View style={RECORD_DIVIDER} />
           </TouchableOpacity>
         );
       }

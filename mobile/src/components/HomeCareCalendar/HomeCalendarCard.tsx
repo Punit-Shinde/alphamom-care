@@ -3,12 +3,12 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, InfoNotice, PrimaryButton, SectionTitle } from '../CommonUI';
 import { t } from '../../i18n/translations';
-import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
+import { COLORS, FONT_FAMILY } from '../../theme';
 import type { HomeCalendarController } from './hooks/useHomeCareCalendar';
 import { styles } from './styles';
-import { CALENDAR_COLORS, type LegendFilterKey } from './utils';
+import { CALENDAR_COLORS } from './utils';
 import { EventIcon } from './EventIcon';
-import { legendItems } from './legendItems';
+import { CalendarFilter } from './CalendarFilter';
 
 export function HomeCalendarCard({
   cal,
@@ -31,10 +31,6 @@ export function HomeCalendarCard({
     selectedDate,
     setSelectedDate,
     msg,
-    activeFilters,
-    hasActiveFilter,
-    toggleLegendFilter,
-    clearFilters,
     showPeriod,
     showOvulation,
     showFertile,
@@ -50,41 +46,9 @@ export function HomeCalendarCard({
     visibleMedicineMap,
     milestonesByDate,
     selectedDateEventCount,
-    setLogMenuOpen,
-    legendKeys,
+    openLog,
+    canLog,
   } = cal;
-  // Chips of her phase only (getVisibleCalendarLegend); the left column takes the odd one
-  const legend = legendItems(lang, legendKeys);
-  const legendLeft = legend.slice(0, Math.ceil(legend.length / 2));
-  const legendRight = legend.slice(legendLeft.length);
-
-  const renderLegendOption = (
-    key: LegendFilterKey,
-    label: string,
-    indicator: React.ReactNode
-  ) => {
-    const isSelected = activeFilters.includes(key);
-    const isDimmed = hasActiveFilter && !isSelected;
-    return (
-      <TouchableOpacity
-        key={key}
-        activeOpacity={0.7}
-        onPress={() => toggleLegendFilter(key)}
-        accessibilityRole="button"
-        accessibilityState={{ selected: isSelected }}
-        style={[
-          styles.legendItem,
-          isSelected && styles.legendItemSelected,
-          isDimmed && styles.legendItemDimmed,
-        ]}
-      >
-        {indicator}
-        <Text style={[styles.legendTxt, isSelected && styles.legendTxtSelected]}>
-          {label}
-        </Text>
-      </TouchableOpacity>
-    );
-  };
 
   return (
     <Card style={styles.calendarCard}>
@@ -233,47 +197,17 @@ export function HomeCalendarCard({
         ))}
       </View>
 
-      {/* Always-visible Interactive Calendar Legend (tap to filter calendar) */}
-      <View style={styles.legendWrapper}>
-        {/* "All" on its own row, centred; her phase's filters below, half a side */}
-        <View style={styles.legendAllRow}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={clearFilters}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !hasActiveFilter }}
-            style={[
-              styles.legendItem,
-              !hasActiveFilter ? styles.legendItemSelected : styles.legendItemDimmed,
-            ]}
-          >
-            <Ionicons
-              name={!hasActiveFilter ? 'checkmark-circle' : 'apps-outline'}
-              size={13}
-              color={!hasActiveFilter ? COLORS.deepTeal : PALETTE.grey[600]}
-              style={{ flexShrink: 0 }}
-            />
-            <Text style={[styles.legendTxt, !hasActiveFilter && styles.legendTxtSelected]}>
-              {t(lang, 'filterAll')}
-            </Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.legendContainer}>
-          <View style={styles.legendColLeft}>
-            {legendLeft.map((item) => renderLegendOption(item.key, item.label, item.indicator))}
-          </View>
-          <View style={styles.legendColRight}>
-            {legendRight.map((item) => renderLegendOption(item.key, item.label, item.indicator))}
-          </View>
-        </View>
-      </View>
-
-      {/* Full-width Log Action Button */}
       <View style={styles.selectedBar}>
-        <PrimaryButton
-          label={t(lang, 'logDateBtn')}
-          onPress={() => setLogMenuOpen(true)}
-        />
+        <View style={styles.actionColumn}>
+          <CalendarFilter cal={cal} month />
+        </View>
+        <View style={styles.actionColumn}>
+          <PrimaryButton
+            label={t(lang, canLog ? 'logDateBtn' : 'viewDetails')}
+            style={{ flexGrow: 1 }}
+            onPress={canLog ? openLog : onOpenDaySubPage}
+          />
+        </View>
       </View>
     </Card>
   );

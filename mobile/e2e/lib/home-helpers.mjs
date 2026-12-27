@@ -168,15 +168,6 @@ export async function accordionHeaders(page) {
   );
 }
 
-/** Legend chip on the Home calendar is selected when its background is white. */
-export async function legendSelected(page, label) {
-  return page.evaluate((label) => {
-    const leaf = [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && d.innerText === label && d.offsetParent && d.closest('button'));
-    if (!leaf) return null;
-    return getComputedStyle(leaf.closest('button')).backgroundColor === 'rgb(255, 255, 255)';
-  }, label);
-}
-
 /** Opens a SelectDropdown by its label and picks the option text. */
 export async function selectOption(page, label, option) {
   await tap(page, label);

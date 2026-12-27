@@ -213,7 +213,7 @@ export function AppointmentFormModal({
         </View>
       }
     >
-      <FormCard step={1} title={t(lang, 'apptCardType')}>
+      <FormCard step={1} title={t(lang, 'apptCardType')} subtitle={t(lang, 'apptCardTypeHintLine')}>
         <ChipGroup
           testIDPrefix="appt-type"
           value={appointmentType}
@@ -222,7 +222,7 @@ export function AppointmentFormModal({
         />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'apptCardDoctor')}>
+      <FormCard step={2} title={t(lang, 'apptCardDoctor')} subtitle={t(lang, 'apptCardDoctorHintLine')}>
         {savedDoctors.length > 0 ? (
           <ChipGroup
             label={`${t(lang, 'doctorContactsTitle')} *`}
@@ -255,7 +255,7 @@ export function AppointmentFormModal({
         ) : null}
       </FormCard>
 
-      <FormCard step={3} title={t(lang, 'apptCardWhen')}>
+      <FormCard step={3} title={t(lang, 'apptCardWhen')} subtitle={t(lang, 'apptCardWhenHintLine')}>
         <QuickDateField
           lang={lang}
           testID="appt-date"
@@ -283,7 +283,7 @@ export function AppointmentFormModal({
         {isPast ? <Text style={styles.warnText}>{t(lang, 'apptPastWarning')}</Text> : null}
       </FormCard>
 
-      <FormCard step={4} title={t(lang, 'apptCardReminders')} badge={`${reminderOffsets.length}`} badgeIcon="reminder">
+      <FormCard step={4} title={t(lang, 'apptCardReminders')} subtitle={t(lang, 'apptCardRemindersHintLine')} badge={`${reminderOffsets.length}`} badgeIcon="reminder">
         <ChipGroup
           testIDPrefix="appt-rem"
           value={reminderOffsets.map(String)}

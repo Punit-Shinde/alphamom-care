@@ -10,7 +10,7 @@ import {
 } from '../../../components/CommonUI';
 import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
-import { COLORS } from '../../../theme';
+import { COLORS, RECORD_DIVIDER } from '../../../theme';
 import { currentMonthFirst } from '../../../utils/listOrder';
 import { styles } from '../styles';
 import { childCrumbs, filterList, type ChildSubPage, type VaccineStatusFilter } from '../utils';
@@ -69,7 +69,7 @@ export function VaccineTimelinePage({
         <InfoNotice text={t(lang, 'vaxTimelineInfo')} tone="info" />
         {combined.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.vaccineTimeline} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.vaccineTimeline} title={t(lang, 'childVaxTimelineTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           currentMonthFirst(Array.from(byMonth.entries())).map(([ym, items]) => (
@@ -77,6 +77,7 @@ export function VaccineTimelinePage({
               <Text style={[styles.bold, { color: COLORS.deepTeal, marginBottom: 8 }]}>
                 {monthHeading(ym, lang, dateFormat === 'YYYY-MM-DD')}
               </Text>
+              <View style={RECORD_DIVIDER} />
               {items.map((v: any) => (
                 <View key={v.id} style={styles.vaxCard}>
                   <View style={styles.rowBetween}>

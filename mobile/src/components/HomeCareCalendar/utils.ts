@@ -77,3 +77,13 @@ export function journeyToDefaultAppointmentType(activeJourney?: string): string 
       return 'Gynecologist';
   }
 }
+
+/** Cycle estimates share the period form. Other categories without a form open day details. */
+export function calendarLogActions(visible: LegendFilterKey[], selected: LegendFilterKey[], future: boolean) {
+  const includes = (key: LegendFilterKey) => visible.includes(key) && (!selected.length || selected.includes(key));
+  const period = visible.includes('period') && (includes('period') || includes('fertile') || includes('ovulation'));
+  const appointment = includes('appointment');
+  // Only an explicit Daily log selection opens its editor directly, outside the chooser.
+  const dailyLog = !future && selected.length === 1 && includes('dailyLog');
+  return { period, appointment, dailyLog };
+}

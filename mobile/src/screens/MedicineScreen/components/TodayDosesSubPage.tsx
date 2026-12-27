@@ -1,3 +1,4 @@
+import { RECORD_DIVIDER } from '../../../theme';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import {
@@ -61,7 +62,7 @@ export function TodayDosesSubPage({
         {safetyMsg ? <InfoNotice text={safetyMsg} tone="warning" /> : null}
         {todayDoses.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.medicine} title={t(lang, 'todaysMedicines')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           // One section per person (Mother, then each child), then by time of day inside it
@@ -91,6 +92,7 @@ export function TodayDosesSubPage({
                       translateFoodInstruction(lang, d.foodInstruction, d.foodInstructionLabel),
                     ].join(' • ')}
                   </Text>
+                  <View style={RECORD_DIVIDER} />
                   {d.notes ? <Text style={styles.meta}>{d.notes}</Text> : null}
                   {d.status !== 'taken' ? (
                     <DoseActionGate id={d.id}>

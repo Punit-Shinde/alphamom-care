@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, NAV_CLEARANCE, PALETTE } from '../../theme';
 
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
@@ -24,7 +24,7 @@ export const styles = StyleSheet.create({
   },
   rowLabel: { flex: 1, fontFamily: FONT_FAMILY.bold, fontSize: 14, color: COLORS.ink },
   replayAll: { marginTop: 12, marginBottom: 8 },
-  askRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  askRow: { ...HEADER_DIVIDER, flexDirection: 'row', alignItems: 'center', gap: 12 },
   askTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 15, color: COLORS.ink },
   body: { fontFamily: FONT_FAMILY.regular, fontSize: 13.5, lineHeight: 20, color: COLORS.ink, marginTop: 2 },
   askBtn: { marginTop: 12 },

@@ -47,7 +47,7 @@ function ChartCard({
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle: string;
   badge?: React.ReactNode;
   /** "Ask Alphi" button for this topic */
   ask?: React.ReactNode;
@@ -115,7 +115,7 @@ export function UpcomingChart({ lang, data, onDetails }: { lang: Language; data:
   );
   const total = data.next30.length;
   return (
-    <ChartCard lang={lang} title={ai(lang, 'next30Title')} badge={<PillBadge label={`${total} ${ai(lang, 'itemsWord')}`} tone="info" />} onDetails={onDetails} testID="ins-upcoming">
+    <ChartCard lang={lang} title={ai(lang, 'next30Title')} subtitle={t(lang, 'upcomingInfoSub')} badge={<PillBadge label={`${total} ${ai(lang, 'itemsWord')}`} tone="info" />} onDetails={onDetails} testID="ins-upcoming">
       {total === 0 ? (
         <Text style={styles.muted}>{ai(lang, 'nothingNext30')}</Text>
       ) : (
@@ -154,7 +154,7 @@ export function CycleChart({
   return (
     <ChartCard
       lang={lang}
-      title={ai(lang, 'cycleCardTitle')}
+      title={ai(lang, 'cycleCardTitle')} subtitle={t(lang, 'cycleSummarySub')}
       ask={ask}
       badge={
         showStats && c.cycleLengthDays ? (
@@ -188,7 +188,7 @@ export function PregnancyChart({ lang, data, onDetails }: { lang: Language; data
   return (
     <ChartCard
       lang={lang}
-      title={ai(lang, 'pregnancyCardTitle')}
+      title={ai(lang, 'pregnancyCardTitle')} subtitle={t(lang, 'activatePregSub')}
       badge={<PillBadge label={ai(lang, 'trimester', { n: preg.trimester })} tone="pink" />}
       onDetails={onDetails}
       testID="ins-pregnancy"
@@ -213,7 +213,7 @@ export function VitalsChart({ lang, data, onDetails }: { lang: Language; data: I
   ];
   const { active, tabs } = useChartTabs(keys);
   return (
-    <ChartCard lang={lang} title={ai(lang, 'vitalsCardTitle')} tabs={tabs} onDetails={keys.length ? onDetails : undefined} testID="ins-vitals">
+    <ChartCard lang={lang} title={ai(lang, 'vitalsCardTitle')} subtitle={t(lang, 'vitalsInfoSub')} tabs={tabs} onDetails={keys.length ? onDetails : undefined} testID="ins-vitals">
       {!active ? <Text style={styles.muted}>{ai(lang, 'noVitals')}</Text> : null}
       {active === 'gain' && g ? (
         <>
@@ -366,7 +366,7 @@ export function TimingChart({ lang, data }: { lang: Language; data: Insights }) 
   if (!d.hasAny) return null;
   const rows = d.rows.filter((r) => r.total > 0);
   return (
-    <ChartCard lang={lang} title={ai(lang, 'timingCardTitle')} testID="ins-timing">
+    <ChartCard lang={lang} title={ai(lang, 'timingCardTitle')} subtitle={t(lang, 'timingInfoSub')} testID="ins-timing">
       <ColumnChart
         stacked
         categories={rows.map((r) => ai(lang, `slot_${r.slot}`))}
@@ -420,7 +420,7 @@ export function DailyLogChart({ lang, data }: { lang: Language; data: Insights }
   return (
     <ChartCard
       lang={lang}
-      title={ai(lang, 'dailyCardTitle')}
+      title={ai(lang, 'dailyCardTitle')} subtitle={ai(lang, 'dailySub')}
       badge={avg != null && active ? <PillBadge label={ai(lang, 'avgWord', { v: avg })} tone="info" /> : undefined}
       tabs={tabs}
       testID="ins-daily"
@@ -478,7 +478,7 @@ export function TreatmentsChart({ lang, data, onDetails }: { lang: Language; dat
   if (data.treatments.length === 0) return null;
   const count = (k: ReturnType<typeof resultKind>) => data.treatments.filter((c) => resultKind(c.result) === k).length;
   return (
-    <ChartCard lang={lang} title={ai(lang, 'treatCardTitle')} onDetails={onDetails} testID="ins-treatments">
+    <ChartCard lang={lang} title={ai(lang, 'treatCardTitle')} subtitle={t(lang, 'treatmentInfoSub')} onDetails={onDetails} testID="ins-treatments">
       <DonutChart
         slices={[
           { label: ai(lang, 'resultPositive'), value: count('positive'), color: CHART_COLORS[0] },
@@ -514,7 +514,7 @@ export function ChildVaccinesChart({
   return (
     <ChartCard
       lang={lang}
-      title={ai(lang, 'childrenCardTitle')}
+      title={ai(lang, 'childrenCardTitle')} subtitle={t(lang, 'childVaccinesSub')}
       ask={ask}
       badge={<PillBadge label={overdue ? ai(lang, 'overdueN', { n: overdue }) : ai(lang, 'upToDate')} tone={overdue ? 'danger' : 'success'} />}
       onDetails={onDetails}
@@ -546,7 +546,7 @@ export function GrowthChart({ lang, data }: { lang: Language; data: Insights }) 
   return (
     <ChartCard
       lang={lang}
-      title={ai(lang, 'growthCardTitle')}
+      title={ai(lang, 'growthCardTitle')} subtitle={t(lang, 'growthShortSub')}
       tabs={
         kidTabs.tabs || measures.tabs ? (
           <View style={{ gap: 8 }}>

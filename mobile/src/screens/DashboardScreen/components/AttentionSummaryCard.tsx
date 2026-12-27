@@ -226,7 +226,7 @@ export function AttentionSummaryCard({
   return (
     <Card style={styles.attentionCard}>
       <SectionTitle
-        title={t(lang, 'needsAttentionToday')}
+        title={t(lang, 'needsAttentionToday')} subtitle={t(lang, 'attentionDialogSub')}
         right={
           allCaughtUp && noMeds ? undefined : allCaughtUp ? (
             <PillBadge icon="all_done" label={t(lang, 'allCaughtUpToday')} tone="success" />

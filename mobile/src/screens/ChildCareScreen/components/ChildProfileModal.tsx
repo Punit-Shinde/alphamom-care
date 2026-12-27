@@ -105,7 +105,7 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
         onChange={setCAvatarUrl}
       />
 
-      <FormCard step={1} title={t(lang, 'childCardAbout')}>
+      <FormCard step={1} title={t(lang, 'childCardAbout')} subtitle={t(lang, 'childCardAboutHintLine')}>
         <LabeledInput
           label={`${t(lang, 'childName')} *`}
           value={cName}
@@ -145,7 +145,7 @@ export function ChildProfileModal({ lang, form }: { lang: Language; form: ChildP
         />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'childCardBirth')}>
+      <FormCard step={2} title={t(lang, 'childCardBirth')} subtitle={t(lang, 'childCardBirthHintLine')}>
         <NumberStepper
           testID="child-weight"
           title={t(lang, 'birthWeight')}

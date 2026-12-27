@@ -8,12 +8,14 @@ import { fs } from './styles';
 export function FormCard({
   step,
   title,
+  subtitle,
   badge,
   badgeIcon,
   children,
 }: {
   step: number;
   title: string;
+  subtitle: string;
   badge?: string;
   badgeIcon?: AppIconName;
   children: React.ReactNode;
@@ -24,7 +26,10 @@ export function FormCard({
         <View style={fs.stepBadge}>
           <Text style={fs.stepBadgeText}>{step}</Text>
         </View>
-        <Text style={fs.cardTitle}>{title}</Text>
+        <View style={{ flex: 1 }}>
+          <Text accessibilityRole="header" style={fs.cardTitle}>{title}</Text>
+          <Text style={fs.cardSubtitle}>{subtitle}</Text>
+        </View>
         {badge ? (
           <View style={fs.headBadge}>
             {badgeIcon ? <AppIcon name={badgeIcon} size={13} /> : null}

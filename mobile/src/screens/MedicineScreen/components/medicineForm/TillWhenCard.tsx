@@ -43,7 +43,7 @@ export function TillWhenCard({
       : undefined;
 
   return (
-    <FormCard step={3} title={t(lang, 'medCardTill' as any)} badge={badge} badgeIcon={f.ongoing ? 'ongoing' : 'date_end'}>
+    <FormCard step={3} title={t(lang, 'medCardTill')} subtitle={t(lang, 'medCardTillHintLine')} badge={badge} badgeIcon={f.ongoing ? 'ongoing' : 'date_end'}>
       <Text style={fs.label}>{t(lang, 'startLabel' as any)}</Text>
       <View style={fs.wrap}>
         <IconChip

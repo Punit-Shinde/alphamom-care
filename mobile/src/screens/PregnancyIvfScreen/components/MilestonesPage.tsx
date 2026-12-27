@@ -1,3 +1,4 @@
+import { RECORD_DIVIDER } from '../../../theme';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, InfoNotice, SubPageHeader } from '../../../components/CommonUI';
@@ -45,7 +46,7 @@ export function MilestonesPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {milestonesList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.pregMilestones} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.pregMilestones} title={t(lang, 'pregnancyMilestonesTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           milestonesList.map((m: any, idx: number) => (
@@ -54,6 +55,7 @@ export function MilestonesPage({
                 {formatDate(m.date)} • {m.title}
               </Text>
               {m.notes ? <Text style={styles.muted}>{m.notes}</Text> : null}
+              <View style={RECORD_DIVIDER} />
               {m.id ? (
                 <View style={styles.actionRow}>
                   <TouchableOpacity onPress={() => openEditLog('milestones', m)} accessibilityRole="button" style={styles.smallBtn}>

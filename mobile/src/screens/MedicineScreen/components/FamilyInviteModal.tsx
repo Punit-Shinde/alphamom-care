@@ -72,7 +72,7 @@ export function FamilyInviteModal({ lang, family }: { lang: Language; family: Fa
       }
     >
       {inviteError ? <InfoNotice text={inviteError} tone="error" /> : null}
-      <FormCard step={1} title={t(lang, 'fmInviteWhoQ')}>
+      <FormCard step={1} title={t(lang, 'fmInviteWhoQ')} subtitle={t(lang, 'fmInviteWhoQHintLine')}>
         <LabeledInput label={t(lang, 'familyMobile')} value={famMobile} onChangeText={setFamMobile} keyboardType="phone-pad" placeholder="9876543210" />
         <LabeledInput label={t(lang, 'familyMemberName')} value={famName} onChangeText={setFamName} />
         <Text style={fs.label}>{t(lang, 'fmRelationQ')}</Text>
@@ -107,7 +107,7 @@ export function FamilyInviteModal({ lang, family }: { lang: Language; family: Fa
         ) : null}
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'fmInviteShareQ')}>
+      <FormCard step={2} title={t(lang, 'fmInviteShareQ')} subtitle={t(lang, 'fmInviteShareQHintLine')}>
         <TouchableOpacity onPress={() => setFamConsent(!famConsent)} style={styles.checkRow}>
           <View style={[styles.checkbox, famConsent && styles.checkboxChecked]}>
             {famConsent ? <Text style={{ color: '#FFF', fontWeight: '800' }}>✓</Text> : null}

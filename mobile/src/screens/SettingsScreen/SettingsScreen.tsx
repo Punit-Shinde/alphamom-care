@@ -1,6 +1,7 @@
 import { useFields, field } from '../../stores/useFields';
 import React, { useEffect } from 'react';
 import { getDisclaimerText } from '@shared/content/disclaimerI18n';
+import { logout } from '../../services/logout';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
 import {
   cancelAllScheduledMedicineNotifications,
@@ -218,14 +219,7 @@ export function SettingsScreen({
   };
 
   const handleLogout = async () => {
-    try {
-      await apiRequest('/auth/logout', { method: 'POST' });
-    } catch {
-      // ignore
-    }
-    await cancelAllScheduledMedicineNotifications().catch(() => {});
-    await clearCareReminders();
-    await clearAuthToken();
+    await logout();
     onLoggedOut();
   };
 

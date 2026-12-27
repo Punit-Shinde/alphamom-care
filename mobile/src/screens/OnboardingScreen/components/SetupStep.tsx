@@ -28,8 +28,10 @@ export function SetupStep({ lang, ob }: { lang: Language; ob: Onboarding }) {
 
       {stage === 'pregnancy' ? (
         <View style={styles.setupPanel}>
-          <Text style={styles.cardTitle}>{t(lang, 'onbPregTitle')}</Text>
-          <Text style={styles.cardSub}>{t(lang, 'onbPregSub')}</Text>
+          <View style={styles.setupHeader}>
+            <Text style={styles.cardTitle}>{t(lang, 'onbPregTitle')}</Text>
+            <Text style={styles.cardSub}>{t(lang, 'onbPregSub')}</Text>
+          </View>
           {ob.pregSaved ? (
             <InfoNotice text={t(lang, 'onbPregSaved')} tone="success" />
           ) : (
@@ -45,8 +47,10 @@ function PeriodSetup({ lang, ob }: { lang: Language; ob: Onboarding }) {
   const today = getTodayIstDate();
   return (
     <View style={styles.setupPanel}>
-      <Text style={styles.cardTitle}>{t(lang, 'onbPeriodTitle')}</Text>
-      <Text style={styles.cardSub}>{t(lang, 'onbPeriodSub')}</Text>
+      <View style={styles.setupHeader}>
+        <Text style={styles.cardTitle}>{t(lang, 'onbPeriodTitle')}</Text>
+        <Text style={styles.cardSub}>{t(lang, 'onbPeriodSub')}</Text>
+      </View>
       {ob.savedCycleId ? <InfoNotice text={t(lang, 'onbPeriodSaved')} tone="success" /> : null}
       <DatePickerField label={t(lang, 'onbLastPeriodStart')} value={ob.periodStart} onChange={ob.setPeriodStart} maxDate={today} />
       <DatePickerField

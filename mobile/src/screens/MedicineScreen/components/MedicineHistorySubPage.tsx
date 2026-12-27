@@ -12,7 +12,7 @@ import {
   translateStatusLabel,
   type Language,
 } from '../../../i18n/translations';
-import { COLORS, PALETTE } from '../../../theme';
+import { COLORS, PALETTE, RECORD_DIVIDER } from '../../../theme';
 import { styles } from '../styles';
 import { translateDoseQuantityText } from '../doseUnits';
 import { medicineFormIcon, statusIcon } from '../../../utils/appIcons';
@@ -85,7 +85,7 @@ export function MedicineHistorySubPage({
         ) : null}
         {shown.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.medHistory} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.medHistory} title={t(lang, 'quickMedicineHistory')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           // One heading per day (the date is not repeated on every row), newest day first
@@ -115,6 +115,7 @@ export function MedicineHistorySubPage({
                     {h.routeOfAdministration ? ` • ${translateRouteOfAdmin(lang, h.routeOfAdministration)}` : ''} •{' '}
                     {translateFoodInstruction(lang, h.foodInstruction, h.foodInstructionLabel)}
                   </Text>
+                  <View style={RECORD_DIVIDER} />
                   {h.notes ? (
                     <Text style={styles.meta}>
                       {t(lang, 'statusReasonLabel')}: {h.notes}

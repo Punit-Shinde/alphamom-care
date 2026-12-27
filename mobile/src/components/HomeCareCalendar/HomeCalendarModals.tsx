@@ -60,7 +60,7 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
   } = cal;
   const { dailyLogOpen, setDailyLogOpen } = cal;
   // Sleep and water are logged for today or past days, not the future
-  const canLogDay = selectedDate <= cal.today;
+  const { logActions } = cal;
 
   return (
     <>
@@ -77,33 +77,27 @@ export function HomeCalendarModals({ cal }: { cal: HomeCalendarController }) {
         }
         footer={
           <View style={{ gap: 10 }}>
-            <PrimaryButton
-              label={selLoggedCycle ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
-              onPress={() => {
-                setLogMenuOpen(false);
-                if (selLoggedCycle) openEditPeriodModal(selLoggedCycle);
-                else openAddPeriodModal(selectedDate);
-              }}
-            />
-            <PrimaryButton
-              label={t(lang, 'addAppointment')}
-              tone="outline"
-              onPress={() => {
-                setLogMenuOpen(false);
-                setEditingAppt(null);
-                setApptModalOpen(true);
-              }}
-            />
-            {canLogDay ? (
+            {logActions.period && (
               <PrimaryButton
-                label={t(lang, 'dailyLogBtn')}
+                label={selLoggedCycle ? t(lang, 'updatePeriodEntry') : t(lang, 'logPeriod')}
+                onPress={() => {
+                  setLogMenuOpen(false);
+                  if (selLoggedCycle) openEditPeriodModal(selLoggedCycle);
+                  else openAddPeriodModal(selectedDate);
+                }}
+              />
+            )}
+            {logActions.appointment && (
+              <PrimaryButton
+                label={t(lang, 'addAppointment')}
                 tone="outline"
                 onPress={() => {
                   setLogMenuOpen(false);
-                  setDailyLogOpen(true);
+                  setEditingAppt(null);
+                  setApptModalOpen(true);
                 }}
               />
-            ) : null}
+            )}
             <PrimaryButton
               label={t(lang, 'cancel')}
               tone="cancel"

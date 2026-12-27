@@ -105,7 +105,7 @@ export function AppointmentsSubPage({
       >
         {appointments.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.doctorAvatar} title={t(lang, 'appointmentsTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           <>

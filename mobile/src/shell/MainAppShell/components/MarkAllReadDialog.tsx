@@ -22,7 +22,7 @@ export function MarkAllReadDialog({
     <FormModal
       visible={confirmMarkAll}
       onRequestClose={() => setConfirmMarkAll(false)}
-      header={<DialogHeader title={t(lang, 'markAllReadConfirmTitle')} />}
+      header={<DialogHeader title={t(lang, 'markAllReadConfirmTitle')} subtitle={t(lang, 'notificationsTitle')} />}
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <PrimaryButton label={t(lang, 'cancel')} tone="cancel" onPress={() => setConfirmMarkAll(false)} style={{ flex: 1 }} />

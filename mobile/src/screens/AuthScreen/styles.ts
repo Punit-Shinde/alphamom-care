@@ -254,9 +254,6 @@ export const styles = StyleSheet.create({
     ...SHADOWS.dropdown,
   },
   langPopoverTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.inkMuted,
     paddingBottom: 8,
     marginBottom: 6,
     paddingHorizontal: 6,

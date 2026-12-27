@@ -15,7 +15,6 @@ export function HelpCard({ lang, onOpen }: { lang: Language; onOpen: () => void 
           <SectionTitle
             title={t(lang, 'helpTitle')}
             subtitle={t(lang, 'helpSub')}
-            divider={false}
             alone
             right={<Ionicons name="chevron-forward" size={20} color={COLORS.deepTeal} />}
           />

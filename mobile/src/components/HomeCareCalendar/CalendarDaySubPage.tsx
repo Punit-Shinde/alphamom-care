@@ -1,14 +1,14 @@
 import { useFields, field } from '../../stores/useFields';
 import React, { useEffect, useRef } from 'react';
-import { Modal, ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, DialogHeader, EmptyState, ILLUSTRATIONS, PrimaryButton, SubPageHeader } from '../CommonUI';
+import { Card, EmptyState, ILLUSTRATIONS, PrimaryButton, SubPageHeader } from '../CommonUI';
 import { t } from '../../i18n/translations';
 import { COLORS } from '../../theme';
 import type { HomeCalendarController } from './hooks/useHomeCareCalendar';
 import { styles } from './styles';
 import { type LegendFilterKey } from './utils';
-import { legendItems } from './legendItems';
+import { CalendarFilter } from './CalendarFilter';
 
 /**
  * Full sub-page listing all calendar items on `cal.selectedDate`, grouped by legend
@@ -29,24 +29,17 @@ export function CalendarDaySubPage({
     stepSelectedDay,
     jumpToToday,
     activeFilters,
-    setActiveFilters,
     hasActiveFilter,
     clearFilters,
     selectedDateEventCount,
-    selectedDayCategoryCounts,
     selectedDayTotalAll,
     getDaySubPageContent,
-    setLogMenuOpen,
-    legendKeys,
+    openLog,
   } = cal;
 
-  const [{ expandedLegend, filterMenuOpen }, { expandedLegend: setExpandedLegend, filterMenuOpen: setFilterMenuOpen }] = useFields(() => ({
+  const [{ expandedLegend }, { expandedLegend: setExpandedLegend }] = useFields(() => ({
     expandedLegend: field<LegendFilterKey | null>(activeFilters.length === 1 ? activeFilters[0] : null),
-    filterMenuOpen: false,
   }));
-  // All nine filter rows (about 50 px each) fit on a phone; a short screen scrolls the rest
-  const { height: windowHeight } = useWindowDimensions();
-  const filterListMaxHeight = Math.max(240, Math.min(520, windowHeight - 220));
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Only a new day or a changed filter resets the open section. activeFilters is a new array on
@@ -73,15 +66,6 @@ export function CalendarDaySubPage({
       return '';
     }
   })();
-
-  // Her phase's legend chips only (getVisibleCalendarLegend)
-  const filterLegendItems = legendItems(lang, legendKeys);
-
-  const activeFilterSummary = !hasActiveFilter
-    ? t(lang, 'filterAllOption')
-    : activeFilters.length === 1
-      ? filterLegendItems.find((i) => i.key === activeFilters[0])?.label || t(lang, 'calFilterLabel')
-      : `${activeFilters.length} ${t(lang, 'filteredByLabel')}`;
 
   const dayContent = getDaySubPageContent(expandedLegend, handleToggleLegend);
 
@@ -130,29 +114,7 @@ export function CalendarDaySubPage({
                   <Text style={styles.jumpTodayTxt}>{t(lang, 'todayBtn')}</Text>
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity
-                onPress={() => setFilterMenuOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t(lang, 'calFilterLabel')}
-                style={[styles.filterDropdownBtn, hasActiveFilter && styles.filterDropdownBtnActive]}
-              >
-                <Ionicons
-                  name="funnel-outline"
-                  size={13}
-                  color={hasActiveFilter ? '#FFFFFF' : COLORS.deepTeal}
-                />
-                <Text
-                  style={[styles.filterDropdownTxt, hasActiveFilter && styles.filterDropdownTxtActive]}
-                  numberOfLines={1}
-                >
-                  {activeFilterSummary}
-                </Text>
-                <Ionicons
-                  name="chevron-down"
-                  size={13}
-                  color={hasActiveFilter ? '#FFFFFF' : COLORS.deepTeal}
-                />
-              </TouchableOpacity>
+              <CalendarFilter cal={cal} />
             </View>
           </View>
         }
@@ -161,8 +123,8 @@ export function CalendarDaySubPage({
       {selectedDateEventCount === 0 ? (
         <View style={styles.subPageEmptyWrap}>
           <Card style={styles.subPageEmptyCard}>
-            <EmptyState imageSource={ILLUSTRATIONS.careCalendar} title={t(lang, 'noEventsOnDate')} compact />
-            {hasActiveFilter && selectedDayTotalAll > 0 ? (
+            <EmptyState imageSource={ILLUSTRATIONS.careCalendar} title={formatDate(selectedDate)} description={t(lang, 'noEventsOnDate')} compact />
+            {hasActiveFilter && (selectedDayTotalAll > 0 || !cal.canLog) ? (
               <PrimaryButton
                 label={t(lang, 'showAllLabel')}
                 tone="outline"
@@ -173,7 +135,7 @@ export function CalendarDaySubPage({
               <PrimaryButton
                 label={t(lang, 'logDateBtn')}
                 tone="outline"
-                onPress={() => setLogMenuOpen(true)}
+                onPress={openLog}
                 style={{ marginTop: 10 }}
               />
             )}
@@ -192,70 +154,6 @@ export function CalendarDaySubPage({
         </ScrollView>
       )}
 
-      {/* Legend Filter Dropdown Modal */}
-      <Modal
-        visible={filterMenuOpen}
-        animationType="none"
-        transparent
-        statusBarTranslucent
-        onRequestClose={() => setFilterMenuOpen(false)}
-      >
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setFilterMenuOpen(false)}
-          style={styles.filterOverlay}
-        >
-          <View style={styles.filterModalCard} onStartShouldSetResponder={() => true}>
-            <View style={styles.filterModalHeader}>
-              <DialogHeader title={t(lang, 'calFilterLabel')} subtitle={formatDate(selectedDate)} />
-            </View>
-            <ScrollView style={{ maxHeight: filterListMaxHeight }}>
-              <TouchableOpacity
-                activeOpacity={0.78}
-                onPress={() => {
-                  clearFilters();
-                  setFilterMenuOpen(false);
-                }}
-                style={[styles.filterOptionRow, !hasActiveFilter && styles.filterOptionRowActive]}
-              >
-                <Ionicons name="apps-outline" size={16} color={COLORS.deepTeal} />
-                <Text style={[styles.filterOptionTxt, !hasActiveFilter && styles.filterOptionTxtActive]}>
-                  {t(lang, 'filterAllOption')}
-                </Text>
-                <View style={styles.filterOptionBadge}>
-                  <Text style={styles.filterOptionBadgeTxt}>{selectedDayTotalAll}</Text>
-                </View>
-                {!hasActiveFilter ? <Ionicons name="checkmark" size={16} color={COLORS.deepTeal} /> : null}
-              </TouchableOpacity>
-              {filterLegendItems.map((item) => {
-                const isSelected = activeFilters.includes(item.key);
-                return (
-                  <TouchableOpacity
-                    key={item.key}
-                    activeOpacity={0.78}
-                    onPress={() => {
-                      setActiveFilters([item.key]);
-                      setFilterMenuOpen(false);
-                    }}
-                    style={[styles.filterOptionRow, isSelected && styles.filterOptionRowActive]}
-                  >
-                    {item.indicator}
-                    <Text style={[styles.filterOptionTxt, isSelected && styles.filterOptionTxtActive]}>
-                      {item.label}
-                    </Text>
-                    <View style={styles.filterOptionBadge}>
-                      <Text style={styles.filterOptionBadgeTxt}>
-                        {selectedDayCategoryCounts[item.key]}
-                      </Text>
-                    </View>
-                    {isSelected ? <Ionicons name="checkmark" size={16} color={COLORS.deepTeal} /> : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </TouchableOpacity>
-      </Modal>
     </View>
   );
 }

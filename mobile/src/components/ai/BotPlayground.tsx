@@ -377,6 +377,8 @@ export function BotPlayground({ lang, visible, onClose }: { lang: Language; visi
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: COLORS.appBg },
   header: {
+    borderBottomWidth: 1,
+    borderBottomColor: PALETTE.grey[200],
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

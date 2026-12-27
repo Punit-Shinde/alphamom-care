@@ -176,10 +176,10 @@ export function StartPregnancyFields({ lang, logs, cards = false }: { lang: Lang
       {err.top ? <InfoNotice text={err.top} tone="error" /> : null}
       {cards ? (
         <>
-          <FormCard step={1} title={t(lang, 'pfHowStart')}>
+          <FormCard step={1} title={t(lang, 'pfHowStart')} subtitle={t(lang, 'pfHowStartHintLine')}>
             {how}
           </FormCard>
-          <FormCard step={2} title={t(lang, 'pfYourDates')}>
+          <FormCard step={2} title={t(lang, 'pfYourDates')} subtitle={t(lang, 'pfYourDatesHintLine')}>
             {dates}
           </FormCard>
         </>

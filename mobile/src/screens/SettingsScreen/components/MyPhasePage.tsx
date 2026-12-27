@@ -12,7 +12,7 @@ import {
   SubPageHeader,
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
-import { COLORS } from '../../../theme';
+import { HEADER_DIVIDER, COLORS } from '../../../theme';
 import { MethodPicker, phaseLabel, StagePicker, stageHasMethod } from '../../OnboardingScreen';
 import { ChildProfileModal } from '../../ChildCareScreen/components/ChildProfileModal';
 import { useChildProfileForm } from '../../ChildCareScreen/hooks/useChildProfileForm';
@@ -73,7 +73,7 @@ export function MyPhasePage({ lang, onBack, onUserUpdated }: { lang: Language; o
         </Card>
 
         <Card>
-          <View style={styles.notifSwitchRow}>
+          <View style={[styles.notifSwitchRow, HEADER_DIVIDER]}>
             <View style={styles.notifIconBox}>
               <Ionicons name="happy-outline" size={18} color={COLORS.deepTeal} />
             </View>

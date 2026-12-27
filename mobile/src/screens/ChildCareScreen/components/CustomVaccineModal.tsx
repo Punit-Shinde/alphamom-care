@@ -142,7 +142,7 @@ export function CustomVaccineModal({
         </View>
       }
     >
-      <FormCard step={1} title={t(lang, 'cvCardWhat')}>
+      <FormCard step={1} title={t(lang, 'cvCardWhat')} subtitle={t(lang, 'cvCardWhatHintLine')}>
         <LabeledInput
           label={t(lang, 'vaccineNameReq')}
           value={vName}
@@ -181,7 +181,7 @@ export function CustomVaccineModal({
         />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'cvCardWhen')}>
+      <FormCard step={2} title={t(lang, 'cvCardWhen')} subtitle={t(lang, 'cvCardWhenHintLine')}>
         <QuickDateField
           lang={lang}
           testID="cv-date"

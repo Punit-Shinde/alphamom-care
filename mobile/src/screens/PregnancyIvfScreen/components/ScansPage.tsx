@@ -1,3 +1,4 @@
+import { RECORD_DIVIDER } from '../../../theme';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, InfoNotice, SubPageHeader } from '../../../components/CommonUI';
@@ -45,7 +46,7 @@ export function ScansPage({
         {notice ? <InfoNotice text={notice} tone="success" /> : null}
         {scansList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.pregLogs} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.pregLogs} title={t(lang, 'pregScansTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           scansList.map((u: any, idx: number) => (
@@ -54,6 +55,7 @@ export function ScansPage({
                 {formatDate(u.date)} • {u.scanType}
               </Text>
               {u.findings ? <Text style={styles.muted}>{u.findings}</Text> : null}
+              <View style={RECORD_DIVIDER} />
               {u.id ? (
                 <View style={styles.actionRow}>
                   <TouchableOpacity onPress={() => openEditLog('scans', u)} accessibilityRole="button" style={styles.smallBtn}>

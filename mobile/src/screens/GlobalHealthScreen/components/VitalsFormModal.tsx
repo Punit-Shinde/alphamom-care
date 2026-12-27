@@ -91,11 +91,11 @@ export function VitalsFormModal({
     >
       {err ? <InfoNotice text={err} tone="error" /> : null}
 
-      <FormCard step={1} title={t(lang, 'fmVitalsWhenQ')}>
+      <FormCard step={1} title={t(lang, 'fmVitalsWhenQ')} subtitle={t(lang, 'fmVitalsWhenQHintLine')}>
         <QuickDateField lang={lang} testID="vitals-date" label={t(lang, 'date')} value={f.date} onChange={f.setDate} maxDate={getTodayIstDate()} />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'fmVitalsReadQ')}>
+      <FormCard step={2} title={t(lang, 'fmVitalsReadQ')} subtitle={t(lang, 'fmVitalsReadQHintLine')}>
         <Heading icon="weight" label={t(lang, 'weightKgLabel')} />
         <NumberStepper
           testID="vitals-weight"

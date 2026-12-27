@@ -36,7 +36,7 @@ export function AppAlertHost() {
         {alert ? (
           <View style={styles.card}>
             <View style={styles.header}>
-              <DialogHeader title={alert.title} />
+              <DialogHeader title={alert.title} subtitle={t(lang, buttons.length > 1 ? 'selectOptionSub' : 'appName')} />
             </View>
             {alert.message ? <Text style={styles.message}>{alert.message}</Text> : null}
             <View style={[styles.actions, stacked && styles.actionsStacked]}>

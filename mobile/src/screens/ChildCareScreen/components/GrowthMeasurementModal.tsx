@@ -85,7 +85,7 @@ export function GrowthMeasurementModal({
         </View>
       }
     >
-      <FormCard step={1} title={t(lang, 'growthCardWhen')}>
+      <FormCard step={1} title={t(lang, 'growthCardWhen')} subtitle={t(lang, 'growthCardWhenHintLine')}>
         <QuickDateField
           lang={lang}
           testID="growth-date"
@@ -102,7 +102,7 @@ export function GrowthMeasurementModal({
         />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'growthCardValues')}>
+      <FormCard step={2} title={t(lang, 'growthCardValues')} subtitle={t(lang, 'growthCardValuesHintLine')}>
         <NumberStepper
           testID="growth-weight"
           title={t(lang, 'weightKgLabel')}

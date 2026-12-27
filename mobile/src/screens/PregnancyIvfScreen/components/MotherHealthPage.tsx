@@ -1,3 +1,4 @@
+import { RECORD_DIVIDER } from '../../../theme';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Card, EmptyState, ILLUSTRATIONS, InfoNotice, SubPageHeader } from '../../../components/CommonUI';
@@ -56,13 +57,14 @@ export function MotherHealthPage({
         <InfoNotice text={t(lang, 'pregVitalsSameNote')} tone="info" />
         {healthList.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.motherHealth} title={t(lang, 'motherHealthTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           healthList.map((r: any, idx: number) => (
             <View key={`hl-${r.id || idx}`} style={styles.subPageItemCard}>
               <Text style={styles.bold}>{formatDate(r.date)}</Text>
               <VitalsLine lang={lang} r={r} />
+              <View style={RECORD_DIVIDER} />
               {r.notes ? <Text style={[styles.muted, { marginTop: 4 }]}>{r.notes}</Text> : null}
               {r.editable ? (
                 <View style={styles.actionRow}>

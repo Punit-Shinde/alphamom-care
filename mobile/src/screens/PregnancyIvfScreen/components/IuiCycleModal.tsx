@@ -60,7 +60,7 @@ export function IuiCycleModal({ lang, iui }: { lang: Language; iui: IuiForm }) {
       }
     >
       {err.top ? <InfoNotice text={err.top} tone="error" /> : null}
-      <FormCard step={1} title={t(lang, 'pfCycleClinic')}>
+      <FormCard step={1} title={t(lang, 'pfCycleClinic')} subtitle={t(lang, 'pfCycleClinicHintLine')}>
         <QuickDateField
           testID="iui-start-date"
           lang={lang}
@@ -74,7 +74,7 @@ export function IuiCycleModal({ lang, iui }: { lang: Language; iui: IuiForm }) {
         <LabeledInput label={t(lang, 'doctorName')} value={iuiDoctor} onChangeText={setIuiDoctor} />
       </FormCard>
 
-      <FormCard step={2} title={t(lang, 'pfTriggerIui')}>
+      <FormCard step={2} title={t(lang, 'pfTriggerIui')} subtitle={t(lang, 'pfTriggerIuiHintLine')}>
         {/* The trigger comes on or before the IUI (same rule as the save) */}
         <QuickDateField
           testID="iui-trigger-date"
@@ -106,7 +106,7 @@ export function IuiCycleModal({ lang, iui }: { lang: Language; iui: IuiForm }) {
         />
       </FormCard>
 
-      <FormCard step={3} title={t(lang, 'pfPregTest')}>
+      <FormCard step={3} title={t(lang, 'pfPregTest')} subtitle={t(lang, 'pfPregTestHintLine')}>
         {/* A reminder date: usually ahead, so Today and Tomorrow */}
         <QuickDateField
           testID="iui-test-date"

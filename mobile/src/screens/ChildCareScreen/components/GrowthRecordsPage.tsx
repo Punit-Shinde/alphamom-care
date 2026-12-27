@@ -9,7 +9,7 @@ import {
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs } from '../../../preferences/dateTimePrefs';
-import { COLORS } from '../../../theme';
+import { COLORS, RECORD_DIVIDER } from '../../../theme';
 import { newestFirst } from '../../../utils/listOrder';
 import type { GrowthForm } from '../hooks/useGrowthForm';
 import { styles } from '../styles';
@@ -41,7 +41,7 @@ export function GrowthRecordsPage({
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.subPageScrollBody} showsVerticalScrollIndicator={false}>
         {records.length === 0 ? (
           <Card style={{ marginBottom: 0 }}>
-            <EmptyState imageSource={ILLUSTRATIONS.childGrowth} title={t(lang, 'noItemsYet')} compact />
+            <EmptyState imageSource={ILLUSTRATIONS.childGrowth} title={t(lang, 'growthRecordsTitle')} description={t(lang, 'noItemsYet')} compact />
           </Card>
         ) : (
           records.map((r: any) => (
@@ -50,6 +50,7 @@ export function GrowthRecordsPage({
               <Text style={styles.meta}>
                 {t(lang, 'weightKgLabel')}: {r.weightKg ?? '—'} kg • {t(lang, 'heightCmLabel')}: {r.heightCm ?? '—'} cm
               </Text>
+              <View style={RECORD_DIVIDER} />
               {r.id ? (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   <TouchableOpacity onPress={() => growthForm.openEditGrowth(r)} style={styles.editBtn} accessibilityRole="button">

@@ -14,6 +14,7 @@ import {
   HeaderActionButton,
   ILLUSTRATIONS,
   InfoNotice,
+  SectionTitle,
   JourneyMedicinesCard,
   JourneyMedicinesSubPage,
   KeyboardAwareScrollView,
@@ -387,6 +388,7 @@ export function FertilityScreen({ lang, onManageMedicines }: { lang: Language; o
     <KeyboardAwareScrollView scrollKey="tab:fertility" style={styles.container} contentContainerStyle={styles.content}>
       {loadFailed ? (
         <Card>
+          <SectionTitle title={t(lang, 'tourFertilityTitle')} subtitle={t(lang, 'cycleSummarySub')} />
           <InfoNotice text={t(lang, 'couldNotRefreshFertility')} tone="warning" />
           <PrimaryButton label={t(lang, 'retry')} onPress={() => loadAll(true)} />
         </Card>

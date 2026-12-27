@@ -1,17 +1,17 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 
-/** Standard single-line dialog header used in FormModal headers. */
+/** Standard two-part dialog header used in FormModal headers. */
 export function DialogHeader({
   title,
   subtitle,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle: string;
 }) {
   return (
     <View style={{ flexShrink: 1 }}>
-      <Text style={styles.dialogHeaderTitle}>{title}</Text>
+      <Text accessibilityRole="header" style={styles.dialogHeaderTitle}>{title}</Text>
       {subtitle ? (
         <Text style={styles.dialogHeaderSub} numberOfLines={2} ellipsizeMode="tail">
           {subtitle}

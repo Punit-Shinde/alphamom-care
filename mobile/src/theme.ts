@@ -94,6 +94,21 @@ export const COLORS = {
   dangerBg: PALETTE.error.lighter,
 };
 
+/** Divider below a card's title and subtitle. The container controls spacing after it. */
+export const HEADER_DIVIDER = {
+  borderBottomColor: PALETTE.grey[200],
+  borderBottomWidth: 1,
+  paddingBottom: 10,
+} as const;
+
+/** Inset rule for record cards whose heading spans several sibling elements. */
+export const RECORD_DIVIDER = {
+  height: 1,
+  backgroundColor: HEADER_DIVIDER.borderBottomColor,
+  marginTop: 8,
+  marginBottom: 4,
+} as const;
+
 export const FONT_FAMILY = {
   regular: 'PublicSans_400Regular',
   semiBold: 'PublicSans_600SemiBold',

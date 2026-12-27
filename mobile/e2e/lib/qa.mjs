@@ -315,7 +315,7 @@ export async function pickTimeInOpenClock(page, hhmm) {
 /**
  * Fresh account: fills the register form, accepts the terms and completes onboarding with
  * `phase` ({ stage: 'period' | 'trying' | 'pregnancy' | 'child_only', method?: 'natural' | 'ivf' | 'iui',
- * hasChildren?: boolean }), skipping the quick setup so the account starts empty. The default keeps
+ * hasChildren?: boolean }), completing the required setup. The default keeps
  * the Period and Child Care tabs, like accounts before onboarding. `phase: null` stops on onboarding.
  */
 export async function register(
@@ -353,15 +353,20 @@ export const ONB = {
   childSwitch: 'I have a child to track',
 };
 
-/** Onboarding through the UI: the stage, the method (setup skipped), the child answer, Finish. */
+/** Onboarding through the UI: the stage, the method, the child answer, Finish. */
 export async function completeOnboarding(page, { stage = 'period', method = 'natural', hasChildren = false } = {}) {
   await tap(page, ONB.stages[stage]);
-  if (stage === 'child_only') {
-    await tap(page, 'Finish');
-  } else {
-    await tap(page, 'Continue');
+  await tap(page, 'Continue');
+  if (stage !== 'child_only') {
     if (stage === 'trying' || stage === 'pregnancy') await tap(page, ONB.methods[method]);
-    await tap(page, 'Skip');
+    if (stage === 'period' || (stage === 'trying' && method === 'natural')) {
+      await pickDate(page, 'Last period start date', todayIst(-12));
+      await pickDate(page, 'Last period end date', todayIst(-8));
+    } else if (stage === 'pregnancy') {
+      const { pickDate: pickPregDate } = await import('./preg-helpers.mjs');
+      await pickPregDate(page, method === 'ivf' ? 'Transfer Date' : 'Last Menstrual Period (LMP)', todayIst(-20));
+    }
+    await tap(page, 'Continue');
     await page.getByText(ONB.childTitle).first().waitFor({ timeout: 10_000 });
     await tap(page, hasChildren ? 'Yes' : 'No');
     await tap(page, 'Finish');

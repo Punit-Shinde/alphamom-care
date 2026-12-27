@@ -87,6 +87,7 @@ export default function App() {
           // New account (or one whose onboarding is not done): stage, setup, child, then the app.
           // Gated on the saved user, never on the /active-mode fallback (which reports done).
           <OnboardingScreen
+            onLoggedOut={() => setUser(null)}
             lang={lang}
             user={user}
             onDone={(u) => {

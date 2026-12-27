@@ -26,7 +26,7 @@ export function ExpandableSectionHeader({
   onToggle,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle: string;
   left?: React.ReactNode;
   expanded: boolean;
   onToggle: () => void;
@@ -43,7 +43,6 @@ export function ExpandableSectionHeader({
         title={title}
         subtitle={subtitle}
         left={left}
-        divider={expanded}
         alone={!expanded}
         right={<Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={COLORS.deepTeal} />}
       />

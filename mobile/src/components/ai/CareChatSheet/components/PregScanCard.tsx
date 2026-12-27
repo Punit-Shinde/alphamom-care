@@ -61,7 +61,8 @@ export function PregScanCard({ draft, lang, onUpdate }: { draft: PendingDraft; l
           <Ionicons name={added ? 'checkmark-circle' : 'close-circle-outline'} size={16} color={added ? PALETTE.success.main : PALETTE.grey[600]} />
           <Text style={card.mainVal}>{ai(lang, added ? 'ps_saved' : 'ps_skipped')}</Text>
         </View>
-        {added ? <Text style={card.meta}>{`${s.scanType} • ${formatDate(s.date)}`}</Text> : null}
+        <Text style={card.meta}>{`${s.scanType} • ${formatDate(s.date)}`}</Text>
+        <View style={card.headerDivider} />
         {eddNote ? <Text style={card.warnTxt}>{eddNote}</Text> : null}
       </View>
     );
@@ -71,6 +72,7 @@ export function PregScanCard({ draft, lang, onUpdate }: { draft: PendingDraft; l
     <View style={card.card} testID="alphi-pregscan-card">
       <Text style={card.mainVal}>{ai(lang, 'ps_title')}</Text>
       <Text style={card.meta}>{formatDate(s.date)}</Text>
+      <View style={card.headerDivider} />
       <Text style={card.detailLabel}>{ai(lang, 'ps_type')}</Text>
       <TextInput value={s.scanType} onChangeText={(v) => set({ scanType: v.slice(0, 60) })} style={card.input} accessibilityLabel={ai(lang, 'ps_type')} />
       <Text style={card.detailLabel}>{ai(lang, 'ps_findings')}</Text>

@@ -1,3 +1,5 @@
+import { logout } from '../../../services/logout';
+import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
 import { useMutation } from '../../../stores/useMutation';
 import { sessionResource } from '../../../stores/resource';
 import { useStore } from 'zustand';
@@ -22,7 +24,7 @@ async function loadPreg() { await records.run(fetchPregRecords); }
  * usual routes (a period cycle; a pregnancy through the Pregnancy page's own start form logic);
  * Finish saves the choice on the user with onboardingCompleted.
  */
-export function useOnboarding({ onDone }: { onDone: (user: any) => void }) {
+export function useOnboarding({ onDone, onLoggedOut }: { onLoggedOut: () => void; onDone: (user: any) => void }) {
   const lang = useLanguage();
   const { busy, submit } = useMutation();
   const [{ step, stage, method, hasChildren, error }, {
@@ -82,7 +84,7 @@ export function useOnboarding({ onDone }: { onDone: (user: any) => void }) {
   };
 
   /** Saves the onboarding choice; the app then opens with the matching tabs. */
-  const finish = async (children: boolean | null = hasChildren) => {
+  const finish = async (children: boolean) => {
     setError('');
     const s = stage ?? 'period';
     const fields = profileToUserFields({
@@ -130,9 +132,8 @@ export function useOnboarding({ onDone }: { onDone: (user: any) => void }) {
   const next = async () => {
     setError('');
     if (step === 1) {
-      if (!stage) {
-        setStage('period');
-      } else if (stage === 'child_only') {
+      if (!stage) return;
+      if (stage === 'child_only') {
         // Nothing to set up and the child is a given
         await finish(true);
         return;
@@ -151,25 +152,29 @@ export function useOnboarding({ onDone }: { onDone: (user: any) => void }) {
       setStep(3);
       return;
     }
-    await finish();
-  };
-
-  /** Skip: moves on without saving this step's setup (step 1: the default, period tracking). */
-  const skip = async () => {
-    setError('');
-    if (step === 1) {
-      setStage('period');
-      setStep(2);
-    } else if (step === 2) {
-      setStep(3);
-    } else {
-      await finish(false);
-    }
+    if (hasChildren !== null) await finish(hasChildren);
   };
 
   const back = () => {
     setError('');
-    if (step > 1) setStep((step - 1) as OnboardingStep);
+    if (step > 1) {
+      setStep((step - 1) as OnboardingStep);
+      return;
+    }
+    showAppAlert({
+      title: t(lang, 'onbExitTitle'),
+      buttons: [
+        { label: t(lang, 'cancel'), tone: 'cancel' },
+        {
+          label: t(lang, 'logout'),
+          tone: 'danger',
+          onPress: () => submit(async () => {
+            await logout();
+            onLoggedOut();
+          }, setError),
+        },
+      ],
+    });
   };
 
   return {
@@ -199,7 +204,6 @@ export function useOnboarding({ onDone }: { onDone: (user: any) => void }) {
     loadPreg,
     busy,
     next: () => submit(next, setError),
-    skip: () => submit(skip, setError),
     back: () => { if (!busy) back(); },
   };
 }

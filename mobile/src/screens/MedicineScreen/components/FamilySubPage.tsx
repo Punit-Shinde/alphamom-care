@@ -15,7 +15,7 @@ import {
   SubPageHeader,
 } from '../../../components/CommonUI';
 import { t, translateStatusLabel, type Language } from '../../../i18n/translations';
-import { PALETTE } from '../../../theme';
+import { HEADER_DIVIDER, PALETTE, RECORD_DIVIDER } from '../../../theme';
 import { styles } from '../styles';
 
 export function FamilySubPage({
@@ -85,13 +85,13 @@ export function FamilySubPage({
 
         {/* Local Family Care Profiles (used for "Who is this medicine for?") */}
         <Card style={{ marginBottom: 12 }}>
-          <SectionTitle title={t(lang, 'familyCareProfilesTitle')} />
+          <SectionTitle title={t(lang, 'familyCareProfilesTitle')} subtitle={t(lang, 'familyProfilesSub')} />
           {careProfiles.length === 0 ? (
             <EmptyState imageSource={ILLUSTRATIONS.familyCare} title={t(lang, 'noItemsYet')} compact />
           ) : (
             careProfiles.map((cp: any) => (
               <View key={cp.id} style={[styles.subPageItemCard, styles.familyMemberCard, { marginBottom: 8 }]}>
-                <View style={{ flex: 1 }}>
+                <View style={[HEADER_DIVIDER, { flex: 1 }]}>
                   <Text style={styles.bold}>
                     {cp.name}{cp.relationship ? ` (${cp.relationship})` : ''}
                   </Text>
@@ -116,7 +116,7 @@ export function FamilySubPage({
         {/* Authorized Caregivers (Alert Sharing) */}
         <Card style={{ marginBottom: 12 }}>
           <SectionTitle
-            title={t(lang, 'authorizedFamilyTitle')}
+            title={t(lang, 'authorizedFamilyTitle')} subtitle={t(lang, 'familyShortSub')}
             right={
               <PrimaryButton
                 label={`+ ${t(lang, 'inviteBtn')}`}
@@ -131,7 +131,7 @@ export function FamilySubPage({
           ) : (
             familyData.caregivers.map((cg: any) => (
               <View key={cg.id} style={[styles.subPageItemCard, styles.familyMemberCard]}>
-                <View style={{ flex: 1 }}>
+                <View style={[HEADER_DIVIDER, { flex: 1 }]}>
                   <Text style={styles.bold}>
                     {cg.familyName} ({cg.relationship})
                   </Text>
@@ -162,6 +162,7 @@ export function FamilySubPage({
                 <Text style={styles.meta}>
                   {t(lang, 'status')}: {translateStatusLabel(lang, mp.status)}
                 </Text>
+                <View style={RECORD_DIVIDER} />
                 {mp.status === 'pending' ? (
                   <PrimaryButton
                     label={t(lang, 'acceptInvitation')}

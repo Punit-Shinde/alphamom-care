@@ -6,7 +6,7 @@ import { getTodayIstDate } from '@shared/dateUtils';
 import { ai } from '../../ai/i18n';
 import { apiRequest } from '../../api/client';
 import { t, type Language } from '../../i18n/translations';
-import { COLORS, FONT_FAMILY, PALETTE } from '../../theme';
+import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE } from '../../theme';
 import { PrimaryButton } from '../CommonUI';
 import { Stepper } from './DailyLogModal';
 
@@ -122,7 +122,10 @@ export function DailyLogInline({
   return (
     <View style={standalone ? undefined : styles.box}>
       <View style={styles.head}>
-        <Text style={styles.title}>{ai(lang, 'todayLogTitle')}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>{ai(lang, 'todayLogTitle')}</Text>
+          <Text style={styles.hint}>{t(lang, 'dailyEntrySub')}</Text>
+        </View>
         {savedAt && !dirty ? (
           <View style={styles.saved}>
             <Ionicons name="checkmark-circle" size={15} color={PALETTE.success.dark} />
@@ -139,14 +142,14 @@ export function DailyLogInline({
       {dirty ? (
         <PrimaryButton label={saving ? t(lang, 'loading') : t(lang, 'save')} onPress={save} disabled={!loaded || saving} style={{ marginTop: 6 }} />
       ) : null}
-      <Text style={styles.hint}>{ai(lang, 'dailyPastHint')}</Text>
+      <Text style={styles.hint}>{t(lang, 'logFilterHint')}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: PALETTE.grey[200] },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  head: { ...HEADER_DIVIDER, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: FONT_FAMILY.extraBold, fontSize: 14.5, color: COLORS.ink },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   savedTxt: { fontFamily: FONT_FAMILY.bold, fontSize: 12.5, color: PALETTE.success.dark },

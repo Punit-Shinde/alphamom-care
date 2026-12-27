@@ -28,11 +28,11 @@ const TOTAL_STEPS = 3;
 
 /**
  * First run after registering (and for any account whose onboarding is not done): her stage,
- * a quick setup for it, and whether she has a child. Every step can be skipped.
+ * a quick setup for it, and whether she has a child.
  * Styled with the teal hero + overlapping rounded white sheet matching Welcome/Login/Sign up.
  */
-export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user: any; onDone: (user: any) => void }) {
-  const ob = useOnboarding({ onDone });
+export function OnboardingScreen({ lang, user, onDone, onLoggedOut }: { onLoggedOut: () => void; lang: Language; user: any; onDone: (user: any) => void }) {
+  const ob = useOnboarding({ onDone, onLoggedOut });
   const insets = useSafeAreaInsets();
   const topInset = insets.top > 0 ? insets.top : Platform.OS === 'android' ? 28 : 0;
   const bottomInset = insets.bottom > 0 ? insets.bottom : Platform.OS === 'android' ? 16 : 0;
@@ -41,12 +41,11 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
   const { step, back } = ob;
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (step === 1) return false;
       back();
       return true;
     });
     return () => sub.remove();
-  }, [step, back]);
+  }, [back]);
 
   const firstName = String(user?.fullName || '').trim().split(/\s+/)[0];
   const stageOpt = STAGE_OPTIONS.find((o) => o.stage === (ob.stage ?? 'period')) ?? STAGE_OPTIONS[0];
@@ -88,18 +87,14 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
             <View style={styles.heroInner}>
               <View>
                 <View style={styles.heroTopBar}>
-                  {step > 1 ? (
-                    <TouchableOpacity
-                      onPress={back}
-                      accessibilityRole="button"
-                      accessibilityLabel={t(lang, 'back')}
-                      style={styles.heroBackBtn}
-                    >
-                      <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  ) : (
-                    <View style={styles.heroTopSpacer} />
-                  )}
+                  <TouchableOpacity
+                    onPress={back}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(lang, 'back')}
+                    style={styles.heroBackBtn}
+                  >
+                    <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+                  </TouchableOpacity>
                   <View style={styles.stepBadge}>
                     <Text style={styles.stepText}>
                       {t(lang, 'onbStepOf').replace('{n}', String(step)).replace('{total}', String(TOTAL_STEPS))}
@@ -158,20 +153,23 @@ export function OnboardingScreen({ lang, user, onDone }: { lang: Language; user:
               {ob.error ? <InfoNotice text={ob.error} tone="error" /> : null}
 
               <View style={styles.footer}>
+                {step > 1 && (
+                  <PrimaryButton
+                    label={t(lang, 'back')}
+                    tone="cancel"
+                    disabled={ob.busy}
+                    onPress={back}
+                    style={{ flex: 1, borderRadius: RADII.pill }}
+                  />
+                )}
                 <PrimaryButton
-                  label={t(lang, 'skip')}
-                  tone="cancel"
-                  disabled={ob.busy}
-                  onPress={ob.skip}
-                  style={{ flex: 1, borderRadius: RADII.pill }}
-                />
-                <PrimaryButton
-                  label={
-                    step === TOTAL_STEPS || (step === 1 && ob.stage === 'child_only')
-                      ? t(lang, 'onbFinish')
-                      : t(lang, 'onbContinue')
+                  label={t(lang, step === TOTAL_STEPS ? 'onbFinish' : 'onbContinue')}
+                  disabled={
+                    ob.busy ||
+                    (step === 1 && !ob.stage) ||
+                    (step === 2 && ob.stage === 'pregnancy' && ob.recordStatus !== 'success') ||
+                    (step === TOTAL_STEPS && ob.hasChildren === null)
                   }
-                  disabled={ob.busy || (step === 2 && ob.stage === 'pregnancy' && ob.recordStatus !== 'success')}
                   onPress={ob.next}
                   style={{ flex: 1, borderRadius: RADII.pill }}
                 />

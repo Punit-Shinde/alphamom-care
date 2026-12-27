@@ -16,7 +16,6 @@ export function MyPhaseCard({ lang, onOpen }: { lang: Language; onOpen: () => vo
         <SectionTitle
           title={t(lang, 'myPhaseTitle')}
           subtitle={t(lang, 'myPhaseNow').replace('{v}', phaseLabel(lang, profile.stage, profile.method))}
-          divider={false}
           alone
           right={<Ionicons name="chevron-forward" size={20} color={COLORS.deepTeal} />}
         />

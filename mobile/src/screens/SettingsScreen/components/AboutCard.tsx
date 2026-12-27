@@ -19,7 +19,6 @@ export function AboutCard({
         <SectionTitle
           title={t(lang, 'aboutTitle')}
           subtitle={t(lang, 'aboutSub')}
-          divider={false}
           alone
           right={<Ionicons name="chevron-forward" size={20} color={COLORS.deepTeal} />}
         />

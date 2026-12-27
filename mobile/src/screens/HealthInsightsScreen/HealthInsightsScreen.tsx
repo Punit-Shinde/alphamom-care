@@ -14,6 +14,7 @@ import {
   Footnote,
   ILLUSTRATIONS,
   InfoNotice,
+  SectionTitle,
   PrimaryButton,
   SegmentedTabs,
   SkeletonPage,
@@ -80,6 +81,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
     if (!data && error) {
       return (
         <Card>
+          <SectionTitle title={ai(lang, 'insightsTitle')} subtitle={ai(lang, 'insightsSub')} />
           <InfoNotice text={ai(lang, 'loadFailed')} tone="warning" />
           <PrimaryButton label={ai(lang, 'retry')} onPress={() => reload(true)} />
         </Card>
@@ -89,7 +91,7 @@ export function HealthInsightsScreen({ lang, onBack }: { lang: Language; onBack:
     if (!data.hasAnyData) {
       return (
         <Card>
-          <EmptyState imageSource={ILLUSTRATIONS.healthInsights} title={ai(lang, 'emptyInsights')} compact />
+          <EmptyState imageSource={ILLUSTRATIONS.healthInsights} title={ai(lang, 'insightsTitle')} description={ai(lang, 'emptyInsights')} compact />
         </Card>
       );
     }

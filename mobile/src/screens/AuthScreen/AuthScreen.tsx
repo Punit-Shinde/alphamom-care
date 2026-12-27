@@ -170,23 +170,23 @@ export function AuthScreen({
       ) : (
         <KeyboardAvoidingView
           style={{ flex: 1, zIndex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          enabled={Platform.OS === 'ios'}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
-            contentContainerStyle={[styles.authScroll, kbHeight > 0 ? { paddingBottom: 140 } : null]}
+            contentContainerStyle={[styles.authScroll, kbHeight > 0 && { justifyContent: 'flex-start', paddingTop: topInset }]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets
             bounces={false}
           >
-            <AuthHeroHeader
-              lang={lang}
-              title={screen === 'login' ? t(lang, 'loginHeroTitle') : t(lang, 'registerHeroTitle')}
-              onOpenLang={() => setLangMenuOpen(true)}
-              onBack={() => switchTo('welcome')}
-              topInset={topInset}
-            />
+            {kbHeight === 0 && (
+              <AuthHeroHeader
+                lang={lang}
+                title={screen === 'login' ? t(lang, 'loginHeroTitle') : t(lang, 'registerHeroTitle')}
+                onOpenLang={() => setLangMenuOpen(true)}
+                onBack={() => switchTo('welcome')}
+                topInset={topInset}
+              />
+            )}
 
             <View style={[styles.authSheet, { paddingBottom: Math.max(bottomInset, 16) + 20 }]}>
               <View style={styles.sheetInner}>

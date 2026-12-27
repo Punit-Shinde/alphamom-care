@@ -48,7 +48,7 @@ export function WhenCard({
   );
 
   return (
-    <FormCard step={2} title={t(lang, 'medCardWhen' as any)}>
+    <FormCard step={2} title={t(lang, 'medCardWhen')} subtitle={t(lang, 'medCardWhenHintLine')}>
       <View style={fs.tabs} accessibilityRole="tablist">
         {SCHEDULE_TABS.map((x) => {
           const on = tab === x;
