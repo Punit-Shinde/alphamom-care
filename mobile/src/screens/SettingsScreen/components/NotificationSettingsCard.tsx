@@ -13,7 +13,6 @@ import {
 import { ensureExactAlarmPermission, initializeNotifications } from '../../../services/localNotifications';
 import { COLORS } from '../../../theme';
 import { styles } from '../styles';
-import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 export function NotificationSettingsCard({
   lang,
@@ -29,17 +28,8 @@ export function NotificationSettingsCard({
   ) => Promise<void>;
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
 }) {
-  const [open, toggleOpen] = useSettingsCardOpen('notifications');
   return (
     <Card>
-      <ExpandableSectionHeader
-        title={t(lang, 'notificationSettingsTitle')}
-        subtitle={t(lang, 'notificationSettingsSub')}
-        expanded={open}
-        onToggle={toggleOpen}
-      />
-      {open ? (
-        <>
       {(
         [
           {
@@ -119,8 +109,6 @@ export function NotificationSettingsCard({
           style={{ marginBottom: 0 }}
         />
       </View>
-        </>
-      ) : null}
     </Card>
   );
 }

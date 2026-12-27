@@ -128,11 +128,6 @@ export const styles = StyleSheet.create({
     color: COLORS.deepTeal,
     fontFamily: FONT_FAMILY.bold,
   },
-  drawerOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(30,52,59,0.45)',
-    flexDirection: 'row',
-  },
   drawerSheet: {
     flex: 1,
     width: '100%',
@@ -157,10 +152,6 @@ export const styles = StyleSheet.create({
     borderRadius: 8,
   },
   markAllText: { fontSize: 11.5, fontWeight: '700', color: COLORS.deepTeal },
-  drawerFooter: {
-    marginTop: 10,
-    paddingTop: 8,
-  },
   drawerEmpty: { textAlign: 'center', color: COLORS.inkMuted, marginTop: 14, fontSize: 14 },
   drawerEmptyWrap: { alignItems: 'center', marginTop: 40 },
   drawerEmptyIllus: { width: 140, height: 140, borderRadius: 70, backgroundColor: COLORS.softAqua },

@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { BackHandler, Text, View } from 'react-native';
+import React from 'react';
+import { Text, View } from 'react-native';
 import { Switch } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -9,7 +9,6 @@ import {
   PillBadge,
   PrimaryButton,
   SectionTitle,
-  SubPageHeader,
 } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import { HEADER_DIVIDER, COLORS } from '../../../theme';
@@ -20,7 +19,7 @@ import { useMyPhase } from '../hooks/useMyPhase';
 import { styles } from '../styles';
 
 /** Account > My Phase & Modules: change stage, method and the child switch at any time. */
-export function MyPhasePage({ lang, onBack, onUserUpdated }: { lang: Language; onBack: () => void; onUserUpdated: (u: any) => void }) {
+export function MyPhasePage({ lang, onUserUpdated }: { lang: Language; onUserUpdated: (u: any) => void }) {
   const childForm = useChildProfileForm({
     setSelectedChildId: () => {},
     loadChildren: async () => {
@@ -30,13 +29,6 @@ export function MyPhasePage({ lang, onBack, onUserUpdated }: { lang: Language; o
   });
   const phase = useMyPhase({ onUserUpdated, onAddChild: childForm.openNewChild });
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onBack();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onBack]);
 
   const current = phaseLabel(lang, phase.profile.stage, phase.profile.method);
   const target = phaseLabel(lang, phase.stage, stageHasMethod(phase.stage) ? phase.method : null);
@@ -50,10 +42,6 @@ export function MyPhasePage({ lang, onBack, onUserUpdated }: { lang: Language; o
 
   return (
     <View style={styles.container}>
-      <SubPageHeader
-        onBack={onBack}
-        breadcrumbs={[{ label: t(lang, 'tab_settings'), onPress: onBack }, { label: t(lang, 'myPhaseTitle') }]}
-      />
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
         {phase.msg ? <InfoNotice text={phase.msg} tone="success" /> : null}
         {phase.error ? <InfoNotice text={phase.error} tone="error" /> : null}

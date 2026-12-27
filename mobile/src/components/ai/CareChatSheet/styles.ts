@@ -2,23 +2,11 @@ import { StyleSheet } from "react-native";
 import { COLORS, FONT_FAMILY, PALETTE, RADII } from "../../../theme";
 
 export const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(16, 32, 36, 0.45)",
-  },
-  sheetWrap: { flex: 1, justifyContent: "flex-end" },
-  sheet: {
-    height: "90%",
-    flexShrink: 1,
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: RADII.lg,
-    borderTopRightRadius: RADII.lg,
-    // Not clipped, so Alphi can rise above the sheet's top edge
-  },
+  sheetWrap: { flex: 1 },
+  sheet: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
     zIndex: 1,
-    borderTopLeftRadius: RADII.lg,
-    borderTopRightRadius: RADII.lg,
+    paddingTop: 28,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,

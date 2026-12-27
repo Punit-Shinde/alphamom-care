@@ -9,6 +9,7 @@ export type TourTargetId =
   | 'header.account'
   | 'nav'
   | `nav.${MainTab}`
+  | 'settings.preferences'
   | 'settings.help';
 
 export type TourId = 'home' | 'alphi' | 'fertility' | 'pregnancy' | 'children' | 'medicines' | 'settings';
@@ -86,7 +87,7 @@ export const TOURS: Record<TourId, Tour> = {
   settings: {
     tab: 'settings',
     steps: [
-      { target: 'header.account', title: 'tourSettingsTitle', body: 'tourSettingsBody', mood: 'waving' },
+      { target: 'settings.preferences', title: 'tourSettingsTitle', body: 'tourSettingsBody', mood: 'waving' },
       { title: 'tourSettingsDataTitle', body: 'tourSettingsDataBody', mood: 'thinking' },
       { target: 'settings.help', title: 'tourSettingsHelpTitle', body: 'tourSettingsHelpBody', mood: 'question' },
     ],

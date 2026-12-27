@@ -17,7 +17,6 @@ export function AppHeader({
   accountActive,
   refreshNotifications,
   setDrawerOpen,
-  closeOverlays,
   onAccountPress,
 }: {
   lang: Language;
@@ -27,7 +26,6 @@ export function AppHeader({
   accountActive: boolean;
   refreshNotifications: () => Promise<void>;
   setDrawerOpen: (open: boolean) => void;
-  closeOverlays: () => void;
   /** Opens Settings, or takes it back to its main page when it is already open. */
   onAccountPress: () => void;
 }) {
@@ -69,10 +67,7 @@ export function AppHeader({
         </TourTarget>
         <TourTarget id="header.account">
           <TouchableOpacity
-            onPress={() => {
-              closeOverlays();
-              onAccountPress();
-            }}
+            onPress={onAccountPress}
             accessibilityRole="button"
             accessibilityLabel={t(lang, 'tab_settings')}
             style={[styles.profileBtn, accountActive && styles.profileBtnActive]}

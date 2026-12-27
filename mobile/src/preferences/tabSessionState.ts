@@ -20,11 +20,6 @@ const TAB_PAGE_KEYS: Record<string, [string, unknown][]> = {
   pregnancy: [['preg:subPage', 'root']],
   children: [['child:subPage', 'root']],
   medicines: [['med:subPage', 'root']],
-  settings: [
-    ['settings:helpOpen', false],
-    ['settings:aboutOpen', false],
-    ['settings:phaseOpen', false],
-  ],
 };
 
 /** Sends a tab back to its main page, whether it is on screen or not. */

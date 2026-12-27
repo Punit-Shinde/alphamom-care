@@ -1,20 +1,20 @@
 import { useFields, field } from '../../stores/useFields';
 import React, { useEffect } from 'react';
-import { BackHandler, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { getAppMode, type AppMode } from '../../api/client';
 import { ai } from '../../ai/i18n';
 import { formatBytes, LITE_MODEL_ID } from '../../ai/model/catalog';
 import { useModelState } from '../../ai/model/modelRuntime';
-import { AlphaMomLogo, Card, KeyboardAwareScrollView, SectionTitle, SubPageHeader } from '../../components/CommonUI';
+import { AlphaMomLogo, Card, KeyboardAwareScrollView, PrimaryButton, SectionTitle } from '../../components/CommonUI';
 import { LANGUAGE_LABELS, t, type Language } from '../../i18n/translations';
 import { ADMIN_TAPS, isAdminToolsOn, setAdminTools } from '../../preferences/adminTools';
 import { COLORS } from '../../theme';
 import { styles } from './styles';
 
 /** About page opened from Account, laid out like the pharmacy page: what the app is, version and details. */
-export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => void }) {
+export function AboutScreen({ lang, onTerms }: { lang: Language; onTerms: () => void }) {
   const [{ mode }, { mode: setMode }] = useFields(() => ({ mode: field<AppMode | null>(null) }));
   const model = useModelState();
   const version = Constants.expoConfig?.version ?? '1.0.0';
@@ -39,13 +39,6 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
     void getAppMode().then(setMode);
   }, [setMode]);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onBack();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onBack]);
 
   const modelInstalled = model.model && ['installed', 'loading', 'ready'].includes(model.status);
   const rows: Array<{ icon: keyof typeof Ionicons.glyphMap; label: string; value: string }> = [
@@ -67,10 +60,6 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
 
   return (
     <View style={styles.container}>
-      <SubPageHeader
-        onBack={onBack}
-        breadcrumbs={[{ label: t(lang, 'tab_settings'), onPress: onBack }, { label: t(lang, 'aboutTitle') }]}
-      />
 
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Card>
@@ -78,10 +67,6 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
             <AlphaMomLogo size={72} variant="mark" />
             <Text style={styles.appName}>{t(lang, 'appName')}</Text>
             <Text style={styles.tagline}>{t(lang, 'tagline')}</Text>
-            <Pressable onPress={onVersionTap} hitSlop={10} testID="about-version">
-              <Text style={styles.versionPill}>v{version}</Text>
-            </Pressable>
-            {adminMsg ? <Text style={styles.tagline}>{adminMsg}</Text> : null}
           </View>
           <Text style={styles.body}>{t(lang, 'aboutBody')}</Text>
         </Card>
@@ -89,7 +74,8 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
         <Card>
           <SectionTitle title={t(lang, 'appDetailsTitle')} subtitle={t(lang, 'versionInfoSub')} />
           {rows.map((r, i) => (
-            <View key={r.label} style={[styles.detailRow, i === rows.length - 1 && styles.lastRow]}>
+            <Pressable key={r.label} disabled={i !== 0} onPress={onVersionTap}
+              testID={i === 0 ? 'about-version' : undefined} style={[styles.detailRow, i === rows.length - 1 && styles.lastRow]}>
               <View style={styles.iconBox}>
                 <Ionicons name={r.icon} size={18} color={COLORS.deepTeal} />
               </View>
@@ -97,8 +83,9 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
                 <Text style={styles.detailLabel}>{r.label}</Text>
                 <Text style={styles.detailValue}>{r.value}</Text>
               </View>
-            </View>
+            </Pressable>
           ))}
+          {adminMsg ? <Text style={styles.tagline}>{adminMsg}</Text> : null}
         </Card>
 
         <Card>
@@ -110,6 +97,7 @@ export function AboutScreen({ lang, onBack }: { lang: Language; onBack: () => vo
           <SectionTitle title={t(lang, 'medicalNoteTitle')} subtitle={t(lang, 'medicalInfoSub')} />
           <Text style={styles.body}>{t(lang, 'medicalNoteBody')}</Text>
         </Card>
+        <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={onTerms} />
       </KeyboardAwareScrollView>
     </View>
   );

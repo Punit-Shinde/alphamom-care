@@ -1,9 +1,9 @@
-import React, { useEffect } from 'react';
-import { BackHandler, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { openCareChat } from '../../ai/store';
 import { CareBotVector } from '../../components/ai/CareBotVector';
-import { Card, KeyboardAwareScrollView, PrimaryButton, SectionTitle, SubPageHeader } from '../../components/CommonUI';
+import { Card, KeyboardAwareScrollView, PrimaryButton, SectionTitle } from '../../components/CommonUI';
 import { TOUR_NAMES, TOUR_ORDER, isTourShown, type TourId } from '../../components/Tour';
 import { t, type Language } from '../../i18n/translations';
 import { COLORS } from '../../theme';
@@ -22,32 +22,19 @@ const TOUR_ICONS: Record<TourId, keyof typeof Ionicons.glyphMap> = {
 /** Get help page opened from Account, laid out like About: replay the app tours or ask Alphi. */
 export function HelpScreen({
   lang,
-  onBack,
   onStartTour,
   onReplayAll,
 }: {
   lang: Language;
-  onBack: () => void;
   onStartTour: (id: TourId) => void;
   onReplayAll: () => void;
 }) {
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onBack();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onBack]);
 
   // Tours for tabs hidden in her phase are left out
   const shownTours = TOUR_ORDER.filter(isTourShown);
 
   return (
     <View style={styles.container}>
-      <SubPageHeader
-        onBack={onBack}
-        breadcrumbs={[{ label: t(lang, 'tab_settings'), onPress: onBack }, { label: t(lang, 'helpTitle') }]}
-      />
 
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Card>

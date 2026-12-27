@@ -1,3 +1,4 @@
+import { ageFromDob, getTodayIstDate } from '@shared/dateUtils';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { ProfileAvatar } from '../../../components/AvatarMedia';
@@ -6,14 +7,13 @@ import { LANGUAGE_LABELS, t, type Language } from '../../../i18n/translations';
 import { useDateTimePrefs, type DateFormatPref, type TimeFormatPref } from '../../../preferences/dateTimePrefs';
 import { useJourneyStatus } from '../../../hooks/useJourneyStatus';
 import { styles } from '../styles';
-import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 type DateTimePrefs = ReturnType<typeof useDateTimePrefs>;
 
 export function ProfilePrefsCard({
   lang,
+  profile,
   user,
-  avatarUrl,
   setAvatarUrl,
   setProfileModalOpen,
   activeJourney,
@@ -27,8 +27,8 @@ export function ProfilePrefsCard({
   setStatusMsg,
 }: {
   lang: Language;
+  profile: boolean;
   user: any;
-  avatarUrl: string;
   setAvatarUrl: React.Dispatch<React.SetStateAction<string>>;
   setProfileModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   activeJourney: string;
@@ -41,63 +41,38 @@ export function ProfilePrefsCard({
   formatTime: DateTimePrefs['formatTime'];
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
 }) {
-  const [open, toggleOpen] = useSettingsCardOpen('prefs');
   const journeyStatus = useJourneyStatus(lang, activeJourney);
+  if (profile) {
+    const age = ageFromDob(user?.dateOfBirth ?? '', getTodayIstDate());
+    const details = [age && `${Math.floor(age.months / 12)} ${t(lang, 'yearsOldMany')}`, user?.bloodGroup].filter(Boolean);
+    const edit = () => {
+      setAvatarUrl(user?.avatarUrl || 'preset:mom_hero');
+      setProfileModalOpen(true);
+    };
+    return (
+      <Card>
+        <View style={styles.profileHero}>
+          <TouchableOpacity activeOpacity={0.82} onPress={edit} accessibilityRole="button"
+            accessibilityLabel={t(lang, 'profilePhotoLabel')}>
+            <ProfileAvatar value={user?.avatarUrl || 'preset:mom_hero'} size={104} borderRadius={52}
+              fallback={ILLUSTRATIONS.heroMotherBaby} />
+          </TouchableOpacity>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ alignSelf: 'flex-end' }}>
+              <HeaderActionButton label={t(lang, 'edit')} tone="soft" onPress={edit} />
+            </View>
+            <Text style={styles.profileNameText} numberOfLines={3}>{user?.fullName || 'Mom'}</Text>
+            {user?.mobileMasked ? <Text style={styles.profileMetaText}>{user.mobileMasked}</Text> : null}
+            {details.length ? <Text style={styles.profileMetaText}>{details.join(' · ')}</Text> : null}
+          </View>
+        </View>
+        <PillBadge label={journeyStatus} tone="peach" />
+      </Card>
+    );
+  }
+
   return (
-    <>
-    {/* Profile hero */}
     <Card>
-      <View style={styles.profileHero}>
-        <TouchableOpacity
-          activeOpacity={0.82}
-          onPress={() => {
-            setAvatarUrl(user?.avatarUrl || 'preset:mom_hero');
-            setProfileModalOpen(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t(lang, 'profilePhotoLabel')}
-        >
-          <ProfileAvatar
-            value={user?.avatarUrl || avatarUrl}
-            size={96}
-            borderRadius={48}
-            fallback={ILLUSTRATIONS.heroMotherBaby}
-          />
-        </TouchableOpacity>
-        {/* The saved name, not the editor's draft (a cancelled edit must not show here) */}
-        <Text style={styles.profileNameText} numberOfLines={3}>
-          {user?.fullName || 'Mom'}
-        </Text>
-        {user?.mobileMasked ? <Text style={styles.profileMetaText}>{user.mobileMasked}</Text> : null}
-        <View style={{ marginTop: 8 }}>
-          <PillBadge label={journeyStatus} tone="peach" />
-        </View>
-        {/* Edit sits in the hero's top-right corner */}
-        <View style={styles.profileEditCorner}>
-          <HeaderActionButton
-            label={t(lang, 'edit')}
-            tone="soft"
-            onPress={() => {
-              setAvatarUrl(user?.avatarUrl || 'preset:mom_hero');
-              setProfileModalOpen(true);
-            }}
-          />
-        </View>
-      </View>
-    </Card>
-
-    {/* Account & Preferences: its own card, opens and closes */}
-    <Card>
-
-      <ExpandableSectionHeader
-        title={t(lang, 'prefsAndProfile')}
-        subtitle={t(lang, 'prefsCardSub')}
-        expanded={open}
-        onToggle={toggleOpen}
-      />
-      {open ? (
-        <>
-
       <SelectDropdown
         label={t(lang, 'selectLanguage')}
         value={lang}
@@ -132,9 +107,6 @@ export function ProfilePrefsCard({
         }}
         style={{ marginBottom: 0 }}
       />
-        </>
-      ) : null}
     </Card>
-    </>
   );
 }

@@ -1,5 +1,12 @@
 import { useFields, field } from '../../stores/useFields';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DrawerButton, SideDrawer } from '../../components/SideDrawer';
+import { useDrawerAnimation } from '../../components/useDrawerAnimation';
+import { usePhaseProfile } from '../../state/useActiveMode';
+import { phaseLabel } from '../OnboardingScreen';
+import { AccountLink } from './components/AccountLink';
 import { getDisclaimerText } from '@shared/content/disclaimerI18n';
 import { logout } from '../../services/logout';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
@@ -25,15 +32,11 @@ import {
   getNotificationPrefs,
   updateNotificationPrefs,
 } from '../../preferences/notificationPrefs';
-import { useSessionState } from '../../preferences/tabSessionState';
 import { useModelState } from '../../ai/model/modelRuntime';
 import { AboutScreen } from '../AboutScreen';
-import { AboutCard } from './components/AboutCard';
-import { HelpCard } from './components/HelpCard';
-import { MyPhaseCard } from './components/MyPhaseCard';
 import { MyPhasePage } from './components/MyPhasePage';
 import { HelpScreen } from '../HelpScreen';
-import type { TourId } from '../../components/Tour';
+import { TourTarget, type TourId } from '../../components/Tour';
 import { BackupExportModal } from './components/BackupExportModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { EditProfileModal } from './components/EditProfileModal';
@@ -47,7 +50,10 @@ import { useBackupRestore } from './hooks/useBackupRestore';
 import { styles } from './styles';
 import { clearCareReminders, syncCareReminders } from '../../services/careReminders';
 
+import { accountPages, type Page } from './accountPages';
+
 export function SettingsScreen({
+  onClose,
   lang,
   user,
   onChangeLang,
@@ -56,6 +62,7 @@ export function SettingsScreen({
   onStartTour,
   onReplayAllTours,
 }: {
+  onClose: () => void;
   lang: Language;
   user: any;
   onChangeLang: (l: Language) => void;
@@ -105,10 +112,20 @@ export function SettingsScreen({
     handleRestoreBackup,
   } = useBackupRestore({ setStatusMsg, onChangeLang, onUserUpdated });
   const [{ serverUrl, appMode, deleteAccOpen }, { serverUrl: setServerUrl, appMode: setModeState, deleteAccOpen: setDeleteAccOpen }] = useFields(() => ({ serverUrl: '', appMode: field<AppMode>('offline'), deleteAccOpen: false }));
-  // Kept per session like other tabs' sub pages, so the header and nav can close them (resetTabPages)
-  const [aboutOpen, setAboutOpen] = useSessionState('settings:aboutOpen', false);
-  const [helpOpen, setHelpOpen] = useSessionState('settings:helpOpen', false);
-  const [phaseOpen, setPhaseOpen] = useSessionState('settings:phaseOpen', false);
+  const [selectedPage, setPage] = useState<Page>('account');
+  const page = !adminTools && selectedPage === 'advanced' ? 'account' : selectedPage;
+  const insets = useSafeAreaInsets();
+  const phase = usePhaseProfile();
+  const { fadeAnim, slideAnim, closeDrawer } = useDrawerAnimation(true, onClose);
+  const go = (next: Page) => {
+    setStatusMsg('');
+    setPage(next);
+  };
+  const back = () => {
+    const parent = accountPages[page].parent;
+    if (parent) go(parent);
+    else closeDrawer();
+  };
   const [{ demoConfirmOpen, demoStep, demoMsg, profileModalOpen, demoScenario, demoWithChildren }, {
     demoConfirmOpen: setDemoConfirmOpen,
     demoScenario: setDemoScenario,
@@ -237,104 +254,101 @@ export function SettingsScreen({
     onLoggedOut();
   };
 
-  if (helpOpen) {
-    return (
-      <HelpScreen
-        lang={lang}
-        onBack={() => setHelpOpen(false)}
-        onStartTour={(id) => {
-          setHelpOpen(false);
-          onStartTour(id);
-        }}
-        onReplayAll={() => {
-          setHelpOpen(false);
-          onReplayAllTours();
-        }}
-      />
-    );
-  }
-
-  if (phaseOpen) {
-    return <MyPhasePage lang={lang} onBack={() => setPhaseOpen(false)} onUserUpdated={onUserUpdated} />;
-  }
-
-  if (aboutOpen) {
-    return <AboutScreen lang={lang} onBack={() => setAboutOpen(false)} />;
-  }
+  const link = (next: Exclude<Page, 'account'>, subtitle: string) => (
+    <AccountLink icon={accountPages[next].icon} title={t(lang, accountPages[next].title)} subtitle={subtitle} onOpen={() => go(next)} />
+  );
 
   return (
-    <KeyboardAwareScrollView scrollKey="tab:settings" style={styles.container} contentContainerStyle={styles.content}>
-      {statusMsg ? <InfoNotice text={statusMsg} tone="success" /> : null}
-
-      {/* 1. ACCOUNT & PREFERENCES CARD */}
-      <ProfilePrefsCard
-        lang={lang}
-        user={user}
-        avatarUrl={avatarUrl}
-        setAvatarUrl={setAvatarUrl}
-        setProfileModalOpen={setProfileModalOpen}
-        activeJourney={user?.activeJourney || 'planning'}
-        handleLanguageChange={handleLanguageChange}
-        dateFormat={dateFormat}
-        setDateFormat={setDateFormat}
-        timeFormat={timeFormat}
-        setTimeFormat={setTimeFormat}
-        formatDate={formatDate}
-        formatTime={formatTime}
-        setStatusMsg={setStatusMsg}
-      />
-
-      {/* My Phase & Modules: stage, method and the Child tab */}
-      <MyPhaseCard lang={lang} onOpen={() => setPhaseOpen(true)} />
-
-      {/* 2. NOTIFICATION SETTINGS CARD */}
-      <NotificationSettingsCard
-        lang={lang}
-        notifPrefs={notifPrefs}
-        handleNotifToggle={handleNotifToggle}
-        setStatusMsg={setStatusMsg}
-      />
-
-      {/* 3. DATA, PRIVACY & BACKUP CARD */}
-      <PrivacyBackupCard
-        lang={lang}
-        aiModel={aiModel}
-        handleExportBackup={handleExportBackup}
-        setRestoreError={setRestoreError}
-        setRestoreFileLabel={setRestoreFileLabel}
-        setRestoreOpen={setRestoreOpen}
-        setDisclaimerOpen={setDisclaimerOpen}
-      />
-
-      {/* Admin only (7 taps on the version in About): sample data */}
-      {adminTools ? (
-        <AdvancedToolsCard
-          lang={lang}
-          appMode={appMode}
-          setModeState={setModeState}
-          serverUrl={serverUrl}
-          setServerUrl={setServerUrl}
-          setStatusMsg={setStatusMsg}
-          demoStep={demoStep}
-          demoMsg={demoMsg}
-          setDemoConfirmOpen={setDemoConfirmOpen}
-          demoScenario={demoScenario}
-          setDemoScenario={setDemoScenario}
-          demoWithChildren={demoWithChildren}
-          setDemoWithChildren={setDemoWithChildren}
-        />
-      ) : null}
-
-      {/* 4. ABOUT CARD */}
-      <AboutCard
-        lang={lang}
-        setAboutOpen={setAboutOpen}
-      />
-
-      {/* 5. GET HELP CARD: app tours and Ask Alphi */}
-      <HelpCard lang={lang} onOpen={() => setHelpOpen(true)} />
-
-      <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} style={{ width: '100%', marginBottom: 16 }} />
+    <SideDrawer visible inline onBack={back} fadeAnim={fadeAnim} slideAnim={slideAnim}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom,
+        paddingLeft: insets.left, paddingRight: insets.right }}>
+        <View style={styles.drawerHeader}>
+          {page !== 'account' && <DrawerButton lang={lang} back onPress={back} />}
+          <Text accessibilityRole="header" style={styles.drawerTitle}>{t(lang, accountPages[page].title)}</Text>
+          <DrawerButton lang={lang} onPress={closeDrawer} />
+        </View>
+        {page === 'help' ? (
+          <HelpScreen lang={lang} onStartTour={(id) => { go('account'); onStartTour(id); }} onReplayAll={onReplayAllTours} />
+        ) : page === 'phase' ? (
+          <MyPhasePage lang={lang} onUserUpdated={onUserUpdated} />
+        ) : page === 'about' ? (
+          <AboutScreen lang={lang} onTerms={() => setDisclaimerOpen(true)} />
+        ) : (
+          <KeyboardAwareScrollView key={page} scrollKey={`account:${page}`} style={styles.container} contentContainerStyle={styles.content}>
+            {statusMsg ? <InfoNotice text={statusMsg} tone="success" /> : null}
+            {page === 'settings' && (
+              <>
+                {link('prefs', t(lang, 'prefsCardSub'))}
+                {link('phase', t(lang, 'myPhaseNow').replace('{v}', phaseLabel(lang, phase.stage, phase.method)))}
+                {link('notifications', t(lang, 'notificationSettingsSub'))}
+              </>
+            )}
+            {(page === 'account' || page === 'prefs') && (
+              <ProfilePrefsCard
+                lang={lang}
+                user={user}
+                profile={page === 'account'}
+                setAvatarUrl={setAvatarUrl}
+                setProfileModalOpen={setProfileModalOpen}
+                activeJourney={user?.activeJourney || 'planning'}
+                handleLanguageChange={handleLanguageChange}
+                dateFormat={dateFormat}
+                setDateFormat={setDateFormat}
+                timeFormat={timeFormat}
+                setTimeFormat={setTimeFormat}
+                formatDate={formatDate}
+                formatTime={formatTime}
+                setStatusMsg={setStatusMsg}
+              />
+            )}
+            {page === 'notifications' && (
+              <NotificationSettingsCard
+                lang={lang}
+                notifPrefs={notifPrefs}
+                handleNotifToggle={handleNotifToggle}
+                setStatusMsg={setStatusMsg}
+              />
+            )}
+            {page === 'privacy' && (
+              <PrivacyBackupCard
+                lang={lang}
+                aiModel={aiModel}
+                handleExportBackup={handleExportBackup}
+                setRestoreError={setRestoreError}
+                setRestoreFileLabel={setRestoreFileLabel}
+                setRestoreOpen={setRestoreOpen}
+              />
+            )}
+            {page === 'advanced' && adminTools && (
+              <AdvancedToolsCard
+                lang={lang}
+                appMode={appMode}
+                setModeState={setModeState}
+                serverUrl={serverUrl}
+                setServerUrl={setServerUrl}
+                setStatusMsg={setStatusMsg}
+                demoStep={demoStep}
+                demoMsg={demoMsg}
+                setDemoConfirmOpen={setDemoConfirmOpen}
+                demoScenario={demoScenario}
+                setDemoScenario={setDemoScenario}
+                demoWithChildren={demoWithChildren}
+                setDemoWithChildren={setDemoWithChildren}
+              />
+            )}
+            {page === 'account' && (
+              <>
+                <TourTarget id="settings.preferences">{link('settings', t(lang, 'accountSettingsSub'))}</TourTarget>
+                {link('privacy', t(lang, 'privacyShortSub'))}
+                {adminTools && link('advanced', t(lang, 'advancedSetupSub'))}
+                {link('about', t(lang, 'aboutSub'))}
+                <TourTarget id="settings.help">{link('help', t(lang, 'helpSub'))}</TourTarget>
+                <PrimaryButton label={t(lang, 'logout')} tone="danger" onPress={handleLogout} />
+              </>
+            )}
+          </KeyboardAwareScrollView>
+        )}
+      </View>
 
       {/* EDIT PROFILE MODAL */}
       <EditProfileModal
@@ -413,6 +427,6 @@ export function SettingsScreen({
         onCancel={() => setDeleteAccOpen(false)}
         onConfirm={executeDeleteAccount}
       />
-    </KeyboardAwareScrollView>
+    </SideDrawer>
   );
 }

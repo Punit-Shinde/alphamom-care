@@ -1,9 +1,10 @@
+import { SideDrawer, DrawerButton } from '../../SideDrawer';
+import { useDrawerAnimation } from '../../useDrawerAnimation';
 import { createFields, useFields } from '../../../stores/useFields';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   Text,
@@ -191,10 +192,9 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     onVoice: () => latest.current.toggleVoice(),
   } }));
 
+  const { fadeAnim, slideAnim, closeDrawer } = useDrawerAnimation(open, closeCareChat);
   return (
-    // Closes only with the X: no swipe, no back gesture, no tap outside.
-    <Modal visible={open} transparent animationType="slide" onRequestClose={() => undefined} statusBarTranslucent>
-      <View style={styles.backdrop} />
+    <SideDrawer visible={open} onBack={closeDrawer} fadeAnim={fadeAnim} slideAnim={slideAnim}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         // Android does not resize a modal for the keyboard (edge to edge), so lift the sheet
@@ -245,9 +245,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                 </TouchableOpacity>
               </>
             ) : null}
-            <TouchableOpacity onPress={closeCareChat} accessibilityRole="button" accessibilityLabel={ai(lang, 'close')} style={styles.iconBtn}>
-              <Ionicons name="close" size={20} color={COLORS.deepTeal} />
-            </TouchableOpacity>
+            <DrawerButton lang={lang} onPress={closeDrawer} />
           </View>
 
           {showSetup ? (
@@ -338,6 +336,6 @@ export function CareChatSheet({ lang }: { lang: Language }) {
         onClose={scan.close}
         onDone={scan.done}
       />
-    </Modal>
+    </SideDrawer>
   );
 }

@@ -130,6 +130,8 @@ export const mr: Translations = {
   tab_pregnancy: 'प्रेग्नन्सी',
   tab_medicines: 'मेडिसिन व केअर',
   tab_children: 'चाइल्ड केअर',
+  accountSettings: 'सेटिंग्ज',
+  accountSettingsSub: 'प्राधान्ये, टप्पा आणि स्मरणपत्रे',
   tab_settings: 'अकाउंट',
 
   goodMorning: 'नमस्कार',

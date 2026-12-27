@@ -16,7 +16,6 @@ import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { t, type Language } from '../../../i18n/translations';
 import { setAdminTools } from '../../../preferences/adminTools';
-import { ExpandableSectionHeader, useSettingsCardOpen } from './ExpandableSectionHeader';
 
 /**
  * Advanced & Demo Tools (load sample data), its own card in Account. Admin only: Account shows it
@@ -51,17 +50,8 @@ export function AdvancedToolsCard({
   demoWithChildren: boolean;
   setDemoWithChildren: (v: boolean) => void;
 }) {
-  const [open, toggleOpen] = useSettingsCardOpen('advanced');
   return (
     <Card>
-      <ExpandableSectionHeader
-        title={t(lang, 'advancedSetup')}
-        subtitle={t(lang, 'advancedSetupSub')}
-        expanded={open}
-        onToggle={toggleOpen}
-      />
-      {open ? (
-        <>
           <InfoNotice text={t(lang, 'adminOnlyNote')} tone="warning" />
         {/* LOCAL-ONLY: storage mode (offline / server) and server URL, kept for later
         <SelectDropdown
@@ -134,8 +124,6 @@ export function AdvancedToolsCard({
         />
         {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
           <PrimaryButton label={t(lang, 'adminHide')} tone="cancel" onPress={() => setAdminTools(false)} />
-        </>
-      ) : null}
     </Card>
   );
 }
