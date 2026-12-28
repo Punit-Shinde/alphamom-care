@@ -12,6 +12,7 @@ import { navItems } from '../utils';
 import { usePhaseProfile } from '../../../state/useActiveMode';
 import { getVisibleTabs } from '@shared/phaseProfile';
 import { tabLabel } from '../../tabLabels';
+import { useShowAllTabs } from '../../../devTools/navOverride';
 
 /** The floating bottom tab bar. */
 export function BottomNav({
@@ -40,7 +41,9 @@ export function BottomNav({
   // Home, the middle tab of her phase (Periods / IVF / IUI / Pregnancy), Child with a child, Medicines
   const profile = usePhaseProfile();
   const visible = getVisibleTabs(profile) as MainTab[];
-  const items = navItems.filter((item) => visible.includes(item.key));
+  // Tester tools can show every tab
+  const allTabs = useShowAllTabs();
+  const items = allTabs ? navItems : navItems.filter((item) => visible.includes(item.key));
   // Every tab shares the bar's width equally (no sideways scroll); small phones get a slimmer bar
   // edge and smaller labels so five tabs, "Meds & Care" and "Insights" included, fit at 360 wide
   const narrow = useWindowDimensions().width < 380;

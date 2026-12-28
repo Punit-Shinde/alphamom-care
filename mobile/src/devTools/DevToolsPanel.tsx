@@ -9,6 +9,7 @@ import { NotifySection } from './sections/NotifySection';
 import { AlphiSection } from './sections/AlphiSection';
 import { NetworkSection } from './sections/NetworkSection';
 import { ChecklistSection } from './sections/ChecklistSection';
+import { NavSection } from './sections/NavSection';
 
 /**
  * Tester tools under Advanced & Demo Tools. English only: they are for the team, never users.
@@ -20,6 +21,9 @@ export function DevToolsPanel() {
     <View style={{ marginTop: 6 }}>
       <CollapsibleSection title="Reset and snapshots" subtitle="Wipe data, save and restore named states">
         <DataSection />
+      </CollapsibleSection>
+      <CollapsibleSection title="Navigation" subtitle="Show every tab, whatever the phase">
+        <NavSection />
       </CollapsibleSection>
       <CollapsibleSection title="Fake today" subtitle="Move the app's date to test due and missed items">
         <ClockSection />

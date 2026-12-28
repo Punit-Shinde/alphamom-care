@@ -1,10 +1,13 @@
 import { getVisibleTabs, type PhaseProfile } from '@shared/phaseProfile';
 import { t, type Language } from '../i18n/translations';
 import type { MainTab } from '../screens/DashboardScreen';
+import { showAllTabsOn } from '../devTools/navOverride';
 
 /** Home, Medicines and Account are always there; the others follow her phase (getVisibleTabs). */
 export function isTabVisible(profile: PhaseProfile, tab: MainTab): boolean {
   if (tab === 'home' || tab === 'medicines' || tab === 'settings') return true;
+  // Tester tools: every tab reachable
+  if (showAllTabsOn()) return true;
   return (getVisibleTabs(profile) as MainTab[]).includes(tab);
 }
 
