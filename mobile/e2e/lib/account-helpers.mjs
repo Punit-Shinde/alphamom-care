@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE_URL, openAdminTools, settle, tap, fieldInput, clickLikeFinger, acceptTerms, fill, screenText } from './qa.mjs';
+import { BASE_URL, openAdminTools, openSettingsSection, settle, tap, fieldInput, clickLikeFinger, acceptTerms, fill, screenText } from './qa.mjs';
 
 const E2E_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TMP_DIR = path.join(E2E_DIR, 'scratch', 'acct', 'tmp');
@@ -62,6 +62,8 @@ const CARD_BODY = {
 };
 export async function openCard(page, title, marker = CARD_BODY[title]) {
   if (marker && (await page.getByText(marker, { exact: true }).filter({ visible: true }).count()) > 0) return;
+  // These two open in place inside Account > Settings
+  if (title === 'Account & Preferences' || title === 'Notification Settings') return openSettingsSection(page, title);
   const btn = page.getByRole('button', { name: title, exact: true }).filter({ visible: true }).first();
   if ((await btn.count()) === 0) await tap(page, title);
   else {

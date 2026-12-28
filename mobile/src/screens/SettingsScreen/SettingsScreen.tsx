@@ -7,6 +7,7 @@ import { useDrawerAnimation } from '../../components/useDrawerAnimation';
 import { usePhaseProfile } from '../../state/useActiveMode';
 import { phaseLabel } from '../OnboardingScreen';
 import { AccountLink } from './components/AccountLink';
+import { AccountSection } from './components/AccountSection';
 import { getDisclaimerText } from '@shared/content/disclaimerI18n';
 import { logout } from '../../services/logout';
 import { apiRequest, clearAuthToken, getApiBaseUrl, getAppMode, type AppMode } from '../../api/client';
@@ -34,7 +35,7 @@ import {
 } from '../../preferences/notificationPrefs';
 import { useModelState } from '../../ai/model/modelRuntime';
 import { AboutScreen } from '../AboutScreen';
-import { MyPhasePage } from './components/MyPhasePage';
+import { MyPhaseSection } from './components/MyPhaseSection';
 import { HelpScreen } from '../HelpScreen';
 import { TourTarget, type TourId } from '../../components/Tour';
 import { BackupExportModal } from './components/BackupExportModal';
@@ -47,10 +48,11 @@ import { useAdminTools } from '../../preferences/adminTools';
 import { ProfilePrefsCard } from './components/ProfilePrefsCard';
 import { RestoreBackupModal } from './components/RestoreBackupModal';
 import { useBackupRestore } from './hooks/useBackupRestore';
+import { useSettingsSections } from './hooks/useSettingsSections';
 import { styles } from './styles';
 import { clearCareReminders, syncCareReminders } from '../../services/careReminders';
 
-import { accountPages, type Page } from './accountPages';
+import { accountPages, settingsSections, type Page, type SettingsSection } from './accountPages';
 
 export function SettingsScreen({
   onClose,
@@ -116,16 +118,19 @@ export function SettingsScreen({
   const page = !adminTools && selectedPage === 'advanced' ? 'account' : selectedPage;
   const insets = useSafeAreaInsets();
   const phase = usePhaseProfile();
-  const { fadeAnim, slideAnim, closeDrawer } = useDrawerAnimation(true, onClose);
+  const { fadeAnim, slideAnim, closeDrawer: closeDrawerNow } = useDrawerAnimation(true, onClose);
+  const sections = useSettingsSections({ lang, closeDrawerNow, setStatusMsg });
+  const { openSection, guard, closeDrawer, scrollerRef, sectionY, onPhaseDirty, toggleSection } = sections;
   const go = (next: Page) => {
     setStatusMsg('');
+    sections.closeAll();
     setPage(next);
   };
-  const back = () => {
+  const back = () => guard(() => {
     const parent = accountPages[page].parent;
     if (parent) go(parent);
-    else closeDrawer();
-  };
+    else closeDrawerNow();
+  });
   const [{ demoConfirmOpen, demoStep, demoMsg, profileModalOpen, demoScenario, demoWithChildren }, {
     demoConfirmOpen: setDemoConfirmOpen,
     demoScenario: setDemoScenario,
@@ -258,9 +263,6 @@ export function SettingsScreen({
   const pageSubtitle: Record<Page, string> = {
     account: t(lang, 'accountHeaderSub'),
     settings: t(lang, 'accountSettingsSub'),
-    prefs: t(lang, 'prefsCardSub'),
-    phase: t(lang, 'myPhaseNow').replace('{v}', phaseLabel(lang, phase.stage, phase.method)),
-    notifications: t(lang, 'notificationSettingsSub'),
     privacy: t(lang, 'privacyShortSub'),
     advanced: t(lang, 'advancedSetupSub'),
     about: t(lang, 'aboutSub'),
@@ -268,6 +270,31 @@ export function SettingsScreen({
   };
   const link = (next: Exclude<Page, 'account'>, subtitle: string) => (
     <AccountLink icon={accountPages[next].icon} title={t(lang, accountPages[next].title)} subtitle={subtitle} onOpen={() => go(next)} />
+  );
+  const prefsCard = (profile: boolean) => (
+    <ProfilePrefsCard
+      lang={lang}
+      user={user}
+      profile={profile}
+      setAvatarUrl={setAvatarUrl}
+      setProfileModalOpen={setProfileModalOpen}
+      activeJourney={user?.activeJourney || 'planning'}
+      handleLanguageChange={handleLanguageChange}
+      dateFormat={dateFormat}
+      setDateFormat={setDateFormat}
+      timeFormat={timeFormat}
+      setTimeFormat={setTimeFormat}
+      formatDate={formatDate}
+      formatTime={formatTime}
+      setStatusMsg={setStatusMsg}
+    />
+  );
+  const section = (key: SettingsSection, subtitle: string, body: React.ReactNode) => (
+    <AccountSection icon={settingsSections[key].icon} title={t(lang, settingsSections[key].title)} subtitle={subtitle}
+      open={openSection === key} onToggle={() => toggleSection(key)}
+      onLayoutY={(y) => { sectionY.current[key] = y; }}>
+      {body}
+    </AccountSection>
   );
 
   return (
@@ -283,46 +310,26 @@ export function SettingsScreen({
         />
         {page === 'help' ? (
           <HelpScreen lang={lang} onStartTour={(id) => { go('account'); onStartTour(id); }} onReplayAll={onReplayAllTours} />
-        ) : page === 'phase' ? (
-          <MyPhasePage lang={lang} onUserUpdated={onUserUpdated} />
         ) : page === 'about' ? (
           <AboutScreen lang={lang} onTerms={() => setDisclaimerOpen(true)} />
         ) : (
-          <KeyboardAwareScrollView key={page} scrollKey={`account:${page}`} style={styles.container} contentContainerStyle={styles.content}>
+          <KeyboardAwareScrollView key={page} scrollKey={`account:${page}`} scrollerRef={scrollerRef} style={styles.container} contentContainerStyle={styles.content}>
             {statusMsg ? <InfoNotice text={statusMsg} tone="success" /> : null}
             {page === 'settings' && (
               <>
-                {link('prefs', t(lang, 'prefsCardSub'))}
-                {link('phase', t(lang, 'myPhaseNow').replace('{v}', phaseLabel(lang, phase.stage, phase.method)))}
-                {link('notifications', t(lang, 'notificationSettingsSub'))}
+                {section('prefs', t(lang, 'prefsCardSub'), prefsCard(false))}
+                {section('phase', t(lang, 'myPhaseNow').replace('{v}', phaseLabel(lang, phase.stage, phase.method)),
+                  <MyPhaseSection lang={lang} onUserUpdated={onUserUpdated} onDirtyChange={onPhaseDirty} />)}
+                {section('notifications', t(lang, 'notificationSettingsSub'),
+                  <NotificationSettingsCard
+                    lang={lang}
+                    notifPrefs={notifPrefs}
+                    handleNotifToggle={handleNotifToggle}
+                    setStatusMsg={setStatusMsg}
+                  />)}
               </>
             )}
-            {(page === 'account' || page === 'prefs') && (
-              <ProfilePrefsCard
-                lang={lang}
-                user={user}
-                profile={page === 'account'}
-                setAvatarUrl={setAvatarUrl}
-                setProfileModalOpen={setProfileModalOpen}
-                activeJourney={user?.activeJourney || 'planning'}
-                handleLanguageChange={handleLanguageChange}
-                dateFormat={dateFormat}
-                setDateFormat={setDateFormat}
-                timeFormat={timeFormat}
-                setTimeFormat={setTimeFormat}
-                formatDate={formatDate}
-                formatTime={formatTime}
-                setStatusMsg={setStatusMsg}
-              />
-            )}
-            {page === 'notifications' && (
-              <NotificationSettingsCard
-                lang={lang}
-                notifPrefs={notifPrefs}
-                handleNotifToggle={handleNotifToggle}
-                setStatusMsg={setStatusMsg}
-              />
-            )}
+            {page === 'account' && prefsCard(true)}
             {page === 'privacy' && (
               <PrivacyBackupCard
                 lang={lang}

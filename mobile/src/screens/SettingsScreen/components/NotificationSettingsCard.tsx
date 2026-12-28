@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Switch } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, PrimaryButton, SelectDropdown } from '../../../components/CommonUI';
+import { PrimaryButton, SelectDropdown } from '../../../components/CommonUI';
 import { t, type Language } from '../../../i18n/translations';
 import {
   SNOOZE_MINUTE_CHOICES,
@@ -29,7 +29,7 @@ export function NotificationSettingsCard({
   setStatusMsg: React.Dispatch<React.SetStateAction<string>>;
 }) {
   return (
-    <Card>
+    <View>
       {(
         [
           {
@@ -109,6 +109,6 @@ export function NotificationSettingsCard({
           style={{ marginBottom: 0 }}
         />
       </View>
-    </Card>
+    </View>
   );
 }

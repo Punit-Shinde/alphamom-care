@@ -15,6 +15,7 @@ import {
   pickDate as pickDateByLabel,
   pickDateInOpenCalendar,
   pickTimeInOpenClock,
+  openSettingsSection,
 } from './qa.mjs';
 
 /**
@@ -305,8 +306,7 @@ export async function tapCentered(page, locator) {
 
 /** Account > Account & Preferences > Select Language > Hindi. Leaves the app in Hindi. */
 export async function switchToHindi(page) {
-  await goTab(page, 'Account');
-  await tap(page, 'Account & Preferences');
+  await openSettingsSection(page, 'Account & Preferences');
   await tap(page, 'Select Language');
   await tap(page, 'हिन्दी (Hindi)');
   await settle(page, 1200);

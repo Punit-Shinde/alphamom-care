@@ -381,9 +381,27 @@ export async function completeOnboarding(page, { stage = 'period', method = 'nat
  * Does not answer a conflict dialog (an active pregnancy / open cycle): the caller does.
  * Returns false when nothing needed saving.
  */
-export async function setPhase(page, { stage, method = 'natural', hasChildren } = {}) {
+/**
+ * Account > Settings, then opens one of its cards in place (Account & Preferences, My Phase &
+ * Modules, Notification Settings). Settings has no deeper pages: one card is open at a time.
+ */
+export async function openSettingsSection(page, title) {
   await goTab(page, 'Account');
-  await tap(page, ONB.myPhase);
+  const settingsLink = page.getByText('Settings', { exact: true }).filter({ visible: true });
+  const sectionBtn = page.getByRole('button', { name: title, exact: true }).filter({ visible: true });
+  if ((await sectionBtn.count()) === 0 && (await settingsLink.count()) > 0) {
+    await clickLikeFinger(settingsLink.last());
+    await settle(page, 500);
+  }
+  const btn = sectionBtn.first();
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') {
+    await clickLikeFinger(btn);
+    await settle(page, 500);
+  }
+}
+
+export async function setPhase(page, { stage, method = 'natural', hasChildren } = {}) {
+  await openSettingsSection(page, ONB.myPhase);
   await page.getByText(ONB.stages.period).first().waitFor({ timeout: 10_000 });
   if (stage) await tap(page, ONB.stages[stage]);
   if (stage === 'trying' || stage === 'pregnancy') await tap(page, ONB.methods[method]);
@@ -394,8 +412,9 @@ export async function setPhase(page, { stage, method = 'natural', hasChildren } 
       await settle(page, 300);
     }
   }
+  // Save only shows once something changed
   const save = page.getByText('Save changes', { exact: true }).filter({ visible: true }).last();
-  if (await save.evaluate((el) => !!el.closest('[aria-disabled="true"]'))) return false;
+  if ((await save.count()) === 0) return false;
   await clickLikeFinger(save);
   await settle(page, 800);
   return true;

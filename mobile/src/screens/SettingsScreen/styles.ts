@@ -37,6 +37,8 @@ export const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 10,
   },
+  // My Phase: the child switch sits under the stage pickers, split by a thin line
+  phaseChildRow: { borderTopWidth: 1, borderTopColor: PALETTE.grey[200], marginTop: 8, paddingTop: 12 },
   notifSwitchBorder: {
     borderTopWidth: 1,
     borderTopColor: PALETTE.grey[200],

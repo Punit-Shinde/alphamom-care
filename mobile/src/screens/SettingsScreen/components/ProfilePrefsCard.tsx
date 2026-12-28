@@ -72,7 +72,7 @@ export function ProfilePrefsCard({
   }
 
   return (
-    <Card>
+    <View>
       <SelectDropdown
         label={t(lang, 'selectLanguage')}
         value={lang}
@@ -107,6 +107,6 @@ export function ProfilePrefsCard({
         }}
         style={{ marginBottom: 0 }}
       />
-    </Card>
+    </View>
   );
 }

@@ -1,5 +1,5 @@
 import { useFields } from '../../stores/useFields';
-import { useEffect } from 'react';
+import React, { useEffect, type ComponentRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -36,10 +36,13 @@ export function KeyboardAwareScrollView({
   style,
   contentContainerStyle,
   scrollKey,
+  scrollerRef,
   ...props
 }: ScrollViewProps & {
   /** Give a page a key to come back to the same scroll position after a sub page. */
   scrollKey?: string;
+  /** Lets the page scroll itself, for example to bring a card that just opened to the top. */
+  scrollerRef?: React.RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
   const kbHeight = useKeyboardHeight();
   const { scrollRef, ...remembered } = useRememberedScroll(scrollKey);
@@ -59,7 +62,10 @@ export function KeyboardAwareScrollView({
           kbHeight > 0 ? { paddingBottom: 140 } : null,
         ]}
         {...props}
-        ref={scrollRef}
+        ref={(node) => {
+          scrollRef(node);
+          if (scrollerRef) scrollerRef.current = node;
+        }}
         scrollEventThrottle={props.scrollEventThrottle ?? 64}
         onLayout={(e) => {
           remembered.onLayout(e);
