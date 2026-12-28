@@ -19,14 +19,15 @@ import { ai, type AiKey } from '../../../ai/i18n';
 import { modelManager, useModelState } from '../../../ai/model/modelRuntime';
 import { closeCareChat, deriveBotMood, setAiState, useAiState, type BotMood } from '../../../ai/store';
 import { scanPhotoSrc } from '../../../services/scanPhotos';
-import { ScanStudio } from '../ScanStudio';
+import { ScanStudio, type ScanSource } from '../ScanStudio';
 import { useScanFlow } from './useScanFlow';
 import { t, type Language } from '../../../i18n/translations';
-import { COLORS, PALETTE } from '../../../theme';
+import { COLORS } from '../../../theme';
 import { PrimaryButton, useKeyboardHeight, useVoiceDictation } from '../../CommonUI';
 import { ChatInputRow } from './components/ChatInputRow';
 import { CareBotVector } from '../CareBotVector';
 import { Bubble } from './components/Bubble';
+import { EmptyChat } from './components/EmptyChat';
 import { ChatHistoryList } from './components/ChatHistoryList';
 import { SetupPanel } from './components/SetupPanel';
 import { QuickModeBanner } from './components/QuickModeBanner';
@@ -58,8 +59,10 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   const quickPrompts = quickPromptKeys(phase, { hour: istHour, modelUsable: modelUsable || isMockAiEnabled() }).map((k) =>
     k.startsWith('tr_') ? t(lang, k as any) : ai(lang, k as AiKey)
   );
-  const [{ showHistory, shownCount }, { showHistory: setShowHistory, shownCount: setShownCount }] = useFields(() => ({
+  const [{ showHistory, shownCount, awayFromEnd }, { showHistory: setShowHistory, shownCount: setShownCount, awayFromEnd: setAwayFromEnd }] = useFields(() => ({
     showHistory: false,
+    /** Scrolled up from the latest message: shows the jump-down button */
+    awayFromEnd: false,
     /** How many of the latest messages are drawn; a long chat stays quick ("Show earlier" adds more). */
     shownCount: PAGE_MESSAGES,
   }));
@@ -188,7 +191,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
     onWarm: () => latest.current.warmEngine(),
     onSubmit: () => latest.current.submit(),
     onStop: () => latest.current.chat.stop(),
-    onScan: () => void latest.current.scan.start(),
+    onAttach: (source: ScanSource) => void latest.current.scan.start(false, source),
     onVoice: () => latest.current.toggleVoice(),
   } }));
 
@@ -247,7 +250,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                       accessibilityLabel={ai(lang, 'newChat')}
                       style={[styles.iconBtn, (chat.busy || (chat.messages.length === 0 && !showHistory)) && { opacity: 0.45 }]}
                     >
-                      <Ionicons name="add" size={22} color={COLORS.deepTeal} />
+                      <Ionicons name="create-outline" size={20} color={COLORS.deepTeal} />
                     </TouchableOpacity>
                   </>
                 ) : null}
@@ -275,42 +278,49 @@ export function CareChatSheet({ lang }: { lang: Language }) {
           ) : (
             <>
               {!chat.mock ? <QuickModeBanner lang={lang} onSetup={() => setShowSetup(true)} /> : null}
-              <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={styles.msgList} keyboardShouldPersistTaps="handled">
-                {chat.messages.length === 0 ? (
-                  <>
-                    <Bubble message={{ id: 'hello', role: 'assistant', text: ai(lang, 'chatHello') }} lang={lang} />
-                    <View style={styles.chips}>
-                      {quickPrompts.map((label) => (
+              <View style={{ flex: 1 }}>
+                <ScrollView
+                  ref={scrollRef}
+                  style={{ flex: 1 }}
+                  contentContainerStyle={[styles.msgList, chat.messages.length === 0 && { flexGrow: 1 }]}
+                  keyboardShouldPersistTaps="handled"
+                  scrollEventThrottle={100}
+                  onScroll={(e) => {
+                    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+                    const away = contentSize.height - contentOffset.y - layoutMeasurement.height > 240;
+                    if (away !== awayFromEnd) setAwayFromEnd(away);
+                  }}
+                >
+                  {chat.messages.length === 0 ? (
+                    <EmptyChat lang={lang} prompts={quickPrompts} busy={chat.busy} onPick={(p) => void chat.send(p)} />
+                  ) : (
+                    <>
+                      {hiddenCount > 0 ? (
                         <TouchableOpacity
-                          key={label}
-                          onPress={() => void chat.send(label)}
-                          disabled={chat.busy}
+                          onPress={() => setShownCount((n) => n + PAGE_MESSAGES)}
                           accessibilityRole="button"
-                          accessibilityState={{ disabled: chat.busy }}
-                          style={[styles.chip, chat.busy && { borderColor: PALETTE.grey[300] }]}
+                          style={[styles.chip, { alignSelf: 'center', marginBottom: 8 }]}
                         >
-                          <Text style={[styles.chipTxt, chat.busy && { color: PALETTE.grey[600] }]}>{label}</Text>
+                          <Text style={styles.chipTxt}>{ai(lang, 'ch_showEarlier')}</Text>
                         </TouchableOpacity>
+                      ) : null}
+                      {visible.map((m) => (
+                        <Bubble key={m.id} message={m} lang={lang} onUpdateDraft={chat.updateDraft} onClarify={chat.answerClarify} />
                       ))}
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    {hiddenCount > 0 ? (
-                      <TouchableOpacity
-                        onPress={() => setShownCount((n) => n + PAGE_MESSAGES)}
-                        accessibilityRole="button"
-                        style={[styles.chip, { alignSelf: 'center', marginBottom: 8 }]}
-                      >
-                        <Text style={styles.chipTxt}>{ai(lang, 'ch_showEarlier')}</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                    {visible.map((m) => (
-                      <Bubble key={m.id} message={m} lang={lang} onUpdateDraft={chat.updateDraft} onClarify={chat.answerClarify} />
-                    ))}
-                  </>
-                )}
-              </ScrollView>
+                    </>
+                  )}
+                </ScrollView>
+                {awayFromEnd && chat.messages.length > 0 ? (
+                  <TouchableOpacity
+                    onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
+                    accessibilityRole="button"
+                    accessibilityLabel={ai(lang, 'jumpLatest')}
+                    style={styles.jumpBtn}
+                  >
+                    <Ionicons name="arrow-down" size={20} color={COLORS.deepTeal} />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
               {attachment ? (
                 <ScanAttachmentBar
                   lang={lang}
@@ -321,7 +331,6 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                 />
               ) : null}
               <SlowModelNotice lang={lang} />
-              <Text style={styles.disclaimer}>{ai(lang, 'chatDisclaimer')}</Text>
               <ChatInputRow
                 lang={lang}
                 store={textFields.store}
@@ -331,6 +340,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
                 listening={dictation.listening}
                 {...rowHandlers}
               />
+              {/* Under the box in small print, like "… can make mistakes" in other AI apps */}
+              <Text style={styles.disclaimer}>{ai(lang, 'chatDisclaimer')}</Text>
             </>
           )}
         </View>

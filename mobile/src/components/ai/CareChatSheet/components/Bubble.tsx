@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { PendingDraft } from '../../../../ai/actions/draftTypes';
 import type { ChatMessage } from '../../../../ai/chat/useCareChat';
 import { ai, type AiKey } from '../../../../ai/i18n';
@@ -7,7 +7,7 @@ import { openAppPage } from '../../../../ai/store';
 import { sourcesLine } from '../../../../ai/chat/instantAnswers';
 import { Ionicons } from '@expo/vector-icons';
 import type { Language } from '../../../../i18n/translations';
-import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
+import { FONT_FAMILY, PALETTE, RADII } from '../../../../theme';
 import { styles } from '../styles';
 import { ActionPreviewCard } from './ActionPreviewCard';
 import { ClarifyCard } from './ClarifyCard';
@@ -17,7 +17,7 @@ import { PregScanCard } from './PregScanCard';
 import { RedirectCard } from './RedirectCard';
 import { ScanStepperCard } from './ScanStepperCard';
 import { SimpleMarkdown } from './SimpleMarkdown';
-import { SpeakButton } from './SpeakButton';
+import { MessageActions, TypingDots } from './MessageActions';
 
 /**
  * Memoized: a streamed reply or a keystroke in one card re-renders only that bubble, not the
@@ -40,9 +40,8 @@ export const Bubble = React.memo(function Bubble({
   const stepper = meds.length >= 2;
   if (message.pending && !message.text) {
     return (
-      <View style={[styles.bubble, styles.botBubble, styles.pendingRow]}>
-        <ActivityIndicator size="small" color={COLORS.deepTeal} />
-        <Text style={styles.botTxt}>{ai(lang, 'thinking')}</Text>
+      <View style={[styles.bubble, styles.botBubble]}>
+        <TypingDots label={ai(lang, 'thinking')} />
       </View>
     );
   }
@@ -63,14 +62,15 @@ export const Bubble = React.memo(function Bubble({
       ) : null}
       {mine ? <Text style={styles.userTxt}>{message.text}</Text> : message.text ? <SimpleMarkdown text={message.text} /> : null}
       {!mine && message.urgent ? <UrgentActions kind={message.urgent} lang={lang} /> : null}
-      {!mine && message.sources?.length && !message.pending ? (
-        <View style={styles.sourcesRow}>
-          <Ionicons name="document-text-outline" size={12} color={COLORS.inkMuted} />
-          <Text style={styles.sourcesTxt}>{sourcesLine(lang, message.sources)}</Text>
-        </View>
-      ) : null}
-      {!mine && !message.pending && !message.error && !hasCard && !message.urgent && message.text && message.text.length > 12 ? (
-        <SpeakButton id={message.id} text={message.text} lang={lang} />
+      {/* Copy, read aloud and the source under a finished answer; cards have their own buttons */}
+      {!mine && !message.pending && !message.error && !hasCard && !message.urgent && message.text ? (
+        <MessageActions
+          id={message.id}
+          text={message.text}
+          lang={lang}
+          speak={message.text.length > 12}
+          sources={message.sources?.length ? sourcesLine(lang, message.sources) : undefined}
+        />
       ) : null}
       {message.clarify ? <ClarifyCard message={message} lang={lang} onChoose={onClarify} /> : null}
       {stepper ? (

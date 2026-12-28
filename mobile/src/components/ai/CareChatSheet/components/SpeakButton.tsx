@@ -34,7 +34,13 @@ export function speakableText(text: string): string {
 }
 
 /** Reads an Alphi answer aloud with the phone's own offline voice; tap again to stop. */
-export function SpeakButton({ id, text, lang }: { id: string; text: string; lang: Language }) {
+export function SpeakButton({ id, text, lang, compact = false }: {
+  id: string;
+  text: string;
+  lang: Language;
+  /** Icon only, in the row of actions under an answer */
+  compact?: boolean;
+}) {
   const [{ on }, { on: setOn }] = useFields(() => ({ on: speakingId === id }));
   useEffect(() => {
     const l = (now: string) => setOn(now === id);
@@ -74,19 +80,20 @@ export function SpeakButton({ id, text, lang }: { id: string; text: string; lang
   return (
     <TouchableOpacity
       onPress={toggle}
-      style={s.btn}
+      style={compact ? s.iconBtn : s.btn}
       accessibilityRole="button"
       accessibilityLabel={ai(lang, on ? 'speakStop' : 'speak')}
       hitSlop={8}
       testID="alphi-speak"
     >
-      <Ionicons name={on ? 'stop-circle-outline' : 'volume-medium-outline'} size={15} color={COLORS.deepTeal} />
-      <Text style={s.txt}>{ai(lang, on ? 'speakStop' : 'speak')}</Text>
+      <Ionicons name={on ? 'stop-circle-outline' : 'volume-medium-outline'} size={compact ? 17 : 15} color={COLORS.deepTeal} />
+      {compact ? null : <Text style={s.txt}>{ai(lang, on ? 'speakStop' : 'speak')}</Text>}
     </TouchableOpacity>
   );
 }
 
 const s = StyleSheet.create({
   btn: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 6, paddingVertical: 2 },
+  iconBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   txt: { fontFamily: FONT_FAMILY.semiBold, fontSize: 11.5, color: COLORS.deepTeal },
 });

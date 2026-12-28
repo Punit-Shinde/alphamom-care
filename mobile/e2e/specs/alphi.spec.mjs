@@ -80,11 +80,15 @@ test('alphi: web build, no model', async ({ page }) => {
     await settle(page, 1000);
     const all = await screenText(page);
     qa.expect(/Quick mode on this phone/.test(all), 'Header subtitle is not "Quick mode on this phone"');
-    qa.expect(/Quick mode: I can add, log and change things/.test(all), 'No quick-mode banner');
+    // A one-line chip; its full explanation opens on a tap
+    qa.expect((await page.getByTestId('alphi-quick-mode').filter({ visible: true }).count()) === 1 && /Quick mode/.test(all), 'No quick-mode chip');
+    await page.getByTestId('alphi-quick-mode').filter({ visible: true }).last().click();
+    await settle(page, 400);
+    qa.expect(/Quick mode: I can add, log and change things/.test(await screenText(page)), 'Quick-mode chip does not open its explanation');
     qa.expect((await page.getByPlaceholder(PLACEHOLDER).filter({ visible: true }).count()) === 1, 'No input box');
     qa.expect(/When is my next dose\?|Today's medicines/.test(all), 'No instant suggestion chip');
     qa.expect(!/Prepare notes for my next visit/.test(all), 'A chip that needs the AI model is shown without one');
-    return all.match(/Quick mode:[^\n]*/)?.[0];
+    return (await screenText(page)).match(/Quick mode:[^\n]*/)?.[0];
   });
 
   await qa.check('ALPHI-02', 'Quick mode: a common question is answered at once', 'Next appointment answered from her records, with "From: appointments"', async () => {
@@ -109,11 +113,9 @@ test('alphi: web build, no model', async ({ page }) => {
     await closeChat(page);
   });
 
-  await qa.check('ALPHI-05', 'Home "Ask Alphi" opens the chat', 'Same Alphi sheet opens', async () => {
-    await goTab(page, 'Home');
-    // Health Insights may still be on top; go back first
-    const back = page.getByLabel(/^(Back|Go back)$/).filter({ visible: true });
-    if (await back.count()) await back.last().click();
+  await qa.check('ALPHI-05', 'Insights "Ask Alphi" opens the chat', 'Same Alphi sheet opens', async () => {
+    // Insights is its own page (bottom bar) since it left Home
+    await goTab(page, 'Insights');
     await settle(page, 400);
     await tap(page, 'Ask Alphi', { nth: 'first' });
     await settle(page, 800);
@@ -149,10 +151,10 @@ test('alphi: chat basics (mock engine)', async ({ page }) => {
   await register(page, { name: 'Alphi Chat' });
   await reloadWithMock(page);
 
-  await qa.check('ALPHI-10', 'Empty chat: greeting, quick prompts, disclaimer, Send disabled', 'Greeting; instant chips (next dose or today, next period, next appointment) then Analyse my last 6 cycles / Prepare notes for my next visit; disclaimer', async () => {
+  await qa.check('ALPHI-10', 'Empty chat: greeting, quick prompts, disclaimer, Send disabled', '"How can I help today?"; instant chips (next dose or today, next period, next appointment) then Analyse my last 6 cycles / Prepare notes for my next visit; disclaimer', async () => {
     await openChat(page);
     const txt = await chatText(page);
-    for (const s of ['Hi! I can look through', 'When is my next period?', 'When is my next appointment?', 'Analyse my last 6 cycles', 'Prepare notes for my next visit', 'Alphi is not a doctor']) {
+    for (const s of ['How can I help today?', 'When is my next period?', 'When is my next appointment?', 'Analyse my last 6 cycles', 'Prepare notes for my next visit', 'Alphi is not a doctor']) {
       qa.expect(txt.includes(s), `Missing: ${s}`);
     }
     qa.expect(/When is my next dose\?|Today's medicines/.test(txt), 'Missing the next dose / today chip');
@@ -162,8 +164,8 @@ test('alphi: chat basics (mock engine)', async ({ page }) => {
     qa.expect(await page.getByLabel('New chat', { exact: true }).evaluate((el) => el.getAttribute('aria-disabled') === 'true'), 'New chat enabled on an empty chat');
   });
 
-  await qa.check('ALPHI-24', 'Scan button: photo choice shows above the chat', 'Take Photo / Choose from Gallery / Cancel shown on top of the chat and tappable', async () => {
-    await sheet(page).getByLabel('Scan prescription or bill', { exact: true }).click();
+  await qa.check('ALPHI-24', '"+" button: photo choice shows above the chat', 'Take Photo / Choose from Gallery / PDF file shown on top of the chat and tappable', async () => {
+    await sheet(page).getByLabel('Add a photo or file', { exact: true }).click();
     await settle(page, 700);
     const opt = page.getByText(/^Take Photo$/i).last();
     const inDom = await opt.count();

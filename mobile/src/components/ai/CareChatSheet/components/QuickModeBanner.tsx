@@ -5,14 +5,17 @@ import { ai } from '../../../../ai/i18n';
 import { modelManager, useModelState } from '../../../../ai/model/modelRuntime';
 import type { Language } from '../../../../i18n/translations';
 import { COLORS } from '../../../../theme';
+import { useFields } from '../../../../stores/useFields';
 import { styles } from '../styles';
 
 /**
  * Shown above the chat while the AI model can't answer: Alphi still adds, logs, changes and
  * answers the common questions (decide.ts), so the chat stays open instead of a setup wall.
+ * A one-line chip that opens to the full explanation, so it doesn't push the chat down.
  */
 export function QuickModeBanner({ lang, onSetup }: { lang: Language; onSetup: () => void }) {
   const s = useModelState();
+  const [{ expanded }, { expanded: setExpanded }] = useFields(() => ({ expanded: false }));
   const usable = ['installed', 'loading', 'ready'].includes(s.status);
   if (usable && s.error !== 'loadFailed') return null;
 
@@ -27,6 +30,18 @@ export function QuickModeBanner({ lang, onSetup }: { lang: Language; onSetup: ()
       : noRam
         ? null
         : { label: ai(lang, 'qm_setUp'), onPress: onSetup };
+
+  // A model that failed to start stays spelled out: it's a problem, not a mode
+  if (!expanded && !failed) {
+    return (
+      <TouchableOpacity onPress={() => setExpanded(true)} style={styles.qmChip} testID="alphi-quick-mode"
+        accessibilityRole="button" accessibilityLabel={`${ai(lang, 'qm_chip')}. ${body}`}>
+        <Ionicons name="flash-outline" size={14} color={COLORS.deepTeal} />
+        <Text style={styles.qmChipTxt}>{ai(lang, 'qm_chip')}</Text>
+        <Text style={styles.qmChipMore}>{ai(lang, 'qm_chipMore')}</Text>
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <View style={styles.qmBanner} testID="alphi-quick-mode">

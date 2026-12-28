@@ -3,9 +3,12 @@ import { Platform, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore, type StoreApi } from 'zustand';
 import { ai } from '../../../../ai/i18n';
-import { t, type Language } from '../../../../i18n/translations';
+import type { Language } from '../../../../i18n/translations';
 import { COLORS, PALETTE } from '../../../../theme';
 import { VoiceMicButton } from '../../../CommonUI';
+import { useFields } from '../../../../stores/useFields';
+import type { ScanSource } from '../../ScanStudio';
+import { AttachMenu } from './AttachMenu';
 import { MicLangSwitch } from './MicLangSwitch';
 import { styles } from '../styles';
 
@@ -13,7 +16,8 @@ import { styles } from '../styles';
 const WARM_AFTER_MS = 1500;
 
 /**
- * The message box, its icons and the send button. It reads the text on its own, so a key press
+ * The message box, laid out like other chat apps: the text on top, and under it "+" (photo or
+ * file) on the left and language, mic and send on the right, all inside one rounded box. It reads the text on its own, so a key press
  * re-renders only this row, not the whole chat: on slow phones that made letters stall and then
  * appear all at once.
  */
@@ -28,7 +32,7 @@ export const ChatInputRow = React.memo(function ChatInputRow({
   onWarm,
   onSubmit,
   onStop,
-  onScan,
+  onAttach,
   onVoice,
 }: {
   lang: Language;
@@ -43,11 +47,12 @@ export const ChatInputRow = React.memo(function ChatInputRow({
   onWarm: () => void;
   onSubmit: () => void;
   onStop: () => void;
-  onScan: () => void;
+  onAttach: (source: ScanSource) => void;
   onVoice: () => void;
 }) {
   const input = useStore(store, (s) => s.input);
   const canSend = !!input.trim() || hasAttachment;
+  const [{ menuOpen }, { menuOpen: setMenuOpen }] = useFields(() => ({ menuOpen: false }));
 
   // Loading the model (up to 2.6 GB) competes with the keyboard for memory and CPU, so it
   // starts once she pauses, not on focus or on each key.
@@ -65,7 +70,6 @@ export const ChatInputRow = React.memo(function ChatInputRow({
 
   return (
     <View style={styles.inputRow}>
-      {/* The box holds the text and its end icons side by side, so they never overlap */}
       <View style={styles.inputBox}>
         <TextInput
           ref={inputRef}
@@ -78,7 +82,8 @@ export const ChatInputRow = React.memo(function ChatInputRow({
           }}
           placeholder={ai(lang, 'placeholder')}
           placeholderTextColor={PALETTE.grey[500]}
-          style={styles.input}
+          // The web draws a focus frame inside the rounded box; the box's own border is enough
+          style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
           multiline
           maxLength={500}
           onSubmitEditing={submit}
@@ -97,37 +102,39 @@ export const ChatInputRow = React.memo(function ChatInputRow({
           }
           returnKeyType="send"
         />
-        {/* End icons: scan a bill or prescription, then voice */}
-        <View style={styles.inputIcons}>
+        <View style={styles.inputToolbar}>
           <TouchableOpacity
-            onPress={onScan}
+            onPress={() => setMenuOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel={t(lang, 'scanBillBtn')}
+            accessibilityLabel={ai(lang, 'attachOpen')}
             hitSlop={4}
-            style={styles.inputIconBtn}
+            style={styles.attachBtn}
             testID="alphi-scan-btn"
           >
-            <Ionicons name="scan-outline" size={20} color={COLORS.deepTeal} />
+            <Ionicons name="add" size={22} color={COLORS.deepTeal} />
           </TouchableOpacity>
+          <View style={{ flex: 1 }} />
           <MicLangSwitch lang={lang} />
           <VoiceMicButton listening={listening} onPress={onVoice} />
+          {busy ? (
+            <TouchableOpacity onPress={onStop} accessibilityRole="button" accessibilityLabel={ai(lang, 'stop')}
+              style={[styles.sendBtn, styles.stopBtn]}>
+              <Ionicons name="stop" size={16} color="#FFFFFF" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={submit}
+              disabled={!canSend}
+              accessibilityRole="button"
+              accessibilityLabel={ai(lang, 'send')}
+              style={[styles.sendBtn, !canSend && styles.sendBtnOff]}
+            >
+              <Ionicons name="arrow-up" size={20} color={canSend ? '#FFFFFF' : PALETTE.grey[500]} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
-      {busy ? (
-        <TouchableOpacity onPress={onStop} accessibilityRole="button" accessibilityLabel={ai(lang, 'stop')} style={[styles.sendBtn, { backgroundColor: PALETTE.error.main }]}>
-          <Ionicons name="stop" size={18} color="#FFFFFF" />
-        </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          onPress={submit}
-          disabled={!canSend}
-          accessibilityRole="button"
-          accessibilityLabel={ai(lang, 'send')}
-          style={[styles.sendBtn, !canSend && { opacity: 0.45 }]}
-        >
-          <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
-        </TouchableOpacity>
-      )}
+      <AttachMenu lang={lang} visible={menuOpen} onClose={() => setMenuOpen(false)} onPick={onAttach} />
     </View>
   );
 });

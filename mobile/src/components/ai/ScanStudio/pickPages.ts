@@ -59,6 +59,14 @@ async function fromPdf(): Promise<string[]> {
   return filesToPages([res.assets[0].uri.endsWith('.pdf') ? res.assets[0].uri : `${res.assets[0].uri}#.pdf`]);
 }
 
+export type ScanSource = 'camera' | 'gallery' | 'pdf';
+
+/** Pages from one source the user already chose (the chat's "+" menu); [] when cancelled. */
+export function pickScanPagesFrom(lang: Language, source: ScanSource): Promise<string[]> {
+  const fn = source === 'camera' ? () => fromCamera(lang) : source === 'gallery' ? () => fromGallery(lang) : fromPdf;
+  return fn().catch(() => []);
+}
+
 /** Asks camera, gallery or PDF, and returns the page images picked ([] when cancelled). */
 export function pickScanPages(lang: Language): Promise<string[]> {
   return new Promise((resolve) => {

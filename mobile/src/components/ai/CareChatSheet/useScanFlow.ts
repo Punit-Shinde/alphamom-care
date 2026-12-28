@@ -4,7 +4,7 @@ import { isOnDeviceOcrSupported, onShareIntent, takeSharedFiles } from '../../..
 import { setAiState } from '../../../ai/store';
 import { t, type Language } from '../../../i18n/translations';
 import { showAppAlert } from '../../CommonUI';
-import { filesToPages, pickScanPages, type ScanResult } from '../ScanStudio';
+import { filesToPages, pickScanPages, pickScanPagesFrom, type ScanResult, type ScanSource } from '../ScanStudio';
 
 /**
  * The chat's scan: pick photos or a PDF (or receive them from "Share > AlphaMom Care"), open the
@@ -19,12 +19,13 @@ export function useScanFlow(lang: Language, opts: { open: boolean; scanRequest: 
     directRef.current = opts.onDirect;
   });
 
-  const start = async (direct = false) => {
+  /** With a source (the chat's "+" menu) it goes straight there; without, it asks which. */
+  const start = async (direct = false, source?: ScanSource) => {
     if (!isOnDeviceOcrSupported()) {
       showAppAlert({ title: t(lang, 'scanBillBtn'), message: t(lang, 'scanUnsupported') });
       return;
     }
-    const uris = await pickScanPages(lang);
+    const uris = await (source ? pickScanPagesFrom(lang, source) : pickScanPages(lang));
     if (uris.length) setStudio({ uris, direct });
   };
 
