@@ -4,9 +4,6 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII } from '../../theme';
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
   content: { padding: 16, paddingBottom: 24 },
-  drawerHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  drawerTitle: { flex: 1, marginHorizontal: 6, fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
   profileHero: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 },
   profileNameText: {
     fontFamily: FONT_FAMILY.extraBold,

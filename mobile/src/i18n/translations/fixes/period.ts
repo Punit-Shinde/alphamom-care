@@ -12,6 +12,8 @@ export const periodStrings = defineStrings({
     insDueInOne: 'Due date in 1 day',
     insSymptomsOneCycle: 'Period symptoms, last cycle',
     insOneMonth: '1 month',
+    insRangeLabel: 'Show trends for the last',
+    insMedsSub: 'Taken, skipped and missed doses',
   },
   hi: {
     cycleLengthRangeErr: 'साइकिल की लंबाई {min} से {max} दिन होती है। {n} रखी गई।',
@@ -24,6 +26,8 @@ export const periodStrings = defineStrings({
     insDueInOne: 'ड्यू डेट 1 दिन में',
     insSymptomsOneCycle: 'पीरियड के लक्षण, पिछली साइकल',
     insOneMonth: '1 महीना',
+    insRangeLabel: 'इतने समय के ट्रेंड दिखाएं',
+    insMedsSub: 'ली गई, छोड़ी गई और मिस हुई खुराकें',
   },
   mr: {
     cycleLengthRangeErr: 'सायकलची लांबी {min} ते {max} दिवस असते. {n} ठेवली.',
@@ -36,5 +40,7 @@ export const periodStrings = defineStrings({
     insDueInOne: 'ड्यू डेट 1 दिवसात',
     insSymptomsOneCycle: 'पाळीची लक्षणे, मागील सायकल',
     insOneMonth: '1 महिना',
+    insRangeLabel: 'इतक्या काळाचे ट्रेंड दाखवा',
+    insMedsSub: 'घेतलेले, वगळलेले आणि चुकलेले डोस',
   },
 });

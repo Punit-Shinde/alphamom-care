@@ -135,6 +135,9 @@ export function HealthInsightsScreen({ lang }: { lang: Language }) {
               </View>
             </View>
             {data?.hasAnyData ? (
+              <Text style={styles.rangeLabel}>{t(lang, 'insRangeLabel')}</Text>
+            ) : null}
+            {data?.hasAnyData ? (
               <SegmentedTabs
                 scrollable
                 centered
@@ -146,7 +149,7 @@ export function HealthInsightsScreen({ lang }: { lang: Language }) {
                   { value: '90', label: ai(lang, 'range90') },
                   ...(data.pregnancyActive ? [{ value: 'pregnancy', label: ai(lang, 'rangePregnancy') }] : []),
                 ]}
-                style={{ marginTop: 12 }}
+                style={{ marginTop: 6 }}
               />
             ) : null}
           </Card>

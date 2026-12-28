@@ -1,4 +1,4 @@
-import { DrawerButton, SideDrawer } from '../../../components/SideDrawer';
+import { DrawerHeader, SideDrawer } from '../../../components/SideDrawer';
 import { Animated, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { IconLabel, ILLUSTRATIONS, PillBadge } from '../../../components/CommonUI';
 import {
@@ -43,21 +43,22 @@ export function NotificationDrawer({
   const { formatDate, formatTime, formatTimeWithSlot, formatDateTime } = useDateTimePrefs();
   return (
     <SideDrawer visible={drawerOpen} onBack={closeDrawer} fadeAnim={fadeAnim} slideAnim={slideAnim}>
-      <View style={[styles.drawerSheet, { paddingTop: topInset + 8, paddingBottom: bottomInset + 14 }]}>
-        <View style={styles.drawerHeader}>
-          <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" style={styles.drawerTitle}>{t(lang, 'notificationsTitle')} ({notifications.length})</Text>
-            <Text style={styles.drawerSub}>
-              {unreadCount > 0 ? `${unreadCount} ${t(lang, 'unreadSuffix')}` : t(lang, 'allCaughtUp')}
-            </Text>
-          </View>
-          {unreadCount > 0 ? (
-            <TouchableOpacity onPress={() => setConfirmMarkAll(true)} style={styles.markAllBtn}>
-              <Text style={styles.markAllText}>{t(lang, 'markAllRead')}</Text>
-            </TouchableOpacity>
-          ) : null}
-          <DrawerButton lang={lang} onPress={closeDrawer} />
-        </View>
+      <View style={[styles.drawerSheet, { paddingBottom: bottomInset + 14 }]}>
+        <DrawerHeader
+          lang={lang}
+          title={`${t(lang, 'notificationsTitle')} (${notifications.length})`}
+          subtitle={unreadCount > 0 ? `${unreadCount} ${t(lang, 'unreadSuffix')}` : t(lang, 'allCaughtUp')}
+          topInset={topInset}
+          onClose={closeDrawer}
+          style={styles.drawerHeaderInset}
+          actions={
+            unreadCount > 0 ? (
+              <TouchableOpacity onPress={() => setConfirmMarkAll(true)} style={styles.markAllBtn}>
+                <Text style={styles.markAllText}>{t(lang, 'markAllRead')}</Text>
+              </TouchableOpacity>
+            ) : null
+          }
+        />
 
         <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
           {notifications.length === 0 ? (

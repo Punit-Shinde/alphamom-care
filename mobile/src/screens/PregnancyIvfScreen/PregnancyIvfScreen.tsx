@@ -253,7 +253,8 @@ export function PregnancyIvfScreen({
     <KeyboardAwareScrollView scrollKey="tab:pregnancy" style={styles.container} contentContainerStyle={styles.content}>
       {/* Hero Header & Segmented Tabs */}
       <Card style={styles.heroCard}>
-        <View style={styles.heroRow}>
+        {/* Divider only when the tabs sit below it */}
+        <View style={[styles.heroRow, subOptions.length > 0 && styles.heroDivider]}>
           <Image source={ILLUSTRATIONS.pregnancy} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{pageTitle}</Text>

@@ -45,10 +45,13 @@ function ChartCard({
   lang,
   testID,
   children,
+  range,
 }: {
   title: string;
   subtitle: string;
   badge?: React.ReactNode;
+  /** The card follows the page's 7 / 30 / 90 day filter: show which range it is drawn for */
+  range?: Insights;
   /** "Ask Alphi" button for this topic */
   ask?: React.ReactNode;
   tabs?: React.ReactNode;
@@ -72,8 +75,14 @@ function ChartCard({
             ) : null}
           </View>
         </View>
-        {subtitle || badge ? (
+        {subtitle || badge || range ? (
           <View style={styles.cardSubRow}>
+            {range ? (
+              <PillBadge
+                label={range.range === 'pregnancy' ? ai(lang, 'rangePregnancy') : ai(lang, 'lastNDays', { n: range.rangeDays })}
+                tone="slate"
+              />
+            ) : null}
             {badge}
             {subtitle ? <Text style={styles.cardSub}>{subtitle}</Text> : null}
           </View>
@@ -213,7 +222,7 @@ export function VitalsChart({ lang, data, onDetails }: { lang: Language; data: I
   ];
   const { active, tabs } = useChartTabs(keys);
   return (
-    <ChartCard lang={lang} title={ai(lang, 'vitalsCardTitle')} subtitle={t(lang, 'vitalsInfoSub')} tabs={tabs} onDetails={keys.length ? onDetails : undefined} testID="ins-vitals">
+    <ChartCard lang={lang} title={ai(lang, 'vitalsCardTitle')} subtitle={t(lang, 'vitalsInfoSub')} range={data} tabs={tabs} onDetails={keys.length ? onDetails : undefined} testID="ins-vitals">
       {!active ? <Text style={styles.muted}>{ai(lang, 'noVitals')}</Text> : null}
       {active === 'gain' && g ? (
         <>
@@ -301,7 +310,8 @@ export function MedsChart({
     <ChartCard
       lang={lang}
       title={ai(lang, 'medsCardTitle')}
-      subtitle={ai(lang, 'lastNDays', { n: data.rangeDays })}
+      subtitle={t(lang, 'insMedsSub')}
+      range={data}
       ask={ask}
       onDetails={o.adherencePercent == null ? undefined : onDetails}
       testID="ins-meds"
@@ -366,7 +376,7 @@ export function TimingChart({ lang, data }: { lang: Language; data: Insights }) 
   if (!d.hasAny) return null;
   const rows = d.rows.filter((r) => r.total > 0);
   return (
-    <ChartCard lang={lang} title={ai(lang, 'timingCardTitle')} subtitle={t(lang, 'timingInfoSub')} testID="ins-timing">
+    <ChartCard lang={lang} title={ai(lang, 'timingCardTitle')} subtitle={t(lang, 'timingInfoSub')} range={data} testID="ins-timing">
       <ColumnChart
         stacked
         categories={rows.map((r) => ai(lang, `slot_${r.slot}`))}
@@ -421,6 +431,7 @@ export function DailyLogChart({ lang, data }: { lang: Language; data: Insights }
     <ChartCard
       lang={lang}
       title={ai(lang, 'dailyCardTitle')} subtitle={ai(lang, 'dailySub')}
+      range={data}
       badge={avg != null && active ? <PillBadge label={ai(lang, 'avgWord', { v: avg })} tone="info" /> : undefined}
       tabs={tabs}
       testID="ins-daily"
@@ -449,7 +460,7 @@ export function MoodChart({ lang, data }: { lang: Language; data: Insights }) {
     ...(rest ? [{ label: ai(lang, 'resultOther'), value: rest, color: PALETTE.grey[500] }] : []),
   ];
   return (
-    <ChartCard lang={lang} title={ai(lang, 'moodCardTitle')} subtitle={ai(lang, 'moodFromNotes')} testID="ins-mood">
+    <ChartCard lang={lang} title={ai(lang, 'moodCardTitle')} subtitle={ai(lang, 'moodFromNotes')} range={data} testID="ins-mood">
       {slices.length ? (
         <DonutChart slices={slices} centerLabel={ai(lang, 'notesWord')} centerValue={String(m.moodTotal)} />
       ) : (

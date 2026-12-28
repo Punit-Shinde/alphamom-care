@@ -3,27 +3,18 @@ import { COLORS, FONT_FAMILY, PALETTE, RADII } from "../../../theme";
 
 export const styles = StyleSheet.create({
   sheetWrap: { flex: 1 },
-  sheet: { flex: 1, backgroundColor: "#FFFFFF" },
-  header: {
-    zIndex: 1,
-    paddingTop: 28,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: PALETTE.grey[200],
-  },
-  // Takes the old 44px bot's space so the header keeps its height; the bigger bot stands on the
-  // circle's base and rises out of the top, past the sheet's edge
+  // Same as Account: white header, light teal behind the messages
+  sheet: { flex: 1, backgroundColor: COLORS.appBg },
+  // On top of the shared DrawerHeader, so the bot can rise slightly over its circle
+  header: { zIndex: 1 },
+  // Same 40px box as the circle; the 52px bot stands on its base and rises 12px out of the top,
+  // which still fits inside the shared header's top padding
   avatar: {
     width: 50,
     height: 40,
     flexShrink: 0,
   },
-  // Centred under the 70px bot (bot centre = -8 + 35 = 27, so left = 27 - 20). Fixed size and
+  // Centred under the 52px bot (bot centre = 1 + 26 = 27, so left = 27 - 20). Fixed size and
   // no shrinking, so the header row can never squeeze it out of round.
   avatarCircle: {
     position: "absolute",
@@ -34,7 +25,7 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: COLORS.softAqua,
   },
-  avatarBot: { position: "absolute", bottom: 0, left: -8 },
+  avatarBot: { position: "absolute", bottom: 0, left: 1 },
   title: {
     fontFamily: FONT_FAMILY.extraBold,
     fontSize: 17,

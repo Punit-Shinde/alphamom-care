@@ -1,4 +1,4 @@
-import { SideDrawer, DrawerButton } from '../../SideDrawer';
+import { SideDrawer, DrawerHeader } from '../../SideDrawer';
 import { useDrawerAnimation } from '../../useDrawerAnimation';
 import { createFields, useFields } from '../../../stores/useFields';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
@@ -203,50 +203,57 @@ export function CareChatSheet({ lang }: { lang: Language }) {
         pointerEvents="box-none"
       >
         <View style={[styles.sheet, { paddingBottom: androidKb > 0 ? 10 : Math.max(insets.bottom, 10) }]}>
-          <View style={styles.header}>
-            {/* Alphi sits beside its name in a circle it pops out of at the top; the header bot
-                hides while the chat is open */}
-            <View style={styles.avatar} pointerEvents="none">
-              <View style={styles.avatarCircle} />
-              <View style={styles.avatarBot}>
-                <CareBotVector mood={botMood} size={70} onDark="top" />
-              </View>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>{ai(lang, 'chatTitle')}</Text>
-              {/* "Runs fully on your phone" would be wrong where the model cannot run: quick mode there */}
-              <Text style={styles.sub}>{!chat.mock && model.status === 'unsupported' ? ai(lang, 'qm_subtitle') : ai(lang, 'chatSub')}</Text>
-            </View>
-            {!showSetup ? (
+          <DrawerHeader
+            lang={lang}
+            title={ai(lang, 'chatTitle')}
+            /* "Runs fully on your phone" would be wrong where the model cannot run: quick mode there */
+            subtitle={!chat.mock && model.status === 'unsupported' ? ai(lang, 'qm_subtitle') : ai(lang, 'chatSub')}
+            onClose={closeDrawer}
+            style={styles.header}
+            left={
               <>
-                <TouchableOpacity
-                  onPress={() => {
-                    void chat.refreshChats();
-                    setShowHistory((v) => !v);
-                  }}
-                  disabled={chat.busy}
-                  accessibilityRole="button"
-                  accessibilityLabel={ai(lang, 'chatHistory')}
-                  style={[styles.iconBtn, showHistory && styles.iconBtnOn, chat.busy && { opacity: 0.45 }]}
-                >
-                  <Ionicons name="time-outline" size={19} color={showHistory ? '#FFFFFF' : COLORS.deepTeal} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowHistory(false);
-                    void chat.newChat();
-                  }}
-                  disabled={chat.busy || (chat.messages.length === 0 && !showHistory)}
-                  accessibilityRole="button"
-                  accessibilityLabel={ai(lang, 'newChat')}
-                  style={[styles.iconBtn, (chat.busy || (chat.messages.length === 0 && !showHistory)) && { opacity: 0.45 }]}
-                >
-                  <Ionicons name="add" size={22} color={COLORS.deepTeal} />
-                </TouchableOpacity>
+                {/* Alphi sits beside its name in a circle it pops out of at the top */}
+                <View style={styles.avatar} pointerEvents="none">
+                  <View style={styles.avatarCircle} />
+                  <View style={styles.avatarBot}>
+                    <CareBotVector mood={botMood} size={52} onDark="top" />
+                  </View>
+                </View>
               </>
-            ) : null}
-            <DrawerButton lang={lang} onPress={closeDrawer} />
-          </View>
+            }
+            actions={
+              <>
+                {!showSetup ? (
+                  <>
+                    <TouchableOpacity
+                      onPress={() => {
+                        void chat.refreshChats();
+                        setShowHistory((v) => !v);
+                      }}
+                      disabled={chat.busy}
+                      accessibilityRole="button"
+                      accessibilityLabel={ai(lang, 'chatHistory')}
+                      style={[styles.iconBtn, showHistory && styles.iconBtnOn, chat.busy && { opacity: 0.45 }]}
+                    >
+                      <Ionicons name="time-outline" size={19} color={showHistory ? '#FFFFFF' : COLORS.deepTeal} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setShowHistory(false);
+                        void chat.newChat();
+                      }}
+                      disabled={chat.busy || (chat.messages.length === 0 && !showHistory)}
+                      accessibilityRole="button"
+                      accessibilityLabel={ai(lang, 'newChat')}
+                      style={[styles.iconBtn, (chat.busy || (chat.messages.length === 0 && !showHistory)) && { opacity: 0.45 }]}
+                    >
+                      <Ionicons name="add" size={22} color={COLORS.deepTeal} />
+                    </TouchableOpacity>
+                  </>
+                ) : null}
+              </>
+            }
+          />
 
           {showSetup ? (
             <View style={{ flex: 1 }}>

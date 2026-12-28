@@ -11,6 +11,8 @@ export const styles = StyleSheet.create({
   heroIllus: { width: 54, height: 54, borderRadius: 15, backgroundColor: COLORS.softAqua },
   heroTitle: { fontFamily: FONT_FAMILY.extraBold, fontSize: 18, color: COLORS.ink },
   heroSubtitle: { fontFamily: FONT_FAMILY.regular, fontSize: 13, color: PALETTE.grey[700], marginTop: 4 },
+  // Above the 7 / 30 / 90 day filter: what it changes
+  rangeLabel: { fontFamily: FONT_FAMILY.semiBold, fontSize: 12.5, color: PALETTE.grey[700], marginTop: 12 },
   statRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   stat: { flex: 1, backgroundColor: COLORS.softAqua, borderRadius: RADII.sm, paddingVertical: 10, alignItems: 'center' },
   statVal: { fontFamily: FONT_FAMILY.extraBold, fontSize: 17, color: COLORS.deepTeal },

@@ -7,7 +7,7 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { HEADER_DIVIDER, COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
+import { COLORS, FONT_FAMILY, PALETTE, RADII, SHADOWS } from '../../theme';
 import { PillBadge, type PillTone } from './PillBadge';
 
 /**
@@ -49,7 +49,7 @@ export function SummaryLinkCard({
           <Ionicons name={icon} size={20} color={COLORS.deepTeal} />
         </View>
       )}
-      <View style={[HEADER_DIVIDER, { flex: 1 }]}>
+      <View style={{ flex: 1 }}>
         <Text style={styles.summaryLinkTitle} numberOfLines={2}>
           {title}
         </Text>

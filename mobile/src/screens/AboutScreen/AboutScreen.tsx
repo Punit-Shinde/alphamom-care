@@ -13,7 +13,7 @@ import { ADMIN_TAPS, isAdminToolsOn, setAdminTools } from '../../preferences/adm
 import { COLORS } from '../../theme';
 import { styles } from './styles';
 
-/** About page opened from Account, laid out like the pharmacy page: what the app is, version and details. */
+/** About page opened from Account: a banner, four quick facts in a grid, privacy (with the terms) and the medical note. */
 export function AboutScreen({ lang, onTerms }: { lang: Language; onTerms: () => void }) {
   const [{ mode }, { mode: setMode }] = useFields(() => ({ mode: field<AppMode | null>(null) }));
   const model = useModelState();
@@ -41,7 +41,8 @@ export function AboutScreen({ lang, onTerms }: { lang: Language; onTerms: () => 
 
 
   const modelInstalled = model.model && ['installed', 'loading', 'ready'].includes(model.status);
-  const rows: Array<{ icon: keyof typeof Ionicons.glyphMap; label: string; value: string }> = [
+  // Four quick facts in a 2 x 2 grid, like a phone's About page
+  const tiles: Array<{ icon: keyof typeof Ionicons.glyphMap; label: string; value: string }> = [
     { icon: 'pricetag-outline', label: t(lang, 'appVersionLabel'), value: version },
     {
       icon: 'phone-portrait-outline',
@@ -52,52 +53,57 @@ export function AboutScreen({ lang, onTerms }: { lang: Language; onTerms: () => 
       icon: 'sparkles-outline',
       label: t(lang, 'aiModelLabel'),
       value: modelInstalled
-        ? `${ai(lang, model.model!.id === LITE_MODEL_ID ? 'modelLiteTitle' : 'modelFullTitle')} · ${formatBytes(model.model!.sizeBytes)}${model.backend ? ` · ${model.backend.toUpperCase()}` : ''}`
+        ? `${ai(lang, model.model!.id === LITE_MODEL_ID ? 'modelLiteTitle' : 'modelFullTitle')} · ${formatBytes(model.model!.sizeBytes)}`
         : t(lang, 'aiModelNone'),
     },
-    { icon: 'language-outline', label: t(lang, 'languagesLabel'), value: Object.values(LANGUAGE_LABELS).join(', ') },
+    {
+      icon: 'language-outline',
+      label: t(lang, 'languagesLabel'),
+      // Native names only ("हिन्दी", not "हिन्दी (Hindi)"), so the tile stays short
+      value: Object.values(LANGUAGE_LABELS).map((l) => l.replace(/\s*\(.*\)\s*$/, '')).join(', '),
+    },
   ];
 
   return (
     <View style={styles.container}>
-
       <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <Card>
-          <View style={styles.hero}>
-            <AlphaMomLogo size={72} variant="mark" />
-            <Text style={styles.appName}>{t(lang, 'appName')}</Text>
-            <Text style={styles.tagline}>{t(lang, 'tagline')}</Text>
-          </View>
-          <Text style={styles.body}>{t(lang, 'aboutBody')}</Text>
-        </Card>
+        <View style={styles.banner}>
+          <AlphaMomLogo size={64} variant="mark" />
+          <Text style={styles.appName}>{t(lang, 'appName')}</Text>
+          <Text style={styles.tagline}>{t(lang, 'tagline')}</Text>
+          <Text style={styles.bannerBody}>{t(lang, 'aboutBody')}</Text>
+        </View>
 
-        <Card>
-          <SectionTitle title={t(lang, 'appDetailsTitle')} subtitle={t(lang, 'versionInfoSub')} />
-          {rows.map((r, i) => (
-            <Pressable key={r.label} disabled={i !== 0} onPress={onVersionTap}
-              testID={i === 0 ? 'about-version' : undefined} style={[styles.detailRow, i === rows.length - 1 && styles.lastRow]}>
+        <View style={styles.grid}>
+          {tiles.map((r, i) => (
+            <Pressable
+              key={r.label}
+              disabled={i !== 0}
+              onPress={onVersionTap}
+              testID={i === 0 ? 'about-version' : undefined}
+              accessibilityLabel={`${r.label}: ${r.value}`}
+              style={styles.tile}
+            >
               <View style={styles.iconBox}>
-                <Ionicons name={r.icon} size={18} color={COLORS.deepTeal} />
+                <Ionicons name={r.icon} size={20} color={COLORS.deepTeal} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.detailLabel}>{r.label}</Text>
-                <Text style={styles.detailValue}>{r.value}</Text>
-              </View>
+              <Text style={styles.detailLabel}>{r.label}</Text>
+              <Text style={styles.detailValue} numberOfLines={2}>{r.value}</Text>
             </Pressable>
           ))}
-          {adminMsg ? <Text style={styles.tagline}>{adminMsg}</Text> : null}
-        </Card>
+        </View>
+        {adminMsg ? <Text style={[styles.tagline, { marginBottom: 12 }]}>{adminMsg}</Text> : null}
 
         <Card>
           <SectionTitle title={t(lang, 'privacyTitle')} subtitle={t(lang, 'privacyInfoSub')} />
           <Text style={styles.body}>{t(lang, 'privacyAboutBody')}</Text>
+          <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={onTerms} style={{ marginTop: 14 }} />
         </Card>
 
         <Card>
           <SectionTitle title={t(lang, 'medicalNoteTitle')} subtitle={t(lang, 'medicalInfoSub')} />
           <Text style={styles.body}>{t(lang, 'medicalNoteBody')}</Text>
         </Card>
-        <PrimaryButton label={t(lang, 'viewDisclaimer')} tone="outline" onPress={onTerms} />
       </KeyboardAwareScrollView>
     </View>
   );

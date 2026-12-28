@@ -13,7 +13,7 @@ export function SectionTitle({
   subtitle: string;
   left?: React.ReactNode;
   right?: React.ReactNode;
-  /** Nothing below it in the card (a link card or a closed card): drop the space after the divider. */
+  /** Nothing below it in the card (a link card or a closed card): no divider and no space under it. */
   alone?: boolean;
 }) {
   return (
@@ -33,7 +33,7 @@ export function SectionTitle({
 }
 
 const styles = StyleSheet.create({
-  alone: { marginBottom: 0 },
+  alone: { marginBottom: 0, borderBottomWidth: 0, paddingBottom: 0 },
   sectionHeaderWrap: {
     flexDirection: 'row',
     alignItems: 'center',

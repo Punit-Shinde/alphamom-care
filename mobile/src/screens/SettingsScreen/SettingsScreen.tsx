@@ -1,8 +1,8 @@
 import { useFields, field } from '../../stores/useFields';
-import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import React, { useEffect } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DrawerButton, SideDrawer } from '../../components/SideDrawer';
+import { DrawerHeader, SideDrawer } from '../../components/SideDrawer';
 import { useDrawerAnimation } from '../../components/useDrawerAnimation';
 import { usePhaseProfile } from '../../state/useActiveMode';
 import { phaseLabel } from '../OnboardingScreen';
@@ -112,7 +112,7 @@ export function SettingsScreen({
     handleRestoreBackup,
   } = useBackupRestore({ setStatusMsg, onChangeLang, onUserUpdated });
   const [{ serverUrl, appMode, deleteAccOpen }, { serverUrl: setServerUrl, appMode: setModeState, deleteAccOpen: setDeleteAccOpen }] = useFields(() => ({ serverUrl: '', appMode: field<AppMode>('offline'), deleteAccOpen: false }));
-  const [selectedPage, setPage] = useState<Page>('account');
+  const [{ selectedPage }, { selectedPage: setPage }] = useFields(() => ({ selectedPage: field<Page>('account') }));
   const page = !adminTools && selectedPage === 'advanced' ? 'account' : selectedPage;
   const insets = useSafeAreaInsets();
   const phase = usePhaseProfile();
@@ -254,6 +254,18 @@ export function SettingsScreen({
     onLoggedOut();
   };
 
+  // One line under the drawer title, like Notifications: what this page holds
+  const pageSubtitle: Record<Page, string> = {
+    account: t(lang, 'accountHeaderSub'),
+    settings: t(lang, 'accountSettingsSub'),
+    prefs: t(lang, 'prefsCardSub'),
+    phase: t(lang, 'myPhaseNow').replace('{v}', phaseLabel(lang, phase.stage, phase.method)),
+    notifications: t(lang, 'notificationSettingsSub'),
+    privacy: t(lang, 'privacyShortSub'),
+    advanced: t(lang, 'advancedSetupSub'),
+    about: t(lang, 'aboutSub'),
+    help: t(lang, 'helpSub'),
+  };
   const link = (next: Exclude<Page, 'account'>, subtitle: string) => (
     <AccountLink icon={accountPages[next].icon} title={t(lang, accountPages[next].title)} subtitle={subtitle} onOpen={() => go(next)} />
   );
@@ -262,11 +274,13 @@ export function SettingsScreen({
     <SideDrawer visible inline onBack={back} fadeAnim={fadeAnim} slideAnim={slideAnim}>
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom,
         paddingLeft: insets.left, paddingRight: insets.right }}>
-        <View style={styles.drawerHeader}>
-          {page !== 'account' && <DrawerButton lang={lang} back onPress={back} />}
-          <Text accessibilityRole="header" style={styles.drawerTitle}>{t(lang, accountPages[page].title)}</Text>
-          <DrawerButton lang={lang} onPress={closeDrawer} />
-        </View>
+        <DrawerHeader
+          lang={lang}
+          title={t(lang, accountPages[page].title)}
+          subtitle={pageSubtitle[page]}
+          onBack={page !== 'account' ? back : undefined}
+          onClose={closeDrawer}
+        />
         {page === 'help' ? (
           <HelpScreen lang={lang} onStartTour={(id) => { go('account'); onStartTour(id); }} onReplayAll={onReplayAllTours} />
         ) : page === 'phase' ? (

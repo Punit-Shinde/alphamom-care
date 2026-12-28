@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, FONT_FAMILY, SHADOWS } from '../../theme';
+import { COLORS, FONT_FAMILY, PALETTE, SHADOWS } from '../../theme';
 
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.appBg },
@@ -128,23 +128,15 @@ export const styles = StyleSheet.create({
     color: COLORS.deepTeal,
     fontFamily: FONT_FAMILY.bold,
   },
+  // Same as Account: white header strip, light teal page behind the cards
   drawerSheet: {
     flex: 1,
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.appBg,
     paddingHorizontal: 16,
   },
-  drawerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    marginBottom: 10,
-  },
-  drawerTitle: { fontSize: 18, fontWeight: '800', color: COLORS.ink },
-  drawerSub: { fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  // The shared DrawerHeader, stretched past the sheet's side padding
+  drawerHeaderInset: { marginHorizontal: -16, marginBottom: 10 },
   markAllBtn: {
     backgroundColor: COLORS.softAqua,
     paddingHorizontal: 10,
@@ -173,9 +165,10 @@ export const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: COLORS.deepTeal,
   },
+  // Read: plain white card (the old pale teal disappeared on the teal page)
   drawerItemRead: {
-    backgroundColor: '#EEF8F6',
-    borderColor: '#EEF8F6',
+    backgroundColor: '#FFFFFF',
+    borderColor: PALETTE.grey[200],
   },
   drawerScheduled: { fontSize: 15, fontWeight: '800', color: '#2B6E70' },
   drawerActions: { flexDirection: 'row', gap: 6, marginTop: 8 },

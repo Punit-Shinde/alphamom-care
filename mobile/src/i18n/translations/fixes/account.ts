@@ -62,6 +62,7 @@ export const accountStrings = defineStrings({
     vitalsHighBadge: 'High',
     vitalsHighBpA11y: 'High blood pressure',
     vitalsPregnancyNote: 'Readings you log while pregnant also show in Pregnancy.',
+    accountHeaderSub: 'Manage profile, preferences & settings',
   },
   hi: {
     avatarMother: 'माँ',
@@ -119,6 +120,7 @@ export const accountStrings = defineStrings({
     vitalsHighBadge: 'ज़्यादा',
     vitalsHighBpA11y: 'ब्लड प्रेशर ज़्यादा',
     vitalsPregnancyNote: 'प्रेग्नेंसी के दौरान लिखी रीडिंग प्रेग्नेंसी में भी दिखती हैं।',
+    accountHeaderSub: 'प्रोफ़ाइल, पसंद और सेटिंग्स संभालें',
   },
   mr: {
     avatarMother: 'आई',
@@ -176,5 +178,6 @@ export const accountStrings = defineStrings({
     vitalsHighBadge: 'जास्त',
     vitalsHighBpA11y: 'रक्तदाब जास्त',
     vitalsPregnancyNote: 'गरोदरपणात नोंदवलेली रीडिंग प्रेग्नन्सीमध्येही दिसतात.',
+    accountHeaderSub: 'प्रोफाइल, पसंती आणि सेटिंग्ज सांभाळा',
   },
 });
