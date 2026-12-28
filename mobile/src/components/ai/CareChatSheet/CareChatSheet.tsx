@@ -31,6 +31,7 @@ import { EmptyChat } from './components/EmptyChat';
 import { ChatHistoryList } from './components/ChatHistoryList';
 import { SetupPanel } from './components/SetupPanel';
 import { QuickModeBanner } from './components/QuickModeBanner';
+import { useDevForcedQuick } from '../../../devTools/aiDebug';
 import { SlowModelNotice } from './components/SlowModelNotice';
 import { ScanAttachmentBar } from './components/ScanAttachmentBar';
 import { useModelAutoRelease } from '../../../ai/model/useModelAutoRelease';
@@ -54,6 +55,8 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   // Suggestion chips never point at a module that is off for her stage
   const phase = usePhaseProfile();
   const model = useModelState();
+  // Tester tools can force quick mode: the chip shows and the model is not warmed (false otherwise)
+  const forcedQuick = useDevForcedQuick(model.model?.id);
   const modelUsable = ['installed', 'loading', 'ready'].includes(model.status);
   const istHour = Number(getNowIstTime().slice(0, 2));
   const quickPrompts = quickPromptKeys(phase, { hour: istHour, modelUsable: modelUsable || isMockAiEnabled() }).map((k) =>
@@ -103,7 +106,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
   // Warm the engine once she pauses typing (ChatInputRow), not when the sheet opens or the box
   // gets focus: loading the Full model (about 2.6 GB) slowed the whole phone, keyboard included.
   const warmEngine = () => {
-    if (!chat.mock && model.status === 'installed' && !model.error) void modelManager.ensureEngine();
+    if (!chat.mock && !forcedQuick && model.status === 'installed' && !model.error) void modelManager.ensureEngine();
   };
   // Unload it again once the chat has been closed for a while
   useModelAutoRelease(open, chat.busy);
@@ -277,7 +280,7 @@ export function CareChatSheet({ lang }: { lang: Language }) {
             />
           ) : (
             <>
-              {!chat.mock ? <QuickModeBanner lang={lang} onSetup={() => setShowSetup(true)} /> : null}
+              {!chat.mock || forcedQuick ? <QuickModeBanner lang={lang} onSetup={() => setShowSetup(true)} /> : null}
               <View style={{ flex: 1 }}>
                 <ScrollView
                   ref={scrollRef}

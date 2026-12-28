@@ -16,6 +16,7 @@ import { COLORS } from '../../../theme';
 import { styles } from '../styles';
 import { t, type Language } from '../../../i18n/translations';
 import { setAdminTools } from '../../../preferences/adminTools';
+import { DevToolsPanel } from '../../../devTools/DevToolsPanel';
 
 /**
  * Advanced & Demo Tools (load sample data), its own card in Account. Admin only: Account shows it
@@ -123,6 +124,7 @@ export function AdvancedToolsCard({
           style={{ marginBottom: 10 }}
         />
         {demoMsg ? <InfoNotice text={demoMsg} tone="aqua" /> : null}
+        <DevToolsPanel />
           <PrimaryButton label={t(lang, 'adminHide')} tone="cancel" onPress={() => setAdminTools(false)} />
     </Card>
   );

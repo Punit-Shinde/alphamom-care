@@ -27,6 +27,7 @@ import type { UrgentKind } from './safety';
 import { deleteChat, listChats, loadChat, MAX_SAVED_MESSAGES, newChatId, renameChat as renameSavedChat, saveChat, type ChatSummary } from './history';
 import { hiddenTools, isPageVisible, moduleOffReply, pageModule, phasePromptLine } from './phaseGate';
 import { usePhaseProfile } from '../../state/useActiveMode';
+import { devForcedQuick, devNoteAnswerPath, type AnswerPath } from '../../devTools/aiDebug';
 
 export interface ChatMessage {
   id: string;
@@ -213,7 +214,11 @@ export function useCareChat(lang: Language) {
         if (chatIdRef.current !== turnChat) return;
         setMessages((m) => m.map((x) => (x.id === answerId ? { ...x, ...patch } : x)));
       };
+      /** Which step answered, for the tester tools only (no-op unless turned on there) */
+      let path: AnswerPath = 'error';
+      let pathDetail = '';
       const reply = (msg: Omit<ChatMessage, 'id' | 'role'>) => {
+        devNoteAnswerPath(answerId, q, path, pathDetail);
         dirtyRef.current = true;
         update({ pending: false, ...msg });
       };
@@ -226,6 +231,7 @@ export function useCareChat(lang: Language) {
         const snapshot = await loadHealthSnapshot().catch(() => null);
         if (ac.signal.aborted) return stopped();
         const decision = decideMessage(q, { source, snapshot, profile, skipClarify: opts.skipClarify, followUp, ctx: ctx() });
+        path = decision.type;
 
         if (decision.type === 'urgent')
           return reply({ text: ai(lang, decision.kind === 'mind' ? 'ch_urgentMind' : 'ch_urgent'), urgent: decision.kind });
@@ -286,7 +292,9 @@ export function useCareChat(lang: Language) {
 
         // Only open questions need the model. Without one, say what Alphi can still do.
         const status = modelManager.getState().status;
-        if (!mock && !['installed', 'loading', 'ready'].includes(status)) {
+        // The tester tools can force quick mode (devTools/aiDebug.ts); otherwise false
+        if (devForcedQuick(modelManager.getState().model?.id) || (!mock && !['installed', 'loading', 'ready'].includes(status))) {
+          path = 'quick';
           const cannot = status === 'unsupported';
           return reply({ text: `${ai(lang, 'ia_needsModel')}\n\n${ai(lang, cannot ? 'ia_needsModelNoRam' : 'ia_needsModelSetup')}` });
         }
@@ -295,7 +303,10 @@ export function useCareChat(lang: Language) {
           const ready = await modelManager.ensureEngine().catch(() => false);
           if (ac.signal.aborted) return stopped();
           // Her question stays; she is told the model did not start and what still works
-          if (!ready) return reply({ text: ai(lang, 'ch_modelFailed'), error: true });
+          if (!ready) {
+            path = 'modelFailed';
+            return reply({ text: ai(lang, 'ch_modelFailed'), error: true });
+          }
         }
         // Sounds like something to save but no pattern caught it: the model rewrites it as a plain
         // command and the same confirm card is built from that (nothing is saved without her tap)
@@ -308,11 +319,15 @@ export function useCareChat(lang: Language) {
           const again = cmd ? decideMessage(cmd, { source, snapshot, profile, skipClarify: true, ctx: ctx() }) : null;
           if (again?.type === 'drafts') {
             const drafts = await enrichDrafts(again.drafts, cmd, { formatDate, formatTime }).catch(() => again.drafts);
+            path = 'rewrite';
             return reply({ text: ai(lang, 'mg_understood', { cmd }), drafts });
           }
         }
         const session = getSession();
-        if (!session) return reply({ text: ai(lang, 'ch_modelFailed'), error: true });
+        if (!session) {
+          path = 'modelFailed';
+          return reply({ text: ai(lang, 'ch_modelFailed'), error: true });
+        }
         // Streamed text is shown about 12 times a second, not on every token: each update
         // re-renders the chat, which made slow phones stutter while Alphi was answering. It is
         // cleaned (thinking blocks, tool names) only then, not on every token.
@@ -336,6 +351,8 @@ export function useCareChat(lang: Language) {
           signal: ac.signal,
         });
         if (flushTimer) clearTimeout(flushTimer);
+        path = result.error && !result.text ? 'modelFailed' : 'model';
+        pathDetail = [mock ? 'mock' : '', result.toolsUsed.join(' ') || 'no tools', result.error ?? ''].filter(Boolean).join(', ');
         if (!mock && result.text && !result.cancelled) noteReplySpeed(result.text.length, Date.now() - startedAt);
         if (result.error && !result.text) {
           return reply({ text: ai(lang, result.error === ERR_SESSION ? 'ch_modelFailed' : 'errorReply'), error: true });
@@ -348,6 +365,7 @@ export function useCareChat(lang: Language) {
           sources: result.text ? sourcesForTools(result.toolsUsed) : undefined,
         });
       } catch {
+        path = 'error';
         reply({ text: ai(lang, 'errorReply'), error: true });
       } finally {
         if (abortRef.current === ac) abortRef.current = null;

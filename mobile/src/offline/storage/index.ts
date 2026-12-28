@@ -128,3 +128,28 @@ export async function saveDb(db: OfflineDatabase): Promise<void> {
   if ((await chooseStore()) === 'sqlite') return saveToSqlite(db);
   await AsyncStorage.setItem(LEGACY_BLOB_KEY, JSON.stringify(db));
 }
+
+/** Tester tools: empties the store (every account) and keeps the old blob from being imported again. */
+export async function wipeOfflineData(): Promise<void> {
+  if ((await chooseStore()) === 'sqlite') {
+    await clearSqlite();
+    await setMeta(IMPORT_META_KEY, new Date().toISOString());
+  }
+  await AsyncStorage.removeItem(LEGACY_BLOB_KEY);
+}
+
+/** Tester tools: replaces the whole store (every account) with a saved copy. */
+export async function replaceOfflineData(copy: OfflineDatabase): Promise<void> {
+  const next: OfflineDatabase = { ...createEmptyDatabase(), ...copy };
+  // Tokens or numbers of accounts not in the copy would break the users foreign key
+  for (const [token, uid] of Object.entries(next.tokens)) if (!next.userData[uid]) delete next.tokens[token];
+  for (const [mobile, uid] of Object.entries(next.usersByMobile)) if (!next.userData[uid]) delete next.usersByMobile[mobile];
+  await wipeOfflineData();
+  await saveDb(next);
+}
+
+/** Tester tools: rows per table; on web (no SQLite) counted from the stored blob. */
+export async function countOfflineRows(): Promise<Record<string, number>> {
+  if ((await chooseStore()) === 'sqlite') return countRows();
+  return expectedCounts((await readLegacyBlob()) ?? createEmptyDatabase());
+}

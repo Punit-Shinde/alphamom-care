@@ -10,7 +10,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_ALLOW_HTTP_API": "true"
+        "EXPO_PUBLIC_ALLOW_HTTP_API": "true",
+        "EXPO_PUBLIC_DEV_TOOLS": "1"
       }
     },
     "production": {

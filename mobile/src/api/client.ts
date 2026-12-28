@@ -7,6 +7,7 @@ import { handleOfflineRequest } from '../offline/offlineApi';
 import { ApiError } from './errors';
 import { t, type Language } from '../i18n/translations';
 import { inputErrorCodeFor } from '@shared/inputRules';
+import { applyNetworkFaults, networkFaultsOn } from '../devTools/networkFaults';
 
 export { getStoredValue, setStoredValue, removeStoredValue };
 
@@ -161,7 +162,10 @@ export async function apiRequest<T = any>(
   options: { method?: string; body?: unknown; skipAuth?: boolean } = {}
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
-  const result = await trackRequest(method, path, () => apiRequestOnce<T>(path, options));
+  // Tester tools' fake delay / failure (devTools/networkFaults.ts); skipped when off
+  const result = await trackRequest(method, path, () =>
+    networkFaultsOn() ? applyNetworkFaults(method).then(() => apiRequestOnce<T>(path, options)) : apiRequestOnce<T>(path, options)
+  );
   if (method !== 'GET') {
     for (const listener of mutationListeners) {
       try {

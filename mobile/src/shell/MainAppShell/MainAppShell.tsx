@@ -13,6 +13,9 @@ import { apiRequest } from '../../api/client';
 import { BotPlayground } from '../../components/ai/BotPlayground';
 import { CareChatSheet } from '../../components/ai/CareChatSheet';
 import { useKeyboardHeight } from '../../components/CommonUI';
+import { FakeClockMarker } from '../../devTools/clockMarker';
+import { useAdminTools } from '../../preferences/adminTools';
+import { NetworkFaultsBanner } from '../../devTools/networkBanner';
 import {
   initTours,
   playTours,
@@ -187,6 +190,9 @@ export function MainAppShell({
     setActiveTab('medicines');
   };
   const [accountActive, setAccountActive] = useState(false);
+  // Which page Account opens on: the header logo opens Advanced & Demo Tools when admin tools are on
+  const [{ accountStart }, { accountStart: setAccountStart }] = useFields(() => ({ accountStart: field<'account' | 'advanced'>('account') }));
+  const adminTools = useAdminTools();
   const { slideAnim, fadeAnim, closeDrawer } = useDrawerAnimation(drawerOpen, setDrawerOpen);
 
   // "Open page" buttons in Alphi's chat, for things Alphi cannot do there
@@ -363,8 +369,11 @@ export function MainAppShell({
         accountActive={accountActive}
         refreshNotifications={refreshNotifications}
         setDrawerOpen={setDrawerOpen}
-        onAccountPress={() => setAccountActive(true)}
+        onAccountPress={() => { setAccountStart('account'); setAccountActive(true); }}
+        onLogoPress={adminTools ? () => { setAccountStart('advanced'); setAccountActive(true); } : undefined}
       />
+      <FakeClockMarker />
+      <NetworkFaultsBanner />
 
       {alertStripOn ? (
         <LiveAlertBanner
@@ -482,7 +491,8 @@ export function MainAppShell({
 
       {accountActive && !chatOpen && !drawerOpen && (
         <SettingsScreen
-          onClose={() => setAccountActive(false)}
+          onClose={() => { setAccountActive(false); setAccountStart('account'); }}
+          initialPage={accountStart}
           lang={lang}
           user={user}
           onChangeLang={handleChangeLang}

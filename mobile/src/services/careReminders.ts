@@ -173,3 +173,30 @@ export async function clearCareReminders(): Promise<void> {
   if (Platform.OS === 'web') return;
   await cancelKinds().catch(() => {});
 }
+
+/**
+ * Tester tools: sets one sample reminder of a kind, with the same channel, data and wording as the
+ * real ones, ringing at `when` (real time). Returns the identifier, or null on web.
+ */
+export async function scheduleSampleCareReminder(type: Kind, when: Date): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const lang: Language = await getStoredLanguage();
+  const id = `devtools-${type}-${when.getTime()}`;
+  const date = new Date(when.getTime() + 86_400_000).toISOString().slice(0, 10);
+  const content =
+    type === 'appointment'
+      ? { title: t(lang, 'remApptTomorrowTitle'), body: t(lang, 'remApptBody').replace('{who}', 'Dr. Sample').replace('{when}', `${date}, 10:30`), data: { appointmentId: 'devtools-sample' } }
+      : type === 'vaccine'
+      ? { title: t(lang, 'remVaxTodayTitle'), body: t(lang, 'remVaxBody').replace('{vaccine}', 'BCG').replace('{child}', 'Baby'), data: { vaccineId: 'devtools-sample' } }
+      : { title: t(lang, 'remBetaTodayTitle'), body: t(lang, 'remBetaBody'), data: { cycleId: 'devtools-sample' } };
+  await Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: { title: content.title, body: content.body, data: { ...content.data, type } },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: when,
+      channelId: Platform.OS === 'android' ? CHANNEL : undefined,
+    },
+  });
+  return id;
+}

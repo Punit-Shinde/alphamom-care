@@ -18,6 +18,7 @@ import { RedirectCard } from './RedirectCard';
 import { ScanStepperCard } from './ScanStepperCard';
 import { SimpleMarkdown } from './SimpleMarkdown';
 import { MessageActions, TypingDots } from './MessageActions';
+import { AnswerPathLabel } from '../../../../devTools/aiDebugLabel';
 
 /**
  * Memoized: a streamed reply or a keystroke in one card re-renders only that bubble, not the
@@ -72,6 +73,8 @@ export const Bubble = React.memo(function Bubble({
           sources={message.sources?.length ? sourcesLine(lang, message.sources) : undefined}
         />
       ) : null}
+      {/* Tester tools only: which step answered (renders nothing unless switched on) */}
+      {!mine && !message.pending ? <AnswerPathLabel messageId={message.id} /> : null}
       {message.clarify ? <ClarifyCard message={message} lang={lang} onChoose={onClarify} /> : null}
       {stepper ? (
         <ScanStepperCard drafts={meds} lang={lang} onUpdate={(next) => onUpdateDraft?.(message.id, next)} />

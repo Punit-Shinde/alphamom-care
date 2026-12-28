@@ -63,6 +63,7 @@ export function SettingsScreen({
   onLoggedOut,
   onStartTour,
   onReplayAllTours,
+  initialPage = 'account',
 }: {
   onClose: () => void;
   lang: Language;
@@ -74,6 +75,8 @@ export function SettingsScreen({
   onStartTour: (id: TourId) => void;
   /** Forgets every seen tour and starts again from Home. */
   onReplayAllTours: () => void;
+  /** The page the drawer opens on (the header logo opens Advanced & Demo Tools for admins). */
+  initialPage?: Page;
 }) {
   const aiModel = useModelState();
   const [{ fullName, dateOfBirth, email, avatarUrl, statusMsg }, {
@@ -114,7 +117,7 @@ export function SettingsScreen({
     handleRestoreBackup,
   } = useBackupRestore({ setStatusMsg, onChangeLang, onUserUpdated });
   const [{ serverUrl, appMode, deleteAccOpen }, { serverUrl: setServerUrl, appMode: setModeState, deleteAccOpen: setDeleteAccOpen }] = useFields(() => ({ serverUrl: '', appMode: field<AppMode>('offline'), deleteAccOpen: false }));
-  const [{ selectedPage }, { selectedPage: setPage }] = useFields(() => ({ selectedPage: field<Page>('account') }));
+  const [{ selectedPage }, { selectedPage: setPage }] = useFields(() => ({ selectedPage: field<Page>(initialPage) }));
   const page = !adminTools && selectedPage === 'advanced' ? 'account' : selectedPage;
   const insets = useSafeAreaInsets();
   const phase = usePhaseProfile();

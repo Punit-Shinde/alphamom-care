@@ -109,7 +109,7 @@ export function markDoseHandled(doseId: string): void {
   handledDoseIds.add(String(doseId));
 }
 
-export async function scheduleMedicineLocalNotification(dose: {
+export interface DoseAlarmInput {
   id: string;
   medicineId?: string;
   medicineName: string;
@@ -121,7 +121,24 @@ export async function scheduleMedicineLocalNotification(dose: {
   strength?: string;
   forMemberType?: string;
   forMemberName?: string;
-}, at?: Date): Promise<void> {
+}
+
+/** Title, body and data of a dose alarm as the phone shows it (also used by the tester tools). */
+export function doseAlarmContent(dose: DoseAlarmInput, lang: Awaited<ReturnType<typeof getStoredLanguage>>) {
+  const { formText, foodText } = localizeDoseParts(lang, dose.form, dose.foodInstructionLabel);
+  return {
+    // A child's dose says whose it is first: "Trisha • Medicine: Calpol (120 mg)"
+    title: `${dose.forMemberType === 'child' && dose.forMemberName ? `${dose.forMemberName} • ` : ''}${t(lang, 'notifMedicineTitle').replace(
+      '{name}',
+      medicineWithStrength(dose.medicineName, dose.strength)
+    )}`,
+    body: [doseWithForm(dose.quantity, dose.form) === String(dose.quantity ?? '').trim() ? dose.quantity : `${dose.quantity} (${formText})`, dose.scheduledTime, foodText].filter(Boolean).join(' • '),
+    // medicineName is kept in data: the title is translated, so Skip cannot read the name from it
+    data: { doseId: dose.id, medicineId: dose.medicineId ?? null, medicineName: dose.medicineName, type: 'medicine' },
+  };
+}
+
+export async function scheduleMedicineLocalNotification(dose: DoseAlarmInput, at?: Date): Promise<void> {
   if (Platform.OS === 'web') return;
   const prefs = await getNotificationPrefs();
   if (!prefs.medicineAlarms) return;
@@ -138,21 +155,7 @@ export async function scheduleMedicineLocalNotification(dose: {
   const lang = await getStoredLanguage();
   // Switched off while this was being prepared: set nothing
   if (!(await getNotificationPrefs()).medicineAlarms) return;
-  const { formText, foodText } = localizeDoseParts(lang, dose.form, dose.foodInstructionLabel);
-  await scheduleMedicineAlarm(
-    `dose-${dose.id}`,
-    {
-      // A child's dose says whose it is first: "Trisha • Medicine: Calpol (120 mg)"
-      title: `${dose.forMemberType === 'child' && dose.forMemberName ? `${dose.forMemberName} • ` : ''}${t(lang, 'notifMedicineTitle').replace(
-        '{name}',
-        medicineWithStrength(dose.medicineName, dose.strength)
-      )}`,
-      body: [doseWithForm(dose.quantity, dose.form) === String(dose.quantity ?? '').trim() ? dose.quantity : `${dose.quantity} (${formText})`, dose.scheduledTime, foodText].filter(Boolean).join(' • '),
-      // medicineName is kept in data: the title is translated, so Skip cannot read the name from it
-      data: { doseId: dose.id, medicineId: dose.medicineId ?? null, medicineName: dose.medicineName, type: 'medicine' },
-    },
-    triggerDate
-  );
+  await scheduleMedicineAlarm(`dose-${dose.id}`, doseAlarmContent(dose, lang), triggerDate);
   // Handled while this was being scheduled: take it straight back off
   if (!at && handledDoseIds.has(String(dose.id))) {
     await Notifications.cancelScheduledNotificationAsync(`dose-${dose.id}`).catch(() => {});

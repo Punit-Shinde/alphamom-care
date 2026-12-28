@@ -18,6 +18,7 @@ export function AppHeader({
   refreshNotifications,
   setDrawerOpen,
   onAccountPress,
+  onLogoPress,
 }: {
   lang: Language;
   user: any;
@@ -28,6 +29,8 @@ export function AppHeader({
   setDrawerOpen: (open: boolean) => void;
   /** Opens Settings, or takes it back to its main page when it is already open. */
   onAccountPress: () => void;
+  /** Admin tools on: the logo opens Advanced & Demo Tools straight away. */
+  onLogoPress?: () => void;
 }) {
   // Small phones (360 wide): a smaller logo and title so "AlphaMom Care" fits next to the three
   // buttons, and no tagline (it could only show cut off there)
@@ -35,7 +38,19 @@ export function AppHeader({
   return (
     <View style={[styles.topHeader, narrow && styles.topHeaderNarrow, { paddingTop: topInset + 10 }]}>
       <View style={[styles.headerBrand, narrow && styles.headerBrandNarrow]}>
-        <AlphaMomLogo size={narrow ? 34 : 44} variant="mark" />
+        {onLogoPress ? (
+          <TouchableOpacity
+            onPress={onLogoPress}
+            accessibilityRole="button"
+            accessibilityLabel="Open Advanced & Demo Tools"
+            testID="header-logo-devtools"
+            hitSlop={6}
+          >
+            <AlphaMomLogo size={narrow ? 34 : 44} variant="mark" />
+          </TouchableOpacity>
+        ) : (
+          <AlphaMomLogo size={narrow ? 34 : 44} variant="mark" />
+        )}
         <View style={styles.headerTitles}>
           <Text style={[styles.topTitle, narrow && styles.topTitleNarrow]} numberOfLines={1}>
             {t(lang, 'appName')}

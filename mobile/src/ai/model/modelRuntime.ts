@@ -6,12 +6,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { getLiteRTLM } from '../native/LiteRTLM';
 import { setAiState } from '../store';
 import { createModelManager, type FsLike, type ModelState } from './modelManager';
+import { withDevLoadFault } from '../../devTools/aiDebugEngine';
 
 /** The app's single model manager, wired to the real file system, storage and engine. */
 export const modelManager = createModelManager({
   fs: FileSystem as unknown as FsLike,
   kv: AsyncStorage,
-  engine: getLiteRTLM(),
+  // Tester tools can fake a failed load; a store build gets the engine as is
+  engine: withDevLoadFault(getLiteRTLM()),
   totalMemory: Device.totalMemory,
   resumeFromBytes: Platform.OS === 'android',
   onChange: (s) => {

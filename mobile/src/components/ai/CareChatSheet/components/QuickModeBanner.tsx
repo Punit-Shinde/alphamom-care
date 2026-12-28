@@ -6,6 +6,7 @@ import { modelManager, useModelState } from '../../../../ai/model/modelRuntime';
 import type { Language } from '../../../../i18n/translations';
 import { COLORS } from '../../../../theme';
 import { useFields } from '../../../../stores/useFields';
+import { useDevForcedQuick } from '../../../../devTools/aiDebug';
 import { styles } from '../styles';
 
 /**
@@ -17,7 +18,9 @@ export function QuickModeBanner({ lang, onSetup }: { lang: Language; onSetup: ()
   const s = useModelState();
   const [{ expanded }, { expanded: setExpanded }] = useFields(() => ({ expanded: false }));
   const usable = ['installed', 'loading', 'ready'].includes(s.status);
-  if (usable && s.error !== 'loadFailed') return null;
+  // Tester tools can force quick mode (always false otherwise)
+  const forcedQuick = useDevForcedQuick(s.model?.id);
+  if (usable && s.error !== 'loadFailed' && !forcedQuick) return null;
 
   const noRam = s.status === 'unsupported';
   const downloading = s.status === 'downloading' || s.status === 'paused' || s.status === 'verifying';

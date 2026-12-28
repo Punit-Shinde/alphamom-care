@@ -1,3 +1,5 @@
+// Tester tools fake clock: must load before anything reads the date (no-op in store builds)
+import './src/devTools/clockInstall';
 import { registerRootComponent } from 'expo';
 
 import App from './App';
