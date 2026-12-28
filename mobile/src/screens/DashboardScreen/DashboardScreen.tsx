@@ -39,7 +39,7 @@ import { AttentionSubPage } from './components/AttentionSubPage';
 import { DoseActionModals } from '../../components/DoseActionModals';
 import { HeroCard } from './components/HeroCard';
 import { UtilitiesFooter } from './components/UtilitiesFooter';
-import { usePhaseProfile } from '../../state/useActiveMode';
+import { useActiveMode } from '../../state/useActiveMode';
 import { isModuleVisible } from '@shared/phaseProfile';
 import { skipDosesInTurn, useHasMedicines } from './attentionHelpers';
 
@@ -93,7 +93,10 @@ export function DashboardScreen({
   const userJourneyRef = useRef<string | undefined>(user?.activeJourney);
   useEffect(() => { userJourneyRef.current = user?.activeJourney; }, [user?.activeJourney]);
   // Her phase: Vaccines Due only with a child, Avg cycle only on the Periods stages
-  const profile = usePhaseProfile();
+  // Live mode: refreshed after every phase or record change. The dashboard data is loaded once
+  // and would keep the old phase's name until Home reloads.
+  const activeMode = useActiveMode(user?.activeJourney);
+  const profile = activeMode.profile;
   const showVaccines = isModuleVisible(profile, 'children');
   const onJourneySyncedRef = useRef(onJourneySynced);
   useEffect(() => { onJourneySyncedRef.current = onJourneySynced; }, [onJourneySynced]);
@@ -128,9 +131,11 @@ export function DashboardScreen({
     dismissStaleDoseNotifications((dash.pendingMedicineDoses || []).map((d: any) => d.id)).catch(() => {});
   }, []);
 
+  // Again whenever her phase changes (My Phase, a pregnancy or cycle closed): the cards for the
+  // new phase need its data (fertile window, pregnancy week, IVF cycle), not the old phase's
   useEffect(() => {
     loadDashboard();
-  }, [loadDashboard]);
+  }, [loadDashboard, activeMode.journey, profile.hasChildren]);
 
   // A dose marked from the alarm notification (or anywhere else) must leave the pending list here too.
   useDoseChangeRefresh(() => {
@@ -185,8 +190,8 @@ export function DashboardScreen({
   // An active pregnancy decides the status, whatever journey was picked earlier (planning, child care)
   const journeyLabel = journeyStatusLabel(
     lang,
-    data?.activeJourney || user?.activeJourney,
-    data?.pregnancySummary?.gestationalWeek
+    activeMode.journey,
+    activeMode.pregnancyWeek ?? data?.pregnancySummary?.gestationalWeek
   );
   const pendingDoses: any[] = data?.pendingMedicineDoses || [];
   const missedDoses: any[] = data?.missedMedicineDoses || [];
@@ -231,7 +236,7 @@ export function DashboardScreen({
 
   const cal = useHomeCareCalendar({
     lang,
-    activeJourney: data?.activeJourney || user?.activeJourney,
+    activeJourney: activeMode.journey,
     refreshTrigger: calendarRefresh,
     onNavigateTab,
     onDataChanged: loadDashboard,

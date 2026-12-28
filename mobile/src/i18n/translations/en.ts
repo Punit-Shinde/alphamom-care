@@ -683,7 +683,7 @@ export const en = {
   addChildStripHint: 'Add a child profile to track vaccines',
   addIvfStripHint: 'Log your IVF cycle & milestones',
   addIuiStripHint: 'Log your IUI cycle & milestones',
-  addPregStripHint: 'Activate Pregnancy Mode to track weeks',
+  addPregStripHint: 'Add your due date or last period to track weeks',
   addPeriodStripHint: 'Log period dates for cycle estimates',
   nextVaccineLabel: 'Next Vaccine',
   openMedicinesTab: 'Open Medicines Tab ›',

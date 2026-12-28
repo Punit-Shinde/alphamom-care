@@ -6,7 +6,8 @@ import { showAppAlert } from '../../../components/CommonUI/appAlertStore';
 import { t, useLanguage } from '../../../i18n/translations';
 import { usePhaseProfile } from '../../../state/useActiveMode';
 import { phaseLabel, stageHasMethod } from '../../OnboardingScreen';
-import { askCloseCycle } from '../../PregnancyIvfScreen/closeRecords';
+import { getTodayIstDate } from '@shared/dateUtils';
+import { askCloseCycle, openPregnancySetup } from '../../PregnancyIvfScreen/closeRecords';
 
 interface Records {
   activePregnancy: any | null;
@@ -136,6 +137,17 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
       setError(e instanceof Error ? e.message : t(lang, 'errSaveEntry'));
       return;
     }
+    // "I'm pregnant" with no pregnancy saved: her dates are what start the week count
+    if (c.stage === 'pregnancy' && !recs.activePregnancy) {
+      showAppAlert({
+        title: t(lang, 'myPhasePregDatesTitle'),
+        message: t(lang, 'myPhasePregDatesMsg'),
+        buttons: [
+          { label: t(lang, 'myPhasePregDatesBtn'), tone: 'teal', onPress: () => void openPregnancySetup() },
+          { label: t(lang, 'myPhaseLater'), tone: 'cancel' },
+        ],
+      });
+    }
     // The Child tab with no child in it: offer to add one
     if (c.hasChildren && !profile.hasChildren && recs.childCount === 0) {
       showAppAlert({
@@ -182,8 +194,7 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
       });
       return;
     }
-    // An open IVF / IUI cycle: the Pregnancy page's own close-cycle question, then the choice
-    askCloseCycle(lang, blocking.kind, blocking.id, async (closeMsg) => {
+    const closeThenSave = () => askCloseCycle(lang, blocking.kind, blocking.id, async (closeMsg) => {
       const after = await loadRecords();
       if (!after) return;
       if (conflictFor(after, c, profile)) {
@@ -192,6 +203,37 @@ export function useMyPhase({ onUserUpdated, onAddChild }: { onUserUpdated: (u: a
       }
       await saveChoice(c, after);
     });
+    // Pregnant with the same method as the open cycle: most likely that cycle worked. Marking it
+    // positive starts the pregnancy from the treatment dates (and completes the cycle).
+    if (c.stage === 'pregnancy' && c.method === blocking.kind) {
+      const positive = async () => {
+        const today = getTodayIstDate();
+        const body = blocking.kind === 'ivf'
+          ? { betaHcgResult: 'Positive', betaHcgDate: today }
+          : { pregnancyTestResult: 'Positive', pregnancyTestDate: today };
+        try {
+          await apiRequest(`/${blocking.kind}/${blocking.id}`, { method: 'PUT', body });
+        } catch (e) {
+          setError(e instanceof Error ? e.message : t(lang, 'errSaveEntry'));
+          return;
+        }
+        const after = await loadRecords();
+        if (!after) return;
+        await saveChoice(c, after);
+      };
+      showAppAlert({
+        title: t(lang, 'myPhaseCyclePositiveTitle'),
+        message: t(lang, 'myPhaseCyclePositiveMsg'),
+        buttons: [
+          { label: t(lang, 'myPhaseCyclePositiveYes'), tone: 'teal', onPress: () => void positive() },
+          { label: t(lang, 'myPhaseCyclePositiveNo'), tone: 'teal', onPress: closeThenSave },
+          { label: t(lang, 'cancel'), tone: 'cancel' },
+        ],
+      });
+      return;
+    }
+    // Otherwise the Pregnancy page's own close-cycle question, then the choice
+    closeThenSave();
   };
 
   return {

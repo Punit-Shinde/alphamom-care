@@ -444,6 +444,18 @@ export async function dismissTour(page) {
 
 /** Bottom navigation, by its accessibility label (English). */
 export async function goTab(page, label) {
+  // Account is a drawer: once open, its own pages cover the header button. Go back to its main
+  // page instead of clicking the button underneath.
+  if (label === 'Account') {
+    const root = page.getByText('Manage profile, preferences & settings', { exact: true }).filter({ visible: true });
+    for (let i = 0; i < 3 && !(await root.count()); i++) {
+      const back = page.getByLabel('Back', { exact: true }).filter({ visible: true });
+      if (!(await back.count()) || !(await page.getByLabel('Close', { exact: true }).filter({ visible: true }).count())) break;
+      await back.last().click();
+      await settle(page, 500);
+    }
+    if (await root.count()) return;
+  }
   await page.getByLabel(label, { exact: true }).filter({ visible: true }).last().click();
   await settle(page, 700);
   await dismissTour(page);

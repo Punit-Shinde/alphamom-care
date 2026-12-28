@@ -671,7 +671,7 @@ export const hi: Translations = {
   addChildStripHint: 'वैक्सीन ट्रैक करने के लिए बच्चे की प्रोफ़ाइल ऐड करें',
   addIvfStripHint: 'अपनी IVF साइकिल और तारीखें ऐड करें',
   addIuiStripHint: 'अपनी IUI साइकिल और तारीखें ऐड करें',
-  addPregStripHint: 'हफ़्ते ट्रैक करने के लिए प्रेग्नेंसी शुरू करें',
+  addPregStripHint: 'हफ़्ते ट्रैक करने के लिए ड्यू डेट या आखिरी पीरियड जोड़ें',
   addPeriodStripHint: 'अंदाज़े के लिए पीरियड की तारीखें ऐड करें',
   nextVaccineLabel: 'अगली वैक्सीन',
   openMedicinesTab: 'मेडिसिन टैब खोलें ›',

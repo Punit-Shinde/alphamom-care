@@ -199,6 +199,8 @@ export function MainAppShell({
         return;
       }
       closeOverlays();
+      // Asked from inside Account (My Phase): the page opens in front, not behind the drawer
+      setAccountActive(false);
       const medSub: Partial<Record<AlphiPage, 'today' | 'list' | 'family' | 'appointments'>> = {
         medicines: 'today',
         medList: 'list',

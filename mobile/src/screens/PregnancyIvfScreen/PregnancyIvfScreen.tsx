@@ -255,10 +255,10 @@ export function PregnancyIvfScreen({
       <Card style={styles.heroCard}>
         {/* Divider only when the tabs sit below it */}
         <View style={[styles.heroRow, subOptions.length > 0 && styles.heroDivider]}>
-          <Image source={ILLUSTRATIONS.pregnancy} style={styles.heroIllus} resizeMode="cover" />
+          <Image source={view === 'treatment' ? (profile.method === 'iui' ? ILLUSTRATIONS.iuiCare : ILLUSTRATIONS.ivfCare) : ILLUSTRATIONS.pregnancy} style={styles.heroIllus} resizeMode="cover" />
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{pageTitle}</Text>
-            <Text style={styles.muted}>{t(lang, 'pregHeaderSub')}</Text>
+            <Text style={styles.muted}>{t(lang, view === 'treatment' ? 'treatHeaderSub' : profile.method === 'natural' ? 'pregHeaderSubNatural' : 'pregHeaderSub')}</Text>
           </View>
         </View>
         {subOptions.length > 0 ? (

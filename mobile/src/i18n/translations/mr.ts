@@ -671,7 +671,7 @@ export const mr: Translations = {
   addChildStripHint: 'लसी ट्रॅक करण्यासाठी बाळाची माहिती ॲड करा',
   addIvfStripHint: 'तुमची IVF सायकल व तारखा नोंदवा',
   addIuiStripHint: 'तुमची IUI सायकल व तारखा नोंदवा',
-  addPregStripHint: 'आठवडे ट्रॅक करण्यासाठी प्रेग्नन्सी सुरू करा',
+  addPregStripHint: 'आठवडे ट्रॅक करण्यासाठी ड्यू डेट किंवा शेवटची पाळी जोडा',
   addPeriodStripHint: 'अंदाजासाठी पाळीच्या तारखा नोंदवा',
   nextVaccineLabel: 'पुढची लस',
   openMedicinesTab: 'मेडिसिन टॅब उघडा ›',

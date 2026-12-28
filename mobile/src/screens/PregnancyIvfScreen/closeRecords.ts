@@ -62,6 +62,12 @@ export async function openAddBaby() {
   openAppPage('children');
 }
 
+/** Opens the Pregnancy tab, whose empty state is the form for her last period or due date. */
+export async function openPregnancySetup() {
+  await refreshActiveMode().catch(() => undefined);
+  openAppPage('pregnancy');
+}
+
 export function askCloseCycle(
   lang: Language,
   kind: 'ivf' | 'iui',
