@@ -399,7 +399,7 @@ test('alphi: medicine save cards', async ({ page }) => {
   await qa.check('ALPHI-32', 'Pick "7 days": save card shows every field', 'folic acid (5 mg), 1 Tablet • Tablet • By mouth, Twice daily • After food • today → today+6, 9:00 AM and 9:00 PM chips', async () => {
     await tap(page, '7 days');
     const r = await replyTo(page, M1);
-    qa.expect(/Review Before Adding • Medicines?/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Medicines?[^\n]*\n\s*Review Before Adding/.test(r), `Card: ${r.slice(0, 200)}`);
     qa.expect(r.includes('folic acid (5 mg)'), 'Name/strength line wrong');
     qa.expect(/Twice daily/i.test(r) && /After food/i.test(r), 'Frequency or food wrong');
     qa.expect(r.includes(`${dmy(TODAY)} → ${dmy(todayIst(6))}`), `Dates wrong: ${r.match(/\d{2}-\d{2}-\d{4} → \d{2}-\d{2}-\d{4}/)?.[0]}`);
@@ -592,7 +592,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
   await qa.check('ALPHI-50', 'Period command: card fields', 'Start yesterday, Heavy • Cramps, no questions', async () => {
     await send(page, P1);
     const r = await replyTo(page, P1);
-    qa.expect(/Review Before Adding • Period/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Period[^\n]*\n\s*Review Before Adding/.test(r), `Card: ${r.slice(0, 200)}`);
     qa.expect(r.includes(`Period Start Date: ${dmy(todayIst(-1))}`), `Start: ${r.match(/Period Start Date: [\d-]+/)?.[0]}`);
     qa.expect(/Heavy/.test(r) && /Cramps/.test(r), 'Flow or symptom missing');
     const l = await cardLayout(page);
@@ -648,7 +648,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
     qa.expect(/How heavy is the flow\?/.test(r), `Question: ${r.slice(0, 200)}`);
     await answerOther(page, 'with clots');
     r = await replyTo(page, P2);
-    qa.expect(/Review Before Adding • Period/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Period[^\n]*\n\s*Review Before Adding/.test(r), `Card: ${r.slice(0, 200)}`);
     await tap(page, 'Edit');
     const notes = page.getByPlaceholder('Notes', { exact: true }).filter({ visible: true }).last();
     const v = await notes.inputValue();
@@ -661,7 +661,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
   await qa.check('ALPHI-55', 'Appointment command: card fields', 'Dr. mehta, tomorrow 11:00 AM, type Gynecologist', async () => {
     await send(page, A1);
     const r = await replyTo(page, A1);
-    qa.expect(/Review Before Adding • Doctor Appointments/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Doctor\sAppointments[^\n]*\n\s*Review Before Adding/.test(r), `Card: ${r.slice(0, 200)}`);
     qa.expect(/Dr\. mehta/i.test(r), 'Doctor missing');
     qa.expect(r.includes(dmy(todayIst(1))) && /11:00 AM/.test(r), `Date/time: ${r.slice(0, 200)}`);
     const l = await cardLayout(page);
@@ -758,7 +758,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
   await qa.check('ALPHI-62', 'Note command: card fields', 'Today • For Dr Next Visit, "ask doctor about cramps"', async () => {
     await send(page, N1);
     const r = await replyTo(page, N1);
-    qa.expect(/Review Before Adding • My Notes/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/My\sNotes[^\n]*\n\s*Review Before Adding/.test(r), `Card: ${r.slice(0, 200)}`);
     qa.expect(r.includes(`${dmy(TODAY)} • For Dr Next Visit`), `Meta: ${r.slice(0, 200)}`);
     qa.expect(/\nask doctor about cramps\n/.test(r), 'Content missing');
   });
@@ -809,7 +809,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
     qa.expect(/Which day is this for\?/.test(r), `Q: ${r.slice(0, 200)}`);
     await tap(page, 'Today');
     r = await replyTo(page, V1);
-    qa.expect(/Review Before Adding • Health Vitals/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Health\sVitals[^\n]*\n\s*Review Before Adding/.test(r), `Card: ${r.slice(0, 200)}`);
     qa.expect(/: 62 /.test(r) && /: 120\/80 /.test(r), `Values: ${r.slice(0, 300)}`);
   });
 
@@ -880,7 +880,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
     await send(page, D1);
     await tap(page, 'Today');
     const r = await replyTo(page, D1);
-    qa.expect(/Review Before Adding • Daily Log/.test(r) && /Water \(glasses\): 8/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Daily\sLog[^\n]*\n\s*Review Before Adding/.test(r) && /Water \(glasses\): 8/.test(r), `Card: ${r.slice(0, 200)}`);
   });
 
   await qa.check('ALPHI-73', 'Daily log with zero values', '"Enter sleep, water or kicks before saving."', async () => {
@@ -926,7 +926,7 @@ test('alphi: period, appointment, note, vitals, daily log, doctor cards', async 
     if (!(await isChatOpen(page))) await openChat(page);
     await send(page, DR);
     let r = await replyTo(page, DR);
-    qa.expect(/Review Before Adding • Doctor/.test(r) && /Dr\. Mehta/.test(r) && /Gynecologist/.test(r) && /9876543210/.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Doctor[^\n]*\n\s*Review Before Adding/.test(r) && /Dr\. Mehta/.test(r) && /Gynecologist/.test(r) && /9876543210/.test(r), `Card: ${r.slice(0, 200)}`);
     await tap(page, 'Edit');
     await cardInput(page, 'Clinic or Hospital Name').fill('Motherhood Clinic');
     await tap(page, 'Done');
@@ -1024,7 +1024,7 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
   await qa.check('ALPHI-91', 'Dose: "I took my iron tablet" with two iron medicines', 'Asks which dose; choices show times in the app format (e.g. 09:00 AM)', async () => {
     await send(page, DOSE);
     const r = await replyTo(page, DOSE);
-    qa.expect(/Which dose|Review Before Adding • Dose|Mark as taken/.test(r), `Reply: ${r.slice(0, 300)}`);
+    qa.expect(/Which dose|Dose[^\n]*\n\s*Review Before Adding|Mark as taken/.test(r), `Reply: ${r.slice(0, 300)}`);
     const raw = r.match(/• \d{2}:\d{2}(?!\s*(AM|PM))/g);
     if (/Which dose/.test(r) && raw) qa.deviates(`Choices show 24-hour times (${raw.join(', ')}) while the app shows 12-hour (09:00 AM): ${r.replace(/\s+/g, ' ').slice(0, 200)}`);
     return r.replace(/\s+/g, ' ').slice(0, 200);
@@ -1071,7 +1071,7 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
   await qa.check('ALPHI-94', 'Vaccine: "Aarohi got her BCG today"', 'BCG for Aarohi shown to confirm (or the due list to pick from); dates in the app format', async () => {
     await send(page, VAX);
     const r = await replyTo(page, VAX);
-    qa.expect(/Review Before Adding • |Which vaccine was given\?|Open Children/.test(r), `Reply: ${r.slice(0, 300)}`);
+    qa.expect(/Review Before Adding|Which vaccine was given\?|Open Children/.test(r), `Reply: ${r.slice(0, 300)}`);
     const iso = r.match(/\d{4}-\d{2}-\d{2}/g);
     if (iso) qa.deviates(`Vaccine choices show dates as ${iso.slice(0, 2).join(', ')} (YYYY-MM-DD) instead of the app format DD-MM-YYYY: ${r.replace(/\s+/g, ' ').slice(0, 200)}`);
     // Demo data has BCG given at birth: the list of other due vaccines must say so
@@ -1092,7 +1092,7 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
       await settle(page, 600);
       r = await replyTo(page, VAX);
     }
-    qa.expect(/Review Before Adding • /.test(r), `Card: ${r.slice(0, 200)}`);
+    qa.expect(/Review Before Adding/.test(r), `Card: ${r.slice(0, 200)}`);
     name = name || r.split('\n').map((x) => x.trim()).filter(Boolean)[2] || '';
     await saveCard(page);
     r = await replyTo(page, VAX);
@@ -1104,7 +1104,7 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
   await qa.check('ALPHI-96', 'Edit medicine time with two iron medicines', 'Asks which one; choices readable (times in app format)', async () => {
     await send(page, ED);
     const r = await replyTo(page, ED);
-    qa.expect(/Which one do you want to change\?|Review Before Adding • /.test(r), `Reply: ${r.slice(0, 300)}`);
+    qa.expect(/Which one do you want to change\?|Review Before Adding/.test(r), `Reply: ${r.slice(0, 300)}`);
     // 24-hour times only: "• 11:00 AM" is the app format
     const raw = r.match(/• \d{2}:\d{2}(?! [AP]M)(, \d{2}:\d{2}(?! [AP]M))*/g);
     if (raw) qa.deviates(`Choices list times as ${raw[0]} (24-hour) while the app shows 12-hour times: ${r.replace(/\s+/g, ' ').slice(0, 200)}`);
@@ -1306,22 +1306,35 @@ test('alphi: demo data (doses, vaccines, edits, clarify)', async ({ page }) => {
 // -------------------------------------------------------------------------------------------------
 const TAB = { en: { home: 'Home', account: 'Account' }, hi: { home: 'होम', account: 'अकाउंट' }, mr: { home: 'होम', account: 'अकाउंट' } };
 const PREFS = { en: 'Account & Preferences', hi: 'अकाउंट और प्रेफ़रेंस', mr: 'अकाउंट आणि प्रेफरन्सेस' };
+const SETTINGS = { en: 'Settings', hi: 'सेटिंग्स', mr: 'सेटिंग्ज' };
 const SELECT_LANG = { en: 'Select Language', hi: 'भाषा चुनें', mr: 'भाषा निवडा' };
 const LANG_LABEL = { en: 'English', hi: 'हिन्दी (Hindi)', mr: 'मराठी (Marathi)' };
 
-/** Account > Account & Preferences > Select Language. `from` / `to` are en, hi or mr. */
+/** Account > Settings > Account & Preferences (opens in place) > Select Language. `from` / `to` are en, hi or mr. */
 async function setLanguage(page, from, to) {
   const close = page.getByLabel(/^(Close|बंद करें|बंद करा)$/).filter({ visible: true });
   if (await close.count()) {
     await close.last().click();
     await settle(page, 500);
   }
-  await page.getByLabel(TAB[from].account, { exact: true }).filter({ visible: true }).last().click();
+  // force: an invisible layer over the header button catches a normal click on web
+  await page.getByLabel(TAB[from].account, { exact: true }).filter({ visible: true }).last().click({ force: true });
   await settle(page, 800);
-  if (!(await page.getByText(SELECT_LANG[from], { exact: true }).filter({ visible: true }).count())) await tap(page, PREFS[from]);
+  if (!(await page.getByText(SELECT_LANG[from], { exact: true }).filter({ visible: true }).count())) {
+    const prefs = page.getByRole('button', { name: PREFS[from], exact: true }).filter({ visible: true });
+    if (!(await prefs.count())) await tap(page, SETTINGS[from]);
+    await page.getByRole('button', { name: PREFS[from], exact: true }).filter({ visible: true }).first().click();
+    await settle(page, 600);
+  }
   await tap(page, SELECT_LANG[from], { nth: 'first' });
   await tap(page, LANG_LABEL[to]);
   await settle(page, 1500);
+  // Account is a drawer over the app: close it before using the bottom bar
+  const closeNow = page.getByLabel(/^(Close|बंद करें|बंद करा)$/).filter({ visible: true });
+  if (await closeNow.count()) {
+    await closeNow.last().click();
+    await settle(page, 600);
+  }
   await page.getByLabel(TAB[to].home, { exact: true }).filter({ visible: true }).last().click();
   await settle(page, 800);
 }
@@ -1348,7 +1361,7 @@ test('alphi: Hindi and Marathi', async ({ page }) => {
       await tap(page, 'Skip');
       r = await replyTo(page, H1);
     }
-    qa.expect(/Review Before Adding • Period/.test(r) && r.includes(dmy(TODAY)), `Reply: ${r.slice(0, 300)}`);
+    qa.expect(/Period[^\n]*\n\s*Review Before Adding/.test(r) && r.includes(dmy(TODAY)), `Reply: ${r.slice(0, 300)}`);
     await tap(page, 'Cancel');
   });
 
@@ -1356,7 +1369,7 @@ test('alphi: Hindi and Marathi', async ({ page }) => {
   await qa.check('ALPHI-111', 'Hindi command: medicine morning, empty stomach', 'Medicine आयरन, Before Food, 8:00 AM', async () => {
     await send(page, H2);
     let r = await replyTo(page, H2);
-    for (let i = 0; i < 4 && /quick questions/.test(r) && !/Review Before Adding •/.test(r); i++) {
+    for (let i = 0; i < 4 && /quick questions/.test(r) && !/Review Before Adding/.test(r); i++) {
       await tap(page, 'Skip');
       r = await replyTo(page, H2);
     }
@@ -1368,8 +1381,9 @@ test('alphi: Hindi and Marathi', async ({ page }) => {
   await qa.check('ALPHI-112', 'Marathi command: note', 'Note card with "डोकेदुखी"', async () => {
     await send(page, M1);
     const t = await chatText(page);
-    const r = t.slice(t.lastIndexOf('Review Before Adding • My Notes'));
-    qa.expect(/Review Before Adding • My Notes/.test(r) && /डोकेदुखी/.test(r), `Reply: ${r.slice(0, 300)}`);
+    // The module name sits just above "Review Before Adding"
+    const r = t.slice(Math.max(0, t.lastIndexOf('Review Before Adding') - 40));
+    qa.expect(/My\sNotes[^\n]*\n\s*Review Before Adding/.test(r) && /डोकेदुखी/.test(r), `Reply: ${r.slice(0, 300)}`);
     const content = r.split('\n').map((x) => x.trim()).filter(Boolean)[2] || '';
     await tap(page, 'Cancel');
     // English "add a note: X" keeps only X; the Marathi command word should go the same way
